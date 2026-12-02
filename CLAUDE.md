@@ -8,5 +8,7 @@
 - Actions のログ本体はサインインしないと読めない。Claude は注釈（API でサインインなしで読める）で結果を読む：Check は失敗したらエラーの行とログの最後、通ったら Xcode の版など。TestFlight の注釈はエラーの行だけで、証明書の持ち主の名前と Team ID は消して出す（ログの最後は出さない）。
 - 手元は Windows（Node 22）。Capacitor 9 の CLI は Node 24 以上なので、`npx cap` は CI で動かす。iOS のビルドと署名も CI（`.github/workflows/`）。
 - 変更したら `node scripts/check-www.mjs`（文法と、鍵が入っていないか）。iOS の部分を変えたら、push して Actions の **Check** が通るのを見る。
-- 画面の文言は `tr('日本語', 'English')`、操作ボタンは英語（Phase 1 で Our Odyssey から引き継ぐ）。いまの Phase 0 の確かめ用の画面は日本語だけ。
+- 画面の文言はキーで書く（`t('home.saveDays.label')`。Our Odyssey の `tr('日本語', 'English')` は Phase 1 で持ってくるときにやめる）。訳は `www/i18n/<言語>.json`、キーごとの説明（どの画面の、何をする文言か）と言語ごとの方針メモ（口調・相手の呼び方・決まった訳語）は `locales/`。キーを足したら説明も書く。訳は LLM で、訳したのとはちがうモデルに新しい会話で読みなおさせる。くわしくは設計書 §3.7。
+- 操作ボタンの見た目は、どの言語でも英語（デザインの一部）。読み上げの名前（`aria-label`）は各言語に訳す。
+- いまの Phase 0 の確かめ用の画面は日本語だけ（キーにもしていない。Phase 1 で入れかえる）。
 - `.js` `.css` に `?v=` の番号は付けない（アプリに同梱するので要らない）。
