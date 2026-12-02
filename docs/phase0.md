@@ -7,7 +7,7 @@
 
 | # | こと | どうやって | 結果 |
 |---|---|---|---|
-| 1 | 署名なしで、共有シートの部品ごとビルドできる（XcodeGen ＋ Capacitor 9 ＋ Xcode 27） | push するたびに Actions の **Check** | 未 |
+| 1 | 署名なしで、共有シートの部品ごとビルドできる（XcodeGen ＋ Capacitor 9 ＋ Xcode 27） | push するたびに Actions の **Check** | **できた**（2026-12-02、[Check #1](https://github.com/Waku68/Paratrail/actions/runs/46795879849)、2.5 分。シミュレーター用・Debug。アプリの中に ShareExtension.appex・画面のファイル・capacitor.config.json が入っていた） |
 | 2 | Mac なしで署名して TestFlight に出せる | Actions の **TestFlight** | 未（Apple の登録待ち） |
 | 3 | アプリの中で `crypto.randomUUID`・IndexedDB・Cache API などが使える | アプリの「1. 環境」 | 未 |
 | 4 | 消えない保存場所（Preferences・Filesystem） | 「2. 消えない保存場所」 | 未 |
@@ -31,4 +31,6 @@
 
 ## わかったこと・設計に書き戻すこと
 
-（ここに書く）
+- （#1）GitHub の `xcode-27` の Mac で、XcodeGen → `npx cap sync ios`（Swift Package Manager）→ `xcodebuild` が、最初の push で通った。Mac がなくても、共有シートの部品（2つ目のターゲット）を足したプロジェクトを作れる。設計書 §13 の 2 は「署名なしでは確認済み」。
+- 公開リポジトリでも、Actions のログ本体はサインインしないと読めない（API も 403）。注釈はサインインなしで読めるので、Check は失敗したらエラーの行とログの最後を注釈に出し、通ったら使った Xcode を注釈に出す。
+- TestFlight で上げるところ（`-exportArchive` の upload）が API キーだけで通らなかったときの代わり：IPA に書き出して（ExportOptions の destination を export に）、別の道具（altool か Transporter）で上げる（未確認）。
