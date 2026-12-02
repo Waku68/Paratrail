@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Paratrail — Phase 0</title>
+<link rel="stylesheet" href="css/check.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>PARATRAIL</h1>
+    <p class="sub">Phase 0 の確かめ用の画面（本物の画面はまだありません）</p>
+    <p class="muted" id="build"></p>
+  </header>
+
+  <section id="env">
+    <h2>1. 環境</h2>
+    <p class="muted">開いたときに自動で調べます。</p>
+    <ul class="results"></ul>
+  </section>
+
+  <section id="store">
+    <h2>2. 消えない保存場所</h2>
+    <button data-run="store">TEST</button>
+    <ul class="results"></ul>
+  </section>
+
+  <section id="share">
+    <h2>3. 共有（画像を保存）</h2>
+    <p class="muted">画像を作って共有シートを出します。「画像を保存」で写真に入れば OK。</p>
+    <button data-run="share">SHARE IMAGE</button>
+    <ul class="results"></ul>
+  </section>
+
+  <section id="links">
+    <h2>4. 外のリンク</h2>
+    <p class="muted">どちらも、アプリの外（Safari や各アプリ）で開けば OK。アプリの中の画面が変わったら NG。</p>
+    <p><a href="https://music.apple.com/jp/browse" target="_blank" rel="noopener">Apple Music（新しいウィンドウ）</a></p>
+    <p><a href="https://ja.wikipedia.org/wiki/%E9%A3%9B%E8%A1%8C%E6%A9%9F%E9%9B%B2">Wikipedia（同じウィンドウ）</a></p>
+  </section>
+
+  <section id="push">
+    <h2>5. 通知</h2>
+    <p class="muted">許可して、端末の宛先（トークン）を出します。宛先をコピーして、GitHub の「APNs test」に貼ると1通届きます。</p>
+    <button data-run="push">ALLOW &amp; GET TOKEN</button>
+    <ul class="results"></ul>
+    <p><button data-run="copyToken" class="ghost">COPY TOKEN</button></p>
+  </section>
+
+  <section id="inbox">
+    <h2>6. 共有シートの受け取り</h2>
+    <p class="muted">地図アプリ・食べログ・Apple Music・写真アプリなどから「共有 → Paratrail」をしてから、ここで READ。</p>
+    <button data-run="inbox">READ</button>
+    <div class="inbox-list"></div>
+  </section>
+
+  <section id="map">
+    <h2>7. 地図（MapKit JS）</h2>
+    <button data-run="map">LOAD MAP</button>
+    <ul class="results"></ul>
+    <div class="map-box"></div>
+  </section>
+
+  <section id="music">
+    <h2>8. 曲（Apple Music）</h2>
+    <p class="muted">さがして、▶ で試聴できるか（契約していない状態で）を見ます。</p>
+    <div class="row"><input id="music-q" type="text" value="マリーゴールド あいみょん" aria-label="曲をさがす"><button data-run="music">SEARCH</button></div>
+    <ul class="results"></ul>
+    <div class="music-list"></div>
+  </section>
+
+  <section id="log">
+    <h2>9. ログ</h2>
+    <p class="muted">エラーと記録。おかしなことがあったら COPY して Claude に渡してください。</p>
+    <div class="row"><button data-run="copyLog">COPY</button><button data-run="shareLog" class="ghost">SHARE</button><button data-run="clearLog" class="ghost">CLEAR</button></div>
+    <pre class="log-view"></pre>
+  </section>
+</main>
+<script type="module" src="js/check.js"></script>
+</body>
+</html>

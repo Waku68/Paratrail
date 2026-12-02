@@ -1,0 +1,88 @@
+# Xcode のプロジェクトの設計図（XcodeGen）。App.xcodeproj はこれから CI の Mac で作る（リポジトリには入れない）。
+# Mac なしで、共有シートの部品（ShareExtension）や、あとでウィジェットなどを足せるようにするため。
+#
+# 作り方（CI の中。.github/workflows/ を参照）：
+#   mkdir -p App/public && xcodegen generate   … 1回目（npx cap sync がプロジェクトを読むので）
+#   npx cap sync ios                            … 画面のファイルと Capacitor のプラグインを入れる
+#   xcodegen generate                           … 2回目（cap sync が作った capacitor.config.json を入れる）
+name: App
+options:
+  bundleIdPrefix: com.waku68
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+  developmentLanguage: ja
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.0.1"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+    CODE_SIGN_STYLE: Automatic
+packages:
+  CapApp-SPM:
+    path: CapApp-SPM
+targets:
+  App:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+        excludes:
+          - "public"
+          - "public/**"
+          - "capacitor.config.json"
+          - "config.xml"
+      # 画面のファイル（www/ を npx cap sync がここへ写す）。フォルダごと入れる
+      - path: App/public
+        type: folder
+        buildPhase: resources
+      - path: App/capacitor.config.json
+        buildPhase: resources
+        optional: true
+      - path: App/config.xml
+        buildPhase: resources
+        optional: true
+      - path: Shared
+    dependencies:
+      - package: CapApp-SPM
+        product: CapApp-SPM
+      - target: ShareExtension
+    settings:
+      base:
+        PRODUCT_NAME: App
+        PRODUCT_BUNDLE_IDENTIFIER: com.waku68.paratrail
+        INFOPLIST_FILE: App/Info.plist
+        CODE_SIGN_ENTITLEMENTS: App/App.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"
+      configs:
+        # TestFlight 用のビルドでだけ、CI がプロファイルの名前を APP_PROFILE_NAME で渡す（ふだんは空）
+        Release:
+          PROVISIONING_PROFILE_SPECIFIER: "$(APP_PROFILE_NAME)"
+  ShareExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ShareExtension
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_NAME: ShareExtension
+        PRODUCT_BUNDLE_IDENTIFIER: com.waku68.paratrail.share
+        INFOPLIST_FILE: ShareExtension/Info.plist
+        CODE_SIGN_ENTITLEMENTS: ShareExtension/ShareExtension.entitlements
+        APPLICATION_EXTENSION_API_ONLY: YES
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks"
+      configs:
+        Release:
+          PROVISIONING_PROFILE_SPECIFIER: "$(SHARE_PROFILE_NAME)"
+schemes:
+  App:
+    build:
+      targets:
+        App: all
+    run:
+      config: Debug
+    archive:
+      config: Release

@@ -1,0 +1,36 @@
+# 通知（APNs）を1通だけ送って、届くかを確かめる（手で動かす）。
+# 宛先は、アプリの「5. 通知」の COPY TOKEN で写したもの。
+name: APNs test
+
+on:
+  workflow_dispatch:
+    inputs:
+      device_token:
+        description: アプリの COPY TOKEN で写した宛先
+        required: true
+      environment:
+        description: TestFlight で入れたアプリは production
+        type: choice
+        default: production
+        options: [production, sandbox]
+
+permissions:
+  contents: read
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: 1通送る
+        env:
+          APNS_ENV: ${{ inputs.environment }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_KEY_ID: ${{ secrets.APPLE_KEY_ID }}
+          APPLE_KEY_P8: ${{ secrets.APPLE_KEY_P8 }}
+          APNS_KEY_ID: ${{ secrets.APNS_KEY_ID }}
+          APNS_KEY_P8: ${{ secrets.APNS_KEY_P8 }}
+        run: node scripts/apns-send.mjs

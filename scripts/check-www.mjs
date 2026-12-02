@@ -1,0 +1,29 @@
+// www/ と scripts/ の確かめ（GitHub Actions の Linux で毎回）。
+// ・JS の文法が正しいか（node --check）
+// ・鍵らしいものがリポジトリに入っていないか
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const walk = (dir) => readdirSync(dir).flatMap((n) => {
+  const p = join(dir, n);
+  if (['node_modules', '.git', 'App.xcodeproj', 'public', 'DerivedData'].includes(n)) return [];
+  return statSync(p).isDirectory() ? walk(p) : [p];
+});
+const files = walk(root);
+let bad = 0;
+
+for (const f of files.filter((p) => /\.(m?js)$/.test(p) && !p.endsWith('phase0-config.js'))) {
+  try { execFileSync(process.execPath, ['--check', f], { stdio: 'pipe' }); }
+  catch (e) { bad++; console.error(`文法エラー：${f}\n${e.stderr}`); }
+}
+for (const f of files) {
+  if (/\.(png|jpe?g|webp|gif|ico)$/i.test(f)) continue;
+  const text = readFileSync(f, 'utf8');
+  // 見出しのあとに、鍵の中身（base64 の長い文字）が続いていたら鍵とみなす（説明の文の中の見出しだけなら通す）
+  if (/-----BEGIN (EC |RSA )?PRIVATE KEY-----\s*[A-Za-z0-9+/=]{40,}/.test(text)) { bad++; console.error(`鍵らしいものがあります：${f}`); }
+}
+console.log(bad ? `${bad} 件の問題` : `OK（${files.length} ファイル）`);
+process.exit(bad ? 1 : 0);

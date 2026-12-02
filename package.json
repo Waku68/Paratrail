@@ -1,0 +1,25 @@
+{
+  "name": "paratrail",
+  "private": true,
+  "version": "0.0.1",
+  "description": "Paratrail — ふたりの記録を残す iPhone アプリ",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "check": "node scripts/check-www.mjs"
+  },
+  "dependencies": {
+    "@capacitor/app": "9.0.2",
+    "@capacitor/core": "9.0.0",
+    "@capacitor/filesystem": "9.0.0",
+    "@capacitor/ios": "9.0.0",
+    "@capacitor/preferences": "9.0.2",
+    "@capacitor/push-notifications": "9.0.2",
+    "@capacitor/share": "9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.0.0"
+  }
+}

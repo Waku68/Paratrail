@@ -1,0 +1,13 @@
+{
+  "appId": "com.waku68.paratrail",
+  "appName": "Paratrail",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "never"
+  },
+  "plugins": {
+    "PushNotifications": {
+      "presentationOptions": ["badge", "sound", "banner", "list"]
+    }
+  }
+}

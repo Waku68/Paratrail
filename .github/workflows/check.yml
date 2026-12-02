@@ -1,0 +1,60 @@
+# 毎回の確かめ。
+#  ・www と scripts の文法、鍵が入っていないか（Linux）
+#  ・署名なしで iPhone のシミュレーター用にビルドできるか（Mac。Apple のアカウントは要らない）
+name: Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  www:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: node scripts/check-www.mjs
+
+  ios-unsigned:
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: XcodeGen を入れる
+        run: brew install xcodegen
+      - name: Xcode のプロジェクトを作って、画面のファイルとプラグインを入れる
+        working-directory: ios/App
+        run: |
+          set -euo pipefail
+          mkdir -p App/public
+          xcodegen generate
+          (cd ../.. && npx cap sync ios)
+          xcodegen generate
+      - name: 使う Xcode
+        run: xcodebuild -version
+      - name: シミュレーター用にビルド（署名なし）
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            build -quiet
+      - name: できたアプリの中身（共有シートの部品が入っているか）
+        run: |
+          APP=$(find ~/Library/Developer/Xcode/DerivedData -maxdepth 6 -path '*Debug-iphonesimulator/App.app' | head -n 1)
+          echo "$APP"
+          ls "$APP/PlugIns"
+          test -d "$APP/PlugIns/ShareExtension.appex"
+          test -f "$APP/public/index.html"
+          test -f "$APP/capacitor.config.json"

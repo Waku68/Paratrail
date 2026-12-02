@@ -1,0 +1,135 @@
+# 署名して TestFlight に上げる（手で動かす）。必要な Secrets は docs/apple-setup.md。
+# 公開リポジトリなので、ログはだれでも見られる。鍵・トークンは出さない（xcodebuild も -quiet）。
+name: TestFlight
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: brew install xcodegen
+
+      - name: 確かめ用のトークン（7日で切れる。地図と曲）
+        env:
+          APPLE_KEY_ID: ${{ secrets.APPLE_KEY_ID }}
+          APPLE_KEY_P8: ${{ secrets.APPLE_KEY_P8 }}
+          MAPKIT_KEY_ID: ${{ secrets.MAPKIT_KEY_ID }}
+          MAPKIT_KEY_P8: ${{ secrets.MAPKIT_KEY_P8 }}
+          MUSICKIT_KEY_ID: ${{ secrets.MUSICKIT_KEY_ID }}
+          MUSICKIT_KEY_P8: ${{ secrets.MUSICKIT_KEY_P8 }}
+        run: node scripts/make-tokens.mjs
+
+      - name: Xcode のプロジェクトを作って、画面のファイルとプラグインを入れる
+        working-directory: ios/App
+        run: |
+          set -euo pipefail
+          mkdir -p App/public
+          xcodegen generate
+          (cd ../.. && npx cap sync ios)
+          xcodegen generate
+
+      - name: 署名の準備（証明書とプロファイル）
+        env:
+          DIST_P12_BASE64: ${{ secrets.DIST_P12_BASE64 }}
+          DIST_P12_PASSWORD: ${{ secrets.DIST_P12_PASSWORD }}
+          APP_PROFILE_BASE64: ${{ secrets.APP_PROFILE_BASE64 }}
+          SHARE_PROFILE_BASE64: ${{ secrets.SHARE_PROFILE_BASE64 }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          set -euo pipefail
+          for v in APPLE_TEAM_ID DIST_P12_BASE64 DIST_P12_PASSWORD APP_PROFILE_BASE64 SHARE_PROFILE_BASE64 ASC_KEY_P8; do
+            if [ -z "${!v:-}" ]; then echo "::error::GitHub の Secrets に $v がありません（docs/apple-setup.md を見てください）"; exit 1; fi
+          done
+          KC="$RUNNER_TEMP/signing.keychain-db"
+          KCPW="$(uuidgen)"
+          security create-keychain -p "$KCPW" "$KC"
+          security set-keychain-settings -lut 21600 "$KC"
+          security unlock-keychain -p "$KCPW" "$KC"
+          printf '%s' "$DIST_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/dist.p12"
+          security import "$RUNNER_TEMP/dist.p12" -k "$KC" -P "$DIST_P12_PASSWORD" -A -t cert -f pkcs12
+          rm -f "$RUNNER_TEMP/dist.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KCPW" "$KC" > /dev/null
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          echo "署名の証明書：$(security find-identity -v -p codesigning "$KC" | grep -c 'Apple Distribution') 件"
+
+          # プロファイルを Xcode の置き場に入れ、名前を次の手順に渡す
+          install_profile() {
+            local f="$RUNNER_TEMP/profile.mobileprovision" plist="$RUNNER_TEMP/profile.plist"
+            printf '%s' "$1" | base64 --decode > "$f"
+            security cms -D -i "$f" > "$plist"
+            local uuid name
+            uuid=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$plist")
+            name=$(/usr/libexec/PlistBuddy -c 'Print :Name' "$plist")
+            for d in "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"; do
+              mkdir -p "$d"; cp "$f" "$d/$uuid.mobileprovision"
+            done
+            printf '%s' "$name"
+          }
+          echo "APP_PROFILE_NAME=$(install_profile "$APP_PROFILE_BASE64")" >> "$GITHUB_ENV"
+          echo "SHARE_PROFILE_NAME=$(install_profile "$SHARE_PROFILE_BASE64")" >> "$GITHUB_ENV"
+          printf '%s' "$ASC_KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"
+
+      - name: アーカイブ（署名つき）
+        run: |
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Apple Distribution" DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+            APP_PROFILE_NAME="$APP_PROFILE_NAME" SHARE_PROFILE_NAME="$SHARE_PROFILE_NAME" \
+            CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+            archive -quiet
+
+      - name: TestFlight に上げる
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>${APPLE_TEAM_ID}</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>signingCertificate</key><string>Apple Distribution</string>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>com.waku68.paratrail</key><string>${APP_PROFILE_NAME}</string>
+              <key>com.waku68.paratrail.share</key><string>${SHARE_PROFILE_NAME}</string>
+            </dict>
+            <key>uploadSymbols</key><true/>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict>
+          </plist>
+          EOF
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export" \
+            -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          echo "上げました。ビルド番号 ${{ github.run_number }}。App Store Connect の処理が終わると TestFlight に出ます（10〜30分ほど）"
+
+      - name: 片づけ
+        if: always()
+        run: |
+          security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2>/dev/null || true
+          rm -f "$RUNNER_TEMP/AuthKey.p8"

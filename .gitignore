@@ -1,0 +1,24 @@
+node_modules/
+.DS_Store
+
+# iOS：XcodeGen が作るもの・npx cap sync が入れるもの（CI の Mac で毎回作る）
+ios/App/App.xcodeproj/
+ios/App/App/public/
+ios/App/App/capacitor.config.json
+ios/App/App/config.xml
+ios/App/build/
+ios/App/output/
+DerivedData/
+xcuserdata/
+
+# Phase 0 のビルドのときだけ作るトークン（リポジトリには入れない）
+www/js/phase0-config.js
+
+# 鍵・証明書（ぜったいにリポジトリに入れない）
+*.p8
+*.p12
+*.key
+*.cer
+*.csr
+*.pem
+*.mobileprovision
