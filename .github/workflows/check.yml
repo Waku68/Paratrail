@@ -25,36 +25,64 @@ jobs:
   ios-unsigned:
     runs-on: xcode-27
     timeout-minutes: 40
+    defaults:
+      run:
+        # bash -eo pipefail。どの手順も出力を ci.log にもためて、失敗したら最後の手順で注釈にする
+        shell: bash
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
+      - run: npm ci 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
       - name: XcodeGen を入れる
-        run: brew install xcodegen
+        run: |
+          {
+            if command -v brew >/dev/null; then
+              brew install xcodegen
+            else
+              curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip
+              unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+              echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
+            fi
+          } 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
       - name: Xcode のプロジェクトを作って、画面のファイルとプラグインを入れる
         working-directory: ios/App
         run: |
-          set -euo pipefail
-          mkdir -p App/public
-          xcodegen generate
-          (cd ../.. && npx cap sync ios)
-          xcodegen generate
+          {
+            set -euo pipefail
+            mkdir -p App/public
+            xcodegen generate
+            (cd ../.. && npx cap sync ios)
+            xcodegen generate
+          } 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
       - name: 使う Xcode
-        run: xcodebuild -version
+        run: xcodebuild -version 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
       - name: シミュレーター用にビルド（署名なし）
         run: |
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
             -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
-            build -quiet
+            build -quiet 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
       - name: できたアプリの中身（共有シートの部品が入っているか）
         run: |
-          APP=$(find ~/Library/Developer/Xcode/DerivedData -maxdepth 6 -path '*Debug-iphonesimulator/App.app' | head -n 1)
-          echo "$APP"
-          ls "$APP/PlugIns"
-          test -d "$APP/PlugIns/ShareExtension.appex"
-          test -f "$APP/public/index.html"
-          test -f "$APP/capacitor.config.json"
+          {
+            APP=$(find ~/Library/Developer/Xcode/DerivedData -maxdepth 6 -path '*Debug-iphonesimulator/App.app' | head -n 1)
+            echo "$APP"
+            ls "$APP/PlugIns"
+            test -d "$APP/PlugIns/ShareExtension.appex"
+            test -f "$APP/public/index.html"
+            test -f "$APP/capacitor.config.json"
+          } 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
+      # 公開リポジトリでも、ログ本体はサインインしないと読めない。注釈ならサインインなしで
+      # API から読めるので、失敗したときはエラーの行とログの最後を注釈にしておく。
+      - name: 失敗したら、ログの要点を注釈に出す
+        if: failure()
+        run: |
+          log="$RUNNER_TEMP/ci.log"
+          [ -f "$log" ] || exit 0
+          esc() { local s; s=$(sed "s|$GITHUB_WORKSPACE/||g"); s=${s//'%'/'%25'}; s=${s//$'\r'/}; printf '%s' "${s//$'\n'/'%0A'}"; }
+          errs=$(grep -E 'error:|error\]|fatal|Error:|ERR!|not found|No such' "$log" | awk '!seen[$0]++' | head -n 40 || true)
+          if [ -n "$errs" ]; then echo "::error title=エラーの行::$(printf '%s' "$errs" | esc)"; fi
+          echo "::error title=ログの最後::$(tail -n 60 "$log" | esc)"
