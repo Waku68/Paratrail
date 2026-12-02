@@ -7,7 +7,7 @@
 
 | # | こと | どうやって | 結果 |
 |---|---|---|---|
-| 1 | 署名なしで、共有シートの部品ごとビルドできる（XcodeGen ＋ Capacitor 9 ＋ Xcode 27） | push するたびに Actions の **Check** | **できた**（2026-12-02、[Check #1](https://github.com/Waku68/Paratrail/actions/runs/46795879849)、2.5 分。シミュレーター用・Debug。アプリの中に ShareExtension.appex・画面のファイル・capacitor.config.json が入っていた） |
+| 1 | 署名なしで、共有シートの部品ごとビルドできる（XcodeGen ＋ Capacitor 9 ＋ Xcode 27） | push するたびに Actions の **Check** | **できた**（2026-12-02）。[Check #1](https://github.com/Waku68/Paratrail/actions/runs/46795879849)：シミュレーター用・Debug。[Check #3](https://github.com/Waku68/Paratrail/actions/runs/46798206576)：TestFlight と同じ Release・iPhone 本体用のアーカイブも（署名だけなし）。Xcode 27.1（27A9275）・macOS 27.0.1・Capacitor 9.0.0。アーカイブはアプリ1つで共有の部品はその中・版とビルド番号がそろう・iPhone だけ・画面のファイルと capacitor.config.json も入っている |
 | 2 | Mac なしで署名して TestFlight に出せる | Actions の **TestFlight** | 未（Apple の登録待ち） |
 | 3 | アプリの中で `crypto.randomUUID`・IndexedDB・Cache API などが使える | アプリの「1. 環境」 | 未 |
 | 4 | 消えない保存場所（Preferences・Filesystem） | 「2. 消えない保存場所」 | 未 |
@@ -32,5 +32,9 @@
 ## わかったこと・設計に書き戻すこと
 
 - （#1）GitHub の `xcode-27` の Mac で、XcodeGen → `npx cap sync ios`（Swift Package Manager）→ `xcodebuild` が、最初の push で通った。Mac がなくても、共有シートの部品（2つ目のターゲット）を足したプロジェクトを作れる。設計書 §13 の 2 は「署名なしでは確認済み」。
+- （#1）Capacitor 9 の Swift Package Manager は、Capacitor 本体とプラグインをソースからビルドして、アプリに直接入れる（アプリの Frameworks は空）。署名するのは、アプリと共有の部品の2つだけ。
+- （#1）XcodeGen の iOS の既定は、ターゲットに `TARGETED_DEVICE_FAMILY` 1,2（iPad も）を入れる。そのため、プロジェクト全体に書いた 1 が効いていなかった（Check #2 の「All interface orientations must be supported」という警告で気づいた）。ターゲットごとに 1 を書き、Check でも確かめるようにした。iPad も入ったままだと、縦だけのアプリは App Store に上げられない。
+- （#2 の準備）Release（TestFlight）は App Store のプロファイルで署名する。そこで、通知の設定（aps-environment）を production にした entitlements を分けた。development のままだと、署名のときに「プロファイルと合わない」で止まるはず（未確認）。
+- 警告は Capacitor とプラグインの中のもの（使っていない変数など）だけで、自分たちのコードからは出ていない。
 - 公開リポジトリでも、Actions のログ本体はサインインしないと読めない（API も 403）。注釈はサインインなしで読めるので、Check は失敗したらエラーの行とログの最後を注釈に出し、通ったら使った Xcode を注釈に出す。
 - TestFlight で上げるところ（`-exportArchive` の upload）が API キーだけで通らなかったときの代わり：IPA に書き出して（ExportOptions の destination を export に）、別の道具（altool か Transporter）で上げる（未確認）。
