@@ -17,8 +17,9 @@ settings:
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "0.0.1"
     CURRENT_PROJECT_VERSION: "1"
-    TARGETED_DEVICE_FAMILY: "1"
     CODE_SIGN_STYLE: Automatic
+    # TARGETED_DEVICE_FAMILY（iPhone だけ）は、ターゲットごとに書く。XcodeGen の iOS の既定が
+    # ターゲットに「1,2」（iPad も）を入れるので、ここに書いても上書きされてしまう。
 packages:
   CapApp-SPM:
     path: CapApp-SPM
@@ -52,6 +53,8 @@ targets:
       base:
         PRODUCT_NAME: App
         PRODUCT_BUNDLE_IDENTIFIER: com.waku68.paratrail
+        # iPhone だけ。iPad も入ると、縦だけのアプリは App Store に上げられない（iPad は全部の向きが要る）
+        TARGETED_DEVICE_FAMILY: "1"
         INFOPLIST_FILE: App/Info.plist
         CODE_SIGN_ENTITLEMENTS: App/App.entitlements
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
@@ -72,6 +75,7 @@ targets:
       base:
         PRODUCT_NAME: ShareExtension
         PRODUCT_BUNDLE_IDENTIFIER: com.waku68.paratrail.share
+        TARGETED_DEVICE_FAMILY: "1"
         INFOPLIST_FILE: ShareExtension/Info.plist
         CODE_SIGN_ENTITLEMENTS: ShareExtension/ShareExtension.entitlements
         APPLICATION_EXTENSION_API_ONLY: YES

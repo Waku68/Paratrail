@@ -100,13 +100,15 @@ jobs:
             same "$(pb ApplicationProperties:CFBundleIdentifier "$AR/Info.plist")" "com.waku68.paratrail" "アーカイブのアプリの ID"
             test -d "$EXT"
             same "$(pb CFBundleIdentifier "$APP/Info.plist")" "com.waku68.paratrail" "アプリの ID"
+            # iPhone だけ（XcodeGen の既定のままだと iPad も入り、縦だけのアプリは App Store に上げられない）
+            same "$(plutil -extract UIDeviceFamily json -o - "$APP/Info.plist" | tr -d ' \n')" "[1]" "アプリの対応機種（UIDeviceFamily）"
             same "$(pb CFBundleIdentifier "$EXT/Info.plist")" "com.waku68.paratrail.share" "共有の部品の ID"
             # 版とビルド番号は、アプリと共有の部品で同じでないと App Store Connect が受けつけない
             same "$(pb CFBundleShortVersionString "$EXT/Info.plist")" "$(pb CFBundleShortVersionString "$APP/Info.plist")" "版（CFBundleShortVersionString）"
             same "$(pb CFBundleVersion "$EXT/Info.plist")" "$(pb CFBundleVersion "$APP/Info.plist")" "ビルド番号（CFBundleVersion）"
             same "$(pb NSExtension:NSExtensionPrincipalClass "$EXT/Info.plist")" "ShareExtension.ShareViewController" "共有の部品の最初のクラス"
             test -f "$EXT/$(pb CFBundleExecutable "$EXT/Info.plist")"
-            echo "共有の部品の名前：$(pb CFBundleName "$EXT/Info.plist")／表示名：$(pb CFBundleDisplayName "$EXT/Info.plist")"
+            echo "共有の部品の名前：$(pb CFBundleName "$EXT/Info.plist")／表示名：$(pb CFBundleDisplayName "$EXT/Info.plist")／対応機種：$(plutil -extract UIDeviceFamily json -o - "$EXT/Info.plist" 2>/dev/null | tr -d ' \n')"
             echo "アプリ：$(lipo -archs "$APP/App")／Frameworks：$(ls "$APP/Frameworks" 2>/dev/null | tr '\n' ' ')"
           } 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
       - name: 通ったら、使った Xcode などを注釈に出す
