@@ -57,8 +57,10 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks"
       configs:
-        # TestFlight 用のビルドでだけ、CI がプロファイルの名前を APP_PROFILE_NAME で渡す（ふだんは空）
+        # Release は App Store のプロファイルで署名するので、通知（aps-environment）が production の entitlements にする。
+        # プロファイルの名前は、TestFlight 用のビルドでだけ CI が APP_PROFILE_NAME で渡す（ふだんは空）
         Release:
+          CODE_SIGN_ENTITLEMENTS: App/App.Release.entitlements
           PROVISIONING_PROFILE_SPECIFIER: "$(APP_PROFILE_NAME)"
   ShareExtension:
     type: app-extension

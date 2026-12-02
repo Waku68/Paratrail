@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Debug 用（通知は development）。Release 用は App.Release.entitlements。中身を変えるときは両方そろえる。 -->
 <plist version="1.0">
 <dict>
 	<key>aps-environment</key>

@@ -75,6 +75,50 @@ jobs:
             test -f "$APP/public/index.html"
             test -f "$APP/capacitor.config.json"
           } 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
+      # TestFlight と同じ形（Release・iPhone 本体用）で、署名だけ外してアーカイブし、App Store に出せる形かを見る。
+      # 署名のところ以外でつまずくものを、Apple のアカウントができる前に見つけておくため。
+      - name: 配る形でアーカイブ（Release・iPhone 本体用・署名なし）
+        run: |
+          {
+            set -euo pipefail
+            pb() { /usr/libexec/PlistBuddy -c "Print :$1" "$2"; }
+            same() { [ "$1" = "$2" ] || { echo "error: $3 がちがう（$1 ≠ $2）"; exit 1; }; }
+            PROJ=ios/App/App.xcodeproj
+            same "$(xcodebuild -project $PROJ -target App -configuration Release -showBuildSettings 2>/dev/null | awk -F' = ' '/ CODE_SIGN_ENTITLEMENTS = /{print $2}')" \
+              "App/App.Release.entitlements" "Release の entitlements"
+            same "$(pb aps-environment ios/App/App/App.Release.entitlements)" "production" "Release の aps-environment"
+            AR="$RUNNER_TEMP/App.xcarchive"
+            xcodebuild -project $PROJ -scheme App -configuration Release \
+              -destination 'generic/platform=iOS' -archivePath "$AR" \
+              CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+              archive -quiet
+            APP="$AR/Products/Applications/App.app"
+            EXT="$APP/PlugIns/ShareExtension.appex"
+            # Products の下はアプリ1つだけ（共有シートの部品はアプリの中）。そうでないと「アプリのアーカイブ」にならない
+            same "$(ls "$AR/Products")" "Applications" "アーカイブの Products の中身"
+            same "$(ls "$AR/Products/Applications")" "App.app" "アーカイブの Applications の中身"
+            same "$(pb ApplicationProperties:CFBundleIdentifier "$AR/Info.plist")" "com.waku68.paratrail" "アーカイブのアプリの ID"
+            test -d "$EXT"
+            same "$(pb CFBundleIdentifier "$APP/Info.plist")" "com.waku68.paratrail" "アプリの ID"
+            same "$(pb CFBundleIdentifier "$EXT/Info.plist")" "com.waku68.paratrail.share" "共有の部品の ID"
+            # 版とビルド番号は、アプリと共有の部品で同じでないと App Store Connect が受けつけない
+            same "$(pb CFBundleShortVersionString "$EXT/Info.plist")" "$(pb CFBundleShortVersionString "$APP/Info.plist")" "版（CFBundleShortVersionString）"
+            same "$(pb CFBundleVersion "$EXT/Info.plist")" "$(pb CFBundleVersion "$APP/Info.plist")" "ビルド番号（CFBundleVersion）"
+            same "$(pb NSExtension:NSExtensionPrincipalClass "$EXT/Info.plist")" "ShareExtension.ShareViewController" "共有の部品の最初のクラス"
+            test -f "$EXT/$(pb CFBundleExecutable "$EXT/Info.plist")"
+            echo "共有の部品の名前：$(pb CFBundleName "$EXT/Info.plist")／表示名：$(pb CFBundleDisplayName "$EXT/Info.plist")"
+            echo "アプリ：$(lipo -archs "$APP/App")／Frameworks：$(ls "$APP/Frameworks" 2>/dev/null | tr '\n' ' ')"
+          } 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
+      - name: 通ったら、使った Xcode などを注釈に出す
+        if: success()
+        run: |
+          log="$RUNNER_TEMP/ci.log"
+          warns=$(grep 'warning:' "$log" | sed "s|$GITHUB_WORKSPACE/||g" | awk '!seen[$0]++' | head -n 20 || true)
+          msg="$(xcodebuild -version | tr '\n' ' ')／macOS $(sw_vers -productVersion)／Capacitor $(node -p "require('./node_modules/@capacitor/ios/package.json').version")／警告 $(grep -c 'warning:' "$log" || true) 件"
+          msg="$msg"$'\n'"$(grep -E '^(共有の部品の名前|アプリ)：' "$log" || true)"
+          if [ -n "$warns" ]; then msg="$msg"$'\n'"$warns"; fi
+          msg=${msg//'%'/'%25'}; msg=${msg//$'\r'/}; msg=${msg//$'\n'/'%0A'}
+          echo "::notice title=ビルドできた::$msg"
       # 公開リポジトリでも、ログ本体はサインインしないと読めない。注釈ならサインインなしで
       # API から読めるので、失敗したときはエラーの行とログの最後を注釈にしておく。
       - name: 失敗したら、ログの要点を注釈に出す
@@ -82,7 +126,7 @@ jobs:
         run: |
           log="$RUNNER_TEMP/ci.log"
           [ -f "$log" ] || exit 0
-          esc() { local s; s=$(sed "s|$GITHUB_WORKSPACE/||g"); s=${s//'%'/'%25'}; s=${s//$'\r'/}; printf '%s' "${s//$'\n'/'%0A'}"; }
+          esc() { local s; s=$(sed "s|$GITHUB_WORKSPACE/||g"); s=${s//'%'/'%25'}; s=${s//$'\r'/}; s=${s//$'\n'/'%0A'}; printf '%s' "$s"; }
           errs=$(grep -E 'error:|error\]|fatal|Error:|ERR!|not found|No such' "$log" | awk '!seen[$0]++' | head -n 40 || true)
           if [ -n "$errs" ]; then echo "::error title=エラーの行::$(printf '%s' "$errs" | esc)"; fi
           echo "::error title=ログの最後::$(tail -n 60 "$log" | esc)"

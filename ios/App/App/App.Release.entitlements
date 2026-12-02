@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Release（TestFlight・App Store）用。App Store のプロファイルで署名するので、通知は production。
+     Debug 用は App.entitlements。中身を変えるときは両方そろえる。 -->
+<plist version="1.0">
+<dict>
+	<key>aps-environment</key>
+	<string>production</string>
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.com.waku68.paratrail</string>
+	</array>
+</dict>
+</plist>

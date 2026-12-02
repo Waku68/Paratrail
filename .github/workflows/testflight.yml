@@ -18,14 +18,18 @@ jobs:
     timeout-minutes: 60
     env:
       APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+    defaults:
+      run:
+        # bash -eo pipefail。署名の準備とトークン以外の出力を ci.log にもためて、失敗したらエラーの行を注釈にする
+        shell: bash
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
-      - run: brew install xcodegen
+      - run: npm ci 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
+      - run: brew install xcodegen 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
 
       - name: 確かめ用のトークン（7日で切れる。地図と曲）
         env:
@@ -40,11 +44,13 @@ jobs:
       - name: Xcode のプロジェクトを作って、画面のファイルとプラグインを入れる
         working-directory: ios/App
         run: |
-          set -euo pipefail
-          mkdir -p App/public
-          xcodegen generate
-          (cd ../.. && npx cap sync ios)
-          xcodegen generate
+          {
+            set -euo pipefail
+            mkdir -p App/public
+            xcodegen generate
+            (cd ../.. && npx cap sync ios)
+            xcodegen generate
+          } 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
 
       - name: 署名の準備（証明書とプロファイル）
         env:
@@ -94,7 +100,7 @@ jobs:
             CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Apple Distribution" DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
             APP_PROFILE_NAME="$APP_PROFILE_NAME" SHARE_PROFILE_NAME="$SHARE_PROFILE_NAME" \
             CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
-            archive -quiet
+            archive -quiet 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
 
       - name: TestFlight に上げる
         env:
@@ -122,11 +128,30 @@ jobs:
           </dict>
           </plist>
           EOF
+          # -allowProvisioningUpdates：手動の署名では、プロファイルを取ってくるだけ（証明書は作らない）。
+          # App Store Connect に上げるのに、API キーと一緒に要るという報告があるので付けておく
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" \
             -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
             -authenticationKeyPath "$RUNNER_TEMP/AuthKey.p8" \
-            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+            -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            2>&1 | tee -a "$RUNNER_TEMP/ci.log"
           echo "上げました。ビルド番号 ${{ github.run_number }}。App Store Connect の処理が終わると TestFlight に出ます（10〜30分ほど）"
+
+      # 注釈はサインインなしでだれでも読めるので、エラーの行だけを出す（ログの最後は出さない）。
+      # 証明書の持ち主の名前（「Apple Distribution: 名前 (Team ID)」）と Team ID は消してから出す。
+      - name: 失敗したら、エラーの行を注釈に出す
+        if: failure()
+        run: |
+          log="$RUNNER_TEMP/ci.log"
+          [ -f "$log" ] || exit 0
+          errs=$(grep -E 'error:|error\]|fatal|Error:|ERR!' "$log" \
+            | sed -E -e "s|$GITHUB_WORKSPACE/||g" -e 's/((Apple|iPhone|iOS) (Distribution|Development|Developer)): [^)]*\)/\1: …)/g' \
+            | awk '!seen[$0]++' | head -n 40 || true)
+          if [ -n "${APPLE_TEAM_ID:-}" ]; then errs=${errs//"$APPLE_TEAM_ID"/'<TEAM>'}; fi
+          [ -n "$errs" ] || exit 0
+          errs=${errs//'%'/'%25'}; errs=${errs//$'\r'/}; errs=${errs//$'\n'/'%0A'}
+          echo "::error title=エラーの行::$errs"
 
       - name: 片づけ
         if: always()
