@@ -33,8 +33,9 @@
 
 - （#1）GitHub の `xcode-27` の Mac で、XcodeGen → `npx cap sync ios`（Swift Package Manager）→ `xcodebuild` が、最初の push で通った。Mac がなくても、共有シートの部品（2つ目のターゲット）を足したプロジェクトを作れる。設計書 §13 の 2 は「署名なしでは確認済み」。
 - （#1）Capacitor 9 の Swift Package Manager は、Capacitor 本体とプラグインをソースからビルドして、アプリに直接入れる（アプリの Frameworks は空）。署名するのは、アプリと共有の部品の2つだけ。
-- （#1）XcodeGen の iOS の既定は、ターゲットに `TARGETED_DEVICE_FAMILY` 1,2（iPad も）を入れる。そのため、プロジェクト全体に書いた 1 が効いていなかった（Check #2 の「All interface orientations must be supported」という警告で気づいた）。ターゲットごとに 1 を書き、Check でも確かめるようにした。iPad も入ったままだと、縦だけのアプリは App Store に上げられない。
+- （#1）XcodeGen の iOS の既定は、ターゲットに `TARGETED_DEVICE_FAMILY` 1,2（iPad も）を入れる。そのため、プロジェクト全体に書いた 1 が効いていなかった（Check #2 の「All interface orientations must be supported」という警告で気づいた）。ターゲットごとに 1 を書き、Check でも確かめるようにした。設計では iPhone だけ（A4）。iPad も入ったままだと、iPad での審査や画面写真が要り、縦だけのアプリは上げるときの確認で止まるおそれもある（未確認）。
 - （#2 の準備）Release（TestFlight）は App Store のプロファイルで署名する。そこで、通知の設定（aps-environment）を production にした entitlements を分けた。development のままだと、署名のときに「プロファイルと合わない」で止まるはず（未確認）。
 - 警告は Capacitor とプラグインの中のもの（使っていない変数など）だけで、自分たちのコードからは出ていない。
 - 公開リポジトリでも、Actions のログ本体はサインインしないと読めない（API も 403）。注釈はサインインなしで読めるので、Check は失敗したらエラーの行とログの最後を注釈に出し、通ったら使った Xcode を注釈に出す。
+- TestFlight の署名つきアーカイブで、Swift Package（Capacitor やプラグイン）のターゲットについてエラーが出たら、まずこれを疑う：`testflight.yml` がコマンドラインで渡す `CODE_SIGN_STYLE` と `CODE_SIGN_IDENTITY` は、ソースからビルドされる Capacitor とプラグインのターゲットにも効く。そのときは、プロファイルの名前と同じように、`project.yml` のターゲットごとの Release の設定に移す。
 - TestFlight で上げるところ（`-exportArchive` の upload）が API キーだけで通らなかったときの代わり：IPA に書き出して（ExportOptions の destination を export に）、別の道具（altool か Transporter）で上げる（未確認）。

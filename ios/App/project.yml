@@ -53,7 +53,8 @@ targets:
       base:
         PRODUCT_NAME: App
         PRODUCT_BUNDLE_IDENTIFIER: com.waku68.paratrail
-        # iPhone だけ。iPad も入ると、縦だけのアプリは App Store に上げられない（iPad は全部の向きが要る）
+        # iPhone だけ（設計の A4）。iPad も入ると iPad での審査や画面写真が要り、縦だけのアプリは
+        # 上げるときの確認で止まるおそれもある（未確認）
         TARGETED_DEVICE_FAMILY: "1"
         INFOPLIST_FILE: App/Info.plist
         CODE_SIGN_ENTITLEMENTS: App/App.entitlements

@@ -99,8 +99,11 @@ jobs:
             same "$(ls "$AR/Products/Applications")" "App.app" "アーカイブの Applications の中身"
             same "$(pb ApplicationProperties:CFBundleIdentifier "$AR/Info.plist")" "com.waku68.paratrail" "アーカイブのアプリの ID"
             test -d "$EXT"
+            # 画面のファイルが入っていないと、TestFlight で開いても真っ白になる
+            [ -f "$APP/public/index.html" ] || { echo "error: アーカイブのアプリに画面のファイル（public/index.html）がない"; exit 1; }
+            [ -f "$APP/capacitor.config.json" ] || { echo "error: アーカイブのアプリに capacitor.config.json がない"; exit 1; }
             same "$(pb CFBundleIdentifier "$APP/Info.plist")" "com.waku68.paratrail" "アプリの ID"
-            # iPhone だけ（XcodeGen の既定のままだと iPad も入り、縦だけのアプリは App Store に上げられない）
+            # iPhone だけ（設計の A4）。XcodeGen の既定のままだと iPad も入ってしまう
             same "$(plutil -extract UIDeviceFamily json -o - "$APP/Info.plist" | tr -d ' \n')" "[1]" "アプリの対応機種（UIDeviceFamily）"
             same "$(pb CFBundleIdentifier "$EXT/Info.plist")" "com.waku68.paratrail.share" "共有の部品の ID"
             # 版とビルド番号は、アプリと共有の部品で同じでないと App Store Connect が受けつけない
