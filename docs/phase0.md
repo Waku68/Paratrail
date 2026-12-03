@@ -14,7 +14,7 @@
 | 5 | 共有シートで画像を保存できる | 「3. 共有」 | **できた**（2026-12-03。最初は「画像を保存」が出なかった。共有シートは出るが「画像を保存」が出なかった。写真に保存する許可の説明 `NSPhotoLibraryAddUsageDescription` がなかったため。足したので、直したビルドで出た） |
 | 6 | 外のリンクがアプリの外で開く | 「4. 外のリンク」 | **できた**（2026-12-03、ユーザーが目で確認） |
 | 7 | 通知（APNs）が届く | 「5. 通知」で宛先を写し、Actions の **APNs test** | **できた**（2026-12-03。宛先 64 文字をもらえ、APNs test（production）が 200、アプリを開いているときにも届いた） |
-| 8 | 共有シートで受け取れる（どのアプリが何を渡すか） | 地図・Google マップ・食べログ・Apple Music・写真から「共有 → Paratrail」→「6. 受け取り」 | **半分**（2026-12-03。写真から送って、アプリで受け取って表示できた。地図・Google マップ・食べログ・Apple Music からはまだ。まちがいは確かめ用の画面のほうで、`Capacitor.registerPlugin` がなく受け取り箱を読んでいなかった） |
+| 8 | 共有シートで受け取れる（どのアプリが何を渡すか） | 地図・Google マップ・食べログ・Apple Music・写真から「共有 → Paratrail」→「6. 受け取り」 | **半分**（2026-12-03。写真・Apple マップ・Google マップ・Apple Music から送って、アプリで受け取れた。食べログのアプリは共有シートを出さない。Google マップの文字が空だったのと、Apple マップの場所（名前と座標）を読めるかは、次の版で見る。まちがいは確かめ用の画面のほうで、`Capacitor.registerPlugin` がなく受け取り箱を読んでいなかった） |
 | 9 | MapKit JS がアプリの中（`capacitor://localhost`）で動く・場所さがしができる | 「7. 地図」 | **できた**（2026-12-03。地図が出て、場所さがしで「新江ノ島水族館」が見つかった。origin を書かないトークンなので MapKit が警告を出す。本番は Edge Function の短いトークンにする） |
 | 10 | Apple Music：契約なしでカタログをさがせる・iTunes の ID と同じか | Actions の **Music check** | 未 |
 | 11 | MusicKit JS がアプリの中で動く・契約なしで試聴が流れるか | 「8. 曲」 | **半分**（2026-12-03。MusicKit JS は読みこめ、契約なし・ログインなしで 5 曲さがせた。試聴が流れるかは未確認） |
@@ -23,11 +23,15 @@
 
 | アプリ | 届いた種類（types） | URL | 文字 | vCard | 写真の日時・場所 |
 |---|---|---|---|---|---|
-| Apple マップ | | | | | |
-| Google マップ | | | | | |
-| 食べログ | | | | | |
-| Apple Music | | | | | |
-| 写真 | | | | | |
+| Apple マップ | `com.apple.mapkit.map-item`・`public.url`・`public.plain-text`（2回とも同じ） | 1 | 1 | なし | — |
+| Google マップ（たぶん） | `public.plain-text`・`public.url` | 1 | **0**（文字の添付はあるのに空。理由は次の版で記録） | なし | — |
+| 食べログ | アプリの「共有」は LINE とメールだけで、iOS の共有シートが出ない | | | | |
+| Apple Music（たぶん） | `public.url` | 1 | 0 | なし | — |
+| 写真 | `public.png`（スクリーンショット 600×600。ファイルで受け取れた） | 0 | 0 | なし | 記録していない |
+| （何からか未確認・14:12） | `public.url` | 1 | 0 | なし | — |
+
+- 2026-12-03 の記録。ログに「何から送ったか」が出ないので、Google マップと Apple Music は送った順からの推定。次の版から、リンクのホスト名（`maps.app.goo.gl` など）を記録に出す。
+- vCard はどのアプリからも来なかった（設計書の「Apple Maps の vCard」は、いまの iOS ではちがう）。
 
 ## わかったこと・設計に書き戻すこと
 
@@ -37,6 +41,9 @@
 - （#2 の準備）Release（TestFlight）は App Store のプロファイルで署名する。そこで、通知の設定（aps-environment）を production にした entitlements を分けた。development のままだと、署名のときに「プロファイルと合わない」で止まるはず（未確認）。
 - （#8）ビルドなしの画面には `Capacitor.registerPlugin` がない（`@capacitor/core` の JS が入れる関数）。自作のプラグインは、ネイティブ側が入れる `Capacitor.Plugins.<名前>` か `Capacitor.nativePromise` で呼ぶ。Phase 1 で `@capacitor/core` をアプリに入れるなら `registerPlugin` も使える。
 - （#5）写真に保存する許可の説明（`NSPhotoLibraryAddUsageDescription`）がないと、共有シートに「画像を保存」が出ない（エラーにもならない）。
+- （#8）Apple マップは vCard ではなく、`com.apple.mapkit.map-item`（MKMapItem）とリンクと文字を渡す。MKMapItem を読めば、リンクを開かずに名前と座標が取れるはず。次の版で、共有の部品が MKMapItem を読んで受け取り箱に入れる（画面の「場所：」）。読めたら設計書 §7.2 の Apple Maps の行を「名前と座標は MKMapItem から」に。
+- （#8）Google マップは文字の添付があるのに、String として読むと空だった。設計では Google の短いリンクは開かず、名前で場所さがしをするので、名前（文字）が取れないと困る。次の版で、読めなかった理由と、届いたままの形（String・Data など）を記録する。それでも空なら、Google マップからは「リンクだけ届くので、名前は自分で入れる」になる。
+- （#8）食べログのアプリは共有シートを出さない（自前の共有で LINE とメールだけ）。食べログは「Safari で開いて共有」か「リンクをコピーしてアプリに貼る」の道がいる。設計書 §7 に、アプリの中の「リンクを貼る」入口を足す。
 - 警告は Capacitor とプラグインの中のもの（使っていない変数など）だけで、自分たちのコードからは出ていない。
 - 公開リポジトリでも、Actions のログ本体はサインインしないと読めない（API も 403）。注釈はサインインなしで読めるので、Check は失敗したらエラーの行とログの最後を注釈に出し、通ったら使った Xcode を注釈に出す。
 - TestFlight の署名つきアーカイブで、Swift Package（Capacitor やプラグイン）のターゲットについてエラーが出たら、まずこれを疑う：`testflight.yml` がコマンドラインで渡す `CODE_SIGN_STYLE` と `CODE_SIGN_IDENTITY` は、ソースからビルドされる Capacitor とプラグインのターゲットにも効く。そのときは、プロファイルの名前と同じように、`project.yml` のターゲットごとの Release の設定に移す。

@@ -15,6 +15,15 @@ enum Inbox {
         var longitude: Double?
     }
 
+    /// 地図アプリが渡した場所（Apple マップの com.apple.mapkit.map-item を読んだもの）
+    struct Place: Codable {
+        var name: String?
+        var latitude: Double
+        var longitude: Double
+        var address: String?
+        var url: String?          // お店などのホームページ（わかったときだけ）
+    }
+
     struct Item: Codable {
         var id: String
         var createdAt: String     // 受け取った日時（ISO 8601）
@@ -22,6 +31,7 @@ enum Inbox {
         var texts: [String] = []
         var vcards: [String] = [] // 地図アプリの場所など（vCard の文字のまま）
         var images: [Image] = []
+        var places: [Place]? = nil // 前の版の item.json には無いので、なくても読めるように省略可にしておく
         var types: [String] = []  // 届いた種類（どのアプリが何を渡すか、しらべるため）
     }
 

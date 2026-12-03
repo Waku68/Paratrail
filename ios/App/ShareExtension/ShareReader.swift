@@ -1,6 +1,7 @@
 import Foundation
 import UniformTypeIdentifiers
 import ImageIO
+import MapKit
 
 /// 共有シートで受け取ったものを読んで、受け取り箱に入れる。
 /// 画面（ShareViewController）とは別にして、メインスレッドの外で動かす。
@@ -18,11 +19,24 @@ enum ShareReader {
             for input in inputs {
                 if let text = input.attributedContentText?.string, !text.isEmpty {
                     item.texts.append(text)
+                    Inbox.trace("入力の文：\(text.count) 文字")
                 }
                 for provider in input.attachments ?? [] {
                     item.types.append(contentsOf: provider.registeredTypeIdentifiers)
                     Inbox.trace("添付：\(provider.registeredTypeIdentifiers.joined(separator: ","))")
-                    if provider.hasItemConformingToTypeIdentifier(UTType.image.identifier) {
+                    if provider.canLoadObject(ofClass: MKMapItem.self) {
+                        // Apple マップの場所。名前と座標をそのまま読める（リンクを開かなくていい）
+                        do {
+                            if let place = try await loadPlace(provider) {
+                                item.places = (item.places ?? []) + [place]
+                                Inbox.trace("地図の場所：名前\(place.name == nil ? "なし" : "あり")・住所\(place.address == nil ? "なし" : "あり")・座標あり")
+                            } else {
+                                Inbox.trace("地図の場所：空だった")
+                            }
+                        } catch {
+                            Inbox.trace("地図の場所を読めなかった：\(error.localizedDescription)")
+                        }
+                    } else if provider.hasItemConformingToTypeIdentifier(UTType.image.identifier) {
                         if let image = await saveImage(provider, into: dir, index: item.images.count) {
                             item.images.append(image)
                             Inbox.trace("写真を保存：\(image.width)×\(image.height)")
@@ -35,17 +49,24 @@ enum ShareReader {
                             item.vcards.append(text)
                         }
                     } else if provider.hasItemConformingToTypeIdentifier(UTType.url.identifier) {
-                        if let url = try? await loadURL(provider) {
-                            item.urls.append(url.absoluteString)
+                        do {
+                            if let url = try await loadURL(provider) {
+                                item.urls.append(url.absoluteString)
+                                // どのアプリのリンクかがわかるように、ホスト名だけ記録する
+                                Inbox.trace("リンク：\(url.host ?? url.scheme ?? "?")")
+                            } else {
+                                Inbox.trace("リンク：空だった")
+                            }
+                        } catch {
+                            Inbox.trace("リンクを読めなかった：\(error.localizedDescription)")
                         }
                     } else if provider.hasItemConformingToTypeIdentifier(UTType.plainText.identifier) {
-                        if let text = try? await loadText(provider), !text.isEmpty {
-                            item.texts.append(text)
-                        }
+                        let text = await readText(provider)
+                        if !text.isEmpty { item.texts.append(text) }
                     }
                 }
             }
-            if item.urls.isEmpty && item.texts.isEmpty && item.vcards.isEmpty && item.images.isEmpty {
+            if item.urls.isEmpty && item.texts.isEmpty && item.vcards.isEmpty && item.images.isEmpty && (item.places ?? []).isEmpty {
                 try? FileManager.default.removeItem(at: dir)
                 return "受け取れるものがありませんでした。"
             }
@@ -72,6 +93,54 @@ enum ShareReader {
         try await withCheckedThrowingContinuation { cont in
             _ = provider.loadObject(ofClass: String.self) { text, error in
                 if let error { cont.resume(throwing: error) } else { cont.resume(returning: text) }
+            }
+        }
+    }
+
+    /// 文字を読む。String で読めなかったら、届いたままの形（文字・リッチテキスト・データ・URL）で読みなおす。
+    /// Google マップの共有で文字が空になったので、どこで落ちるかを記録する（Phase 0 の確かめ用）
+    static func readText(_ provider: NSItemProvider) async -> String {
+        do {
+            if let text = try await loadText(provider), !text.isEmpty {
+                Inbox.trace("文字：\(text.count) 文字")
+                return text
+            }
+            Inbox.trace("文字：String では空だった")
+        } catch {
+            Inbox.trace("文字を String で読めなかった：\(error.localizedDescription)")
+        }
+        // 受け取った値は、この中で文字にしてから渡す（スレッドをまたいで NSSecureCoding を持ち出さない）
+        let (text, kind): (String, String) = await withCheckedContinuation { cont in
+            provider.loadItem(forTypeIdentifier: UTType.plainText.identifier, options: nil) { value, error in
+                if let error { Inbox.trace("文字をそのままでも読めなかった：\(error.localizedDescription)") }
+                let kind = value.map { String(describing: type(of: $0)) } ?? "なし"
+                switch value {
+                case let s as String: cont.resume(returning: (s, kind))
+                case let a as NSAttributedString: cont.resume(returning: (a.string, kind))
+                case let d as Data: cont.resume(returning: (String(data: d, encoding: .utf8) ?? "", kind))
+                case let u as URL: cont.resume(returning: (u.absoluteString, kind))
+                default: cont.resume(returning: ("", kind))
+                }
+            }
+        }
+        Inbox.trace("文字（そのまま）：\(kind)・\(text.count) 文字")
+        return text
+    }
+
+    static func loadPlace(_ provider: NSItemProvider) async throws -> Inbox.Place? {
+        // MKMapItem は、この中で Inbox.Place にしてから渡す
+        try await withCheckedThrowingContinuation { cont in
+            _ = provider.loadObject(ofClass: MKMapItem.self) { object, error in
+                if let error { cont.resume(throwing: error); return }
+                guard let mapItem = object as? MKMapItem else { cont.resume(returning: nil); return }
+                let mark = mapItem.placemark
+                cont.resume(returning: Inbox.Place(
+                    name: mapItem.name,
+                    latitude: mark.coordinate.latitude,
+                    longitude: mark.coordinate.longitude,
+                    address: mark.title,
+                    url: mapItem.url?.absoluteString
+                ))
             }
         }
     }

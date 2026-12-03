@@ -163,6 +163,8 @@ const Inbox = !native ? null : (Cap.Plugins?.Inbox ?? {
   list: (o = {}) => Cap.nativePromise('Inbox', 'list', o),
   remove: (o = {}) => Cap.nativePromise('Inbox', 'remove', o),
 });
+// ログにはリンクのホスト名だけ出す（どのアプリのものかわかれば十分）
+const hostOf = (u) => { try { return new URL(u).host || '?'; } catch { return '?'; } };
 async function inbox() {
   const box = $('#inbox .inbox-list');
   if (!Inbox) { box.replaceChildren(h('p', { class: 'muted' }, '受け取り箱はアプリの中だけで使えます')); return; }
@@ -184,6 +186,7 @@ async function inbox() {
     box.replaceChildren(...items.map((it) => h('div', { class: 'inbox-item' },
       h('b', {}, it.createdAt),
       h('div', { class: 'muted' }, `種類：${[...new Set(it.types)].join(', ')}`),
+      (it.places || []).map((p) => h('div', {}, `場所：${p.name || '(名前なし)'}・${p.latitude.toFixed(5)}, ${p.longitude.toFixed(5)}${p.address ? `・${p.address}` : ''}${p.url ? `・${p.url}` : ''}`)),
       it.urls.map((u) => h('div', {}, `URL：${u}`)),
       it.texts.map((t) => h('div', {}, `文字：${t}`)),
       it.vcards.map((v) => h('pre', { class: 'log-view' }, v.slice(0, 1200))),
@@ -192,7 +195,7 @@ async function inbox() {
         h('div', { class: 'muted' }, `${im.width}×${im.height}・撮った日時：${im.takenAt || 'なし'}・場所：${im.latitude != null ? `${im.latitude.toFixed(5)}, ${im.longitude.toFixed(5)}` : 'なし'}`))),
       h('button', { class: 'ghost', onclick: async () => { await Inbox.remove({ id: it.id }); inbox(); } }, 'REMOVE'))));
     // どのアプリが何を渡したかを、ログにも残す（あとで設計に書き戻すため）
-    for (const it of items) console.log(`[inbox] types=${[...new Set(it.types)].join(',')} urls=${it.urls.length} texts=${it.texts.length} vcards=${it.vcards.length} images=${it.images.length}`);
+    for (const it of items) console.log(`[inbox] types=${[...new Set(it.types)].join(',')} hosts=${it.urls.map(hostOf).join(',') || '-'} places=${(it.places || []).length} urls=${it.urls.length} texts=${it.texts.length} vcards=${it.vcards.length} images=${it.images.length}`);
   } catch (e) { box.replaceChildren(h('p', {}, `読めませんでした：${errText(e)}`)); console.error(`[inbox] NG 読めませんでした：${errText(e)}`); }
 }
 

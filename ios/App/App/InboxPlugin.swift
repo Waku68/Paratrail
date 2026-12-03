@@ -1,7 +1,7 @@
 import Foundation
 import Capacitor
 
-/// 受け取り箱（共有シートで受け取ったもの）を画面に渡すプラグイン。画面からは Capacitor.registerPlugin('Inbox') で使う。
+/// 受け取り箱（共有シートで受け取ったもの）を画面に渡すプラグイン。画面からは Capacitor.Plugins.Inbox で使う（ビルドなしの画面には registerPlugin がない）。
 @objc(InboxPlugin)
 public class InboxPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "InboxPlugin"
@@ -23,6 +23,13 @@ public class InboxPlugin: CAPPlugin, CAPBridgedPlugin {
                 "vcards": item.vcards,
                 "types": item.types,
             ]
+            out["places"] = (item.places ?? []).map { p -> [String: Any] in
+                var d: [String: Any] = ["latitude": p.latitude, "longitude": p.longitude]
+                if let v = p.name { d["name"] = v }
+                if let v = p.address { d["address"] = v }
+                if let v = p.url { d["url"] = v }
+                return d
+            }
             out["images"] = item.images.map { image -> [String: Any] in
                 var d: [String: Any] = [
                     "file": image.file,
