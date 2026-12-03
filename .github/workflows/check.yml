@@ -103,6 +103,10 @@ jobs:
             [ -f "$APP/public/index.html" ] || { echo "error: アーカイブのアプリに画面のファイル（public/index.html）がない"; exit 1; }
             [ -f "$APP/capacitor.config.json" ] || { echo "error: アーカイブのアプリに capacitor.config.json がない"; exit 1; }
             same "$(pb CFBundleIdentifier "$APP/Info.plist")" "com.waku68.paratrail" "アプリの ID"
+            # これがないと、共有シートに「画像を保存」が出ない（カメラは撮るときに要る）
+            for k in NSPhotoLibraryAddUsageDescription NSCameraUsageDescription; do
+              pb "$k" "$APP/Info.plist" > /dev/null || { echo "error: アプリの Info.plist に $k がない"; exit 1; }
+            done
             # iPhone だけ（設計の A4）。XcodeGen の既定のままだと iPad も入ってしまう
             same "$(plutil -extract UIDeviceFamily json -o - "$APP/Info.plist" | tr -d ' \n')" "[1]" "アプリの対応機種（UIDeviceFamily）"
             same "$(pb CFBundleIdentifier "$EXT/Info.plist")" "com.waku68.paratrail.share" "共有の部品の ID"

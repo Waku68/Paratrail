@@ -9,15 +9,15 @@
 |---|---|---|---|
 | 1 | 署名なしで、共有シートの部品ごとビルドできる（XcodeGen ＋ Capacitor 9 ＋ Xcode 27） | push するたびに Actions の **Check** | **できた**（2026-12-02）。[Check #1](https://github.com/Waku68/Paratrail/actions/runs/46795879849)：シミュレーター用・Debug。[Check #5](https://github.com/Waku68/Paratrail/actions/runs/46799121969)：TestFlight と同じ Release・iPhone 本体用のアーカイブも（署名だけなし）。Xcode 27.1（27A9275）・macOS 27.0.1・Capacitor 9.0.0。アーカイブはアプリ1つで共有の部品はその中・版とビルド番号がそろう・iPhone だけ・画面のファイルと capacitor.config.json も入っている |
 | 2 | Mac なしで署名して TestFlight に出せる | Actions の **TestFlight** | **できた**（2026-12-03。手動の署名・API キーでの upload が通り、iPhone に TestFlight で入った。地図・通知・曲の鍵は1つにまとめられた） |
-| 3 | アプリの中で `crypto.randomUUID`・IndexedDB・Cache API などが使える | アプリの「1. 環境」 | 未 |
-| 4 | 消えない保存場所（Preferences・Filesystem） | 「2. 消えない保存場所」 | 未 |
-| 5 | 共有シートで画像を保存できる | 「3. 共有」 | 未 |
-| 6 | 外のリンクがアプリの外で開く | 「4. 外のリンク」 | 未 |
-| 7 | 通知（APNs）が届く | 「5. 通知」で宛先を写し、Actions の **APNs test** | 未 |
-| 8 | 共有シートで受け取れる（どのアプリが何を渡すか） | 地図・Google マップ・食べログ・Apple Music・写真から「共有 → Paratrail」→「6. 受け取り」 | 未 |
-| 9 | MapKit JS がアプリの中（`capacitor://localhost`）で動く・場所さがしができる | 「7. 地図」 | 未 |
+| 3 | アプリの中で `crypto.randomUUID`・IndexedDB・Cache API などが使える | アプリの「1. 環境」 | **できた**（2026-12-03、TestFlight。randomUUID・localStorage・IndexedDB の Blob・Cache API・`overflow: clip`・structuredClone・`<dialog>`・createImageBitmap の向き・Wikipedia への CORS が全部 OK） |
+| 4 | 消えない保存場所（Preferences・Filesystem） | 「2. 消えない保存場所」 | **できた**（2026-12-03。Preferences と Filesystem の Library に書いて読めた） |
+| 5 | 共有シートで画像を保存できる | 「3. 共有」 | **だめ → 直した**（2026-12-03。共有シートは出るが「画像を保存」が出なかった。写真に保存する許可の説明 `NSPhotoLibraryAddUsageDescription` がなかったため。足したので、次の TestFlight で確かめなおす） |
+| 6 | 外のリンクがアプリの外で開く | 「4. 外のリンク」 | **できた**（2026-12-03、ユーザーが目で確認） |
+| 7 | 通知（APNs）が届く | 「5. 通知」で宛先を写し、Actions の **APNs test** | **できた**（2026-12-03。宛先 64 文字をもらえ、APNs test（production）が 200、アプリを開いているときにも届いた） |
+| 8 | 共有シートで受け取れる（どのアプリが何を渡すか） | 地図・Google マップ・食べログ・Apple Music・写真から「共有 → Paratrail」→「6. 受け取り」 | **まだ**（2026-12-03 は受け取れていないかも。ログに受け取り箱の記録がなかった。次の TestFlight で、プラグインがあるか・App Group が使えるか・返事が来るかをログに出すようにした） |
+| 9 | MapKit JS がアプリの中（`capacitor://localhost`）で動く・場所さがしができる | 「7. 地図」 | **できた**（2026-12-03。地図が出て、場所さがしで「新江ノ島水族館」が見つかった。origin を書かないトークンなので MapKit が警告を出す。本番は Edge Function の短いトークンにする） |
 | 10 | Apple Music：契約なしでカタログをさがせる・iTunes の ID と同じか | Actions の **Music check** | 未 |
-| 11 | MusicKit JS がアプリの中で動く・契約なしで試聴が流れるか | 「8. 曲」 | 未 |
+| 11 | MusicKit JS がアプリの中で動く・契約なしで試聴が流れるか | 「8. 曲」 | **半分**（2026-12-03。MusicKit JS は読みこめ、契約なし・ログインなしで 5 曲さがせた。試聴が流れるかは未確認） |
 
 ## 8. 共有シートで受け取ったものの記録
 

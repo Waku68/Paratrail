@@ -161,9 +161,16 @@ const Inbox = native && Cap.registerPlugin ? Cap.registerPlugin('Inbox') : null;
 async function inbox() {
   const box = $('#inbox .inbox-list');
   if (!Inbox) { box.replaceChildren(h('p', { class: 'muted' }, '受け取り箱はアプリの中だけで使えます')); return; }
+  console.log('[inbox] -- 読みにいきます');
   try {
-    const { items } = await Inbox.list();
-    console.log(`[inbox] ${items.length} 件`);
+    // 返事が来ないまま止まることがあるので、5 秒で見切る（そのときはログに NG を残す）
+    const { items, appGroup } = await Promise.race([
+      Inbox.list(),
+      new Promise((_, no) => setTimeout(() => no(new Error('5 秒待っても返事がありません（アプリの中の部品が動いていないかも）')), 5000)),
+    ]);
+    console.log(`[inbox] OK ${items.length} 件`);
+    if (appGroup === false) console.error('[inbox] NG 共有シートの部品と共有するフォルダ（App Group）が使えません');
+    else if (appGroup) console.log('[inbox] OK 共有シートの部品と共有するフォルダ（App Group）が使える');
     if (!items.length) { box.replaceChildren(h('p', { class: 'muted' }, 'まだ何もありません。ほかのアプリから「共有 → Paratrail」をしてみてください。')); return; }
     box.replaceChildren(...items.map((it) => h('div', { class: 'inbox-item' },
       h('b', {}, it.createdAt),
@@ -177,7 +184,7 @@ async function inbox() {
       h('button', { class: 'ghost', onclick: async () => { await Inbox.remove({ id: it.id }); inbox(); } }, 'REMOVE'))));
     // どのアプリが何を渡したかを、ログにも残す（あとで設計に書き戻すため）
     for (const it of items) console.log(`[inbox] types=${[...new Set(it.types)].join(',')} urls=${it.urls.length} texts=${it.texts.length} vcards=${it.vcards.length} images=${it.images.length}`);
-  } catch (e) { box.replaceChildren(h('p', {}, `読めませんでした：${errText(e)}`)); console.error(e); }
+  } catch (e) { box.replaceChildren(h('p', {}, `読めませんでした：${errText(e)}`)); console.error(`[inbox] NG 読めませんでした：${errText(e)}`); }
 }
 
 /* ---------- 7. 地図（MapKit JS） ---------- */
@@ -280,4 +287,6 @@ document.addEventListener('click', async (ev) => {
 // 共有シートから戻ってきたら、受け取り箱を読みなおす
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Inbox) inbox(); });
 console.log(`[phase0] start native=${native}`);
+// 自作のプラグイン（受け取り箱）がネイティブ側に登録されているか
+if (native) console.log(`[inbox] -- 受け取り箱のプラグイン：${Cap.isPluginAvailable?.('Inbox') ? 'あり' : 'なし'}`);
 env();

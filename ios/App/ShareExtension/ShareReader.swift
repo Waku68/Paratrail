@@ -7,6 +7,10 @@ import ImageIO
 enum ShareReader {
     /// 受け取って保存し、画面に出すひとことを返す
     static func receive(_ inputs: [NSExtensionItem]) async -> String {
+        // App Group が使えないと、アプリから見えない一時フォルダに入ってしまうので、ここで止める
+        guard FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Inbox.appGroup) != nil else {
+            return "受け取れませんでした。\nアプリと共有するフォルダ（App Group）が使えません。"
+        }
         var item = Inbox.Item(id: UUID().uuidString, createdAt: ISO8601DateFormatter().string(from: Date()))
         let dir = Inbox.folder(item.id)
         do {
