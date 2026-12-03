@@ -164,13 +164,17 @@ async function inbox() {
   console.log('[inbox] -- 読みにいきます');
   try {
     // 返事が来ないまま止まることがあるので、5 秒で見切る（そのときはログに NG を残す）
-    const { items, appGroup } = await Promise.race([
+    const { items, appGroup, trace = '' } = await Promise.race([
       Inbox.list(),
       new Promise((_, no) => setTimeout(() => no(new Error('5 秒待っても返事がありません（アプリの中の部品が動いていないかも）')), 5000)),
     ]);
     console.log(`[inbox] OK ${items.length} 件`);
     if (appGroup === false) console.error('[inbox] NG 共有シートの部品と共有するフォルダ（App Group）が使えません');
     else if (appGroup) console.log('[inbox] OK 共有シートの部品と共有するフォルダ（App Group）が使える');
+    // 共有シートの部品がどこまで進んだか（最後の 20 行）。何もなければ、部品は一度も記録を書けていない
+    const steps = trace.trim().split('\n').filter(Boolean).slice(-20);
+    console.log(`[share-ext] -- 共有シートの部品の記録：${steps.length ? `${steps.length} 行` : 'なし'}`);
+    for (const s of steps) console.log(`[share-ext] ${s}`);
     if (!items.length) { box.replaceChildren(h('p', { class: 'muted' }, 'まだ何もありません。ほかのアプリから「共有 → Paratrail」をしてみてください。')); return; }
     box.replaceChildren(...items.map((it) => h('div', { class: 'inbox-item' },
       h('b', {}, it.createdAt),

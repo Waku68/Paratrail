@@ -21,9 +21,13 @@ enum ShareReader {
                 }
                 for provider in input.attachments ?? [] {
                     item.types.append(contentsOf: provider.registeredTypeIdentifiers)
+                    Inbox.trace("添付：\(provider.registeredTypeIdentifiers.joined(separator: ","))")
                     if provider.hasItemConformingToTypeIdentifier(UTType.image.identifier) {
                         if let image = await saveImage(provider, into: dir, index: item.images.count) {
                             item.images.append(image)
+                            Inbox.trace("写真を保存：\(image.width)×\(image.height)")
+                        } else {
+                            Inbox.trace("写真を保存できなかった")
                         }
                     } else if provider.hasItemConformingToTypeIdentifier(UTType.vCard.identifier) {
                         if let data = try? await loadData(provider, UTType.vCard.identifier),
@@ -46,6 +50,7 @@ enum ShareReader {
                 return "受け取れるものがありませんでした。"
             }
             try Inbox.save(item)
+            Inbox.trace("受け取り箱に入れた：\(item.id)")
             return "送りました。\nParatrail を開くと続きを書けます。"
         } catch {
             try? FileManager.default.removeItem(at: dir)
@@ -85,7 +90,8 @@ enum ShareReader {
         let name = "photo-\(index + 1).jpg"
         let dest = dir.appendingPathComponent(name)
         let fromFile: Inbox.Image? = await withCheckedContinuation { cont in
-            _ = provider.loadFileRepresentation(forTypeIdentifier: UTType.image.identifier) { url, _ in
+            _ = provider.loadFileRepresentation(forTypeIdentifier: UTType.image.identifier) { url, error in
+                Inbox.trace("写真のファイル：\(url?.lastPathComponent ?? "なし")\(error.map { "・\($0.localizedDescription)" } ?? "")")
                 // url はこの中でだけ使える一時ファイル
                 guard let url, let source = CGImageSourceCreateWithURL(url as CFURL, nil) else {
                     cont.resume(returning: nil)

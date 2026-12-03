@@ -39,7 +39,8 @@ public class InboxPlugin: CAPPlugin, CAPBridgedPlugin {
         }
         // appGroup：共有シートの部品と同じフォルダ（App Group）を使えているか。false なら、署名か設定のまちがい
         let shared = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Inbox.appGroup) != nil
-        call.resolve(["items": items, "appGroup": shared])
+        // trace：共有シートの部品がどこまで進んだかの記録（Phase 0 の確かめ用）
+        call.resolve(["items": items, "appGroup": shared, "trace": Inbox.readTrace()])
     }
 
     /// 1件を消す（書き終わったら、または「捨てる」を押したら）

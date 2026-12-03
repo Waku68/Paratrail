@@ -32,6 +32,27 @@ enum Inbox {
         return base.appendingPathComponent("inbox", isDirectory: true)
     }
 
+    /// 共有シートの部品が、どこまで進んだかの記録（Phase 0 の確かめ用）。アプリの READ でログに出す。
+    /// 部品が途中で落ちても、最後に書いた行でどこまで進んだかがわかる。
+    static func traceURL() -> URL? {
+        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)?
+            .appendingPathComponent("share-trace.txt")
+    }
+
+    static func trace(_ message: String) {
+        guard let url = traceURL() else { return }
+        let time = ISO8601DateFormatter().string(from: Date())
+        var text = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+        text += "\(time) \(message)\n"
+        if text.utf8.count > 8000 { text = String(text.suffix(6000)) }
+        try? text.write(to: url, atomically: true, encoding: .utf8)
+    }
+
+    static func readTrace() -> String {
+        guard let url = traceURL() else { return "" }
+        return (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+    }
+
     static func folder(_ id: String) -> URL {
         root().appendingPathComponent(id, isDirectory: true)
     }

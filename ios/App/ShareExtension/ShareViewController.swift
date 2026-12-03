@@ -21,6 +21,7 @@ final class ShareViewController: UIViewController {
             label.centerYAnchor.constraint(equalTo: view.centerYAnchor),
         ])
         let inputs = (extensionContext?.inputItems as? [NSExtensionItem]) ?? []
+        Inbox.trace("開いた：入力 \(inputs.count) 件・添付 \(inputs.reduce(0) { $0 + ($1.attachments?.count ?? 0) }) 件")
         Task {
             let message = await ShareReader.receive(inputs)
             finish(message)
@@ -29,7 +30,8 @@ final class ShareViewController: UIViewController {
 
     private func finish(_ message: String) {
         label.text = message
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
+        Inbox.trace("おわり：\(message.replacingOccurrences(of: "\n", with: " "))")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) { [weak self] in
             self?.extensionContext?.completeRequest(returningItems: nil)
         }
     }
