@@ -157,7 +157,12 @@ async function copyToken() {
 }
 
 /* ---------- 6. 共有シートの受け取り ---------- */
-const Inbox = native && Cap.registerPlugin ? Cap.registerPlugin('Inbox') : null;
+// 自作のプラグイン。Capacitor.registerPlugin は @capacitor/core の JS が入れる関数で、ビルドなしのこの画面には無い。
+// そのため、ネイティブ側が入れる Capacitor.Plugins.Inbox を使い、なければ nativePromise で直接呼ぶ。
+const Inbox = !native ? null : (Cap.Plugins?.Inbox ?? {
+  list: (o = {}) => Cap.nativePromise('Inbox', 'list', o),
+  remove: (o = {}) => Cap.nativePromise('Inbox', 'remove', o),
+});
 async function inbox() {
   const box = $('#inbox .inbox-list');
   if (!Inbox) { box.replaceChildren(h('p', { class: 'muted' }, '受け取り箱はアプリの中だけで使えます')); return; }
