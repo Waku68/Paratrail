@@ -2,7 +2,7 @@
 
 TestFlight で iPhone に入れるための準備です。**鍵や証明書の中身は Claude に見せたり送ったりしないでください。** GitHub の Secrets への登録も、ご自身でします。
 
-鍵などは、リポジトリの外の決まったフォルダ（例：`ドキュメント\paratrail-keys`）にまとめて置き、別の安全な場所にも控えておきます。`.p8` の鍵は、作ったときに1回しかダウンロードできません。
+鍵などは、リポジトリの外の決まったフォルダ `%USERPROFILE%\Documents\paratrail-keys`（PowerShell では `$HOME\Documents\paratrail-keys`）にまとめて置き、別の安全な場所にも控えておきます。`.p8` の鍵は、作ったときに1回しかダウンロードできません。
 
 書いてある画面の名前は、2026年12月時点の英語の画面のものです。
 
@@ -38,30 +38,33 @@ TestFlight で iPhone に入れるための準備です。**鍵や証明書の�
 
 Mac がないので、Windows に入っている Git の OpenSSL で作ります。PowerShell で、1行ずつ実行します。
 
-鍵などを置くフォルダを作って、そこへ移ります。
+**3-1.** 鍵などを置くフォルダを作って、そこへ移ります。
 
 ```powershell
 New-Item -ItemType Directory -Force "$HOME\Documents\paratrail-keys" | Out-Null; Set-Location "$HOME\Documents\paratrail-keys"
 ```
 
-秘密鍵（`dist.key`）と、証明書の申請ファイル（`dist.csr`）を作ります。
+> エクスプローラーの「ドキュメント」は、OneDrive を使っていると `OneDrive\ドキュメント` を指していて、**このフォルダとは別の場所**です。エクスプローラーで開くときは、アドレス欄に `%USERPROFILE%\Documents\paratrail-keys` と入れてください。鍵は OneDrive に入れないほうが安全です。
+
+**3-2.** 秘密鍵（`dist.key`）と、証明書の申請ファイル（`dist.csr`）を作ります。
 
 ```powershell
 & "C:\Program Files\Git\usr\bin\openssl.exe" req -new -newkey rsa:2048 -nodes -keyout dist.key -out dist.csr -subj "/CN=Paratrail Distribution/C=JP"
 ```
 
-**Certificates → ＋ → Apple Distribution** で `dist.csr` を上げ、できた証明書（`distribution.cer`）を同じフォルダに保存します。続けて、次の2行を実行します。
+**3-3.** Apple のサイトの **Certificates → ＋ → Apple Distribution** で `dist.csr` を上げ、できた証明書（`distribution.cer`）を 3-1 のフォルダに保存します。
+
+**3-4.** 証明書を、次の手順で使う形（`dist.pem`）に変えます。**ここを飛ばすと 3-5 が失敗します。**
 
 ```powershell
 & "C:\Program Files\Git\usr\bin\openssl.exe" x509 -inform DER -in distribution.cer -out dist.pem
 ```
 
+**3-5.** 秘密鍵と証明書をまとめて `dist.p12` にします。パスワードを2回聞かれるので、自分で決めたパスワードを入れてください。これが `DIST_P12_PASSWORD` になります。
+
 ```powershell
 & "C:\Program Files\Git\usr\bin\openssl.exe" pkcs12 -export -inkey dist.key -in dist.pem -out dist.p12 -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1
 ```
-
-2行目ではパスワードを2回聞かれます。自分で決めたパスワードを入れてください。これが `DIST_P12_PASSWORD` になります。
-
 ## 4. プロファイル（App Store 用）を2つ作る（Profiles → ＋）
 
 **Distribution → App Store Connect** をえらびます。
@@ -76,7 +79,7 @@ New-Item -ItemType Directory -Force "$HOME\Documents\paratrail-keys" | Out-Null;
 ## 5. App Store Connect
 
 1. [App Store Connect](https://appstoreconnect.apple.com) → **Apps → ＋ → New App**
-   - Platform：iOS、Name：`Paratrail`、Primary Language：Japanese、Bundle ID：`com.waku68.paratrail`、SKU：`paratrail`、User Access：Full Access
+   - Platform：iOS、Name：`Paratrail`、Primary Language：English (U.S.)（おすすめ。訳のない国のストアではこの言語の説明が出るため。あとから App Information で変えられる）、Bundle ID：`com.waku68.paratrail`、SKU：`paratrail`、User Access：Full Access
 2. **Users and Access → Integrations → App Store Connect API → Team Keys → ＋**
    - Name：`GitHub Actions`、Access：**App Manager**
    - `AuthKey_YYYYYYYYYY.p8` をダウンロードします（1回だけ）。**Key ID** と、ページの上にある **Issuer ID** を控えます。

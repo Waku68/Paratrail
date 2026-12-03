@@ -40,6 +40,11 @@ req.on('data', (c) => { text += c; });
 req.on('end', () => {
   client.close();
   console.log(`APNs（${env}）の返事：${status} ${text || ''}`);
+  // 結果を注釈にも出す（Actions のログはサインインしないと読めないが、注釈はだれでも読める。宛先や鍵は入れない）
+  if (process.env.GITHUB_ACTIONS) {
+    const msg = `${env}：${status} ${text || ''}`.replace(/%/g, '%25').replace(/\r?\n/g, '%0A');
+    console.log(`::${status === 200 ? 'notice' : 'error'} title=APNs test::${msg}`);
+  }
   process.exit(status === 200 ? 0 : 1);
 });
 req.end(body);

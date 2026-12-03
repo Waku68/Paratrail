@@ -8,7 +8,7 @@
 | # | こと | どうやって | 結果 |
 |---|---|---|---|
 | 1 | 署名なしで、共有シートの部品ごとビルドできる（XcodeGen ＋ Capacitor 9 ＋ Xcode 27） | push するたびに Actions の **Check** | **できた**（2026-12-02）。[Check #1](https://github.com/Waku68/Paratrail/actions/runs/46795879849)：シミュレーター用・Debug。[Check #5](https://github.com/Waku68/Paratrail/actions/runs/46799121969)：TestFlight と同じ Release・iPhone 本体用のアーカイブも（署名だけなし）。Xcode 27.1（27A9275）・macOS 27.0.1・Capacitor 9.0.0。アーカイブはアプリ1つで共有の部品はその中・版とビルド番号がそろう・iPhone だけ・画面のファイルと capacitor.config.json も入っている |
-| 2 | Mac なしで署名して TestFlight に出せる | Actions の **TestFlight** | 未（Apple の登録待ち） |
+| 2 | Mac なしで署名して TestFlight に出せる | Actions の **TestFlight** | **できた**（2026-12-03。手動の署名・API キーでの upload が通り、iPhone に TestFlight で入った。地図・通知・曲の鍵は1つにまとめられた） |
 | 3 | アプリの中で `crypto.randomUUID`・IndexedDB・Cache API などが使える | アプリの「1. 環境」 | 未 |
 | 4 | 消えない保存場所（Preferences・Filesystem） | 「2. 消えない保存場所」 | 未 |
 | 5 | 共有シートで画像を保存できる | 「3. 共有」 | 未 |

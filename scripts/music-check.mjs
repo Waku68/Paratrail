@@ -17,14 +17,22 @@ async function api(path) {
 }
 
 let failed = false;
+const out = [];
+const say = (s) => { console.log(s); out.push(s.trim()); };
+// 結果を注釈にも出す（Actions のログはサインインしないと読めないが、注釈はだれでも読める。鍵やトークンは入らない）
+const annotate = (level, title, lines) => {
+  if (!process.env.GITHUB_ACTIONS) return;
+  const m = lines.join('\n').replace(/%/g, '%25').replace(/\r/g, '').replace(/\n/g, '%0A');
+  console.log(`::${level} title=${title}::${m}`);
+};
 for (const [sf, term] of terms) {
   const { status, body } = await api(`/v1/catalog/${sf}/search?types=songs&limit=3&term=${encodeURIComponent(term)}`);
-  console.log(`\n[${sf}] 「${term}」→ ${status}`);
-  if (status !== 200) { failed = true; console.log(JSON.stringify(body.errors || body).slice(0, 300)); continue; }
+  say(`\n[${sf}] 「${term}」→ ${status}`);
+  if (status !== 200) { failed = true; say(JSON.stringify(body.errors || body).slice(0, 300)); continue; }
   const songs = body.results?.songs?.data || [];
   for (const s of songs) {
     const a = s.attributes || {};
-    console.log(`  - ${a.name} / ${a.artistName}  id=${s.id}  previews=${a.previews?.length || 0}  url=${a.url ? 'あり' : 'なし'}`);
+    say(`  - ${a.name} / ${a.artistName}  id=${s.id}  previews=${a.previews?.length || 0}  url=${a.url ? 'あり' : 'なし'}`);
   }
   // iTunes Search の trackId と同じ番号か
   const first = songs[0];
@@ -32,8 +40,9 @@ for (const [sf, term] of terms) {
     try {
       const it = await (await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(term)}&country=${sf}&media=music&entity=song&limit=5`)).json();
       const ids = (it.results || []).map((x) => String(x.trackId));
-      console.log(`  iTunes Search の trackId に Apple Music の id ${first.id} が${ids.includes(first.id) ? 'ある（同じ番号）' : 'ない'}（iTunes：${ids.join(', ')}）`);
-    } catch (e) { console.log(`  iTunes Search を読めませんでした：${e.message}`); }
+      say(`  iTunes Search の trackId に Apple Music の id ${first.id} が${ids.includes(first.id) ? 'ある（同じ番号）' : 'ない'}（iTunes：${ids.join(', ')}）`);
+    } catch (e) { say(`  iTunes Search を読めませんでした：${e.message}`); }
   }
 }
+annotate(failed ? 'error' : 'notice', 'Music check', out);
 process.exit(failed ? 1 : 0);
