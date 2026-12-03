@@ -11,7 +11,7 @@
 | 2 | Mac なしで署名して TestFlight に出せる | Actions の **TestFlight** | **できた**（2026-12-03。手動の署名・API キーでの upload が通り、iPhone に TestFlight で入った。地図・通知・曲の鍵は1つにまとめられた） |
 | 3 | アプリの中で `crypto.randomUUID`・IndexedDB・Cache API などが使える | アプリの「1. 環境」 | **できた**（2026-12-03、TestFlight。randomUUID・localStorage・IndexedDB の Blob・Cache API・`overflow: clip`・structuredClone・`<dialog>`・createImageBitmap の向き・Wikipedia への CORS が全部 OK） |
 | 4 | 消えない保存場所（Preferences・Filesystem） | 「2. 消えない保存場所」 | **できた**（2026-12-03。Preferences と Filesystem の Library に書いて読めた） |
-| 5 | 共有シートで画像を保存できる | 「3. 共有」 | **だめ → 直した**（2026-12-03。共有シートは出るが「画像を保存」が出なかった。写真に保存する許可の説明 `NSPhotoLibraryAddUsageDescription` がなかったため。足したので、次の TestFlight で確かめなおす） |
+| 5 | 共有シートで画像を保存できる | 「3. 共有」 | **できた**（2026-12-03。最初は「画像を保存」が出なかった。共有シートは出るが「画像を保存」が出なかった。写真に保存する許可の説明 `NSPhotoLibraryAddUsageDescription` がなかったため。足したので、直したビルドで出た） |
 | 6 | 外のリンクがアプリの外で開く | 「4. 外のリンク」 | **できた**（2026-12-03、ユーザーが目で確認） |
 | 7 | 通知（APNs）が届く | 「5. 通知」で宛先を写し、Actions の **APNs test** | **できた**（2026-12-03。宛先 64 文字をもらえ、APNs test（production）が 200、アプリを開いているときにも届いた） |
 | 8 | 共有シートで受け取れる（どのアプリが何を渡すか） | 地図・Google マップ・食べログ・Apple Music・写真から「共有 → Paratrail」→「6. 受け取り」 | **まだ**（2026-12-03 は受け取れていないかも。ログに受け取り箱の記録がなかった。次の TestFlight で、プラグインがあるか・App Group が使えるか・返事が来るかをログに出すようにした） |
