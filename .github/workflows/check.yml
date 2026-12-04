@@ -39,9 +39,10 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: tests/package-lock.json
-      - run: npm ci
+      # どの手順も出力を screens.log にためる（失敗したら、最後の手順で注釈にする）
+      - run: npm ci 2>&1 | tee -a "$RUNNER_TEMP/screens.log"
       - name: lint（未定義の名前・使っていない import）
-        run: npm run lint
+        run: npm run lint 2>&1 | tee -a "$RUNNER_TEMP/screens.log"
       # Chrome は runner に入っているものを使う（Playwright のブラウザは落とさない）。
       # 時刻・時間帯・言語はテストの中で決めている（2026-11-28 10:00、Asia/Tokyo、ja-JP）
       - name: 画面のテスト
@@ -55,10 +56,12 @@ jobs:
       - name: 失敗したら、エラーを注釈に出す
         if: failure()
         run: |
+          # テストのエラーがあればその頭、なければ（npm ci・lint・テストの途中で落ちた）ログの最後
           f="$RUNNER_TEMP/screens/errors.txt"
-          grep -q . "$f" 2>/dev/null || f="$RUNNER_TEMP/screens.log"
-          [ -f "$f" ] || exit 0
-          msg=$(head -n 40 "$f"); msg=${msg//'%'/'%25'}; msg=${msg//$'\r'/}; msg=${msg//$'\n'/'%0A'}
+          if grep -q . "$f" 2>/dev/null; then msg=$(head -n 40 "$f")
+          elif [ -f "$RUNNER_TEMP/screens.log" ]; then msg=$(tail -n 40 "$RUNNER_TEMP/screens.log")
+          else exit 0; fi
+          msg=${msg//'%'/'%25'}; msg=${msg//$'\r'/}; msg=${msg//$'\n'/'%0A'}
           echo "::error title=画面のテストが通らない::$msg"
       - name: 失敗したら、書き出しを残す（Actions の画面から、7日）
         if: failure()
