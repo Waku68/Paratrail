@@ -1,7 +1,7 @@
 // データ層。Supabase が設定されていればそちら、なければこの端末だけに保存するお試しモード。
 import { CONFIG } from './config.js';
 import { T } from './i18n.js';
-import { fileMirror, blobBox, authStorage, onAppState } from './native.js';
+import { fileMirror, blobBox, authStorage, onAppState, photoCache } from './native.js';
 
 // この端末に覚えておくデータの名前。SITE_ID があるときだけうしろに付けて、同じドメインの別のサイトと混ざらないようにする
 export const localKey = (name) => (CONFIG.SITE_ID ? `${name}@${CONFIG.SITE_ID}` : name);
@@ -135,6 +135,36 @@ async function supaStore() {
     }
   };
 
+  // 写真のURLはまとめて1回で発行し、期限まで端末に覚えておく（開き直しても同じURL＝ブラウザのキャッシュが効く）
+  const signedUrl = (path) => {
+    const hit = urlCache[path];
+    if (hit && (hit.exp > Date.now() + 30 * 60e3 || !navigator.onLine)) return Promise.resolve(hit.url);
+    if (!urls.has(path)) {
+      urls.set(path, new Promise((res, rej) => { urlQueue.push({ path, res, rej }); }));
+      clearTimeout(urlTimer); urlTimer = setTimeout(flushUrls, 0);
+    }
+    return urls.get(path);
+  };
+  // アプリ：控え（native.js の photoCache）にあればそれ。なければ署名つきの URL で取ってきて控えに書く。
+  // 取れなければ署名つきの URL をそのまま返す（そのときは覚えておかず、次にまた控えを作りにいく）
+  const cached = new Map();
+  const cachedPhoto = (path) => {
+    if (!cached.has(path)) {
+      cached.set(path, (async () => {
+        const hit = await photoCache.get(path);
+        if (hit) return hit;
+        const url = await signedUrl(path);
+        try {
+          const r = await fetch(url);
+          if (r.ok) return await photoCache.put(path, await r.blob());
+        } catch { /* 下へ */ }
+        cached.delete(path);
+        return url;
+      })().catch((e) => { cached.delete(path); throw e; }));
+    }
+    return cached.get(path);
+  };
+
   /* 最後に取れた内容と、まだ送っていない分 */
   // どちらも、アプリでは Filesystem にも同じものを書いておき、localStorage が消されていたらそこから戻す（native.js の fileMirror）
   const CACHE_KEY = localKey('paratrail-cache'), OUTBOX_KEY = localKey('paratrail-outbox');
@@ -219,6 +249,7 @@ async function supaStore() {
         const [bucket, name] = where(op.path);
         const { error } = await sb.storage.from(bucket).upload(name, blob, { contentType: 'image/jpeg' });
         if (error && !/exist|duplicate/i.test(error.message)) throw error;
+        photoCache?.put(op.path, blob).catch(() => {});   // 送った写真は、そのまま控えにも（取りなおさなくていいように）
       }
       pendingPhotos.delete(op.path);
       box.del(op.path).catch(() => {});
@@ -336,6 +367,7 @@ async function supaStore() {
       urlCache = {}; snap = {};
       try { localStorage.removeItem(URL_KEY); localStorage.removeItem(CACHE_KEY); } catch { /* なくてもいい */ }
       snapFile.save(null);
+      photoCache?.clear(); cached.clear();   // 見た写真の控えも、この端末から消す
     },
     async profiles() { return pull('profiles', sb.from('profiles').select('*')); },
     async saveProfile(patch) {
@@ -375,20 +407,15 @@ async function supaStore() {
       await write({ kind: 'upload', path });
       return path;
     },
-    // 写真のURLはまとめて1回で発行し、期限まで端末に覚えておく（開き直しても同じURL＝ブラウザのキャッシュが効く）
+    // まだ送っていない写真は端末から。アプリでは見た写真を控えておく（cachedPhoto）。ブラウザは署名つきの URL（signedUrl）
     photoUrl(path) {
       if (!path) return Promise.resolve('');
       if (pendingPhotos.has(path) || localUrls.has(path)) return localPhoto(path);
-      const hit = urlCache[path];
-      if (hit && (hit.exp > Date.now() + 30 * 60e3 || !navigator.onLine)) return Promise.resolve(hit.url);
-      if (!urls.has(path)) {
-        urls.set(path, new Promise((res, rej) => { urlQueue.push({ path, res, rej }); }));
-        clearTimeout(urlTimer); urlTimer = setTimeout(flushUrls, 0);
-      }
-      return urls.get(path);
+      return photoCache ? cachedPhoto(path) : signedUrl(path);
     },
     async removePhoto(path) {
       if (!path) return;
+      photoCache?.del(path); cached.delete(path);
       const up = outbox.find((o) => o.kind === 'upload' && o.path === path && !o.sending);
       if (up) {
         outbox = outbox.filter((o) => o !== up); saveOutbox();

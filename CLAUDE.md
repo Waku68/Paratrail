@@ -17,5 +17,5 @@
 - Phase 0 の確かめ用の画面は `www/check.html`（日本語だけ、キーにもしていない）。アプリを開くと `www/index.html`（今の画面）が出る。
 - 保存用のキーは `paratrail-*`（localStorage・Preferences・Library のファイル・IndexedDB・Realtime のチャンネル名。ユーザーが決めた、2026-12-04。設計書 §10.5）。Our Odyssey の `our-odyssey-*` とはまざらない。バックアップの中のファイルは `paratrail.json`、戻すときは Our Odyssey のバックアップの `our-odyssey.json` も読む（移行のため。なくさない）。画面に出る名前も Paratrail（バックアップの外のファイル名は `paratrail-日付.zip`）。
 - ライブラリとフォントは外の CDN から読まない。`scripts/vendor/`（`package.json` で版を決めて `node vendor.mjs`）で `www/vendor/` に置き、ライセンスも `www/vendor/licenses/` に写す。`www/vendor/` は手で直さない。拡張子は `.js`（`.mjs` は iOS で読めるか未確認）。
-- ネイティブの部分（消えない保存場所・共有・前に出た／裏に回った）は `www/js/native.js` を通す。プラグインは `window.Capacitor.Plugins` から呼び、ブラウザ用の代わりもそこに置く（`check-www.mjs` が、ほかのファイルで `Capacitor` を使うと止める）。小さな設定は `prefs`（localStorage ＋ Preferences）で読み書きする。外のリンクは `<a href>` のままでよい（Capacitor が Safari か各アプリで開く）。アプリの中でしか通らない道は、テストの代役（`tests/run.mjs` の `fakeCapacitor`）で流す。
+- ネイティブの部分（消えない保存場所・共有・前に出た／裏に回った・見た写真の控え）は `www/js/native.js` を通す。プラグインは `window.Capacitor.Plugins` から呼び、ブラウザ用の代わりもそこに置く（`check-www.mjs` が、ほかのファイルで `Capacitor` を使うと止める）。小さな設定は `prefs`（localStorage ＋ Preferences）で読み書きする。外のリンクは `<a href>` のままでよい（Capacitor が Safari か各アプリで開く）。アプリの中でしか通らない道は、テストの代役（`tests/run.mjs` の `fakeCapacitor`）で流す。
 - `.js` `.css` に `?v=` の番号は付けない（アプリに同梱するので要らない）。`modulepreload` も書かない。

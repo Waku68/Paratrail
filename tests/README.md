@@ -2,7 +2,7 @@
 
 ヘッドレス Chrome でサイトを開き、全画面と主な操作（追加・編集・削除・写真の編集・地図・気分・設定・バックアップと復元・ログイン・NEW!）を順に流します。本物の Supabase には一切つながりません（お試しモードと、`fake-supabase.js` の代役で動かします）。
 
-最後に、アプリの代役（`run.mjs` の `fakeCapacitor`。`window.Capacitor` と Preferences・Filesystem・Share・App をページの中だけで動かす）で、アプリの中でしか通らない道（`js/native.js`：消えない保存場所・共有・前に出た／裏に回った）も流します（書き出しは `native-*`）。本物の iPhone での動きは TestFlight で見ます。
+最後に、アプリの代役（`run.mjs` の `fakeCapacitor`。`window.Capacitor` と Preferences・Filesystem・Share・App をページの中だけで動かす）で、アプリの中でしか通らない道（`js/native.js`：消えない保存場所・共有・前に出た／裏に回った・見た写真の控え）も流します（書き出しは `native-*`）。本物の iPhone での動きは TestFlight で見ます。
 
 ```sh
 cd tests
@@ -25,5 +25,5 @@ node run.mjs ../www out-new            # 変更後
 - live（ログインありの画面）は、テストの中で `js/config.js` を差しかえて代役につなぐ（リポジトリの config.js の Supabase 欄は空のまま）。
 
 - フォントをアプリに入れる前の版（Phase 1 の 5 より前）とくらべるときは `NOFONTS=1` をつける（前はテストでフォントが読めず、文字の幅がちがうため）。
-- `EXTRA=1` をつけると、復元と HOME の写真の入れかえも流す（結果はログに出る）。`SHOTS=1` で画像も残す。`ONLY=ja`（`en` / `live` / `native`）で一部だけ。
+- `EXTRA=1` をつけると、復元と HOME の写真の入れかえも流す（結果はログに出る。前後をくらべるときは、どちらも同じつけ方で流す）。`SHOTS=1` で画像も残す。`ONLY=ja`（`en` / `live` / `native`）で一部だけ。
 - `*-15-timeline-detail.html` はタイミングしだいで出たり出なかったりする（スクロール直後のふわっと出す演出）。気にしなくてよい。

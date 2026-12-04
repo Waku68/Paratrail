@@ -455,6 +455,8 @@ async function placesMorePhotos(page, snap, lang, IMG, choose, ed) {
     row = (await db()).entries.find((e) => e.title === '写真がたくさんの場所');
     console.log(`[${lang}] more_photos restored:`, row?.more_photos?.length, 'cover:', !!row?.photo);
     check(row?.photo && row?.more_photos?.length === 2 && row.more_photos.every((p) => p.startsWith('data:image/')), `バックアップから戻したら、ほかの写真がもどらない（${row?.more_photos?.length}）`);
+  } else {   // 開いたままの詳細を閉じる（閉じないと、次の HOME の SAVE が押せない）
+    await page.locator('dialog[open] .x').click(); await page.waitForTimeout(300);
   }
 }
 
@@ -525,12 +527,16 @@ async function liveFlow(browser) {
 }
 
 // アプリの代役：window.Capacitor と、画面が使うプラグイン（Preferences・Filesystem・Share・App）をページの中だけで動かす（ページの中で動く）。
-// Preferences と Library は sessionStorage に置いて、読みこみなおしても残す（iOS の消えない保存場所のかわり）。Cache は残さない
+// Preferences と Library と Cache は sessionStorage に置いて、読みこみなおしても残す（iOS の保存場所のかわり）。共有に出したファイル（Cache の share/）は大きいので残さない。
+// convertFileSrc は、Cache などのファイルの中身を data: の URL にして返す（アプリでは capacitor://localhost/_capacitor_file_/… の URL）
 function fakeCapacitor() {
   const load = (k) => JSON.parse(sessionStorage.getItem(k) || '{}');
-  const prefs = load('__prefs'), LIBRARY = load('__library'), CACHE = {};
+  const prefs = load('__prefs'), LIBRARY = load('__library'), CACHE = load('__cache');
   const dirs = { LIBRARY, CACHE };
-  const keep = () => { sessionStorage.setItem('__prefs', JSON.stringify(prefs)); sessionStorage.setItem('__library', JSON.stringify(LIBRARY)); };
+  const keep = () => {
+    sessionStorage.setItem('__prefs', JSON.stringify(prefs)); sessionStorage.setItem('__library', JSON.stringify(LIBRARY));
+    sessionStorage.setItem('__cache', JSON.stringify(Object.fromEntries(Object.entries(CACHE).filter(([k]) => !k.startsWith('share/')))));
+  };
   const N = window.__native = { prefs, dirs, shared: [], listeners: {}, calls: {}, cancelShare: false };
   N.fire = (name) => (N.listeners[name] || []).forEach((f) => f());
   const later = (v) => new Promise((ok) => setTimeout(() => ok(v), 1));
@@ -541,6 +547,10 @@ function fakeCapacitor() {
   window.Capacitor = {
     isNativePlatform: () => true,
     getPlatform: () => 'ios',
+    convertFileSrc: count('convertFileSrc', (uri) => {
+      const m = /^file:\/\/\/([A-Z]+)\/(.+)$/.exec(uri), f = m && dirs[m[1]]?.[m[2]];
+      return f ? `data:image/png;base64,${f.encoding === 'utf8' ? btoa(f.data) : f.data}` : 'data:,';
+    }),
     Plugins: {
       Preferences: {
         get: ({ key }) => later({ value: key in prefs ? prefs[key] : null }),
@@ -556,6 +566,10 @@ function fakeCapacitor() {
           f.data += data; keep(); return later();
         }),
         readFile: ({ path, directory, encoding }) => { const f = dir(directory)[path]; return f && f.encoding === enc(encoding) ? later({ data: f.data }) : fail('File does not exist'); },
+        stat: count('stat', ({ path, directory }) => {
+          const f = dir(directory)[path];
+          return f ? later({ type: 'file', size: f.encoding === 'utf8' ? f.data.length : atob(f.data).length, uri: `file:///${directory}/${path}`, ctime: 0, mtime: 0 }) : fail('File does not exist');
+        }),
         deleteFile: ({ path, directory }) => { const d = dir(directory); if (!(path in d)) return fail('File does not exist'); delete d[path]; keep(); return later(); },
         rmdir: ({ path, directory }) => {
           const d = dir(directory), ks = Object.keys(d).filter((k) => k.startsWith(`${path}/`));
@@ -699,6 +713,13 @@ async function nativeFlow(browser) {
     L = await lib();
     check(sent.entry && sent.photo, `Library から戻した分が送られない（${JSON.stringify(sent)}）`);
     check((L['paratrail-outbox.json'] || ['?']).length === 0 && !(`paratrail/${photo.path}` in L), `送ったあとも Library に残っている（${JSON.stringify(Object.keys(L))}）`);
+    // 送った写真は、そのまま見た写真の控え（Cache の photos/）にも入れる。そこから読める
+    const upped = await page.evaluate(async (p) => {
+      const { store } = await import('/js/state.js');
+      const u = await store.photoUrl(p), back = new Uint8Array(await (await fetch(u)).arrayBuffer());
+      return { cached: `photos/${p}` in window.__native.dirs.CACHE, data: u.startsWith('data:image/png;base64,'), same: back.length === 3000 && back.every((v, i) => v === (i & 255)) };
+    }, photo.path);
+    check(upped.cached && upped.data && upped.same, `送った写真が控えに入らない・控えから読めない（${JSON.stringify(upped)}）`);
     // 裏に回った → NEW! の「見た」を Preferences にも書く
     const seenKey = `paratrail-seen:${U1}`;
     await page.evaluate((k) => { localStorage.removeItem(k); delete window.__native.prefs[k]; window.__native.fire('pause'); }, seenKey);
@@ -714,10 +735,32 @@ async function nativeFlow(browser) {
     await page.evaluate(() => window.__native.fire('resume')); await page.waitForTimeout(1200);
     check(await seen(), '前に出たときに取りなおさない');
     await snap('resumed', 300);
-    // ログアウトしたら、最後に取れた内容は Library からも消す
+    // 見た写真は Cache の photos/ に控えて、ファイルの URL（convertFileSrc）で出す。開きなおしても、取りに行かない
+    const photoGets = []; page.on('request', (r) => { if (r.url().includes('/sign/photos/')) photoGets.push(r.url()); });
+    const withPhoto = (U2) => window.__fake.tables.entries.push({ id: 'bbbbbbbb-0000-4000-8000-000000000002', section: 'like', category: '食べ物', title: '写真のある好き',
+      body: '', date: null, lat: null, lng: null, photo: `${U2}/q.jpg`, author: U2, created_at: '2026-11-28T00:41:00.000Z' });
+    // 写真のある好きの写真と、ほかの写真（もとからあるもの）。どれもファイルの URL で出ているか
+    const shown = () => page.evaluate(() => ({ mine: [...document.querySelectorAll('article.card')].filter((c) => c.querySelector('h2')?.textContent === '写真のある好き')
+      .map((c) => c.querySelector('img.photo')?.src.slice(0, 22) || 'none'), all: [...document.querySelectorAll('img.photo')].every((i) => i.src.startsWith('data:image/png;base64,')) }));
+    await page.evaluate(withPhoto, U2); await page.evaluate(() => window.__native.fire('resume')); await page.waitForTimeout(1200);
+    check(JSON.stringify(await shown()) === '{"mine":["data:image/png;base64,"],"all":true}', `見た写真をファイルの URL で出していない（${JSON.stringify(await shown())}）`);
+    check(await page.evaluate((p) => `photos/${p}` in window.__native.dirs.CACHE, `${U2}/q.jpg`), '見た写真が Cache に控えられない');
+    check(photoGets.length === 1, `見た写真を1回だけ取りに行っていない（${photoGets.length}）`);
+    await snap('photo', 300);
+    await page.reload(); await page.waitForTimeout(900); await login();
+    await page.evaluate(withPhoto, U2); await page.evaluate(() => window.__native.fire('resume')); await page.waitForTimeout(1200);
+    await go(page, '#/more/like'); await page.waitForTimeout(400);
+    check(JSON.stringify(await shown()) === '{"mine":["data:image/png;base64,"],"all":true}', `開きなおしたら、控えた写真が出ない（${JSON.stringify(await shown())}）`);
+    check(photoGets.length === 1, `開きなおしたら、控えた写真をまた取りに行った（${photoGets.length}）`);
+    // 写真を消したら、控えも消す
+    await page.evaluate(async (p) => { const { store } = await import('/js/state.js'); await store.removePhoto(p); }, photo.path); await page.waitForTimeout(200);
+    check(!(await page.evaluate((p) => `photos/${p}` in window.__native.dirs.CACHE, photo.path)), '消した写真の控えが残る');
+    // ログアウトしたら、最後に取れた内容は Library からも、見た写真の控えも消す
     await go(page, '#/more/settings'); await page.waitForTimeout(300);
     await page.locator('button', { hasText: 'LOG OUT' }).click(); await page.waitForTimeout(700);
     check(!('paratrail-cache.json' in await lib()), 'ログアウトしても、最後に取れた内容が Library に残る');
+    const left = await page.evaluate(() => Object.keys(window.__native.dirs.CACHE).filter((k) => k.startsWith('photos/')));
+    check(!left.length, `ログアウトしても、見た写真の控えが残る（${JSON.stringify(left)}）`);
     await ctx.close();
   }
 }

@@ -132,6 +132,24 @@ export function blobBox(name) {
   };
 }
 
+/* ---------- 見た写真の控え（Service Worker の写真の控えのかわり。設計書 §3.5） ----------
+   アプリでは Filesystem の Cache（photos/ の下）に置き、convertFileSrc の URL で画面に出す（ファイルから直接読むので、メモリにためない）。
+   Cache は端末の空きが少ないと iOS に消されるが、そのときはまた取ってくる。
+   写真は置き場の名前（path）ごとに中身が変わらないので、名前で覚える。
+   get(path)：あれば URL、なければ null。put(path, blob)：書いて URL。del(path)・clear()。ブラウザでは null（ブラウザのキャッシュにまかせる） */
+const PHOTO_DIR = 'photos';
+export const photoCache = isApp && Cap.convertFileSrc ? {
+  async get(path) {
+    try {
+      const st = await within(P.Filesystem.stat({ path: `${PHOTO_DIR}/${path}`, directory: 'CACHE' }), 3000, 'stat photo');
+      return st.size > 0 ? Cap.convertFileSrc(st.uri) : null;
+    } catch { return null; }
+  },
+  put: async (path, blob) => Cap.convertFileSrc(await writeBlob(`${PHOTO_DIR}/${path}`, blob, 'CACHE')),
+  del: (path) => P.Filesystem.deleteFile({ path: `${PHOTO_DIR}/${path}`, directory: 'CACHE' }).catch(() => {}),
+  clear: () => P.Filesystem.rmdir({ path: PHOTO_DIR, directory: 'CACHE', recursive: true }).catch(() => {}),
+} : null;
+
 /* ---------- ログインの状態（supabase-js の auth.storage） ----------
    アプリでは Preferences にだけ置く。ブラウザでは null（supabase-js のいつもどおり localStorage） */
 export const authStorage = isApp ? {
