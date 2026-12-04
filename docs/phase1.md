@@ -68,6 +68,7 @@
 - （10）iPhone で確かめられるのは、今はお試しモードで通るところ（設定の Preferences への書きこみ、共有）だけ。outbox・写真・ログインの状態・前に出た／裏に回った（どれも Supabase のときだけ使う）は、テストの代役（`fakeCapacitor`・`fake-supabase.js`）でしか確かめていない。iPhone では Phase 2 で。`fake-supabase.js` は `auth.storage` を使わないので、テストで見ているのは「渡している」「Preferences に読み書きする」ところまで。
 - （10）分けて書く（`appendFile`）のも iPhone ではまだ通っていない。テストの代役は base64 の文字をつなげるだけで、本物はかけらごとに戻してつなげる。お試しモードのバックアップは 3 MB より小さいので、TestFlight でも1回で書き終わる（3 MB をこえる写真入りのバックアップは Phase 2 から）。
 - （10）Phase 2 でなおす：まだ送っていない写真を読めなかったとき、`send()` は「写真がない」とみなして、送らずにその記録を消す（IndexedDB のときと同じ作り）。Filesystem では一時的な読みまちがいでも写真がなくなるので、「ファイルがない」と「読めなかった（あとでもう一度）」を分ける。ただし、読めない写真が1枚あるとうしろの書きこみが全部止まるので、何回かで見切る。
+- （10 のあと、TestFlight）Likes の曲で、試聴が出てこない曲があった（「明日も」SHISHAMO・「感電」米津玄師）。どちらも Apple Music にあり、試聴もある（2026-12-04 に PC から iTunes の検索で確認）。原因は iPhone だと、iTunes の検索が `musics://` への 301 を返して読めないこと（iPhone の User-Agent のときだけ。PC では 200）。Our Odyssey では Supabase の関数 `songs` が代わりにさがしているが、お試しモードの Paratrail にはそれがないので Deezer だけになり、Deezer は日本語の曲名だと 0 件になる。Phase 3 で Apple Music API（Edge Function `music`）にすれば直る。それまではこのまま。
 - （3）テストの live（ログインありの画面）は、リポジトリの config.js の Supabase 欄が空なので、テストの中で config.js を差しかえて代役（`fake-supabase.js`、`https://fake.supabase.co`）につなぐようにした。ログイン名のドメインも `example.com` を入れる。
 - （3）くらべる元は、9603fae をリポジトリの外に書き出して、同じ手直し（ふたりの値を外す）をしたもの。手直しの道具は元の値が入っているので、リポジトリには入れていない。
 - （3）Windows で流すときは `CHROME` に Chrome の場所を入れる。`cmp.sh` には `/tmp/...` の形（`cygpath -u`）で渡す（`C:\...` の形だと、ファイルが見つからないと出る）。
