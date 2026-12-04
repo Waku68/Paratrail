@@ -6,6 +6,9 @@ import MapKit
 /// 共有シートで受け取ったものを読んで、受け取り箱に入れる。
 /// 画面（ShareViewController）とは別にして、メインスレッドの外で動かす。
 enum ShareReader {
+    /// Apple マップが渡す場所の種類
+    static let mapItemType = "com.apple.mapkit.map-item"
+
     /// 受け取って保存し、画面に出すひとことを返す
     static func receive(_ inputs: [NSExtensionItem]) async -> String {
         // App Group が使えないと、アプリから見えない一時フォルダに入ってしまうので、ここで止める
@@ -24,7 +27,9 @@ enum ShareReader {
                 for provider in input.attachments ?? [] {
                     item.types.append(contentsOf: provider.registeredTypeIdentifiers)
                     Inbox.trace("添付：\(provider.registeredTypeIdentifiers.joined(separator: ","))")
-                    if provider.canLoadObject(ofClass: MKMapItem.self) {
+                    // canLoadObject(ofClass: MKMapItem.self) は使わない。MKMapItem はリンク（public.url）からも
+                    // 読めることになっていて、ふつうのリンクまでここに入り、読めずに捨てていた（Phase 0 #8）
+                    if provider.hasItemConformingToTypeIdentifier(mapItemType) {
                         // Apple マップの場所。名前と座標をそのまま読める（リンクを開かなくていい）
                         do {
                             if let place = try await loadPlace(provider) {
