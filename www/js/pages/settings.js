@@ -11,11 +11,9 @@ import * as theme from '../theme.js';
 import { boardLook, setBoardLook } from '../cork.js';
 import { act, refresh, draw, pageNav, pageHead, start } from '../shell.js';
 import { scopeTag } from '../scope.js';
+import { shareFile } from '../native.js';
 
-function download(blob, name) {
-  const a = h('a', { href: URL.createObjectURL(blob), download: name });
-  document.body.append(a); a.click(); a.remove();
-}
+// アプリでは共有シート（「ファイルに保存」など）、ブラウザではダウンロード（native.js の shareFile）
 async function backup() {
   const stamp = today();
   // ほかの写真は photos/<id>-1.jpg, -2.jpg … に入れる
@@ -24,6 +22,7 @@ async function backup() {
     ...(morePhotos(e).length ? { more_photos: morePhotos(e).map((_, i) => moreName(e, i)) } : {}) }));
   const json = JSON.stringify({ exported_at: new Date().toISOString(), start_date: CONFIG.START_DATE,
     profiles: data.profiles.map((p) => ({ id: p.id, display_name: p.display_name })), entries, moods: data.moods, comments: data.comments }, null, 2);
+  let zipped = null;
   try {
     const JSZip = (await import('../../vendor/jszip.js')).default;
     const zip = new JSZip();
@@ -35,11 +34,13 @@ async function backup() {
     for (const e of data.entries) {
       for (const [i, p] of morePhotos(e).entries()) zip.file(moreName(e, i), await (await fetch(await store.photoUrl(p))).blob());
     }
-    download(await zip.generateAsync({ type: 'blob' }), `paratrail-${stamp}.zip`);
-  } catch {
-    download(new Blob([json], { type: 'application/json' }), `paratrail-${stamp}.json`);
-    notice(T('settings.couldntBundleThePhotosSo'));
-  }
+    zipped = await zip.generateAsync({ type: 'blob' });
+  } catch { /* まとめられなければ、文章だけを出す */ }
+  try {
+    if (zipped) { await shareFile(zipped, `paratrail-${stamp}.zip`); return; }
+    await shareFile(new Blob([json], { type: 'application/json' }), `paratrail-${stamp}.json`);
+  } catch (e) { notice(T('shell.somethingWentWrong'), { text: e.message || String(e) }); return; }
+  notice(T('settings.couldntBundleThePhotosSo'));
 }
 // バックアップのファイル（.zip か .json）から、なくなった記録を戻す。いまある記録は変えない。
 // 戻せるのは自分が書いた分だけ（相手の分は、相手の端末から戻す）。

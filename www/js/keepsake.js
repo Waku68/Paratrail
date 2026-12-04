@@ -8,6 +8,7 @@ import { today, daysBetween, nextMonthly, nextYearly, spanLabel, plural, dots } 
 import { store, data, byCreated } from './state.js';
 import { TH } from './theme.js';
 import { showDialog, closeDialog } from './forms.js';
+import { shareFile } from './native.js';
 
 // 3 YEARS 10 MONTHS のような英語の長さ（テープの字。どの言語のときも英字で書く）
 const enSpan = (months) => {
@@ -191,23 +192,20 @@ async function render(t) {
 }
 
 /* ---------- SAVE：画像を作って見せる → 保存 ---------- */
-// 共有の画面は、タップしてすぐに呼ばないと iPhone で断られるので、先に画像を作って見せてから SAVE で呼ぶ
+// アプリでは共有シート（「画像を保存」）、ブラウザでは共有シートかダウンロード（native.js の shareFile）。
+// ブラウザの共有の画面は、タップしてすぐに呼ばないと iPhone で断られるので、先に画像を作って見せてから SAVE で呼ぶ
 async function saveDays() {
   const t = today();
   const days = daysBetween(CONFIG.START_DATE, t);
   const name = `paratrail-${days}days.png`;
-  let file = null, url = '';
+  let png = null, url = '';
   const img = h('img', { class: 'keep-img', alt: T('keepsake.daysImage', { days }) });
   const box = h('div', { class: 'keep-box busy' }, img);
   const err = h('p', { class: 'err', role: 'alert' });
   const share = async () => {
-    if (!file) return;
+    if (!png) return;
     err.textContent = '';
-    if (navigator.canShare?.({ files: [file] })) {
-      try { await navigator.share({ files: [file] }); } catch (e) { if (e.name !== 'AbortError') err.textContent = e.message || String(e); }
-      return;
-    }
-    h('a', { href: url, download: name }).click();
+    try { await shareFile(png, name, { webShare: true }); } catch (e) { err.textContent = e.message || String(e); }
   };
   const save = h('button', { class: 'btn', type: 'button', disabled: true, onclick: share }, T('keepsake.save'));
   const dlg = h('dialog', { class: 'modal keep', 'aria-label': T('keepsake.saveAsImage') },
@@ -222,9 +220,8 @@ async function saveDays() {
   dlg.addEventListener('close', () => { if (url) URL.revokeObjectURL(url); });
   showDialog(dlg);
   try {
-    const blob = await render(t);
-    file = new File([blob], name, { type: 'image/png' });
-    url = URL.createObjectURL(blob);
+    png = await render(t);
+    url = URL.createObjectURL(png);
     box.style.aspectRatio = `${W} / ${H}`; box.style.width = `min(100%, calc(52vh * ${W} / ${H}))`;
     img.src = url; box.classList.remove('busy'); save.disabled = false;
   } catch (e) {

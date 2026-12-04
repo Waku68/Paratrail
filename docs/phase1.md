@@ -30,7 +30,7 @@
 | 8 | `locales/keys.json`（キーの説明）と `scripts/i18n-check.mjs`（キーがそろっている・差しこみが合う・使っていないキーがない・説明のないキーがない・訳が古くない）。英語のまま書いてあった画面の文字は「ふだんは英語」のキー（`english: true`、`en.json` にだけ置く）に。読み上げの名前は訳す。手順と方針メモは `locales/README.md`・`ja.md`・`en.md` | 変わる（日本語の画面の読み上げの名前だけ） | 済み（2026-12-04。キー 529：訳すもの 355（うち読み上げの名前 14 を足した）、「ふだんは英語」174。i18n-check を Check に入れた。前後で同じ。ちがったのは日本語の画面の読み上げの名前（閉じる・タブ・新着・写真の編集のスタンプなど）と、タイミングしだいのところだけ） |
 | 8b | 大事なボタンを訳す（「ふだんは英語、大事なものは訳す」の「大事なもの」）。ユーザーが決めた（2026-12-04）：訳すのは確認の画面のボタン（実際に消す・捨てる・戻すのはそこなので）。英語の大きな字の下に、その言語の字を小さく添える（`ask.js` の `btnLabel`。英語だけの画面では添えない）。確認の前のボタン（`DELETE`・`DELETE THIS DAY`・`DELETE TOPIC`・`CLEAR DEMO DATA`）・戻せる操作・`LOG OUT`・お知らせの `OK` は英語のまま。確認なしで消えていた自分のひとことの `DELETE` には、確認の画面を足す | 変わる（確認の画面のボタン、ひとことを消すとき） | 済み（2026-12-04。添える字のキー 10（`*Sub`）と、ひとことを消す確認の質問 1。前とちがったのは、日本語の画面の確認のボタンだけ） |
 | 9 | 画面に出る名前を Paratrail に（`<title>`、ナビ、HOME の消印、日数の画像のファイル名、通知のタイトル）。保存用のキー（`our-odyssey-*`）とバックアップの中のファイル名は変えない | 変わる（名前だけ） | 済み（2026-12-04。`<title>`・ナビ・ログインの画面の名前・HOME の消印（`PARATRAIL`）・日数の画像のファイル名（`paratrail-◯days.png`）・バックアップのファイル名（`paratrail-日付.zip`。中の `our-odyssey.json` はそのまま）。通知のタイトルは 6 で Web Push を外したので画面のコードにはもうない（Phase 4 でサーバーに作るときに Paratrail にする）。名前をならすと前後で同じ） |
-| 10 | ネイティブの部分の窓口：消えない保存場所（Preferences・Filesystem、§3.5）、共有（バックアップと日数の画像）、外のリンク、前に出た／裏に回った。ブラウザでも動くように Web の代わりも | 変わる | |
+| 10 | ネイティブの部分の窓口：消えない保存場所（Preferences・Filesystem、§3.5）、共有（バックアップと日数の画像）、外のリンク、前に出た／裏に回った。ブラウザでも動くように Web の代わりも | 変わる（アプリの中だけ。ブラウザでは前と同じ） | 済み（2026-12-04。窓口は `www/js/native.js`。小さな設定は Preferences にも書いて起動のときに戻す、まだ送っていない書きこみ・最後に取れた内容・まだ送っていない写真は Library、ログインの状態は Preferences、バックアップと日数の画像は Cache に書いて共有シート、前に出た／裏に回ったは App の resume／pause。外のリンクはコードなし（下の「わかったこと」）。ブラウザでの書き出しは前後で同じ（タイミングしだいのところだけ）。アプリの代役のテスト（`native-*`）を足した。iPhone での確かめは TestFlight で） |
 | 11 | 写真の控え（Service Worker のかわりに Filesystem の Cache） | — | |
 | 12 | 設定の奥に「ログ」の画面。そこから確かめ用の画面（`check.html`）にも行けるようにする | 変わる | |
 | 13 | iOS 17 以上にする（`project.yml`、A4） | — | |
@@ -57,6 +57,15 @@
 - （5）アプリに入れるファイルの拡張子は `.mjs` ではなく `.js` にした。iOS の Capacitor がファイルを渡すときの種類（MIME）が `.mjs` で正しく付くか確かめていないため（ES モジュールは種類がちがうと読みこめない）。
 - （5）supabase-js と JSZip は esbuild で1つのファイルにまとめた。Leaflet はそのまま（Phase 3 で MapKit JS に置きかえる予定）。フォントは woff2 だけ（iOS 17 の WebView は woff2 を読める）。
 
+- （10）外のリンクはコードを足していない。`<a href="https://…">` は、`target="_blank"` でも同じウィンドウでも、Capacitor が Safari か各アプリで開く（Capacitor の iOS の `WebViewDelegationHandler`：アプリの外への移動と新しいウィンドウは `UIApplication.shared.open` に渡して、WebView の中では開かない）。Phase 0 の #6 で、両方とも iPhone で確かめ済み。前のメモの「10 で直す」は「動かないかもしれない」という見込みだった。画面のコードに `window.open` や `location.href = 外の URL` はない。
+- （10）小さな設定（言語・色のテーマ・ボード・NEW! の「見た」・曲のえらびなおし）は、読むのは今までどおり localStorage（すぐ読める）、書くときに Preferences にも書く（`prefs`）。起動のとき、localStorage になくて Preferences にある `our-odyssey-*` を戻す。設定を読むモジュール（`i18n.js` は読みこんだときに言語を読む）が `native.js` を import しているので、`native.js` の最初の `await` で戻し終わってから読む。戻すのは 3 秒で見切る（止まっても、いつもの設定で開く）。
+- （10）ログインの状態（supabase-js の `auth.storage`）は Preferences にだけ置く。キーが `sb-` で始まるので、上の「戻す」には入らない。
+- （10）まだ送っていない書きこみ（outbox）と最後に取れた内容は、localStorage に書くたびに Library の `our-odyssey-outbox.json`・`our-odyssey-cache.json` にも書く（1つずつ順番に。続けて書いたら最後の分だけ）。読むときは localStorage が先で、なければ Library から。ログアウトで最後に取れた内容を消すときは、Library からも消す。まだ送っていない写真は、アプリでは IndexedDB をやめて Library の `our-odyssey/<自分の id>/…jpg`。
+- （10）お試しモードの記録（`our-odyssey-demo`）とログ（`paratrail-log`）は localStorage のまま（§3.5 の表にない。お試しモードは写真も data URL で localStorage に入れていて、もともと 5 MB ほどで「いっぱい」になる）。
+- （10）保存用のキーの名前は `our-odyssey-*` のまま（CLAUDE.md の決まり）。設計書 §10.5 は「アプリでは `paratrail-*` に変える」と書いていて食いちがう。アプリにはまだ本物のデータがないので、決めるのは Phase 2 か 7 の前でよい（ユーザーに聞く）。
+- （10）共有：Cache の `share/` に書いて `Share.share({ files: [uri] })`。前に出したファイルは、次に出すときに `share/` ごと消す（共有シートが読み終わる前に消さないように）。大きなファイルは 3 MB ずつ base64 にして `writeFile` と `appendFile` で書く（3 の倍数なので、かけらをつなげても base64 として正しい）。共有シートを閉じると Share は `Share canceled` で失敗するので、それはエラーにしない。WebView の `navigator.share` には頼らない。
+- （10）前に出た／裏に回ったは App の `resume`／`pause`（ホーム画面から戻ってきた・ホーム画面に出た）。`appStateChange` はコントロールセンターを下ろしただけでも動くので使わない。ブラウザでは今までどおり `visibilitychange`（アプリでは両方は聞かない）。`focus`・`pageshow`・`online` はそのまま。
+- （10）iPhone で確かめられるのは、今はお試しモードで通るところ（設定の Preferences への書きこみ、共有）だけ。outbox・写真・ログインの状態・前に出た／裏に回った（どれも Supabase のときだけ使う）は、テストの代役（`fakeCapacitor`・`fake-supabase.js`）でしか確かめていない。iPhone では Phase 2 で。`fake-supabase.js` は `auth.storage` を使わないので、テストで見ているのは「渡している」「Preferences に読み書きする」ところまで。
 - （3）テストの live（ログインありの画面）は、リポジトリの config.js の Supabase 欄が空なので、テストの中で config.js を差しかえて代役（`fake-supabase.js`、`https://fake.supabase.co`）につなぐようにした。ログイン名のドメインも `example.com` を入れる。
 - （3）くらべる元は、9603fae をリポジトリの外に書き出して、同じ手直し（ふたりの値を外す）をしたもの。手直しの道具は元の値が入っているので、リポジトリには入れていない。
 - （3）Windows で流すときは `CHROME` に Chrome の場所を入れる。`cmp.sh` には `/tmp/...` の形（`cygpath -u`）で渡す（`C:\...` の形だと、ファイルが見つからないと出る）。

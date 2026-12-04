@@ -1,6 +1,7 @@
 import { h } from './dom.js';
 import { store, data, me } from './state.js';
 import { T } from './i18n.js';
+import { prefs } from './native.js';
 
 /* ---------- NEW! のしるし ----------
    相手が足したり変えたりしたもの（ひとことも）に「NEW!」を貼る。画面に0.7秒ほど映ったら「見た」ことにして、
@@ -25,11 +26,11 @@ function partnerPairs() {
   for (const m of data.moods) if (m.user_id !== me()) out.push([`m:${m.id}`, moodSig(m)]);
   return out;
 }
-function saveSeen() { try { localStorage.setItem(seenKey(), JSON.stringify(seen)); } catch { /* 入らなくても動く */ } }
+function saveSeen() { prefs.setJSON(seenKey(), seen); }   // 入らなくても動く
 function commitSeen() {
   if (store?.mode !== 'supabase' || !store.user()) return;
   if (!seen) {
-    try { seen = JSON.parse(localStorage.getItem(seenKey())); } catch { seen = null; }
+    seen = prefs.getJSON(seenKey());
     // はじめて使うときは、いまあるものは全部「見た」ことにする
     if (!seen) { seen = Object.fromEntries(partnerPairs()); saveSeen(); return; }
   }

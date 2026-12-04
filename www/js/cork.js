@@ -3,6 +3,7 @@
 // 並びと大きさはこの端末だけに残す（相手の画面は変わらない）。動かしていないものは、今までどおりの並び。
 import { h } from './dom.js';
 import { localKey } from './store.js';
+import { prefs as kv } from './native.js';
 import { T } from './i18n.js';
 
 const KEY = localKey('our-odyssey-cork');
@@ -11,10 +12,10 @@ const HOLD = 400, SLOP = 8, EDGE = 80, MIN_K = 0.55, MAX_K = 2.5;
 
 let saved = null;
 function boards() {
-  if (!saved) { try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { saved = {}; } }
+  saved ??= kv.getJSON(KEY) || {};
   return saved;
 }
-function save() { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch { /* 入らなくても、この画面の間は動く */ } }
+function save() { kv.setJSON(KEY, saved); }   // 入らなくても、この画面の間は動く
 
 // ボードの見た目（設定画面・ぜんぶ共通）と大きさ（ボードごと・MORE の SIZE）。この端末だけ
 //  look：cork（コルクと画鋲）/ white（ホワイトボードと磁石）
@@ -23,9 +24,9 @@ function save() { try { localStorage.setItem(KEY, JSON.stringify(saved)); } catc
 const PREF_KEY = localKey('our-odyssey-board');
 const W_MAX = 3, ROWS_MAX = 8;
 function prefs() {
-  try { return JSON.parse(localStorage.getItem(PREF_KEY)) || {}; } catch { return {}; }
+  return kv.getJSON(PREF_KEY) || {};
 }
-function savePrefs(v) { try { localStorage.setItem(PREF_KEY, JSON.stringify(v)); } catch { /* 今回だけ */ } }
+function savePrefs(v) { kv.setJSON(PREF_KEY, v); }   // 入らなければ今回だけ
 const cleanSize = (v = {}) => ({
   w: Number.isFinite(v.w) ? Math.min(W_MAX, Math.max(1, v.w)) : 1,
   rows: Number.isInteger(v.rows) ? Math.min(ROWS_MAX, Math.max(0, v.rows)) : v.shape === 'wide' ? 2 : 0,

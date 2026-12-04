@@ -4,6 +4,7 @@ import { h, svgIcon } from './dom.js';
 import { T } from './i18n.js';
 import { notice } from './ask.js';
 import { store } from './state.js';
+import { prefs } from './native.js';
 
 // iTunes の検索は JSONP で呼ぶ（ブラウザの CORS に左右されない）
 function jsonp(url) {
@@ -97,9 +98,10 @@ function songFor(e) {
   return songCache.get(key);
 }
 const PICK_KEY = 'our-odyssey-song-pick';
-const songPick = (e) => { try { return JSON.parse(localStorage.getItem(PICK_KEY))?.[songKey(e)] || 0; } catch { return 0; } };
+const songPick = (e) => prefs.getJSON(PICK_KEY)?.[songKey(e)] || 0;
 function setSongPick(e, i) {
-  try { const m = JSON.parse(localStorage.getItem(PICK_KEY)) || {}; m[songKey(e)] = i; localStorage.setItem(PICK_KEY, JSON.stringify(m)); } catch { /* 覚えられなくても動く */ }
+  const m = prefs.getJSON(PICK_KEY) || {};
+  m[songKey(e)] = i; prefs.setJSON(PICK_KEY, m);   // 覚えられなくても動く
 }
 const pickedTrack = (e, tracks) => tracks[songPick(e)] || tracks[0];
 // 試聴の音はひとつだけ鳴らす。鳴っている曲が変わったら、ボタンの見た目を合わせる

@@ -7,6 +7,7 @@ import { T } from './i18n.js';
 import { store, data, setStore, setData } from './state.js';
 import { selfEdited, commitSeen, sectionNew, moodsNew, dropSeenObserver } from './seen.js';
 import { leaflet } from './places.js';
+import { onAppState } from './native.js';
 
 const app = document.getElementById('app');
 
@@ -56,7 +57,7 @@ let liveReady = false;
 function setupLive() {
   if (liveReady || store.mode !== 'supabase') return;
   liveReady = true;
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') liveSoon(); else commitSeen(); });
+  onAppState((front) => { if (front) liveSoon(); else commitSeen(); });
   window.addEventListener('focus', liveSoon);
   window.addEventListener('pageshow', liveSoon);
   window.addEventListener('online', liveSoon);
@@ -170,7 +171,7 @@ function setupSync() {
   const kick = () => { showSync(); store.flush(); };
   window.addEventListener('online', kick);
   window.addEventListener('offline', showSync);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') kick(); });
+  onAppState((front) => { if (front) kick(); });
   setInterval(() => { if (navigator.onLine && store.pending()) store.flush(); }, 30000);
   kick();
 }

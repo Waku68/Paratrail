@@ -524,10 +524,195 @@ async function liveFlow(browser) {
   await ctx.close();
 }
 
+// アプリの代役：window.Capacitor と、画面が使うプラグイン（Preferences・Filesystem・Share・App）をページの中だけで動かす（ページの中で動く）。
+// Preferences と Library は sessionStorage に置いて、読みこみなおしても残す（iOS の消えない保存場所のかわり）。Cache は残さない
+function fakeCapacitor() {
+  const load = (k) => JSON.parse(sessionStorage.getItem(k) || '{}');
+  const prefs = load('__prefs'), LIBRARY = load('__library'), CACHE = {};
+  const dirs = { LIBRARY, CACHE };
+  const keep = () => { sessionStorage.setItem('__prefs', JSON.stringify(prefs)); sessionStorage.setItem('__library', JSON.stringify(LIBRARY)); };
+  const N = window.__native = { prefs, dirs, shared: [], listeners: {}, calls: {}, cancelShare: false };
+  N.fire = (name) => (N.listeners[name] || []).forEach((f) => f());
+  const later = (v) => new Promise((ok) => setTimeout(() => ok(v), 1));
+  const fail = (m) => new Promise((_, no) => setTimeout(() => no(new Error(m)), 1));
+  const count = (name, fn) => (...a) => { N.calls[name] = (N.calls[name] || 0) + 1; return fn(...a); };
+  const dir = (d) => { if (!dirs[d]) throw new Error(`directory ${d}`); return dirs[d]; };
+  const enc = (e) => e || 'base64';
+  window.Capacitor = {
+    isNativePlatform: () => true,
+    getPlatform: () => 'ios',
+    Plugins: {
+      Preferences: {
+        get: ({ key }) => later({ value: key in prefs ? prefs[key] : null }),
+        set: ({ key, value }) => { prefs[key] = String(value); keep(); return later(); },
+        remove: ({ key }) => { delete prefs[key]; keep(); return later(); },
+        keys: () => later({ keys: Object.keys(prefs) }),
+      },
+      Filesystem: {
+        writeFile: count('writeFile', ({ path, data, directory, encoding }) => { dir(directory)[path] = { data, encoding: enc(encoding) }; keep(); return later({ uri: `file:///${directory}/${path}` }); }),
+        appendFile: count('appendFile', ({ path, data, directory, encoding }) => {
+          const f = dir(directory)[path];
+          if (!f || f.encoding !== enc(encoding)) return fail('append: no such file');
+          f.data += data; keep(); return later();
+        }),
+        readFile: ({ path, directory, encoding }) => { const f = dir(directory)[path]; return f && f.encoding === enc(encoding) ? later({ data: f.data }) : fail('File does not exist'); },
+        deleteFile: ({ path, directory }) => { const d = dir(directory); if (!(path in d)) return fail('File does not exist'); delete d[path]; keep(); return later(); },
+        rmdir: ({ path, directory }) => {
+          const d = dir(directory), ks = Object.keys(d).filter((k) => k.startsWith(`${path}/`));
+          if (!ks.length) return fail('Folder does not exist');
+          ks.forEach((k) => delete d[k]); keep(); return later();
+        },
+      },
+      Share: { share: (o) => { N.shared.push(o); return N.cancelShare ? fail('Share canceled') : later({ activityType: 'fake' }); } },
+      App: { addListener: (name, cb) => { (N.listeners[name] ||= []).push(cb); return later({ remove() {} }); } },
+    },
+  };
+}
+
+// アプリの代役で、アプリの中でしか通らない道を流す（native.js）：消えない保存場所・共有・前に出た／裏に回った
+async function nativeFlow(browser) {
+  const check = (ok, msg) => { if (!ok) errors.push(`[native] ${msg}`); };
+  const shared = (page) => page.evaluate(() => ({ list: window.__native.shared.map((o) => o.files?.[0] || ''),
+    cache: Object.fromEntries(Object.entries(window.__native.dirs.CACHE).map(([k, v]) => [k, v.data.slice(0, 12)])) }));
+  {   // お試しモード
+    const { ctx, page } = await newPage(browser, 'demo', 'ja');
+    await page.addInitScript(fakeCapacitor);
+    let downloads = 0; page.on('download', () => { downloads++; });
+    const snap = snapper(page, 'native-demo');
+    await page.goto(BASE); await snap('start', 900);
+    // 言語と色のテーマは Preferences にも書く
+    await go(page, '#/more/settings'); await page.waitForTimeout(300);
+    await page.locator('.chip', { hasText: 'ALL ENGLISH' }).click(); await page.waitForTimeout(200);
+    await page.locator('.theme-chips .chip', { hasText: 'MINT' }).click(); await page.waitForTimeout(200);
+    const p1 = await page.evaluate(() => ({ ...window.__native.prefs }));
+    check(p1['our-odyssey-lang'] === 'en', `言語が Preferences に入らない（${p1['our-odyssey-lang']}）`);
+    check(JSON.parse(p1['our-odyssey-theme'] || '{}').hue === 150 && /--pink:/.test(p1['our-odyssey-theme-css'] || ''), '色のテーマが Preferences に入らない');
+    // iOS が WebView の保存場所を消した → 開きなおすと Preferences から戻る
+    const pink = await page.evaluate(() => document.documentElement.style.getPropertyValue('--pink'));
+    await page.evaluate(() => { for (const k of ['our-odyssey-lang', 'our-odyssey-theme', 'our-odyssey-theme-css']) localStorage.removeItem(k); });
+    await page.reload(); await snap('restored', 900);
+    check(await page.evaluate(() => document.documentElement.lang) === 'en', '言語が Preferences から戻らない');
+    check(await page.evaluate(() => document.documentElement.style.getPropertyValue('--pink')) === pink, '色のテーマが Preferences から戻らない');
+    check(await page.evaluate(() => localStorage.getItem('our-odyssey-lang')) === 'en', '戻した言語が localStorage に入らない');
+    // 日数の画像：Cache に書いて共有シート
+    await go(page, '#/'); await page.waitForTimeout(400); await page.evaluate(() => window.scrollTo(0, 0));
+    await page.locator('.save-days').click();
+    await page.locator('dialog.keep .keep-box:not(.busy)').waitFor({ timeout: 10000 });
+    await page.locator('dialog.keep button', { hasText: 'SAVE' }).click(); await page.waitForTimeout(500);
+    let sh = await shared(page);
+    const png = sh.list[0] || '';
+    check(/^file:\/\/\/CACHE\/share\/paratrail-\d+days\.png$/.test(png), `日数の画像の共有がちがう（${JSON.stringify(sh.list)}）`);
+    check(sh.cache[png.replace('file:///CACHE/', '')]?.startsWith('iVBORw0KGgo'), '共有した日数の画像が PNG でない');
+    check(!(await page.locator('dialog.keep .err').textContent()), `日数の画像の共有でエラー（${await page.locator('dialog.keep .err').textContent()}）`);
+    // 共有シートを閉じた（やめた）だけなら、エラーを出さない
+    await page.evaluate(() => { window.__native.cancelShare = true; });
+    await page.locator('dialog.keep button', { hasText: 'SAVE' }).click(); await page.waitForTimeout(500);
+    check((await shared(page)).list.length === 2, '2回目の SAVE で共有シートを出していない');
+    check(!(await page.locator('dialog.keep .err').textContent()), '共有をやめただけなのにエラーが出る');
+    await page.evaluate(() => { window.__native.cancelShare = false; });
+    await page.locator('dialog[open] .x').click(); await page.waitForTimeout(300);
+    // バックアップ：zip を Cache に書いて共有シート。前に出した画像は消えている
+    await go(page, '#/more/settings'); await page.waitForTimeout(300); await openFolds(page);
+    await page.locator('button', { hasText: 'SAVE BACKUP' }).click(); await page.waitForTimeout(1500);
+    sh = await shared(page);
+    check(sh.list[2] === 'file:///CACHE/share/paratrail-2026-11-28.zip', `バックアップの共有がちがう（${sh.list[2]}）`);
+    check(JSON.stringify(Object.keys(sh.cache)) === '["share/paratrail-2026-11-28.zip"]' && sh.cache['share/paratrail-2026-11-28.zip'].startsWith('UEsDB'),
+      `Cache の中がちがう（前の画像が残っている・zip でない）：${JSON.stringify(sh.cache)}`);
+    check(!(await page.locator('dialog.ask[open]').count()), 'バックアップのあとにお知らせが出た');
+    await snap('backup', 300);
+    // 大きなファイルは 3 MB ずつに分けて書く。つなげたものが元と同じか
+    const big = await page.evaluate(async () => {
+      const { shareFile } = await import('/js/native.js');
+      const n = 7 * 1024 * 1024 + 5, bytes = new Uint8Array(n);
+      for (let i = 0; i < n; i++) bytes[i] = (i * 31 + 7) & 255;
+      const before = window.__native.calls.appendFile || 0;
+      await shareFile(new Blob([bytes]), 'big.bin');
+      const bin = atob(window.__native.dirs.CACHE['share/big.bin'].data);
+      let same = bin.length === n;
+      for (let i = 0; same && i < n; i += 4093) same = bin.charCodeAt(i) === bytes[i];
+      return { same: same && bin.charCodeAt(n - 1) === bytes[n - 1], appends: window.__native.calls.appendFile - before };
+    });
+    check(big.same && big.appends === 2, `分けて書いたファイルが元とちがう（${JSON.stringify(big)}）`);
+    check(downloads === 0, `アプリなのにダウンロードした（${downloads}）`);
+    await ctx.close();
+  }
+  {   // ログインあり（代役の Supabase）
+    const { ctx, page } = await newPage(browser, 'live', 'ja');
+    await page.addInitScript(fakeCapacitor);
+    const snap = snapper(page, 'native-live');
+    const login = async () => {
+      await page.locator('input[type=text]').fill('ao'); await page.locator('input[type=password]').fill('password1');
+      await page.locator('button[type=submit]').click(); await page.waitForTimeout(1200);
+    };
+    const lib = () => page.evaluate(() => Object.fromEntries(Object.entries(window.__native.dirs.LIBRARY)
+      .map(([k, v]) => [k, v.encoding === 'utf8' ? JSON.parse(v.data) : v.data.length])));
+    await page.goto(BASE); await page.waitForTimeout(900); await login(); await snap('home', 300);
+    // ログインの状態は Preferences に置く（supabase-js の auth.storage）
+    const auth = await page.evaluate(async () => {
+      const s = window.__fake.opts?.auth?.storage;
+      if (!s) return 'none';
+      await s.setItem('sb-test-auth-token', 'v1');
+      const a = window.__native.prefs['sb-test-auth-token'], b = await s.getItem('sb-test-auth-token');
+      await s.removeItem('sb-test-auth-token');
+      return `${a}/${b}/${'sb-test-auth-token' in window.__native.prefs}`;
+    });
+    check(auth === 'v1/v1/false', `ログインの状態の置き場がちがう（${auth}）`);
+    let L = await lib();
+    check(L['our-odyssey-cache.json']?.entries?.length > 0, '最後に取れた内容が Library に書かれない');
+    // つながらないときに書く → まだ送っていない書きこみと写真が Library にも入る
+    await page.evaluate(() => { window.__fake.offline = true; });
+    await go(page, '#/more/dislike'); await page.waitForTimeout(300);
+    await page.locator('.head .btn').click(); await fillForm(page, { title: 'アプリでオフライン' }); await submit(page); await page.waitForTimeout(600);
+    const photo = await page.evaluate(async () => {
+      const { store } = await import('/js/state.js');
+      const bytes = new Uint8Array(3000).map((_, i) => i & 255);
+      const path = await store.uploadPhoto(new Blob([bytes], { type: 'image/jpeg' }));
+      const back = new Uint8Array(await (await fetch(await store.photoUrl(path))).arrayBuffer());
+      return { path, same: back.length === 3000 && back.every((v, i) => v === (i & 255)) };
+    });
+    check(photo.same, 'まだ送っていない写真を Library から読みもどせない');
+    await page.waitForTimeout(300);
+    L = await lib();
+    const ob = L['our-odyssey-outbox.json'] || [];
+    check(ob.some((o) => o.kind === 'insert' && o.row?.title === 'アプリでオフライン') && ob.some((o) => o.kind === 'upload' && o.path === photo.path),
+      `まだ送っていない分が Library にない（${JSON.stringify(ob.map((o) => o.kind))}）`);
+    check(L[`our-odyssey/${photo.path}`] > 0, 'まだ送っていない写真が Library にない');
+    await snap('offline', 300);
+    // iOS が WebView の保存場所を消した → 開きなおすと Library から戻し、ログインしたら送る
+    await page.evaluate(() => { localStorage.removeItem('our-odyssey-outbox'); });
+    await page.reload(); await page.waitForTimeout(900); await login(); await page.waitForTimeout(800);
+    const sent = await page.evaluate((p) => ({ entry: window.__fake.tables.entries.some((e) => e.title === 'アプリでオフライン'), photo: window.__fake.uploads.includes(p) }), photo.path);
+    L = await lib();
+    check(sent.entry && sent.photo, `Library から戻した分が送られない（${JSON.stringify(sent)}）`);
+    check((L['our-odyssey-outbox.json'] || ['?']).length === 0 && !(`our-odyssey/${photo.path}` in L), `送ったあとも Library に残っている（${JSON.stringify(Object.keys(L))}）`);
+    // 裏に回った → NEW! の「見た」を Preferences にも書く
+    const seenKey = `our-odyssey-seen:${U1}`;
+    await page.evaluate((k) => { localStorage.removeItem(k); delete window.__native.prefs[k]; window.__native.fire('pause'); }, seenKey);
+    await page.waitForTimeout(200);
+    check(!!(await page.evaluate((k) => window.__native.prefs[k], seenKey)), '裏に回ったときに「見た」が Preferences に残らない');
+    // 前に出た → 相手の更新を取りなおす
+    await go(page, '#/more/like'); await page.waitForTimeout(400);
+    const seen = () => page.evaluate(() => document.body.textContent.includes('前に出たら見える'));
+    await page.evaluate((U2) => window.__fake.tables.entries.push({ id: 'bbbbbbbb-0000-4000-8000-000000000001', section: 'like', category: '食べ物', title: '前に出たら見える',
+      body: '', date: null, lat: null, lng: null, photo: null, author: U2, created_at: '2026-11-28T00:40:00.000Z' }), U2);
+    await page.waitForTimeout(600);
+    check(!(await seen()), '前に出る前に、もう取りなおしている（確かめにならない）');
+    await page.evaluate(() => window.__native.fire('resume')); await page.waitForTimeout(1200);
+    check(await seen(), '前に出たときに取りなおさない');
+    await snap('resumed', 300);
+    // ログアウトしたら、最後に取れた内容は Library からも消す
+    await go(page, '#/more/settings'); await page.waitForTimeout(300);
+    await page.locator('button', { hasText: 'LOG OUT' }).click(); await page.waitForTimeout(700);
+    check(!('our-odyssey-cache.json' in await lib()), 'ログアウトしても、最後に取れた内容が Library に残る');
+    await ctx.close();
+  }
+}
+
 const browser = await chromium.launch({ executablePath: CHROME, headless: true });
 try {
-  const only = process.env.ONLY || 'ja,en,live';
-  for (const f of [only.includes('ja') && (() => demoFlow(browser, 'ja')), only.includes('en') && (() => demoFlow(browser, 'en')), only.includes('live') && (() => liveFlow(browser))].filter(Boolean)) {
+  const only = process.env.ONLY || 'ja,en,live,native';
+  for (const f of [only.includes('ja') && (() => demoFlow(browser, 'ja')), only.includes('en') && (() => demoFlow(browser, 'en')), only.includes('live') && (() => liveFlow(browser)),
+    only.includes('native') && (() => nativeFlow(browser))].filter(Boolean)) {
     try { await f(); } catch (e) { errors.push(`FLOW FAILED: ${e.message.split('\n')[0]}`); }
   }
 } finally { await browser.close(); server.close(); }

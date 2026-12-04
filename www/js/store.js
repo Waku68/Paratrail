@@ -1,6 +1,7 @@
 // データ層。Supabase が設定されていればそちら、なければこの端末だけに保存するお試しモード。
 import { CONFIG } from './config.js';
 import { T } from './i18n.js';
+import { fileMirror, blobBox, authStorage, onAppState } from './native.js';
 
 // この端末に覚えておくデータの名前。SITE_ID があるときだけうしろに付けて、同じドメインの別のサイトと混ざらないようにする
 export const localKey = (name) => (CONFIG.SITE_ID ? `${name}@${CONFIG.SITE_ID}` : name);
@@ -73,31 +74,9 @@ function demoStore() {
   };
 }
 
-/* ---------- 端末の中に写真をあずかる場所（IndexedDB） ---------- */
-const idb = (() => {
-  let dbp;
-  const open = () => (dbp ??= new Promise((res, rej) => {
-    const r = indexedDB.open(localKey('our-odyssey'), 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('blobs');
-    r.onsuccess = () => res(r.result);
-    r.onerror = () => rej(r.error);
-  }));
-  const run = async (mode, fn) => {
-    const db = await open();
-    return new Promise((res, rej) => {
-      const t = db.transaction('blobs', mode);
-      const req = fn(t.objectStore('blobs'));
-      t.oncomplete = () => res(req.result);
-      t.onerror = () => rej(t.error);
-      t.onabort = () => rej(t.error);
-    });
-  };
-  return {
-    put: (k, v) => run('readwrite', (s) => s.put(v, k)),
-    get: (k) => run('readonly', (s) => s.get(k)),
-    del: (k) => run('readwrite', (s) => s.delete(k)),
-  };
-})();
+/* ---------- 端末の中に写真をあずかる場所 ----------
+   ブラウザでは IndexedDB、アプリでは Filesystem の Library（native.js の blobBox） */
+const box = blobBox(localKey('our-odyssey'));
 
 // つながっているのに返事が来ない（電波が弱い）ときに、いつまでも待たないようにする
 function timedFetch(input, init = {}) {
@@ -114,7 +93,8 @@ function timedFetch(input, init = {}) {
 // 読みこみは最後に取れた内容を端末に覚えておき、つながらないときはそれに「まだ送っていない分」を重ねて出す。
 async function supaStore() {
   const { createClient } = await import('../vendor/supabase.js');
-  const sb = createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY, { global: { fetch: timedFetch } });
+  // ログインの状態は、アプリでは Preferences に置く（native.js の authStorage。ブラウザではいつもどおり localStorage）
+  const sb = createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY, { global: { fetch: timedFetch }, ...(authStorage && { auth: { storage: authStorage } }) });
   let session = (await sb.auth.getSession()).data.session;
   sb.auth.onAuthStateChange((_e, s) => { session = s; });
   const uid = () => session?.user.id;
@@ -156,18 +136,27 @@ async function supaStore() {
   };
 
   /* 最後に取れた内容と、まだ送っていない分 */
+  // どちらも、アプリでは Filesystem にも同じものを書いておき、localStorage が消されていたらそこから戻す（native.js の fileMirror）
   const CACHE_KEY = localKey('our-odyssey-cache'), OUTBOX_KEY = localKey('our-odyssey-outbox');
-  let snap = readLS(CACHE_KEY, {});
-  let outbox = readLS(OUTBOX_KEY, []);
+  const snapFile = fileMirror(CACHE_KEY), outboxFile = fileMirror(OUTBOX_KEY);
+  const restoreLS = async (k, file, d) => {
+    let v = null;
+    try { v = localStorage.getItem(k); } catch { /* 読めなければ控えから */ }
+    if (v === null) return (await file.load()) ?? d;
+    try { return JSON.parse(v) ?? d; } catch { return d; }
+  };
+  let snap = await restoreLS(CACHE_KEY, snapFile, {});
+  let outbox = await restoreLS(OUTBOX_KEY, outboxFile, []);
   for (const o of outbox) o.sending = false;
   const saveOutbox = () => {
+    outboxFile.save(outbox);
     if (!writeLS(OUTBOX_KEY, outbox)) throw new Error(T('store.thisDeviceIsOutOf2'));
   };
   const pendingPhotos = new Set(outbox.filter((o) => o.kind === 'upload').map((o) => o.path));
   const localUrls = new Map();
   const localPhoto = (path) => {
     if (!localUrls.has(path)) {
-      localUrls.set(path, idb.get(path).then((b) => (b ? URL.createObjectURL(b) : Promise.reject(new Error(T('store.photoNotFound'))))));
+      localUrls.set(path, box.get(path).then((b) => (b ? URL.createObjectURL(b) : Promise.reject(new Error(T('store.photoNotFound'))))));
     }
     return localUrls.get(path);
   };
@@ -178,7 +167,7 @@ async function supaStore() {
       rows = ok(await query);
       if (snap.uid !== uid()) snap = { uid: uid() };
       snap[table] = rows;
-      writeLS(CACHE_KEY, snap);
+      writeLS(CACHE_KEY, snap); snapFile.save(snap);
     } catch (e) {
       if (snap.uid === uid() && snap[table]) rows = snap[table];
       else if (retryable(e)) rows = [];
@@ -225,14 +214,14 @@ async function supaStore() {
 
   async function send(op) {
     if (op.kind === 'upload') {
-      const blob = await idb.get(op.path).catch(() => null);
+      const blob = await box.get(op.path).catch(() => null);
       if (blob) {
         const [bucket, name] = where(op.path);
         const { error } = await sb.storage.from(bucket).upload(name, blob, { contentType: 'image/jpeg' });
         if (error && !/exist|duplicate/i.test(error.message)) throw error;
       }
       pendingPhotos.delete(op.path);
-      idb.del(op.path).catch(() => {});
+      box.del(op.path).catch(() => {});
       return;
     }
     if (op.kind === 'removePhoto') {
@@ -318,7 +307,7 @@ async function supaStore() {
       };
       const stop = () => { if (ch) { sb.removeChannel(ch); ch = null; } };
       // 裏に回ると iPhone は接続を切るので、表に戻ったらつなぎ直す
-      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { stop(); start(); } });
+      onAppState((front) => { if (front) { stop(); start(); } });
       start();
     },
     user: () => (session ? { id: session.user.id, email: session.user.email } : null),
@@ -346,6 +335,7 @@ async function supaStore() {
       await sb.auth.signOut(); session = null;
       urlCache = {}; snap = {};
       try { localStorage.removeItem(URL_KEY); localStorage.removeItem(CACHE_KEY); } catch { /* なくてもいい */ }
+      snapFile.save(null);
     },
     async profiles() { return pull('profiles', sb.from('profiles').select('*')); },
     async saveProfile(patch) {
@@ -375,7 +365,7 @@ async function supaStore() {
     // 写真はまず端末にあずけて、つながったら送る。secret なら自分だけの置き場へ
     async uploadPhoto(blob, { secret = false } = {}) {
       const path = `${secret ? SECRET : ''}${uid()}/${uuid()}.jpg`;
-      try { await idb.put(path, blob); }
+      try { await box.put(path, blob); }
       catch {
         const [bucket, name] = where(path);
         ok(await sb.storage.from(bucket).upload(name, blob, { contentType: 'image/jpeg' }));
@@ -402,7 +392,7 @@ async function supaStore() {
       const up = outbox.find((o) => o.kind === 'upload' && o.path === path && !o.sending);
       if (up) {
         outbox = outbox.filter((o) => o !== up); saveOutbox();
-        pendingPhotos.delete(path); idb.del(path).catch(() => {});
+        pendingPhotos.delete(path); box.del(path).catch(() => {});
         api.onChange?.();
         return;
       }

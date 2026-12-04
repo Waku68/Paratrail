@@ -2,10 +2,11 @@
 // 画面の文言はキーで書く：T('settings.language')。文言は www/i18n/<言語>.json、キーの説明は locales/keys.json（設計書 §3.7）。
 // 関数の名前が T（大文字）なのは、画面のコードで t を「今日」や「文字」の変数名にたくさん使っているため（重ならないように）。
 import { format, parts, lookup } from './i18n-format.js';
+import { prefs } from './native.js';
 
 const LANG_KEY = 'our-odyssey-lang';
 const LANGS = ['ja', 'en'];
-let lang = (() => { try { return localStorage.getItem(LANG_KEY) === 'en' ? 'en' : 'ja'; } catch { return 'ja'; } })();
+let lang = prefs.get(LANG_KEY) === 'en' ? 'en' : 'ja';
 document.documentElement.lang = lang;
 
 // 言語のファイルは、最初に1回だけ読む（アプリに入っているので速い）。読めなければ、真っ白にせずに理由を出す
@@ -34,7 +35,7 @@ const Tn = (key, params) => { const [s, l] = raw(key); return parts(s, params, l
 
 function setLang(v) {
   lang = v === 'en' ? 'en' : 'ja';
-  try { localStorage.setItem(LANG_KEY, lang); } catch { /* 保存できなくても今回は切りかえる */ }
+  prefs.set(LANG_KEY, lang);   // 保存できなくても今回は切りかえる
   document.documentElement.lang = lang;
 }
 

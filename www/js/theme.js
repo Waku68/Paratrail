@@ -1,5 +1,7 @@
 // 色のテーマ。もとの配色（ピンクと紺）の色相だけを回して、雰囲気を変える。
 // 選んだテーマはこの端末だけに覚えておく（相手の画面は変わらない）。
+import { prefs } from './native.js';
+
 const KEY = 'our-odyssey-theme';
 const CSS_KEY = 'our-odyssey-theme-css';   // index.html の最初で、読みこみ前に色を当てるための控え
 
@@ -34,7 +36,8 @@ function hslToRgb([h, s, l]) {
 const rotate = (hex, deg) => { const [h, s, l] = rgbToHsl(hexToRgb(hex)); return rgbToHex(hslToRgb([(h + deg + 360) % 360, s, l])); };
 
 export function load() {
-  try { const t = JSON.parse(localStorage.getItem(KEY)); if (t && Number.isFinite(t.hue)) return { hue: t.hue, ink: !!t.ink }; } catch { /* いつもの色 */ }
+  const t = prefs.getJSON(KEY);
+  if (t && Number.isFinite(t.hue)) return { hue: t.hue, ink: !!t.ink };
   return { hue: BASE_HUE, ink: false };
 }
 export function colors({ hue, ink }) {
@@ -57,7 +60,7 @@ export function apply(t = load(), save = false) {
   const css = Object.entries(vars).map(([k, v]) => `${k}:${v}`).join(';');
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', c.pink);
   if (save) {
-    try { localStorage.setItem(KEY, JSON.stringify(t)); localStorage.setItem(CSS_KEY, css); } catch { /* 今回だけ */ }
+    prefs.setJSON(KEY, t); prefs.set(CSS_KEY, css);   // 入らなければ今回だけ
   }
   return c;
 }

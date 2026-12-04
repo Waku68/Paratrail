@@ -6,6 +6,7 @@ const db = window.__fake = {
   session: null,
   tables: JSON.parse(JSON.stringify(window.__seed)),
   listeners: [],
+  uploads: [],   // 送れた写真の名前（アプリの代役のテストで見る）
   emit(table) { for (const f of this.listeners) f(table); },
   partnerInsert(table, row) { this.tables[table].push(row); this.emit(table); },
 };
@@ -48,7 +49,8 @@ function query(table) {
   return api;
 }
 
-export function createClient() {
+export function createClient(url, key, opts) {
+  db.opts = opts;   // アプリの代役のテストで、ログインの状態の置き場（auth.storage）を渡しているかを見る
   const authCbs = [];
   return {
     auth: {
@@ -66,7 +68,7 @@ export function createClient() {
     from: (table) => query(table),
     storage: { from: () => ({
       async createSignedUrls(paths) { fail(); return { data: paths.map((path) => ({ path, signedUrl: `${PNG}${path}?token=t` })), error: null }; },
-      async upload() { try { fail(); } catch (e) { return { error: { message: e.message } }; } return { error: null }; },
+      async upload(name) { try { fail(); } catch (e) { return { error: { message: e.message } }; } db.uploads.push(name); return { error: null }; },
       async remove() { try { fail(); } catch (e) { return { error: { message: e.message } }; } return { error: null }; },
     }) },
     channel() {

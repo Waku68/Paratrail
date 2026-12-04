@@ -1,0 +1,177 @@
+// ネイティブの部分の窓口（設計書 §3.5）。アプリの中（Capacitor）ならプラグインを、ブラウザなら Web の代わりを使う。
+// 画面のコードはプラグインを直接呼ばずに、ここを通す（check-www.mjs が見る）。
+// プラグインは、ネイティブ側が入れる window.Capacitor.Plugins から呼ぶ（ビルドなしの画面には registerPlugin がない。phase0.md #8）。
+// 外のリンク（<a href="https://…">）は、Capacitor が Safari か各アプリで開くので、ここには何もない（phase0.md #6）。
+const Cap = window.Capacitor;
+const isApp = !!Cap?.isNativePlatform?.();
+const P = (isApp && Cap.Plugins) || {};
+
+// 返事が来ないまま止まらないように見切る（Phase 0 で、自作のプラグインの返事が来ないことがあった）
+const within = (p, ms, what) => Promise.race([p,
+  new Promise((_, no) => setTimeout(() => no(new Error(`${what}: no reply in ${ms} ms`)), ms))]);
+const msg = (e) => e?.message || String(e);
+
+/* ---------- 小さな設定（色・言語・ボード・NEW!・曲のえらびなおし） ----------
+   読むのは localStorage（すぐ読める）。アプリでは書くたびに Preferences にも同じものを書いておき、
+   起動のときに localStorage になければ Preferences から戻す（iOS は端末の空きが少ないと、WebView の保存場所を消すことがある）。
+   戻すのは、ここを通して書いた our-odyssey-* だけ。 */
+const PREF_PREFIX = 'our-odyssey-';
+const lsGet = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
+export const prefs = {
+  get: lsGet,
+  set(key, value) {
+    let ok = true;
+    try { localStorage.setItem(key, value); } catch { ok = false; }
+    if (isApp) P.Preferences?.set({ key, value }).catch((e) => console.warn(`prefs ${key}: ${msg(e)}`));
+    return ok;
+  },
+  getJSON(key) { try { return JSON.parse(lsGet(key)); } catch { return null; } },
+  setJSON(key, value) { return prefs.set(key, JSON.stringify(value)); },
+};
+async function restorePrefs() {
+  const { keys } = await P.Preferences.keys();
+  for (const key of keys) {
+    if (!key.startsWith(PREF_PREFIX) || lsGet(key) !== null) continue;
+    const { value } = await P.Preferences.get({ key });
+    if (value != null) try { localStorage.setItem(key, value); } catch { /* 入らなければ、いつもの設定で開く */ }
+  }
+}
+// ほかのモジュールが設定を読む前に戻しておく（設定を読むモジュールは、ここを import している）。
+// 戻せなくても、いつもの設定で開く（真っ白にしない）
+if (isApp) {
+  try { await within(restorePrefs(), 3000, 'restore prefs'); } catch (e) { console.warn(msg(e)); }
+}
+
+/* ---------- ファイル ---------- */
+// base64 にして、何回かに分けて書く（大きなバックアップを1つの長い文字にしないように）
+const CHUNK = 3 * 1024 * 1024;
+const toBase64 = (blob) => new Promise((ok, ng) => {
+  const r = new FileReader();
+  r.onload = () => ok(String(r.result).slice(String(r.result).indexOf(',') + 1));
+  r.onerror = () => ng(r.error);
+  r.readAsDataURL(blob);
+});
+async function writeBlob(path, blob, directory) {
+  let uri = '';
+  for (let at = 0; at === 0 || at < blob.size; at += CHUNK) {
+    const o = { path, data: await toBase64(blob.slice(at, at + CHUNK)), directory, recursive: true };
+    if (at === 0) ({ uri } = await P.Filesystem.writeFile(o));
+    else await P.Filesystem.appendFile(o);
+  }
+  return uri;
+}
+function base64ToBlob(b64, type) {
+  const bin = atob(b64), bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new Blob([bytes], { type });
+}
+
+/* ---------- 消えては困る書きもの（まだ送っていない書きこみ・最後に取れた内容） ----------
+   localStorage に書いたものと同じものを、アプリでは Filesystem の Library にも書く（設計書 §3.5）。
+   save(値) は JSON にして書く（null は消す）。書くのは1つずつ順番に。書いている間に何回か書いたら、最後の分だけを書く。
+   load() は、localStorage が空だったときに戻すため（なければ null）。ブラウザではどちらも何もしない。 */
+export function fileMirror(key) {
+  if (!isApp) return { save() {}, load: async () => null };
+  const path = `${key}.json`;
+  let next, busy = false;   // next：undefined＝書くものなし、null＝消す、文字＝書く
+  const pump = async () => {
+    busy = true;
+    while (next !== undefined) {
+      const v = next; next = undefined;
+      try {
+        if (v === null) await P.Filesystem.deleteFile({ path, directory: 'LIBRARY' }).catch(() => {});
+        else await P.Filesystem.writeFile({ path, data: v, directory: 'LIBRARY', encoding: 'utf8' });
+      } catch (e) { console.warn(`mirror ${key}: ${msg(e)}`); }
+    }
+    busy = false;
+  };
+  return {
+    save(value) { next = value === null ? null : JSON.stringify(value); if (!busy) pump(); },
+    async load() {
+      try { return JSON.parse((await within(P.Filesystem.readFile({ path, directory: 'LIBRARY', encoding: 'utf8' }), 5000, `read ${path}`)).data); }
+      catch { return null; }
+    },
+  };
+}
+
+/* ---------- まだ送っていない写真 ----------
+   アプリでは Filesystem の Library（<name>/ の下）、ブラウザでは IndexedDB（名前は name）。
+   put(k, blob)・get(k)（なければ undefined）・del(k) */
+export function blobBox(name) {
+  if (isApp) {
+    const at = (k) => ({ path: `${name}/${k}`, directory: 'LIBRARY' });
+    return {
+      put: (k, blob) => writeBlob(at(k).path, blob, 'LIBRARY'),
+      get: async (k) => {
+        try { return base64ToBlob((await P.Filesystem.readFile(at(k))).data, 'image/jpeg'); } catch { return undefined; }
+      },
+      del: (k) => P.Filesystem.deleteFile(at(k)).catch(() => {}),
+    };
+  }
+  let dbp;
+  const open = () => (dbp ??= new Promise((res, rej) => {
+    const r = indexedDB.open(name, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('blobs');
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  }));
+  const run = async (mode, fn) => {
+    const db = await open();
+    return new Promise((res, rej) => {
+      const t = db.transaction('blobs', mode);
+      const req = fn(t.objectStore('blobs'));
+      t.oncomplete = () => res(req.result);
+      t.onerror = () => rej(t.error);
+      t.onabort = () => rej(t.error);
+    });
+  };
+  return {
+    put: (k, v) => run('readwrite', (s) => s.put(v, k)),
+    get: (k) => run('readonly', (s) => s.get(k)),
+    del: (k) => run('readwrite', (s) => s.delete(k)),
+  };
+}
+
+/* ---------- ログインの状態（supabase-js の auth.storage） ----------
+   アプリでは Preferences にだけ置く。ブラウザでは null（supabase-js のいつもどおり localStorage） */
+export const authStorage = isApp ? {
+  getItem: async (key) => (await P.Preferences.get({ key })).value,
+  setItem: (key, value) => P.Preferences.set({ key, value }),
+  removeItem: (key) => P.Preferences.remove({ key }),
+} : null;
+
+/* ---------- ファイルを外に出す（バックアップ・日数の画像） ----------
+   アプリでは Cache に書いて共有シートを出す（「ファイルに保存」「画像を保存」などをえらべる）。前に出したファイルは、次に出すときに消す。
+   ブラウザでは、webShare のときは共有シート（iPhone の Safari。タップしてすぐに呼ぶこと）、できなければダウンロード。
+   共有シートを閉じた（やめた）ときは、何もせずに終わる。 */
+const SHARE_DIR = 'share';
+export async function shareFile(blob, name, { webShare = false } = {}) {
+  if (isApp) {
+    await P.Filesystem.rmdir({ path: SHARE_DIR, directory: 'CACHE', recursive: true }).catch(() => {});
+    const uri = await writeBlob(`${SHARE_DIR}/${name}`, blob, 'CACHE');
+    try { await P.Share.share({ files: [uri] }); } catch (e) { if (!/cancel/i.test(msg(e))) throw e; }
+    return;
+  }
+  if (webShare) {
+    const file = new File([blob], name, { type: blob.type });
+    if (navigator.canShare?.({ files: [file] })) {
+      try { await navigator.share({ files: [file] }); } catch (e) { if (e.name !== 'AbortError') throw e; }
+      return;
+    }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.append(a); a.click(); a.remove();
+}
+
+/* ---------- 前に出た／裏に回った ----------
+   アプリでは App の resume／pause（ホーム画面から戻ってきた・ホーム画面に出た）、ブラウザでは visibilitychange。
+   cb(true) が前に出たとき、cb(false) が裏に回ったとき */
+export function onAppState(cb) {
+  if (isApp && P.App) {
+    P.App.addListener('resume', () => cb(true));
+    P.App.addListener('pause', () => cb(false));
+    return;
+  }
+  document.addEventListener('visibilitychange', () => cb(document.visibilityState === 'visible'));
+}
