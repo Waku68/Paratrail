@@ -24,6 +24,11 @@ for (const f of files) {
   const text = readFileSync(f, 'utf8');
   // 見出しのあとに、鍵の中身（base64 の長い文字）が続いていたら鍵とみなす（説明の文の中の見出しだけなら通す）
   if (/-----BEGIN (EC |RSA )?PRIVATE KEY-----\s*[A-Za-z0-9+/=]{40,}/.test(text)) { bad++; console.error(`鍵らしいものがあります：${f}`); }
+  // 本物の Supabase のプロジェクト（20 文字の英数字の名前）と、その鍵を入れない。テストの代役（fake.supabase.co）は通す。
+  // 形だけで見る（本物の値をここに書くと、それ自体が漏れになる）
+  if (/\b[a-z0-9]{20}\.supabase\.co\b/.test(text)) { bad++; console.error(`本物の Supabase の URL らしいものがあります：${f}`); }
+  if (/\bsb_(publishable|secret)_[A-Za-z0-9_-]{10,}/.test(text)) { bad++; console.error(`Supabase の鍵らしいものがあります：${f}`); }
+  if (/VAPID_PUBLIC_KEY:\s*'[A-Za-z0-9_-]{20,}'/.test(text)) { bad++; console.error(`Web Push の鍵が入っています：${f}`); }
 }
 console.log(bad ? `${bad} 件の問題` : `OK（${files.length} ファイル）`);
 process.exit(bad ? 1 : 0);

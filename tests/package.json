@@ -1,0 +1,18 @@
+{
+  "name": "paratrail-tests",
+  "private": true,
+  "type": "module",
+  "description": "Paratrail の画面の確認（ヘッドレス Chrome で全画面を開いて操作する）",
+  "scripts": {
+    "test": "EXTRA=1 node run.mjs ../www out",
+    "offline": "node sw-test.mjs ../www",
+    "lint": "cd ../www && ../tests/node_modules/.bin/eslint -c ../tests/eslint.config.mjs js sw.js"
+  },
+  "devDependencies": {
+    "eslint": "^9.39.5",
+    "globals": "^17.14.0",
+    "jszip": "^3.10.2",
+    "leaflet": "^1.9.4",
+    "playwright": "^1.50.0"
+  }
+}
