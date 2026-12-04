@@ -1,5 +1,5 @@
 // 日付の計算と表示。日付は 'YYYY-MM-DD' の文字で持つ。
-import { lang } from './i18n.js';
+import { lang, T } from './i18n.js';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const WEEK = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -12,7 +12,7 @@ const utc = (s) => { const { y, m, d } = parse(s); return Date.UTC(y, m - 1, d);
 export const daysBetween = (a, b) => Math.round((utc(b) - utc(a)) / 864e5);
 const dots = (s) => s.replaceAll('-', '.');
 // 月日（日本語は 12月4日、英語は Dec 4）。言語ごとの書き方は Intl にまかせる
-const md = (s) => { const { m, d } = parse(s); return new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'ja-JP', { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(2000, m - 1, d))); };
+const md = (s) => { const { m, d } = parse(s); return new Intl.DateTimeFormat(lang, { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(2000, m - 1, d))); };
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const lastDay = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
 
@@ -36,14 +36,12 @@ function nextYearly(start, t) {
   if (addMonths(start, years * 12) < t) years++;
   return { date: addMonths(start, years * 12), years };
 }
+// 記念日の長さ（1年3ヶ月・2周年 など）
 export const spanLabel = (months) => {
   const y = Math.floor(months / 12), m = months % 12;
-  if (lang === 'en') {
-    if (m === 0) return plural(y, 'year');
-    return y ? `${plural(y, 'year')} ${plural(m, 'month')}` : plural(m, 'month');
-  }
-  if (m === 0) return `${y}周年`;
-  return months > 12 ? `${y}年${m}ヶ月` : `${months}ヶ月`;
+  if (m === 0) return T('dates.spanYears', { n: y });
+  if (!y) return T('unit.months', { n: m });
+  return T('dates.spanYearsMonths', { years: T('unit.years', { n: y }), months: T('unit.months', { n: m }) });
 };
 
 function addDays(s, n) {

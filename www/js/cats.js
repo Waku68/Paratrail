@@ -1,12 +1,13 @@
 // Likes の種類（食べ物・曲 など）。
-import { lang } from './i18n.js';
+import { T } from './i18n.js';
 import { data } from './state.js';
 
 const LIKE_CATS = ['食べ物', '飲み物', '仕草', '場所', '曲', 'その他'];
-const LIKE_CATS_EN = ['Food', 'Drinks', 'Habits', 'Places', 'Songs', 'Other'];
+// 表示の名前のキー（LIKE_CATS と同じ順）
+const LIKE_CAT_KEYS = ['cats.food', 'cats.drinks', 'cats.habits', 'cats.places', 'cats.songs', 'cats.other'];
 const OTHER_CAT = 'その他';
-// 決まった種類は日本語で保存して、表示だけ英語にする（ふたりの言語設定がちがっても同じ種類になる）
-const catLabel = (c) => { const i = LIKE_CATS.indexOf(c); return lang === 'en' && i >= 0 ? LIKE_CATS_EN[i] : c; };
+// 決まった種類は日本語で保存して、表示だけその言語にする（ふたりの言語設定がちがっても同じ種類になる）。自分で足した種類はそのまま
+const catLabel = (c) => { const i = LIKE_CATS.indexOf(c); return i >= 0 ? T(LIKE_CAT_KEYS[i]) : c; };
 
 // 「その他」は自分で足した種類よりも後ろ、いちばん最後に並べる
 const likeCats = () => [...new Set([...LIKE_CATS, ...data.entries.filter((e) => e.section === 'like' && e.category).map((e) => e.category)])]

@@ -64,6 +64,37 @@ test('手で直した文が、前と同じ文字になる', () => {
   assert.equal(T('ja', 'moodChart.level1'), 'とても\nつらい');
 });
 
+test('長さの書き方（7b）：前の lang === \'en\' の分かれ道と同じ文字', () => {
+  // dates.js の spanLabel（2周年・1年3ヶ月・3ヶ月）
+  for (const y of [1, 2]) {
+    assert.equal(T('en', 'dates.spanYears', { n: y }), plural(y, 'year'));
+    assert.equal(T('ja', 'dates.spanYears', { n: y }), `${y}周年`);
+    for (const m of [1, 3]) {
+      const span = (l) => T(l, 'dates.spanYearsMonths', { years: T(l, 'unit.years', { n: y }), months: T(l, 'unit.months', { n: m }) });
+      assert.equal(span('en'), `${plural(y, 'year')} ${plural(m, 'month')}`);
+      assert.equal(span('ja'), `${y}年${m}ヶ月`);
+    }
+  }
+  for (const m of [1, 11]) {
+    assert.equal(T('en', 'unit.months', { n: m }), plural(m, 'month'));
+    assert.equal(T('ja', 'unit.months', { n: m }), `${m}ヶ月`);
+  }
+  // mood-chart.js の spanText（〜くらい）
+  for (const n of [1, 3]) {
+    assert.equal(T('en', 'moodChart.aboutDays', { n }), `~${plural(n, 'day')}`);
+    assert.equal(T('en', 'moodChart.aboutWeeks', { n }), `~${plural(n, 'week')}`);
+    assert.equal(T('en', 'moodChart.aboutMonths', { n }), `~${plural(n, 'month')}`);
+    assert.equal(T('ja', 'moodChart.aboutWeeks', { n }), `${n}週間くらい`);
+  }
+  assert.equal(T('en', 'moodChart.aboutYears', { n: 1.2 }), '~1.2 yrs');
+  assert.equal(T('ja', 'moodChart.aboutYears', { n: 1 }), '1年くらい');
+  // 決まった種類と色のテーマ（日本語は保存する値・前の jp と同じ）
+  assert.equal(T('ja', 'cats.drinks'), '飲み物');
+  assert.equal(T('en', 'cats.drinks'), 'Drinks');
+  assert.equal(T('ja', 'theme.sky'), 'そら');
+  assert.equal(T('en', 'theme.sky'), 'SKY');
+});
+
 test('要素をはさむ（parts）：文字と要素の並び', () => {
   const tag = { node: 'tag' };
   const en = parts(dict.en['settings.sharedLead'], { tag }, 'en');

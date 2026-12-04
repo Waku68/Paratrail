@@ -179,7 +179,7 @@ function themeItem() {
     chips.replaceChildren(...theme.PRESETS.map((p) => {
       const on = p.hue === cur.hue;
       return h('button', { type: 'button', class: `chip${on ? ' on' : ''}`, 'aria-pressed': String(on), onclick: () => set({ hue: p.hue, ink: cur.ink }, true) },
-        swatch({ hue: p.hue, ink: cur.ink }), lang === 'en' ? p.en : p.jp);
+        swatch({ hue: p.hue, ink: cur.ink }), T(p.label));
     }));
   };
   slider.addEventListener('input', () => set({ hue: +slider.value, ink: cur.ink }, false));

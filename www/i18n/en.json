@@ -338,5 +338,39 @@
   "values.example30": "What matters to us about food",
   "values.example31": "Who we look up to, who we want to be",
   "values.example32": "Morning or night? Our ideal daily rhythm",
-  "shell.loadFailed": "Couldn't load: {error}"
+  "shell.loadFailed": "Couldn't load: {error}",
+  "unit.months": {
+    "one": "{n} month",
+    "other": "{n} months"
+  },
+  "dates.spanYears": {
+    "one": "{n} year",
+    "other": "{n} years"
+  },
+  "dates.spanYearsMonths": "{years} {months}",
+  "moodChart.aboutDays": {
+    "one": "~{n} day",
+    "other": "~{n} days"
+  },
+  "moodChart.aboutWeeks": {
+    "one": "~{n} week",
+    "other": "~{n} weeks"
+  },
+  "moodChart.aboutMonths": {
+    "one": "~{n} month",
+    "other": "~{n} months"
+  },
+  "moodChart.aboutYears": "~{n} yrs",
+  "cats.food": "Food",
+  "cats.drinks": "Drinks",
+  "cats.habits": "Habits",
+  "cats.places": "Places",
+  "cats.songs": "Songs",
+  "cats.other": "Other",
+  "theme.original": "ORIGINAL",
+  "theme.peach": "PEACH",
+  "theme.lemon": "LEMON",
+  "theme.mint": "MINT",
+  "theme.sky": "SKY",
+  "theme.lavender": "LAVENDER"
 }

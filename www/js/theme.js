@@ -8,12 +8,12 @@ const BASE_HUE = 347;   // もとのピンクの色相
 
 // hue：背景の色相（0〜359）。ink：文字の紺もいっしょに回すか
 export const PRESETS = [
-  { id: 'original', en: 'ORIGINAL', jp: 'いつもの', hue: BASE_HUE },
-  { id: 'peach', en: 'PEACH', jp: 'ピーチ', hue: 18 },
-  { id: 'lemon', en: 'LEMON', jp: 'レモン', hue: 48 },
-  { id: 'mint', en: 'MINT', jp: 'ミント', hue: 150 },
-  { id: 'sky', en: 'SKY', jp: 'そら', hue: 205 },
-  { id: 'lavender', en: 'LAVENDER', jp: 'ラベンダー', hue: 268 },
+  { id: 'original', label: 'theme.original', hue: BASE_HUE },
+  { id: 'peach', label: 'theme.peach', hue: 18 },
+  { id: 'lemon', label: 'theme.lemon', hue: 48 },
+  { id: 'mint', label: 'theme.mint', hue: 150 },
+  { id: 'sky', label: 'theme.sky', hue: 205 },
+  { id: 'lavender', label: 'theme.lavender', hue: 268 },
 ];
 
 const hexToRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));

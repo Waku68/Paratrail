@@ -1795,5 +1795,122 @@
     },
     "english": false,
     "reviewed": false
+  },
+  "unit.months": {
+    "desc": "月数（「1年3ヶ月」などの文に入れる）",
+    "params": {
+      "n": "月数"
+    },
+    "english": false,
+    "reviewed": false
+  },
+  "dates.spanYears": {
+    "desc": "記念日の長さ：ちょうど ◯年（日本語は「◯周年」）",
+    "params": {
+      "n": "年数"
+    },
+    "english": false,
+    "reviewed": false
+  },
+  "dates.spanYearsMonths": {
+    "desc": "記念日の長さ：◯年◯か月（1年以上で、ちょうどでないとき）",
+    "params": {
+      "years": "年数（unit.years）",
+      "months": "月数（unit.months）"
+    },
+    "english": false,
+    "reviewed": false
+  },
+  "moodChart.aboutDays": {
+    "desc": "気分のグラフ：記録と記録のあいだの、だいたいの長さ（日）",
+    "params": {
+      "n": "日数"
+    },
+    "english": false,
+    "reviewed": false
+  },
+  "moodChart.aboutWeeks": {
+    "desc": "気分のグラフ：記録と記録のあいだの、だいたいの長さ（週）",
+    "params": {
+      "n": "週の数"
+    },
+    "english": false,
+    "reviewed": false
+  },
+  "moodChart.aboutMonths": {
+    "desc": "気分のグラフ：記録と記録のあいだの、だいたいの長さ（月）",
+    "params": {
+      "n": "月数"
+    },
+    "english": false,
+    "reviewed": false
+  },
+  "moodChart.aboutYears": {
+    "desc": "気分のグラフ：記録と記録のあいだの、だいたいの長さ（年。小数1けた。英語は短く yrs）",
+    "params": {
+      "n": "年数（小数1けた）"
+    },
+    "english": false,
+    "reviewed": false
+  },
+  "cats.food": {
+    "desc": "好きなもの（LIKES）：決まった種類「食べ物」の表示の名前（保存するのは日本語の「食べ物」のまま）",
+    "english": false,
+    "reviewed": false
+  },
+  "cats.drinks": {
+    "desc": "好きなもの（LIKES）：決まった種類「飲み物」の表示の名前（保存するのは日本語の「飲み物」のまま）",
+    "english": false,
+    "reviewed": false
+  },
+  "cats.habits": {
+    "desc": "好きなもの（LIKES）：決まった種類「仕草」の表示の名前（保存するのは日本語の「仕草」のまま）",
+    "english": false,
+    "reviewed": false
+  },
+  "cats.places": {
+    "desc": "好きなもの（LIKES）：決まった種類「場所」の表示の名前（保存するのは日本語の「場所」のまま）",
+    "english": false,
+    "reviewed": false
+  },
+  "cats.songs": {
+    "desc": "好きなもの（LIKES）：決まった種類「曲」の表示の名前（保存するのは日本語の「曲」のまま）",
+    "english": false,
+    "reviewed": false
+  },
+  "cats.other": {
+    "desc": "好きなもの（LIKES）：決まった種類「その他」の表示の名前（保存するのは日本語の「その他」のまま）",
+    "english": false,
+    "reviewed": false
+  },
+  "theme.original": {
+    "desc": "設定：色のテーマ「ORIGINAL」の名前（英語は大文字）",
+    "english": false,
+    "reviewed": false
+  },
+  "theme.peach": {
+    "desc": "設定：色のテーマ「PEACH」の名前（英語は大文字）",
+    "english": false,
+    "reviewed": false
+  },
+  "theme.lemon": {
+    "desc": "設定：色のテーマ「LEMON」の名前（英語は大文字）",
+    "english": false,
+    "reviewed": false
+  },
+  "theme.mint": {
+    "desc": "設定：色のテーマ「MINT」の名前（英語は大文字）",
+    "english": false,
+    "reviewed": false
+  },
+  "theme.sky": {
+    "desc": "設定：色のテーマ「SKY」の名前（英語は大文字）",
+    "english": false,
+    "reviewed": false
+  },
+  "theme.lavender": {
+    "desc": "設定：色のテーマ「LAVENDER」の名前（英語は大文字）",
+    "english": false,
+    "reviewed": false
   }
 }

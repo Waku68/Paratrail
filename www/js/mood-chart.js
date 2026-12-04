@@ -1,7 +1,7 @@
 // MOOD の折れ線グラフ（横にスクロール、2本指で期間を伸び縮み、点をタップで吹き出し）。
 import { h, reduceMotion } from './dom.js';
-import { lang, T } from './i18n.js';
-import { MONTHS, ymd, parse, today, utc, daysBetween, dots, md, plural, addDays } from './dates.js';
+import { T } from './i18n.js';
+import { MONTHS, ymd, parse, today, utc, daysBetween, dots, md, addDays } from './dates.js';
 import { TH } from './theme.js';
 
 const LEVELS = ['moodChart.level1', 'moodChart.level2', 'moodChart.level3', 'moodChart.level4', 'moodChart.level5'];
@@ -39,16 +39,10 @@ function smoothPath(P) {
   return out;
 }
 const spanText = (days) => {
-  if (lang === 'en') {
-    if (days < 11) return `~${plural(Math.round(days), 'day')}`;
-    if (days < 45) return `~${plural(Math.round(days / 7), 'week')}`;
-    if (days < 330) return `~${plural(Math.round(days / 30.4), 'month')}`;
-    return `~${Math.round(days / 365 * 10) / 10} yrs`;
-  }
-  if (days < 11) return `${Math.round(days)}日くらい`;
-  if (days < 45) return `${Math.round(days / 7)}週間くらい`;
-  if (days < 330) return `${Math.round(days / 30.4)}か月くらい`;
-  return `${Math.round(days / 365 * 10) / 10}年くらい`;
+  if (days < 11) return T('moodChart.aboutDays', { n: Math.round(days) });
+  if (days < 45) return T('moodChart.aboutWeeks', { n: Math.round(days / 7) });
+  if (days < 330) return T('moodChart.aboutMonths', { n: Math.round(days / 30.4) });
+  return T('moodChart.aboutYears', { n: Math.round(days / 365 * 10) / 10 });
 };
 
 // 横にスクロールする気分の線。2本指で広げる・縮めると、1日の幅が変わる。
