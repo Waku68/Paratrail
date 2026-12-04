@@ -240,10 +240,10 @@ function songPicker({ value, query = '', onPick }) {
     if (sel) {
       chosen.replaceChildren(h('div', { class: 'song-main' }, art(sel), txt(sel)),
         h('div', { class: 'song-links' },
-          h('button', { type: 'button', class: 'chip', onclick: () => { stop(); sel = null; onPick(null); render(); if (input.value.trim()) find(0); input.focus(); } }, 'CHANGE')));
+          h('button', { type: 'button', class: 'chip', onclick: () => { stop(); sel = null; onPick(null); render(); if (input.value.trim()) find(0); input.focus(); } }, T('songs.change'))));
     } else {
       rows.replaceChildren(...list.map((t) => h('div', { class: 'song-row' }, art(t),
-        h('button', { type: 'button', class: 'song-choose', onclick: () => choose(t) }, txt(t), h('span', { class: 'chip' }, 'PICK')))));
+        h('button', { type: 'button', class: 'song-choose', onclick: () => choose(t) }, txt(t), h('span', { class: 'chip' }, T('songs.pick'))))));
     }
     paint();
   }

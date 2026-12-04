@@ -46,13 +46,13 @@ function home() {
     return newMark(b, entryNew(e));
   };
   const heroEl = h('div', { class: 'home' },
-      h('div', { class: 'tag' }, `Since ${dots(CONFIG.START_DATE)}`),
+      h('div', { class: 'tag' }, T('home.since', { date: dots(CONFIG.START_DATE) })),
       // その日の日数を画像にして保存（毎日。記念日はテープも入る）
-      svgIcon(h('button', { type: 'button', class: 'save-days', 'aria-label': T('home.saveAsAnImage'), onclick: saveDays }), `${SAVE_ICON}SAVE`),
+      svgIcon(h('button', { type: 'button', class: 'save-days', 'aria-label': T('home.saveAsAnImage'), onclick: saveDays }), `${SAVE_ICON}${T('home.save')}`),
       h('p', { class: 'big first' }, String(days)),
-      h('p', { class: 'big unit' }, days === 1 ? 'Day' : 'Days'),
+      h('p', { class: 'big unit' }, T('home.dayUnitBig', { n: days })),
       h('div', { class: 'stage' },
-        slot('a', 'OUR PHOTO'), slot('b', 'KEEPSAKE'),
+        slot('a', T('home.slotOurPhoto')), slot('b', T('home.slotKeepsake')),
         h('img', { class: 'flower blue', src: 'assets/tulip-blue.webp', alt: '' }),
         h('img', { class: 'flower pink', src: 'assets/tulip-pink.webp', alt: '' }),
         tapeStrip(todaysTapes(t))));
@@ -128,7 +128,7 @@ function timeline() {
   tl.append(...['today', 'next', 'wish', 'memory'].map((k) => endCard(k, recent)).filter(Boolean));
   requestAnimationFrame(() => stagger(tl));
   return h('section', { class: 'home-tl' },
-    h('div', { class: 'head fade' }, h('h1', {}, 'Timeline')), tl);
+    h('div', { class: 'head fade' }, h('h1', {}, T('name.timeline'))), tl);
 }
 
 // 左右の列をずらして詰める：つぎのものは、いま短いほうの列に入れる。
@@ -280,8 +280,8 @@ function addSlot(date) {
     h('div', { class: 'sa-when' }, T('home.aroundMonth', { month: dots(date).slice(0, 7) })),
     h('div', { class: 'sa-t' }, T('home.addAMemoryFromAround')),
     h('div', { class: 'sa-btns' },
-      h('button', { type: 'button', class: 'chip', onclick: () => addEntry('place', { date }) }, '+ PLACE'),
-      h('button', { type: 'button', class: 'chip', onclick: () => addEntry('gift', { date }) }, '+ GIFT')));
+      h('button', { type: 'button', class: 'chip', onclick: () => addEntry('place', { date }) }, T('home.addPlace')),
+      h('button', { type: 'button', class: 'chip', onclick: () => addEntry('gift', { date }) }, T('home.addGift'))));
 }
 
 // 年表のおわりに置く1枚
@@ -299,7 +299,7 @@ function endCard(kind, recent = new Set()) {
     if (!w) return null;
     return wrap('end-wish', () => openDetail(w.id),
       h('div', { class: 'snap' }, w.photo ? photoImg(w.photo, '') : h('div', { class: 'blank' }, '?'),
-        h('div', { class: 'cap' }, tag('NEXT', T('home.whereToNext')), h('div', { class: 't' }, w.title), w.body && h('div', { class: 'desc' }, w.body))));
+        h('div', { class: 'cap' }, tag(T('home.nextTag'), T('home.whereToNext')), h('div', { class: 't' }, w.title), w.body && h('div', { class: 'desc' }, w.body))));
   }
   if (kind === 'next') {
     const nm = nextMonthly(CONFIG.START_DATE, t);
@@ -310,15 +310,15 @@ function endCard(kind, recent = new Set()) {
     }
     const left = daysBetween(t, best.date);
     return wrap('end-next', () => { location.hash = '#/more/anniv'; },
-      tag('NEXT', md(best.date)),
-      h('div', { class: 'num' }, left === 0 ? 'TODAY' : String(left), left > 0 && h('small', {}, left === 1 ? 'DAY' : 'DAYS')),
+      tag(T('home.nextTag'), md(best.date)),
+      h('div', { class: 'num' }, left === 0 ? T('ui.today') : String(left), left > 0 && h('small', {}, T('ui.dayUnit', { n: left }))),
       h('div', { class: 't' }, left === 0 ? T('home.today', { label: best.label }) : T('home.until', { label: best.label })));
   }
   if (kind === 'today') {
     const days = daysBetween(CONFIG.START_DATE, t);
     return wrap('end-today', null,
-      tag('TODAY', dots(t).slice(5)),
-      h('div', { class: 'num' }, String(days), h('small', {}, days === 1 ? 'DAY' : 'DAYS')),
+      tag(T('ui.today'), dots(t).slice(5)),
+      h('div', { class: 'num' }, String(days), h('small', {}, T('ui.dayUnit', { n: days }))),
       h('div', { class: 't' }, T('home.toBeContinued')));
   }
   if (kind === 'memory') {

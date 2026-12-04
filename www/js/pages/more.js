@@ -25,11 +25,11 @@ function sectionPage(key) {
     const cats = likeCats();
     if (likeFilter && !cats.includes(likeFilter)) setLikeFilter('');
     chips = h('div', { class: 'chips' }, ['', ...cats].map((c) =>
-      h('button', { class: `chip${likeFilter === c ? ' on' : ''}`, onclick: () => { setLikeFilter(c); draw(); } }, c ? catLabel(c) : 'ALL')));
+      h('button', { class: `chip${likeFilter === c ? ' on' : ''}`, onclick: () => { setLikeFilter(c); draw(); } }, c ? catLabel(c) : T('more.all'))));
     if (likeFilter) items = items.filter((e) => e.category === likeFilter);
   }
   return h('div', {}, pageNav(true),
-    pageHead(S.en, S.own && scopeTag('me'), h('button', { class: 'btn', onclick: add }, '+ ADD')),
+    pageHead(T(S.name), S.own && scopeTag('me'), h('button', { class: 'btn', onclick: add }, T('more.add'))),
     S.own && h('p', { class: 'muted' }, S.lead()),
     chips,
     items.length ? h('div', { class: 'cards' }, items.map((e) => entryCard(e, key)))
@@ -38,13 +38,13 @@ function sectionPage(key) {
 
 /* ---------- その他（その場で開く） ---------- */
 const MORE = [
-  { key: 'like', en: 'Likes', sub: 'more.sub.like' },
-  { key: 'gift', en: 'Gifts', sub: 'more.sub.gift' },
-  { key: 'values', en: 'Values', sub: 'more.sub.values' },
-  { key: 'dislike', en: 'Dislikes', sub: 'more.sub.dislike' },
-  { key: 'anniv', en: 'Days', sub: 'more.sub.anniv' },
-  { key: 'secret', en: 'Secret', sub: 'more.sub.secret', scope: 'me' },
-  { key: 'settings', en: 'Settings', sub: 'more.sub.settings', link: true },
+  { key: 'like', name: 'name.likes', sub: 'more.sub.like' },
+  { key: 'gift', name: 'name.gifts', sub: 'more.sub.gift' },
+  { key: 'values', name: 'name.values', sub: 'more.sub.values' },
+  { key: 'dislike', name: 'name.dislikes', sub: 'more.sub.dislike' },
+  { key: 'anniv', name: 'name.anniv', sub: 'more.sub.anniv' },
+  { key: 'secret', name: 'name.secret', sub: 'more.sub.secret', scope: 'me' },
+  { key: 'settings', name: 'name.settings', sub: 'more.sub.settings', link: true },
 ];
 
 const moreOpen = new Set();
@@ -133,16 +133,16 @@ function sizeControls(key, b, n, tidy) {
     if (on) sizeOpen.add(key); else sizeOpen.delete(key);
     panel.hidden = !on; size.classList.toggle('on', on); size.setAttribute('aria-expanded', String(on));
   };
-  const reset = h('button', { type: 'button', class: 'btn ghost small', onclick: () => { ws.value = '1'; hs.value = String(AUTO); apply(reset, { w: 1, rows: 0 }); } }, 'RESET');
-  panel.append(h('div', { class: 'row bs-row' }, reset, h('button', { type: 'button', class: 'btn small', onclick: () => toggle(false) }, 'DONE')));
-  const size = h('button', { type: 'button', class: `btn ghost small${open ? ' on' : ''}`, 'aria-expanded': String(open), onclick: () => toggle(!sizeOpen.has(key)) }, 'SIZE');
+  const reset = h('button', { type: 'button', class: 'btn ghost small', onclick: () => { ws.value = '1'; hs.value = String(AUTO); apply(reset, { w: 1, rows: 0 }); } }, T('more.resetSize'));
+  panel.append(h('div', { class: 'row bs-row' }, reset, h('button', { type: 'button', class: 'btn small', onclick: () => toggle(false) }, T('more.doneSize'))));
+  const size = h('button', { type: 'button', class: `btn ghost small${open ? ' on' : ''}`, 'aria-expanded': String(open), onclick: () => toggle(!sizeOpen.has(key)) }, T('more.size'));
   return { size, panel };
 }
 const MORE_SECTIONS = { like: ['like'], gift: ['gift'], values: ['value'], dislike: ['dislike'], anniv: ['anniversary'] };
 function morePreview(key) {
   const go = (k) => { location.hash = `#/more/${k}`; };
   // TIDY UP：動かした並びをやめて、もとの並びにもどす（動かしてあるときだけ出す）
-  const tidy = h('button', { class: 'btn ghost small', type: 'button', hidden: !hasLayout(key), onclick: () => { resetLayout(key); draw(); } }, 'TIDY UP');
+  const tidy = h('button', { class: 'btn ghost small', type: 'button', hidden: !hasLayout(key), onclick: () => { resetLayout(key); draw(); } }, T('more.tidyUp'));
   const board = (n, cards, add) => {
     if (!cards.length) return { n, items: [], add, tidy, size: null, panel: null };
     const b = corkBoard(key, cards, () => { tidy.hidden = !hasLayout(key); });
@@ -160,7 +160,7 @@ function morePreview(key) {
     const lines = annivLines();
     return board(lines.length, lines.map((l) => ({
       seed: `anniv:${l.title}:${l.date}`, cls: 'days', title: l.title, sub: md(l.date), onclick: () => go('anniv'), fresh: entryNew(l.entry),
-      big: h('span', { class: 'big' }, l.left === 0 ? 'TODAY' : String(l.left), l.left === 0 ? null : h('i', {}, l.left === 1 ? 'DAY' : 'DAYS')),
+      big: h('span', { class: 'big' }, l.left === 0 ? T('ui.today') : String(l.left), l.left === 0 ? null : h('i', {}, T('ui.dayUnit', { n: l.left }))),
     })), addAnniv);
   }
   const items = data.entries.filter((e) => e.section === key).sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
@@ -171,12 +171,12 @@ function morePreview(key) {
   })), () => addEntry(key));
 }
 function morePage() {
-  return h('div', {}, pageNav(), pageHead('More'),
+  return h('div', {}, pageNav(), pageHead(T('name.more')),
     h('ul', { class: 'acc' }, MORE.map((m) => {
       const sub = T(m.sub);
       if (m.link) {
         return h('li', {}, h('a', { class: 'acc-head', href: `#/more/${m.key}` },
-          h('span', { class: 'en' }, m.en), h('span', { class: 'jp' }, sub), h('span', { class: 'chev', 'aria-hidden': 'true' }, '→')));
+          h('span', { class: 'en' }, T(m.name)), h('span', { class: 'jp' }, sub), h('span', { class: 'chev', 'aria-hidden': 'true' }, '→')));
       }
       const p = morePreview(m.key);
       const open = moreOpen.has(m.key);
@@ -188,12 +188,12 @@ function morePage() {
         li.classList.add('moving'); clearTimeout(li.movingTimer);
         li.movingTimer = setTimeout(() => li.classList.remove('moving'), 450);
         if (now) moreOpen.add(m.key); else moreOpen.delete(m.key);
-      } }, h('span', { class: 'en' }, m.en), h('span', { class: 'jp' }, `${sub}・${p.n}`, MORE_SECTIONS[m.key] && sectionNew(MORE_SECTIONS[m.key]) ? h('span', { class: 'newchip' }, 'NEW') : null, m.scope && scopeTag(m.scope)), gearIcon());
+      } }, h('span', { class: 'en' }, T(m.name)), h('span', { class: 'jp' }, `${sub}・${p.n}`, MORE_SECTIONS[m.key] && sectionNew(MORE_SECTIONS[m.key]) ? h('span', { class: 'newchip' }, T('more.newChip')) : null, m.scope && scopeTag(m.scope)), gearIcon());
       li.append(head, h('div', { class: 'acc-panel' }, h('div', { class: 'acc-inner' },
         p.items.length ? p.items : h('p', { class: 'muted' }, T('more.nothingHereYet')),
         h('div', { class: 'row' },
-          h('button', { class: 'btn small', type: 'button', onclick: p.add }, '+ ADD'),
-          h('a', { class: 'btn ghost small acc-all', href: `#/more/${m.key}` }, `VIEW ALL (${p.n})`), p.tidy, p.size),
+          h('button', { class: 'btn small', type: 'button', onclick: p.add }, T('more.add')),
+          h('a', { class: 'btn ghost small acc-all', href: `#/more/${m.key}` }, T('more.viewAll', { n: p.n })), p.tidy, p.size),
         p.panel)));
       return li;
     })));

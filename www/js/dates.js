@@ -1,8 +1,11 @@
 // 日付の計算と表示。日付は 'YYYY-MM-DD' の文字で持つ。
 import { lang, T } from './i18n.js';
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const WEEK = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+// 月と曜日の短い名前（「ふだんは英語」のキー）
+const MONTHS = ['dates.month1', 'dates.month2', 'dates.month3', 'dates.month4', 'dates.month5', 'dates.month6', 'dates.month7', 'dates.month8', 'dates.month9', 'dates.month10', 'dates.month11', 'dates.month12'];
+const WEEK = ['dates.weekday0', 'dates.weekday1', 'dates.weekday2', 'dates.weekday3', 'dates.weekday4', 'dates.weekday5', 'dates.weekday6'];
+const monthShort = (m) => T(MONTHS[m - 1]);
+const weekdayShort = (d) => T(WEEK[d]);
 
 const pad = (n) => String(n).padStart(2, '0');
 const ymd = (y, m, d) => `${y}-${pad(m)}-${pad(d)}`;
@@ -49,4 +52,4 @@ function addDays(s, n) {
   return ymd(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
 }
 
-export { MONTHS, WEEK, pad, ymd, parse, today, utc, dots, md, plural, lastDay, addMonths, nextYearly, addDays };
+export { monthShort, weekdayShort, pad, ymd, parse, today, utc, dots, md, plural, lastDay, addMonths, nextYearly, addDays };

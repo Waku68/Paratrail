@@ -7,9 +7,10 @@ import { ask, notice } from './ask.js';
 
 const NAVY = '#16204F', PINK = '#F2C4CE', PINK_D = '#E79AAB', PAPER = '#FBF1EF';
 const COLORS = [NAVY, PINK_D, PINK, '#FFFFFF'];
-const ASPECTS = [['orig', 'ORIGINAL'], ['1:1', '1:1'], ['4:5', '4:5'], ['3:4', '3:4'], ['4:3', '4:3'], ['16:9', '16:9']];
-const FILTERS = [['none', 'NONE'], ['warm', 'WARM'], ['rose', 'ROSE'], ['fade', 'FADE'], ['retro', 'RETRO'], ['mono', 'MONO'], ['cool', 'COOL']];
-const FRAMES = [['none', 'NONE'], ['white', 'WHITE'], ['polaroid', 'POLAROID'], ['navy', 'NAVY'], ['pink', 'PINK']];
+// 切りとりの形。ORIGINAL だけ字（キー）、ほかは比をそのまま出す
+const ASPECTS = [['orig', 'photoEditor.aspectOriginal'], ['1:1'], ['4:5'], ['3:4'], ['4:3'], ['16:9']];
+const FILTERS = [['none', 'photoEditor.filterNone'], ['warm', 'photoEditor.filterWarm'], ['rose', 'photoEditor.filterRose'], ['fade', 'photoEditor.filterFade'], ['retro', 'photoEditor.filterRetro'], ['mono', 'photoEditor.filterMono'], ['cool', 'photoEditor.filterCool']];
+const FRAMES = [['none', 'photoEditor.frameNone'], ['white', 'photoEditor.frameWhite'], ['polaroid', 'photoEditor.framePolaroid'], ['navy', 'photoEditor.frameNavy'], ['pink', 'photoEditor.framePink']];
 const FRAME_BG = { white: '#FFFFFF', polaroid: '#FBF8F3', navy: NAVY, pink: PINK };
 const STICKERS = ['heart', 'star', 'sparkle', 'flower', 'tulipB', 'tulipP'];
 const DEFAULT_COLOR = { heart: PINK_D, star: NAVY, sparkle: '#FFFFFF', flower: PINK, text: '#FFFFFF', date: '#FF8A3D' };
@@ -355,9 +356,9 @@ export async function editPhoto(file, opts = {}) {
   };
 
   function buildTabs() {
-    tabsEl.replaceChildren(...[['crop', 'CROP'], ['filter', 'FILTER'], ['deco', 'DECO']].map(([k, label]) =>
+    tabsEl.replaceChildren(...[['crop', 'photoEditor.tabCrop'], ['filter', 'photoEditor.tabFilter'], ['deco', 'photoEditor.tabDeco']].map(([k, label]) =>
       el('button', { type: 'button', role: 'tab', class: `ed-tab${tab === k ? ' on' : ''}`, 'aria-selected': String(tab === k),
-        onclick: () => { tab = k; buildTabs(); buildPanel(); draw(); } }, label)));
+        onclick: () => { tab = k; buildTabs(); buildPanel(); draw(); } }, T(label))));
   }
   function buildPanel() {
     cropRefs = {}; selRefs = {};
@@ -367,14 +368,14 @@ export async function editPhoto(file, opts = {}) {
     else panel.replaceChildren(decoPanel());
   }
   function cropPanel() {
-    cropRefs.zoom = slider('ZOOM', 1, 5, 0.01, state.zoom, (v) => { state.zoom = v; clampPan(state, src); change(); }, (v) => `${v.toFixed(1)}×`);
-    const tilt = slider('TILT', -20, 20, 0.5, state.tilt, (v) => { state.tilt = v; clampPan(state, src); change(); }, (v) => `${v > 0 ? '+' : ''}${v}°`);
+    cropRefs.zoom = slider(T('photoEditor.zoom'), 1, 5, 0.01, state.zoom, (v) => { state.zoom = v; clampPan(state, src); change(); }, (v) => `${v.toFixed(1)}×`);
+    const tilt = slider(T('photoEditor.tilt'), -20, 20, 0.5, state.tilt, (v) => { state.tilt = v; clampPan(state, src); change(); }, (v) => `${v > 0 ? '+' : ''}${v}°`);
     return el('div', { class: 'ed-sec' },
-      el('div', { class: 'chips' }, ASPECTS.map(([k, label]) => chip(label, state.aspect === k, () => { state.aspect = k; clampPan(state, src); change(); buildPanel(); }))),
+      el('div', { class: 'chips' }, ASPECTS.map(([k, label]) => chip(label ? T(label) : k, state.aspect === k, () => { state.aspect = k; clampPan(state, src); change(); buildPanel(); }))),
       el('div', { class: 'row' },
-        el('button', { type: 'button', class: 'btn ghost small', onclick: () => { state.rot = (state.rot + 3) % 4; clampPan(state, src); change(); } }, '⟲ ROTATE'),
-        el('button', { type: 'button', class: 'btn ghost small', onclick: () => { state.rot = (state.rot + 1) % 4; clampPan(state, src); change(); } }, 'ROTATE ⟳'),
-        el('button', { type: 'button', class: 'link', onclick: () => { Object.assign(state, { rot: 0, tilt: 0, zoom: 1, px: 0, py: 0 }); change(); buildPanel(); } }, 'RESET')),
+        el('button', { type: 'button', class: 'btn ghost small', onclick: () => { state.rot = (state.rot + 3) % 4; clampPan(state, src); change(); } }, T('photoEditor.rotateLeft')),
+        el('button', { type: 'button', class: 'btn ghost small', onclick: () => { state.rot = (state.rot + 1) % 4; clampPan(state, src); change(); } }, T('photoEditor.rotateRight')),
+        el('button', { type: 'button', class: 'link', onclick: () => { Object.assign(state, { rot: 0, tilt: 0, zoom: 1, px: 0, py: 0 }); change(); buildPanel(); } }, T('photoEditor.resetCrop'))),
       cropRefs.zoom, tilt,
       el('p', { class: 'muted ed-hint' }, T('photoEditor.dragThePhotoToPosition')));
   }
@@ -392,7 +393,7 @@ export async function editPhoto(file, opts = {}) {
     return el('div', { class: 'ed-sec' },
       el('div', { class: 'ed-filters' }, FILTERS.map(([k, label]) =>
         el('button', { type: 'button', class: `ed-filter${state.filter === k ? ' on' : ''}`, 'aria-pressed': String(state.filter === k),
-          onclick: () => { state.filter = k; change(); buildPanel(); } }, thumb(k), el('span', {}, label)))));
+          onclick: () => { state.filter = k; change(); buildPanel(); } }, thumb(k), el('span', {}, T(label))))));
   }
   function addItem(kind) {
     const it = { id: uid(), kind, x: 0.5, y: 0.5, r: 0, s: kind === 'tulipB' || kind === 'tulipP' ? 0.3 : kind === 'text' ? 0.2 : kind === 'date' ? 0.13 : 0.2,
@@ -417,29 +418,29 @@ export async function editPhoto(file, opts = {}) {
     if (it) {
       const isText = it.kind === 'text' || it.kind === 'date';
       const isTulip = it.kind === 'tulipB' || it.kind === 'tulipP';
-      selRefs.size = slider('SIZE', 0.04, 1.6, 0.01, it.s, (v) => { it.s = v; change(); }, (v) => `${Math.round(v * 100)}`);
-      selRefs.angle = slider('ANGLE', -180, 180, 1, 0, (v) => { it.r = (v * Math.PI) / 180; change(); }, (v) => `${v}°`);
+      selRefs.size = slider(T('photoEditor.size'), 0.04, 1.6, 0.01, it.s, (v) => { it.s = v; change(); }, (v) => `${Math.round(v * 100)}`);
+      selRefs.angle = slider(T('photoEditor.angle'), -180, 180, 1, 0, (v) => { it.r = (v * Math.PI) / 180; change(); }, (v) => `${v}°`);
       parts.push(el('div', { class: 'ed-sel' },
         el('div', { class: 'ed-sel-head' }, el('b', {}, T('photoEditor.selected')),
-          el('button', { type: 'button', class: 'btn ghost small', onclick: () => { state.items = state.items.filter((x) => x !== it); sel = null; change(); buildPanel(); } }, 'DELETE')),
+          el('button', { type: 'button', class: 'btn ghost small', onclick: () => { state.items = state.items.filter((x) => x !== it); sel = null; change(); buildPanel(); } }, T('photoEditor.deleteItem'))),
         isText && el('input', { type: 'text', class: 'ed-text', value: it.text, maxlength: 40, 'aria-label': 'Text',
           oninput: (e) => { it.text = e.target.value; document.fonts?.load(fontOf(it, 40), it.text).then(draw).catch(() => {}); change(); } }),
         it.kind === 'text' && el('div', { class: 'chips' },
-          chip('BOLD', it.font !== 'round', () => { it.font = 'bold'; change(); buildPanel(); }),
-          chip('ROUND', it.font === 'round', () => { it.font = 'round'; change(); buildPanel(); })),
+          chip(T('photoEditor.fontBold'), it.font !== 'round', () => { it.font = 'bold'; change(); buildPanel(); }),
+          chip(T('photoEditor.fontRound'), it.font === 'round', () => { it.font = 'round'; change(); buildPanel(); })),
         !isTulip && el('div', { class: 'ed-colors' }, [...(it.kind === 'date' ? ['#FF8A3D'] : []), ...COLORS].map((c) =>
           el('button', { type: 'button', class: `ed-color${it.color === c ? ' on' : ''}`, style: `background:${c}`, 'aria-label': `Color ${c}`,
             onclick: () => { it.color = c; change(); buildPanel(); } }))),
         selRefs.size, selRefs.angle));
     }
     parts.push(
-      el('div', { class: 'ed-lab' }, 'STICKERS'),
+      el('div', { class: 'ed-lab' }, T('photoEditor.stickers')),
       el('div', { class: 'ed-stks' }, STICKERS.map(stickerBtn)),
       el('div', { class: 'row' },
-        el('button', { type: 'button', class: 'btn ghost small', onclick: () => addItem('text') }, '+ TEXT'),
-        el('button', { type: 'button', class: 'btn ghost small', onclick: () => addItem('date') }, '+ DATE')),
-      el('div', { class: 'ed-lab' }, 'FRAME'),
-      el('div', { class: 'chips' }, FRAMES.map(([k, label]) => chip(label, state.frame === k, () => { state.frame = k; change(); buildPanel(); }))),
+        el('button', { type: 'button', class: 'btn ghost small', onclick: () => addItem('text') }, T('photoEditor.addText')),
+        el('button', { type: 'button', class: 'btn ghost small', onclick: () => addItem('date') }, T('photoEditor.addDate'))),
+      el('div', { class: 'ed-lab' }, T('photoEditor.frame')),
+      el('div', { class: 'chips' }, FRAMES.map(([k, label]) => chip(T(label), state.frame === k, () => { state.frame = k; change(); buildPanel(); }))),
       el('p', { class: 'muted ed-hint' }, T('photoEditor.dragAStickerToMove')));
     const box = el('div', { class: 'ed-sec' }, parts);
     requestAnimationFrame(syncSel);
@@ -458,7 +459,7 @@ export async function editPhoto(file, opts = {}) {
     let asking = false;
     const cancel = async () => {
       if (asking) return;
-      if (dirty) { asking = true; const ok = await ask(T('photoEditor.discardYourEdits'), { text: T('photoEditor.yourEditsSoFarWill'), ok: 'DISCARD', cancel: 'KEEP EDITING', danger: true }); asking = false; if (!ok) return; }
+      if (dirty) { asking = true; const ok = await ask(T('photoEditor.discardYourEdits'), { text: T('photoEditor.yourEditsSoFarWill'), ok: T('photoEditor.discard'), cancel: T('photoEditor.keepEditing'), danger: true }); asking = false; if (!ok) return; }
       finish(null);
     };
     const save = async () => {
@@ -476,11 +477,11 @@ export async function editPhoto(file, opts = {}) {
       const st = JSON.parse(JSON.stringify(state));
       finish(opts.withState ? { blob, state: st } : blob);
     };
-    const doneBtn = el('button', { type: 'button', class: 'btn small', onclick: save }, 'DONE');
+    const doneBtn = el('button', { type: 'button', class: 'btn small', onclick: save }, T('photoEditor.done'));
     dlg.append(el('div', { class: 'sheet ed-sheet' },
       el('div', { class: 'ed-head' },
-        el('button', { type: 'button', class: 'link', onclick: cancel }, 'CANCEL'),
-        el('span', { class: 'ed-title' }, 'Edit'),
+        el('button', { type: 'button', class: 'link', onclick: cancel }, T('photoEditor.cancel')),
+        el('span', { class: 'ed-title' }, T('photoEditor.title')),
         doneBtn),
       stage, tabsEl, panel));
     dlg.addEventListener('cancel', (e) => { e.preventDefault(); cancel(); });

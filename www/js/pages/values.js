@@ -48,7 +48,7 @@ function writeValue(topic, mine) {
   // もうあるお題は例に出さない
   const used = new Set(all.map((e) => e.title));
   const examples = EXAMPLES.map((k) => T(k)).filter((t) => !used.has(t));
-  openForm({ title: topic ? 'My answer' : 'New topic', en: 'Values',
+  openForm({ title: topic ? T('values.myAnswerTitle') : T('values.newTopicTitle'), en: T('name.values'),
     lead: topic ? T('values.whatYouThinkAboutThis') : T('values.aTopicForBothOf'),
     fields: [{ ...F.title(T('values.topic'), T('values.eGOurIdealDay')), readonly: !!topic, examples },
       { name: 'body', type: 'textarea', label: T('values.yourAnswer'), required: true, ph: T('values.justSayWhatYouThink') }],
@@ -66,7 +66,7 @@ const needOnline = () => {
 };
 function renameTopic(topic) {
   const used = new Set(data.entries.filter((e) => e.section === 'value').map((e) => e.title));
-  openForm({ title: 'Rename', en: 'Values', lead: T('values.renameThisTopicBothAnswers'),
+  openForm({ title: T('values.renameTitle'), en: T('name.values'), lead: T('values.renameThisTopicBothAnswers'),
     fields: [F.title(T('values.topic'), topic)], initial: { title: topic },
     onSubmit: async (v) => {
       const title = v.title.trim();
@@ -80,7 +80,7 @@ function renameTopic(topic) {
 async function deleteTopic(topic) {
   const rows = topicRows(topic);
   const both = rows.some((e) => e.author !== me());
-  if (!(await ask(T('values.deleteThisTopic'), { ok: 'DELETE', danger: true,
+  if (!(await ask(T('values.deleteThisTopic'), { ok: T('values.deleteConfirm'), danger: true,
     text: both ? T('values.bothOfYourAnswersWill') : T('values.thisCantBeUndone') }))) return;
   act(async () => { needOnline(); for (const e of rows) await store.removeEntry(e.id); });
 }
@@ -92,18 +92,18 @@ function valuesPage() {
     h('div', { class: 'who' }, who),
     e ? h('p', {}, e.body) : h('p', { class: 'muted' }, isMe ? T('values.notWrittenYet') : T('values.noAnswerYet')),
     isMe && (e
-      ? h('div', { class: 'row' }, h('button', { class: 'link', onclick: () => writeValue(topic, e) }, 'EDIT'),
-        h('button', { class: 'link', onclick: () => removeEntry(e) }, 'DELETE'))
-      : h('button', { class: 'btn small', onclick: () => writeValue(topic) }, 'WRITE')));
+      ? h('div', { class: 'row' }, h('button', { class: 'link', onclick: () => writeValue(topic, e) }, T('values.edit')),
+        h('button', { class: 'link', onclick: () => removeEntry(e) }, T('values.delete')))
+      : h('button', { class: 'btn small', onclick: () => writeValue(topic) }, T('values.write'))));
   return h('div', {}, pageNav(true),
-    pageHead('Values', h('button', { class: 'btn', onclick: () => writeValue() }, '+ ADD TOPIC')),
+    pageHead(T('name.values'), h('button', { class: 'btn', onclick: () => writeValue() }, T('values.addTopic'))),
     topics.length ? h('div', { class: 'cards' }, topics.map((t) => {
       const mine = all.find((e) => e.title === t && e.author === me());
       const theirs = all.find((e) => e.title === t && e.author !== me());
       return h('article', { class: 'card' },
         h('div', { class: 'topic-head' }, h('h2', {}, t),
-          h('div', { class: 'row' }, h('button', { class: 'link', onclick: () => renameTopic(t) }, 'RENAME'),
-            h('button', { class: 'link', onclick: () => deleteTopic(t) }, 'DELETE TOPIC'))),
+          h('div', { class: 'row' }, h('button', { class: 'link', onclick: () => renameTopic(t) }, T('values.rename')),
+            h('button', { class: 'link', onclick: () => deleteTopic(t) }, T('values.deleteTopic')))),
         h('div', { class: 'pair' }, side(nameOf(me()), mine, t, true), side(p ? nameOf(p.id) : T('values.partner'), theirs, t, false)));
     })) : h('p', { class: 'empty' }, T('values.addATopicAndLine')));
 }

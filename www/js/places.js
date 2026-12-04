@@ -160,7 +160,7 @@ function geoField(v, onSet = () => {}) {
   // 日本語入力の「確定」の Enter では検索しない
   q.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !ev.isComposing && ev.keyCode !== 229) { ev.preventDefault(); search(); } });
   const mapEl = h('div', { class: 'map pick' });
-  box.append(h('div', { class: 'row search-row' }, q, h('button', { type: 'button', class: 'btn ghost small', onclick: search }, 'SEARCH')), hits, mapEl,
+  box.append(h('div', { class: 'row search-row' }, q, h('button', { type: 'button', class: 'btn ghost small', onclick: search }, T('places.search'))), hits, mapEl,
     h('p', { class: 'hint' }, T('places.youCanAlsoTapThe')));
   const open = async () => {
     box.hidden = false;
@@ -178,8 +178,8 @@ function geoField(v, onSet = () => {}) {
   const clear = () => { v.lat = null; v.lng = null; status.textContent = ''; if (marker) marker.remove(); onSet(null); };
   return h('div', {},
     h('div', { class: 'row' },
-      h('button', { type: 'button', class: 'btn ghost small', onclick: open }, 'PICK ON MAP'),
-      h('button', { type: 'button', class: 'link', onclick: clear }, 'CLEAR'), status),
+      h('button', { type: 'button', class: 'btn ghost small', onclick: open }, T('places.pickOnMap')),
+      h('button', { type: 'button', class: 'link', onclick: clear }, T('places.clear')), status),
     box);
 }
 

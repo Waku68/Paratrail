@@ -32,13 +32,13 @@ function moodPage() {
   const paint = () => levelBtns.forEach((b, i) => { b.classList.toggle('on', v.level === i + 1); b.setAttribute('aria-pressed', String(v.level === i + 1)); });
   const note = h('textarea', { placeholder: T('mood.whatHappenedOptional'), oninput: (ev) => { v.note = ev.target.value; } });
   const saveBtn = h('button', { class: 'btn', type: 'submit' });
-  const del = h('button', { type: 'button', class: 'link', onclick: async () => { if (await ask(T('mood.deleteTheEntryForThis'), { ok: 'DELETE', danger: true })) act(async () => { for (const id of [v.id, ...extras(moodSel, v.id)]) await store.removeMood(id); }); } }, 'DELETE THIS DAY');
+  const del = h('button', { type: 'button', class: 'link', onclick: async () => { if (await ask(T('mood.deleteTheEntryForThis'), { ok: T('mood.deleteConfirm'), danger: true })) act(async () => { for (const id of [v.id, ...extras(moodSel, v.id)]) await store.removeMood(id); }); } }, T('mood.deleteDay'));
   const loadDay = (d) => {
     const m = byDay.get(d);
     v.id = m?.id; v.level = m?.level; v.note = m?.note || '';
     note.value = v.note; paint(); err.textContent = '';
     status.textContent = m ? T('mood.youLoggedYouCanUpdate', { date: md(d) }) : T('mood.howDidYouFeelOn', { date: md(d) });
-    saveBtn.textContent = m ? 'UPDATE' : 'SAVE';
+    saveBtn.textContent = m ? T('mood.update') : T('mood.save');
     del.hidden = !m;
   };
   const form = h('form', { class: 'madd', id: 'mood-add', onsubmit: (ev) => {
@@ -58,7 +58,7 @@ function moodPage() {
     requestAnimationFrame(() => document.getElementById('mood-add')?.scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' }));
   };
   form.append(
-    h('h2', { class: 'en madd-title' }, 'Add mood'), h('p', { class: 'jp' }, T('mood.logAMood')),
+    h('h2', { class: 'en madd-title' }, T('mood.addTitle')), h('p', { class: 'jp' }, T('mood.logAMood')),
     h('div', { class: 'mcard' },
       strip, status,
       h('div', { class: 'levels' }, levelBtns),
@@ -67,9 +67,9 @@ function moodPage() {
   loadDay(moodSel);
 
   return h('div', {}, pageNav(),
-    h('div', { class: 'mood-top' }, pageHead('Mood', scopeTag('me')), moodChart(mine, editFromChart)),
+    h('div', { class: 'mood-top' }, pageHead(T('name.mood'), scopeTag('me')), moodChart(mine, editFromChart)),
     h('p', { class: 'muted mhint' }, T('mood.tapADotToSee')),
-    h('button', { class: 'down', type: 'button', onclick: () => form.scrollIntoView({ behavior: 'smooth', block: 'start' }) }, 'ADD MOOD', h('span', { 'aria-hidden': 'true' }, '↓')),
+    h('button', { class: 'down', type: 'button', onclick: () => form.scrollIntoView({ behavior: 'smooth', block: 'start' }) }, T('mood.addMood'), h('span', { 'aria-hidden': 'true' }, '↓')),
     form);
 }
 

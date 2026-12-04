@@ -3,6 +3,7 @@
 // 並びと大きさはこの端末だけに残す（相手の画面は変わらない）。動かしていないものは、今までどおりの並び。
 import { h } from './dom.js';
 import { localKey } from './store.js';
+import { T } from './i18n.js';
 
 const KEY = localKey('our-odyssey-cork');
 const SIZES = { S: 0.72, M: 1, L: 1.45 };
@@ -191,7 +192,7 @@ function movable(name, grid, cards, onChange) {
     picked = c;
     bar = h('div', { class: 'cork-bar', role: 'group', 'aria-label': 'Size' },
       Object.keys(SIZES).map((k) => h('button', { type: 'button', 'data-k': k, onclick: () => { raise(c); resize(c, SIZES[k]); keep(); } }, k)),
-      h('button', { type: 'button', class: 'done', onclick: unpick }, 'DONE'));
+      h('button', { type: 'button', class: 'done', onclick: unpick }, T('cork.done')));
     c.el.classList.add('picked');
     c.el.addEventListener('touchmove', noScroll, { passive: false });
     grid.append(bar);

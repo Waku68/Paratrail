@@ -18,22 +18,22 @@ const setLikeFilter = (c) => { likeFilter = c; };
 const openTalks = new Set();
 
 const SECTIONS = {
-  place: { en: 'Places', lead: () => T('entries.placesWeSpentTimeTogether'),
+  place: { name: 'name.places', lead: () => T('entries.placesWeSpentTimeTogether'),
     fields: () => [F.title(T('entries.place'), T('entries.eGEnoshimaAquarium')), F.date(T('entries.dateVisited')), F.body, F.geo, F.photo, F.morePhotos] },
-  like: { en: 'Likes', lead: () => T('entries.thingsTheyLove'), fields: () => [
+  like: { name: 'name.likes', lead: () => T('entries.thingsTheyLove'), fields: () => [
     { name: 'category', type: 'category', label: T('entries.type'), required: true, options: likeCats() },
     F.title(T('entries.what'), T('entries.eGMatchaLatte')),
     { type: 'song', label: T('entries.whichSong'), hint: T('entries.pickItSoYouBoth') },
     F.body, F.photo] },
-  wish: { en: 'Wishes', lead: () => T('entries.placesWeWantToGo'),
+  wish: { name: 'name.wishes', lead: () => T('entries.placesWeWantToGo'),
     fields: () => [F.title(T('entries.place2'), T('entries.eG21stCenturyMuseum')), { ...F.body, ph: T('entries.whyAndWhatWeWant') }, F.geo, F.photo, F.morePhotos] },
-  gift: { en: 'Gifts', lead: () => T('entries.giftsGivenAndReceived'), fields: () => [
+  gift: { name: 'name.gifts', lead: () => T('entries.giftsGivenAndReceived'), fields: () => [
     { name: 'category', type: 'category', label: T('entries.givenOrReceived'), required: true, options: GIFT_WAYS, optLabel: giftWayLabel },
     F.title(T('entries.gift'), T('entries.eGHandKnitScarf')), F.date(), F.body, F.photo] },
-  dislike: { en: 'Dislikes', lead: () => T('entries.thingsTheyDontLike'),
+  dislike: { name: 'name.dislikes', lead: () => T('entries.thingsTheyDontLike'),
     fields: () => [F.title(T('entries.what2'), T('entries.eGPackedTrains')), F.body] },
   // 自分だけの写真。データベースの決まりで、書いた本人にしか読めない（相手の画面には出てこない）
-  secret: { en: 'Secret', own: true, lead: () => T('entries.favoritePhotosOnlyYouCan'),
+  secret: { name: 'name.secret', own: true, lead: () => T('entries.favoritePhotosOnlyYouCan'),
     fields: () => [{ ...F.photo, required: true, secret: true, manual: true },
       { ...F.title(T('entries.caption'), T('entries.eGLoveThisSmile')), required: false },
       F.date(T('entries.dateTaken')), { ...F.body, label: T('entries.note') }] },
@@ -67,14 +67,14 @@ function talk(e, fresh = new Set()) {
   if (anyNew) openTalks.add(e.id);
   const input = h('input', { type: 'text', placeholder: T('entries.writeAComment'), 'aria-label': T('entries.comment') });
   return h('details', { class: 'talk', open: openTalks.has(e.id), ontoggle: (ev) => { ev.target.open ? openTalks.add(e.id) : openTalks.delete(e.id); } },
-    h('summary', {}, `COMMENTS (${list.length})`),
-    list.map((c) => h('div', { class: 'c' }, h('span', {}, fresh.has(`c:${c.id}`) && h('i', { class: 'newinline' }, 'NEW!'), T('entries.commentLine', { name: nameOf(c.author), body: c.body })),
-      c.author === me() && h('button', { class: 'link', onclick: () => act(() => store.removeComment(c.id)) }, 'DELETE'))),
+    h('summary', {}, T('entries.commentsCount', { n: list.length })),
+    list.map((c) => h('div', { class: 'c' }, h('span', {}, fresh.has(`c:${c.id}`) && h('i', { class: 'newinline' }, T('ui.newMark')), T('entries.commentLine', { name: nameOf(c.author), body: c.body })),
+      c.author === me() && h('button', { class: 'link', onclick: () => act(() => store.removeComment(c.id)) }, T('entries.deleteComment')))),
     h('form', { onsubmit: (ev) => { ev.preventDefault(); if (input.value.trim()) act(() => store.addComment(e.id, input.value.trim())); } },
-      input, h('button', { class: 'btn small', type: 'submit' }, 'SEND')));
+      input, h('button', { class: 'btn small', type: 'submit' }, T('entries.send'))));
 }
 async function removeEntry(e) {
-  if (!(await ask(T('entries.deleteThis'), { text: T('entries.thisCantBeUndone'), ok: 'DELETE', danger: true }))) return;
+  if (!(await ask(T('entries.deleteThis'), { text: T('entries.thisCantBeUndone'), ok: T('entries.deleteConfirm'), danger: true }))) return;
   act(async () => { await store.removeEntry(e.id); for (const p of allPhotos(e)) await store.removePhoto(p); });
 }
 function entryCard(e, key) {
@@ -93,16 +93,16 @@ function entryCard(e, key) {
     e.body && h('p', {}, e.body),
     isSong(e) ? songPlayer(e) : null,
     h('div', { class: 'row' },
-      key === 'wish' && h('button', { class: 'btn small', onclick: went }, 'BEEN THERE!'),
-      ok && !e.photo && S.fields().some((f) => f.type === 'photo') && h('button', { class: 'btn ghost small', onclick: addPhoto }, 'ADD PHOTO'),
-      ok && h('button', { class: 'link', onclick: edit }, 'EDIT'),
-      ok && h('button', { class: 'link', onclick: () => removeEntry(e) }, 'DELETE')),
+      key === 'wish' && h('button', { class: 'btn small', onclick: went }, T('entries.beenThere')),
+      ok && !e.photo && S.fields().some((f) => f.type === 'photo') && h('button', { class: 'btn ghost small', onclick: addPhoto }, T('entries.addPhoto')),
+      ok && h('button', { class: 'link', onclick: edit }, T('entries.edit')),
+      ok && h('button', { class: 'link', onclick: () => removeEntry(e) }, T('entries.delete'))),
     talkable(e) && talk(e)), entryNew(e));
 }
 // extra：はじめから入れておく値（年表の「足す枠」は、その頃の日付を入れてひらく）
 function addEntry(key, extra = {}) {
   const S = SECTIONS[key];
-  openForm({ title: 'Add', en: S.en, scope: S.own && 'me', lead: S.lead(), fields: S.fields(), initial: { ...(key === 'like' && likeFilter ? { category: likeFilter } : key === 'gift' ? { category: 'given' } : {}), ...extra },
+  openForm({ title: T('entries.addTitle'), en: T(S.name), scope: S.own && 'me', lead: S.lead(), fields: S.fields(), initial: { ...(key === 'like' && likeFilter ? { category: likeFilter } : key === 'gift' ? { category: 'given' } : {}), ...extra },
     onSubmit: (v) => store.saveEntry(newEntryRow(key, v)) });
 }
 
@@ -110,11 +110,11 @@ function addEntry(key, extra = {}) {
 
 function entryEdit(e) {
   const S = SECTIONS[e.section];
-  openForm({ title: 'Edit', en: S.en, scope: S.own && 'me', fields: S.fields(), initial: editInitial(e),
+  openForm({ title: T('entries.editTitle'), en: T(S.name), scope: S.own && 'me', fields: S.fields(), initial: editInitial(e),
     onSubmit: (v) => store.saveEntry({ id: e.id, title: v.title, body: v.body, date: v.date, category: v.category, lat: v.lat, lng: v.lng, photo: v.photo, ...moreOf(v, e), ...songOf(v, e) }) });
 }
 function entryWent(e) {
-  openForm({ title: 'Been there!', en: 'Places', lead: T('entries.whenDidWeGoTo', { title: e.title }), initial: { ...e, date: today() },
+  openForm({ title: T('entries.beenThereTitle'), en: T('name.places'), lead: T('entries.whenDidWeGoTo', { title: e.title }), initial: { ...e, date: today() },
     fields: [F.date(T('entries.dateVisited')), F.body, ...(e.lat == null ? [F.geo] : []), F.photo, F.morePhotos],
     onSubmit: (v) => store.saveEntry({ id: e.id, section: 'place', date: v.date, body: v.body, photo: v.photo, ...moreOf(v, e), lat: v.lat ?? null, lng: v.lng ?? null }) });
 }
@@ -148,16 +148,16 @@ function openDetail(id) {
     const meta = entryMeta(e);
     dlg.replaceChildren(h('div', { class: 'sheet' },
       h('div', { class: 'mhead' },
-        h('div', {}, SECTIONS[e.section] && h('div', { class: `tag ${e.section}` }, SECTIONS[e.section].en), SECTIONS[e.section]?.own && scopeTag('me'), h('h2', { class: 'dtitle' }, e.title), h('p', { class: 'lead' }, meta)),
+        h('div', {}, SECTIONS[e.section] && h('div', { class: `tag ${e.section}` }, T(SECTIONS[e.section].name)), SECTIONS[e.section]?.own && scopeTag('me'), h('h2', { class: 'dtitle' }, e.title), h('p', { class: 'lead' }, meta)),
         h('button', { type: 'button', class: 'x', 'aria-label': 'Close', onclick: () => closeDialog(dlg) }, '×')),
       h('div', { class: 'mbody' },
         morePhotos(e).length ? photoGallery(allPhotos(e)) : e.photo && photoImg(e.photo, 'dphoto'),
         e.body ? h('p', { class: 'dbody' }, e.body) : null,
         isSong(e) ? songPlayer(e) : null,
-        e.section === 'wish' && h('button', { class: 'btn', onclick: () => entryWent(e) }, 'BEEN THERE! → PLACES'),
+        e.section === 'wish' && h('button', { class: 'btn', onclick: () => entryWent(e) }, T('entries.beenTherePlaces')),
         ok && h('div', { class: 'row' },
-          h('button', { class: 'btn ghost small', onclick: () => entryEdit(e) }, 'EDIT'),
-          h('button', { class: 'link', onclick: () => removeEntry(e) }, 'DELETE')),
+          h('button', { class: 'btn ghost small', onclick: () => entryEdit(e) }, T('entries.edit')),
+          h('button', { class: 'link', onclick: () => removeEntry(e) }, T('entries.delete'))),
         talkable(e) && talk(e, fresh))));
   };
   dlg.refresh = render;

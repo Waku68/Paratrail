@@ -85,7 +85,7 @@ async function restore() {
     return;
   }
   const count = T('settings.restoreCounts', { entries: myE.length, moods: lostM.length, comments: myC.length });
-  if (!(await ask(T('settings.restoreAsk'), { text: `${T('settings.restoreWill', { counts: count })}${othersNote ? ` ${othersNote}` : ''}`, ok: 'RESTORE' }))) return;
+  if (!(await ask(T('settings.restoreAsk'), { text: `${T('settings.restoreWill', { counts: count })}${othersNote ? ` ${othersNote}` : ''}`, ok: T('settings.restoreConfirm') }))) return;
   await act(async () => {
     for (const e of myE) {
       const blob = e.photo ? await photoOf(e.id) : null;
@@ -113,20 +113,20 @@ function fold(key, summary, cls, ...kids) {
 function settingsPage() {
   const my = data.profiles.find((p) => p.id === me()) || {};
   const name = h('input', { type: 'text', value: my.display_name || '', 'aria-label': T('settings.name') });
-  const backupBtn = h('button', { class: 'btn ghost', onclick: async () => { backupBtn.disabled = true; try { await backup(); } finally { backupBtn.disabled = false; } } }, 'SAVE BACKUP');
-  const restoreBtn = h('button', { class: 'btn ghost', onclick: async () => { restoreBtn.disabled = true; try { await restore(); } finally { restoreBtn.disabled = false; } } }, 'RESTORE');
-  return h('div', {}, pageNav(true), pageHead('Settings'),
-    group('Shared', h('span', { class: 'sg-sub' }, T('settings.seenByBothOfYou')),
+  const backupBtn = h('button', { class: 'btn ghost', onclick: async () => { backupBtn.disabled = true; try { await backup(); } finally { backupBtn.disabled = false; } } }, T('settings.saveBackup'));
+  const restoreBtn = h('button', { class: 'btn ghost', onclick: async () => { restoreBtn.disabled = true; try { await restore(); } finally { restoreBtn.disabled = false; } } }, T('settings.restore'));
+  return h('div', {}, pageNav(true), pageHead(T('name.settings')),
+    group(T('settings.groupShared'), h('span', { class: 'sg-sub' }, T('settings.seenByBothOfYou')),
       h('p', { class: 'sg-lead' }, Tn('settings.sharedLead', { tag: scopeTag('me') })),
       item(T('settings.name'),
         h('div', { class: 'row', style: 'flex-wrap: nowrap' }, name,
-          h('button', { class: 'btn', onclick: () => act(() => store.saveProfile({ display_name: name.value.trim() })) }, 'SAVE')))),
-    group('Device', scopeTag('device'),
+          h('button', { class: 'btn', onclick: () => act(() => store.saveProfile({ display_name: name.value.trim() })) }, T('settings.saveName'))))),
+    group(T('settings.groupDevice'), scopeTag('device'),
       h('p', { class: 'sg-lead' }, T('settings.changesHereDontAffectYour')),
       langItem(),
       themeItem(),
       boardItem()),
-    group('Account', h('span', { class: 'sg-sub' }, T('settings.loginBackup')),
+    group(T('settings.groupAccount'), h('span', { class: 'sg-sub' }, T('settings.loginBackup')),
       store.mode === 'supabase' && fold('password', T('settings.changePassword'), 'sitem sfold', passwordForm()),
       fold('backup', T('settings.backupRestore'), 'sitem sfold',
         h('p', { class: 'muted' }, T('settings.savesEverythingYouWroteAnd')),
@@ -135,16 +135,16 @@ function settingsPage() {
         ? item(T('settings.demoMode'),
           h('p', { class: 'muted' }, T('settings.youreViewingAs', { name: nameOf(me()) })),
           h('div', { class: 'row' },
-            h('button', { class: 'btn ghost', onclick: () => { store.switchUser(); refresh(); } }, `SWITCH TO ${partner() ? nameOf(partner().id) : 'PARTNER'}`),
-            h('button', { class: 'link', onclick: async () => { if (await ask(T('settings.deleteEverythingWrittenInDemo'), { ok: 'DELETE ALL', danger: true })) { localStorage.removeItem(localKey('our-odyssey-demo')); location.reload(); } } }, 'CLEAR DEMO DATA')))
-        : item(null, h('button', { class: 'btn ghost', onclick: async () => { await store.signOut(); location.hash = '#/'; start(); } }, 'LOG OUT'))));
+            h('button', { class: 'btn ghost', onclick: () => { store.switchUser(); refresh(); } }, T('settings.switchTo', { name: partner() ? nameOf(partner().id) : T('settings.partnerFallback') })),
+            h('button', { class: 'link', onclick: async () => { if (await ask(T('settings.deleteEverythingWrittenInDemo'), { ok: T('settings.deleteAllConfirm'), danger: true })) { localStorage.removeItem(localKey('our-odyssey-demo')); location.reload(); } } }, T('settings.clearDemo'))))
+        : item(null, h('button', { class: 'btn ghost', onclick: async () => { await store.signOut(); location.hash = '#/'; start(); } }, T('settings.logOut')))));
 }
 function passwordForm() {
   const login = (store.user()?.email || '').split('@')[0];
   const input = (ac) => h('input', { type: 'password', autocomplete: ac, required: true });
   const cur = input('current-password'), next = input('new-password'), again = input('new-password');
   const msg = h('p', { class: 'muted', role: 'status' });
-  const btn = h('button', { class: 'btn', type: 'submit' }, 'CHANGE PASSWORD');
+  const btn = h('button', { class: 'btn', type: 'submit' }, T('settings.changePasswordButton'));
   const form = h('form', { class: 'pwform', onsubmit: async (ev) => {
     ev.preventDefault(); msg.classList.remove('err'); msg.textContent = '';
     const fail = (t) => { msg.classList.add('err'); msg.textContent = t; };
@@ -188,10 +188,10 @@ function themeItem() {
   set(cur, false);
   return item(T('settings.colorTheme'),
     chips,
-    fold('hue', 'FINE-TUNE', 'sfold small',
+    fold('hue', T('settings.fineTune'), 'sfold small',
       h('label', { class: 'hue-row' }, T('settings.hue'), slider),
       h('label', { class: 'check' }, ink, T('settings.shiftTheNavyTextColor')),
-      h('div', { class: 'row' }, h('button', { type: 'button', class: 'link', onclick: () => set({ hue: theme.PRESETS[0].hue, ink: false }, true) }, 'RESET'))),
+      h('div', { class: 'row' }, h('button', { type: 'button', class: 'link', onclick: () => set({ hue: theme.PRESETS[0].hue, ink: false }, true) }, T('settings.resetTheme')))),
     h('p', { class: 'muted' }, T('settings.photosFlowersAndBoardsKeep')));
 }
 // ボード（LIKES などのコルクボード）の見た目。ぜんぶのボード共通・この端末だけ。大きさは MORE の各ボードの SIZE で
@@ -210,7 +210,7 @@ function boardItem() {
 function langItem() {
   const opt = (v, label) => h('button', { type: 'button', class: `chip${lang === v ? ' on' : ''}`, 'aria-pressed': String(lang === v), onclick: () => { setLang(v); draw(); } }, label);
   return item(T('settings.language'),
-    h('div', { class: 'chips' }, opt('ja', 'JP + EN'), opt('en', 'ALL ENGLISH')),
+    h('div', { class: 'chips' }, opt('ja', T('settings.langJpEn')), opt('en', T('settings.langEnglish'))),
     h('p', { class: 'muted' }, T('settings.jpEnJapaneseTextEnglish')));
 }
 

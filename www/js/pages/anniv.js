@@ -22,7 +22,7 @@ function annivLines() {
 }
 
 function addAnniv() {
-  openForm({ title: 'New day', en: 'Days', lead: T('anniv.countedEveryYearWithA'), fields: annivFields(),
+  openForm({ title: T('anniv.newDayTitle'), en: T('name.anniv'), lead: T('anniv.countedEveryYearWithA'), fields: annivFields(),
     onSubmit: (v) => store.saveEntry({ section: 'anniversary', title: v.title, date: v.date, body: v.body || '' }) });
 }
 function annivPage() {
@@ -52,12 +52,12 @@ function annivPage() {
       n >= 0 && h('div', { class: 'count' }, String(n), h('small', {}, T('anniv.days'))),
       lines.map((l) => h('p', {}, l)),
       canEdit(e) && h('div', { class: 'row' },
-        h('button', { class: 'link', onclick: () => openForm({ title: 'Edit', en: 'Days', fields: annivFields(), initial: e,
-          onSubmit: (v) => store.saveEntry({ id: e.id, title: v.title, date: v.date, body: v.body || '' }) }) }, 'EDIT'),
-        h('button', { class: 'link', onclick: () => removeEntry(e) }, 'DELETE')));
+        h('button', { class: 'link', onclick: () => openForm({ title: T('anniv.editTitle'), en: T('name.anniv'), fields: annivFields(), initial: e,
+          onSubmit: (v) => store.saveEntry({ id: e.id, title: v.title, date: v.date, body: v.body || '' }) }) }, T('anniv.edit')),
+        h('button', { class: 'link', onclick: () => removeEntry(e) }, T('anniv.delete'))));
   };
   return h('div', {}, pageNav(true),
-    pageHead('Days', h('button', { class: 'btn', onclick: addAnniv }, '+ ADD DAY')),
+    pageHead(T('name.anniv'), h('button', { class: 'btn', onclick: addAnniv }, T('anniv.addDay'))),
     h('div', { class: 'cards' }, block(T('anniv.theDayWeStartedDating'), CONFIG.START_DATE), custom.map((e) => block(e.title, e.date, e))));
 }
 function annivFields() {

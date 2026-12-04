@@ -1,5 +1,6 @@
 import { h } from './dom.js';
 import { store, data, me } from './state.js';
+import { T } from './i18n.js';
 
 /* ---------- NEW! のしるし ----------
    相手が足したり変えたりしたもの（ひとことも）に「NEW!」を貼る。画面に0.7秒ほど映ったら「見た」ことにして、
@@ -56,7 +57,7 @@ let seenObs = null;
 function newMark(el, pairs) {
   if (!pairs?.length) return el;
   el.classList.add('is-new');
-  el.append(h('span', { class: 'newtag', 'aria-label': 'NEW' }, 'NEW!'));
+  el.append(h('span', { class: 'newtag', 'aria-label': 'NEW' }, T('ui.newMark')));
   el.newPairs = pairs;
   seenObs ??= new IntersectionObserver((list) => {
     for (const it of list) {

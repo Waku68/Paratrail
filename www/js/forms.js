@@ -1,7 +1,7 @@
 // ダイアログと入力フォーム（日付の帯、写真の欄、地図の欄など）。
 import { h, reduceMotion } from './dom.js';
 import { T } from './i18n.js';
-import { MONTHS, WEEK, pad, ymd, parse, today, utc, md, lastDay } from './dates.js';
+import { monthShort, weekdayShort, pad, ymd, parse, today, utc, md, lastDay } from './dates.js';
 import { store } from './state.js';
 import { ask, notice } from './ask.js';
 import { editPhoto } from './photo-editor.js';
@@ -53,10 +53,10 @@ function dayStrip({ value, onChange, marks = new Set(), max = null, allowNone = 
     strip.scrollTo({ left, behavior: smooth ? 'smooth' : 'auto' });
   };
   const bm = () => { const i = h('i', { class: 'bm' }); i.innerHTML = BOOKMARK; return i; };
-  const noneBtn = allowNone ? h('button', { type: 'button', class: 'chip', onclick: () => { sel = null; render(); onChange(null); } }, 'NO DATE') : null;
+  const noneBtn = allowNone ? h('button', { type: 'button', class: 'chip', onclick: () => { sel = null; render(); onChange(null); } }, T('forms.noDate')) : null;
   const next = h('button', { type: 'button', class: 'mnav', 'aria-label': T('forms.nextMonth'), onclick: () => shift(1) }, '›');
   function render() {
-    label.textContent = `${MONTHS[m - 1]}  ${y}`;
+    label.textContent = `${monthShort(m)}  ${y}`;
     native.value = sel || '';
     next.disabled = !!max && ymd(y, m, lastDay(y, m)) >= max;
     const t = today();
@@ -65,7 +65,7 @@ function dayStrip({ value, onChange, marks = new Set(), max = null, allowNone = 
       const cls = ['day', d === sel && 'on', d === t && 'today', marks.has(d) && 'marked'].filter(Boolean).join(' ');
       return h('button', { type: 'button', class: cls, disabled: !!max && d > max, 'aria-pressed': String(d === sel),
         'aria-label': marks.has(d) ? T('forms.dayRecorded', { date: md(d) }) : md(d), onclick: () => pick(d) },
-      bm(), h('span', { class: 'wd' }, WEEK[new Date(utc(d)).getUTCDay()]), h('span', { class: 'dn' }, pad(i + 1)));
+      bm(), h('span', { class: 'wd' }, weekdayShort(new Date(utc(d)).getUTCDay())), h('span', { class: 'dn' }, pad(i + 1)));
     }));
     if (noneBtn) noneBtn.classList.toggle('on', !sel);
   }
@@ -85,7 +85,7 @@ function dayStrip({ value, onChange, marks = new Set(), max = null, allowNone = 
       h('span', { class: 'pill' }, label, native), next),
     strip,
     h('div', { class: 'row daypick-foot' },
-      h('button', { type: 'button', class: 'chip', onclick: () => pick(max && today() > max ? max : today()) }, 'TODAY'), noneBtn,
+      h('button', { type: 'button', class: 'chip', onclick: () => pick(max && today() > max ? max : today()) }, T('forms.today')), noneBtn,
       h('span', { class: 'muted' }, T('forms.tapTheMonthForA'))));
   root.pick = pick;
   return root;
@@ -93,7 +93,7 @@ function dayStrip({ value, onChange, marks = new Set(), max = null, allowNone = 
 
 /* ---------- 入力のモーダル ---------- */
 // 入力欄の中身。モーダルでも、ページの下に置く入力欄でも使う。
-function formParts({ fields, initial = {}, onSubmit, after, submitLabel = 'SAVE' }) {
+function formParts({ fields, initial = {}, onSubmit, after, submitLabel = T('forms.save') }) {
   const v = { ...initial };
   let newPhoto = null;
   let draft = null; // 保存前の写真は、元の写真と編集の内容を持っておく（何度でもやり直せる）
@@ -119,7 +119,7 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = 'SAVE'
     }
     if (f.type === 'photo') {
       const img = v.photo ? photoImg(v.photo, 'drop-img') : h('img', { class: 'drop-img', alt: '', hidden: true });
-      const txt = h('span', { class: 'drop-txt', hidden: !!v.photo }, '+ ADD PHOTO', h('small', {}, T('forms.tapToChooseFromYour')));
+      const txt = h('span', { class: 'drop-txt', hidden: !!v.photo }, T('forms.addPhoto'), h('small', {}, T('forms.tapToChooseFromYour')));
       const show = (blob, d) => {
         newPhoto = blob; draft = d;
         img.src = URL.createObjectURL(blob); img.hidden = false; txt.hidden = true; rm.hidden = false; ed.hidden = false; drop.classList.remove('is-empty'); touch();
@@ -216,8 +216,8 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = 'SAVE'
       };
       const rm = h('button', { type: 'button', class: 'link', hidden: !v.photo, onclick: () => {
         seq++; clearPhoto(); touch(); mine = false; auto = false; picked = -1; paintStrip(); say('');
-      } }, 'REMOVE PHOTO');
-      const ed = h('button', { type: 'button', class: 'btn ghost small', hidden: !v.photo, onclick: reedit }, 'EDIT PHOTO');
+      } }, T('forms.removePhotoButton'));
+      const ed = h('button', { type: 'button', class: 'btn ghost small', hidden: !v.photo, onclick: reedit }, T('forms.editPhoto'));
       const drop = h('button', { type: 'button', class: v.photo ? 'drop' : 'drop is-empty', onclick: choose }, img, txt);
       return field(f, h('div', { class: 'photo-field' }, drop, credit, strip, h('div', { class: 'row' }, ed, rm)));
     }
@@ -248,7 +248,7 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = 'SAVE'
           if (bad) notice(T('forms.photosLoadFailed', { n: bad }));
         }
         touch(); paint();
-      } }, h('span', {}, '+'), h('small', {}, 'ADD PHOTOS'));
+      } }, h('span', {}, '+'), h('small', {}, T('forms.addPhotos')));
       const thumb = (it, i) => h('div', { class: 'mph' },
         it.blob ? h('img', { src: (it.url ??= URL.createObjectURL(it.blob)), alt: '' }) : photoImg(it.path, ''),
         h('button', { type: 'button', class: 'mph-x', 'aria-label': T('forms.removePhoto', { num: i + 1 }), onclick: () => { extras.splice(i, 1); touch(); paint(); } }, '×'));
@@ -293,7 +293,7 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = 'SAVE'
       const list = h('div', { class: 'chips examples', hidden: true }, f.examples.map((t) => h('button', { type: 'button', class: 'chip', onclick: () => {
         input.value = t; v[f.name] = t; touch(); setOpen(false); if (f.name === 'title') { onTitle(t); onSongQuery(t); }
       } }, t)));
-      const btn = h('button', { type: 'button', class: 'chip ex-btn', 'aria-expanded': 'false', onclick: () => setOpen(list.hidden) }, 'EXAMPLES');
+      const btn = h('button', { type: 'button', class: 'chip ex-btn', 'aria-expanded': 'false', onclick: () => setOpen(list.hidden) }, T('forms.examples'));
       input.setAttribute('aria-label', f.label);
       return field(f, h('div', { class: 'ex-field' }, input, list), 'div', btn);
     }
@@ -338,18 +338,18 @@ function openForm({ title, en, scope, lead, fields, initial, onSubmit }) {
   const dlg = h('dialog', { class: 'modal', 'aria-label': title });
   const fp = formParts({ fields, initial, onSubmit, after: async () => { closeDialog(dlg, true); await refresh(); } });
   dlg.guard = async () => !fp.isDirty() || ask(T('forms.discardWhatYouWrote'),
-    { text: T('forms.ifYouCloseNowYour'), ok: 'DISCARD', cancel: 'KEEP WRITING', danger: true });
+    { text: T('forms.ifYouCloseNowYour'), ok: T('forms.discard'), cancel: T('forms.keepWriting'), danger: true });
   dlg.append(h('form', { class: 'sheet', novalidate: true, onsubmit: fp.handle },
     h('div', { class: 'mhead' },
       h('div', {}, en && h('div', { class: 'tag' }, en), scope && scopeTag(scope), h('h2', {}, title), lead && h('p', { class: 'lead' }, lead)),
       h('button', { type: 'button', class: 'x', 'aria-label': 'Close', onclick: () => closeDialog(dlg) }, '×')),
     h('div', { class: 'mbody' }, fp.controls),
     h('div', { class: 'mfoot' }, fp.err, h('div', { class: 'row' }, fp.submit,
-      h('button', { class: 'btn ghost', type: 'button', onclick: () => closeDialog(dlg) }, 'CANCEL')))));
+      h('button', { class: 'btn ghost', type: 'button', onclick: () => closeDialog(dlg) }, T('forms.cancel'))))));
   showDialog(dlg);
 }
 function inlineForm({ fields, onSubmit }) {
-  const fp = formParts({ fields, onSubmit, after: refresh, submitLabel: 'ADD' });
+  const fp = formParts({ fields, onSubmit, after: refresh, submitLabel: T('forms.add') });
   const form = h('form', { class: 'inline-form', novalidate: true, onsubmit: fp.handle }, fp.controls, fp.err, h('div', { class: 'row' }, fp.submit));
   form.isDirty = fp.isDirty;
   return form;

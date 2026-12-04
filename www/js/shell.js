@@ -68,10 +68,10 @@ function setupLive() {
 
 /* ---------- タブと画面の切りかえ ---------- */
 const TABS = [
-  { href: '#/', en: 'Days', icon: '<path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>' },
-  { href: '#/map', en: 'Places', icon: '<path d="M12 21s-6.5-6.2-6.5-11.2a6.5 6.5 0 0 1 13 0C18.5 14.8 12 21 12 21z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="9.8" r="2.4" fill="currentColor"/>' },
-  { href: '#/mood', en: 'Mood', icon: '<path d="M2.5 15c2.5 0 2.5-7 5-7s2.5 9 5 9 2.5-11 5-11 2.5 7 4 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' },
-  { href: '#/more', en: 'More', icon: '<circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/>' },
+  { href: '#/', name: 'name.home', icon: '<path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>' },
+  { href: '#/map', name: 'name.places', icon: '<path d="M12 21s-6.5-6.2-6.5-11.2a6.5 6.5 0 0 1 13 0C18.5 14.8 12 21 12 21z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="9.8" r="2.4" fill="currentColor"/>' },
+  { href: '#/mood', name: 'name.mood', icon: '<path d="M2.5 15c2.5 0 2.5-7 5-7s2.5 9 5 9 2.5-11 5-11 2.5 7 4 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' },
+  { href: '#/more', name: 'name.more', icon: '<circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/>' },
 ];
 const tabIcon = (paths) => { const i = h('span', { class: 'ticon', 'aria-hidden': 'true' }); i.innerHTML = `<svg viewBox="0 0 24 24">${paths}</svg>`; return i; };
 // 前の画面の場所から、新しい場所へ転送する
@@ -110,10 +110,10 @@ const TAB_NEW = [() => sectionNew(['place', 'gift', 'anniversary', 'hero']), () 
 const tabBar = (active) => h('nav', { class: 'tabbar', 'aria-label': 'Tabs' }, TABS.map((t, i) =>
   h('a', { href: t.href, class: [i === active && 'on', TAB_NEW[i]?.() && 'has-new'].filter(Boolean).join(' '), 'aria-current': i === active ? 'page' : null,
     onclick: (ev) => { if (i === active && shown?.depth === 0) { ev.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); } } },
-  tabIcon(t.icon), h('span', { class: 'en' }, t.en))));
+  tabIcon(t.icon), h('span', { class: 'en' }, T(t.name)))));
 
 const pageNav = (back) => h('div', { class: 'nav' },
-  back ? h('a', { class: 'link', href: '#/more' }, '← MORE') : h('span'),
+  back ? h('a', { class: 'link', href: '#/more' }, T('shell.backToMore')) : h('span'),
   h('span', { class: 'word' }, 'Our Odyssey'), h('span', { class: 'nav-spacer' }));
 // 大きな英語の見出し（日本語の副題は出さない）
 const pageHead = (en, ...extra) => h('div', { class: 'head' }, h('h1', {}, en), extra);
@@ -135,14 +135,14 @@ function loginPage() {
   const pw = h('input', { type: 'password', required: true, autocomplete: 'current-password' });
   const err = h('p', { class: 'err' });
   return h('div', {}, h('div', { class: 'nav' }, h('span'), h('span', { class: 'word' }, 'Our Odyssey'), h('span')),
-    h('div', { class: 'head' }, h('h1', {}, 'Login'), h('p', { class: 'jp' }, T('shell.justForTheTwoOf'))),
+    h('div', { class: 'head' }, h('h1', {}, T('shell.loginTitle')), h('p', { class: 'jp' }, T('shell.justForTheTwoOf'))),
     h('form', { style: 'display: flex; flex-direction: column; gap: 14px', onsubmit: async (ev) => {
       ev.preventDefault(); err.textContent = '';
       try { await store.signIn(toEmail(email.value), pw.value); await start(); }
       catch { err.textContent = T('shell.couldntLogInCheckYour'); }
     } },
       h('label', {}, T('shell.nameLettersAndNumbers'), email), h('label', {}, T('shell.password'), pw), err,
-      h('button', { class: 'btn', type: 'submit' }, 'LOG IN')));
+      h('button', { class: 'btn', type: 'submit' }, T('shell.logIn'))));
 }
 
 /* ---------- ネットがないときも書けるように ---------- */

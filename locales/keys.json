@@ -1230,5 +1230,734 @@
   },
   "theme.lavender": {
     "desc": "設定：色のテーマ「LAVENDER」の名前（英語は大文字）"
+  },
+  "name.home": {
+    "desc": "タブ：HOME（付き合ってからの日数の画面）の名前",
+    "english": true
+  },
+  "name.places": {
+    "desc": "タブ・画面の見出し・記録の種類：行った場所",
+    "english": true
+  },
+  "name.mood": {
+    "desc": "タブ・画面の見出し：気分の記録",
+    "english": true
+  },
+  "name.more": {
+    "desc": "タブ・画面の見出し：その他の一覧（好きなもの・贈りもの・価値観・記念日・設定など）",
+    "english": true
+  },
+  "name.likes": {
+    "desc": "画面の見出し・記録の種類：相手の好きなもの",
+    "english": true
+  },
+  "name.wishes": {
+    "desc": "記録の種類：いつか行きたい場所",
+    "english": true
+  },
+  "name.gifts": {
+    "desc": "画面の見出し・記録の種類：あげた・もらった贈りもの",
+    "english": true
+  },
+  "name.dislikes": {
+    "desc": "画面の見出し・記録の種類：相手の苦手なもの",
+    "english": true
+  },
+  "name.secret": {
+    "desc": "画面の見出し・記録の種類：自分にしか見えない写真",
+    "english": true
+  },
+  "name.values": {
+    "desc": "画面の見出し：価値観（ふたりで同じお題に答える）",
+    "english": true
+  },
+  "name.anniv": {
+    "desc": "画面の見出し：記念日の一覧（HOME のタブの Days とは別のもの）",
+    "english": true
+  },
+  "name.settings": {
+    "desc": "画面の見出し：設定",
+    "english": true
+  },
+  "name.timeline": {
+    "desc": "HOME の下の見出し：ふたりの記録を日付の順にならべたもの",
+    "english": true
+  },
+  "ask.ok": {
+    "desc": "確認の画面：進めるボタン（ほかの文字を指定しないとき）",
+    "english": true
+  },
+  "ask.cancel": {
+    "desc": "確認の画面：やめるボタン（ほかの文字を指定しないとき）",
+    "english": true
+  },
+  "ui.newMark": {
+    "desc": "相手が足した・変えたもので、まだ見ていないものにつく印",
+    "english": true
+  },
+  "ui.today": {
+    "desc": "記念日が今日のとき、残りの日数のかわりに出す字。HOME の下の「今日」のカードの札にも",
+    "english": true
+  },
+  "ui.dayUnit": {
+    "desc": "日数の数字の横の小さな単位（あと◯日・◯日目）",
+    "params": {
+      "n": "日数"
+    },
+    "english": true
+  },
+  "cork.done": {
+    "desc": "MORE のボード：カードの大きさを変え終わるボタン",
+    "english": true
+  },
+  "entries.commentsCount": {
+    "desc": "記録の詳細：ひとことの欄の見出し（ひとことの数）",
+    "params": {
+      "n": "ひとことの数"
+    },
+    "english": true
+  },
+  "entries.deleteComment": {
+    "desc": "記録の詳細：自分のひとことを消すボタン",
+    "english": true
+  },
+  "entries.send": {
+    "desc": "記録の詳細：ひとことを送るボタン",
+    "english": true
+  },
+  "entries.deleteConfirm": {
+    "desc": "記録を消す確認の画面：消すボタン",
+    "english": true
+  },
+  "entries.beenThere": {
+    "desc": "行きたい場所のカード：「行った」にして Places に移すボタン",
+    "english": true
+  },
+  "entries.addPhoto": {
+    "desc": "記録のカード：写真のない記録に写真を足すボタン",
+    "english": true
+  },
+  "entries.edit": {
+    "desc": "記録のカード・詳細：記録を直すボタン",
+    "english": true
+  },
+  "entries.delete": {
+    "desc": "記録のカード・詳細：記録を消すボタン（このあと確認が出る）",
+    "english": true
+  },
+  "entries.addTitle": {
+    "desc": "記録を足すフォームの大きな見出し",
+    "english": true
+  },
+  "entries.editTitle": {
+    "desc": "記録を直すフォームの大きな見出し",
+    "english": true
+  },
+  "entries.beenThereTitle": {
+    "desc": "行きたい場所を「行った」にするフォームの大きな見出し",
+    "english": true
+  },
+  "entries.beenTherePlaces": {
+    "desc": "行きたい場所の詳細：「行った」にして Places に移すボタン",
+    "english": true
+  },
+  "forms.noDate": {
+    "desc": "日付えらび：日付なしにするボタン",
+    "english": true
+  },
+  "forms.today": {
+    "desc": "日付えらび：今日をえらぶボタン",
+    "english": true
+  },
+  "forms.save": {
+    "desc": "記録のフォーム：保存するボタン",
+    "english": true
+  },
+  "forms.addPhoto": {
+    "desc": "記録のフォーム：写真の枠が空のときの字（押すと写真をえらぶ）",
+    "english": true
+  },
+  "forms.removePhotoButton": {
+    "desc": "記録のフォーム：えらんだ写真を外すボタン",
+    "english": true
+  },
+  "forms.editPhoto": {
+    "desc": "記録のフォーム：えらんだ写真を編集しなおすボタン",
+    "english": true
+  },
+  "forms.addPhotos": {
+    "desc": "記録のフォーム：ほかの写真をまとめて足すボタン",
+    "english": true
+  },
+  "forms.examples": {
+    "desc": "記録のフォーム：入力の例の一覧をひらくボタン",
+    "english": true
+  },
+  "forms.discard": {
+    "desc": "書きかけで閉じる確認の画面：書いたものを捨てて閉じるボタン",
+    "english": true
+  },
+  "forms.keepWriting": {
+    "desc": "書きかけで閉じる確認の画面：閉じずに書きつづけるボタン",
+    "english": true
+  },
+  "forms.cancel": {
+    "desc": "記録のフォーム：保存せずに閉じるボタン",
+    "english": true
+  },
+  "forms.add": {
+    "desc": "ページの下にある入力欄：足すボタン",
+    "english": true
+  },
+  "keepsake.save": {
+    "desc": "日数の画像：画像を保存する（共有する）ボタン",
+    "english": true
+  },
+  "keepsake.saveTag": {
+    "desc": "日数の画像の画面の上の札",
+    "english": true
+  },
+  "keepsake.dayUnitTitle": {
+    "desc": "日数の画像の画面の見出しの単位（数字のあと）",
+    "params": {
+      "n": "日数"
+    },
+    "english": true
+  },
+  "keepsake.close": {
+    "desc": "日数の画像の画面を閉じるボタン",
+    "english": true
+  },
+  "moodChart.edit": {
+    "desc": "気分のグラフ：点をえらんだときの吹き出しの、その日の気分を直すボタン",
+    "english": true
+  },
+  "moodChart.scrollToToday": {
+    "desc": "気分のグラフ：今日のところまでもどるボタン",
+    "english": true
+  },
+  "anniv.newDayTitle": {
+    "desc": "記念日を足すフォームの大きな見出し",
+    "english": true
+  },
+  "anniv.editTitle": {
+    "desc": "記念日を直すフォームの大きな見出し",
+    "english": true
+  },
+  "anniv.edit": {
+    "desc": "記念日：直すボタン",
+    "english": true
+  },
+  "anniv.delete": {
+    "desc": "記念日：消すボタン（このあと確認が出る）",
+    "english": true
+  },
+  "anniv.addDay": {
+    "desc": "記念日：記念日を足すボタン",
+    "english": true
+  },
+  "home.since": {
+    "desc": "HOME：付き合いはじめた日の札",
+    "params": {
+      "date": "付き合いはじめた日（2024.06.28 の形）"
+    },
+    "english": true
+  },
+  "home.save": {
+    "desc": "HOME：今日の日数を画像にして保存するボタン（アイコンの横の字）",
+    "english": true
+  },
+  "home.dayUnitBig": {
+    "desc": "HOME：大きな日数の下の単位",
+    "params": {
+      "n": "付き合ってからの日数"
+    },
+    "english": true
+  },
+  "home.slotOurPhoto": {
+    "desc": "HOME：写真の枠（1つ目）の名前。写真がないときは枠の中に出る",
+    "english": true
+  },
+  "home.slotKeepsake": {
+    "desc": "HOME：写真の枠（2つ目）の名前。写真がないときは枠の中に出る",
+    "english": true
+  },
+  "home.addPlace": {
+    "desc": "HOME の思い出のない時期：行った場所を足すボタン",
+    "english": true
+  },
+  "home.addGift": {
+    "desc": "HOME の思い出のない時期：贈りものを足すボタン",
+    "english": true
+  },
+  "home.nextTag": {
+    "desc": "HOME の下のカードの札：つぎ（つぎに行きたい場所・つぎの記念日）",
+    "english": true
+  },
+  "map.details": {
+    "desc": "地図の吹き出し：記録の詳細をひらくボタン",
+    "english": true
+  },
+  "map.chipAll": {
+    "desc": "PLACES：地図の上の絞りこみ：全部（数）",
+    "params": {
+      "n": "行った場所と行きたい場所の数"
+    },
+    "english": true
+  },
+  "map.chipPlaces": {
+    "desc": "PLACES：地図の上の絞りこみ：行った場所（数）",
+    "params": {
+      "n": "行った場所の数"
+    },
+    "english": true
+  },
+  "map.chipWishes": {
+    "desc": "PLACES：地図の上の絞りこみ：行きたい場所（数）",
+    "params": {
+      "n": "行きたい場所の数"
+    },
+    "english": true
+  },
+  "map.placesLabel": {
+    "desc": "PLACES：行った場所（一覧の行の小さな字と、足すときの切りかえ）",
+    "english": true
+  },
+  "map.wishesLabel": {
+    "desc": "PLACES：行きたい場所（一覧の行の小さな字と、足すときの切りかえ）",
+    "english": true
+  },
+  "map.moreCount": {
+    "desc": "PLACES：一覧の続きをひらくボタン（隠れている数）",
+    "params": {
+      "n": "隠れている記録の数"
+    },
+    "english": true
+  },
+  "map.less": {
+    "desc": "PLACES：ひらいた一覧をたたむボタン",
+    "english": true
+  },
+  "map.addTitle": {
+    "desc": "PLACES：画面の下の、場所を足す欄の大きな見出し",
+    "english": true
+  },
+  "mood.deleteConfirm": {
+    "desc": "気分を消す確認の画面：消すボタン",
+    "english": true
+  },
+  "mood.deleteDay": {
+    "desc": "MOOD：その日の気分を消すボタン（このあと確認が出る）",
+    "english": true
+  },
+  "mood.update": {
+    "desc": "MOOD：その日の気分がもうあるときの、保存しなおすボタン",
+    "english": true
+  },
+  "mood.save": {
+    "desc": "MOOD：その日の気分を保存するボタン",
+    "english": true
+  },
+  "mood.addTitle": {
+    "desc": "MOOD：画面の下の、気分を書く欄の大きな見出し",
+    "english": true
+  },
+  "mood.addMood": {
+    "desc": "MOOD：画面の下の、気分を書く欄まで動くボタン",
+    "english": true
+  },
+  "more.all": {
+    "desc": "好きなもの：種類の絞りこみの、全部",
+    "english": true
+  },
+  "more.add": {
+    "desc": "MORE：その種類のものを足すボタン",
+    "english": true
+  },
+  "more.resetSize": {
+    "desc": "MORE のボード：大きさをもとにもどすボタン",
+    "english": true
+  },
+  "more.doneSize": {
+    "desc": "MORE のボード：大きさの調整を閉じるボタン",
+    "english": true
+  },
+  "more.size": {
+    "desc": "MORE のボード：ボードの大きさ（幅と高さ）を変える欄をひらくボタン",
+    "english": true
+  },
+  "more.tidyUp": {
+    "desc": "MORE のボード：動かしたカードの並びを、もとの並びにもどすボタン",
+    "english": true
+  },
+  "more.newChip": {
+    "desc": "MORE：中にまだ見ていない新しいものがある種類の見出しにつく印",
+    "english": true
+  },
+  "more.viewAll": {
+    "desc": "MORE：その種類の画面をひらくボタン（全部の数）",
+    "params": {
+      "n": "その種類の数"
+    },
+    "english": true
+  },
+  "settings.restoreConfirm": {
+    "desc": "復元の確認の画面：戻すボタン",
+    "english": true
+  },
+  "settings.saveBackup": {
+    "desc": "設定：バックアップのファイルを保存するボタン",
+    "english": true
+  },
+  "settings.restore": {
+    "desc": "設定：バックアップのファイルから、なくなった記録を戻すボタン（ファイルをえらぶ）",
+    "english": true
+  },
+  "settings.groupShared": {
+    "desc": "設定：ふたりで共有する設定のまとまりの見出し",
+    "english": true
+  },
+  "settings.saveName": {
+    "desc": "設定：名前を保存するボタン",
+    "english": true
+  },
+  "settings.groupDevice": {
+    "desc": "設定：この端末だけの設定のまとまりの見出し",
+    "english": true
+  },
+  "settings.groupAccount": {
+    "desc": "設定：ログインとバックアップのまとまりの見出し",
+    "english": true
+  },
+  "settings.switchTo": {
+    "desc": "お試しモード：相手の立場に切りかえるボタン",
+    "params": {
+      "name": "相手の名前（なければ settings.partnerFallback）"
+    },
+    "english": true
+  },
+  "settings.partnerFallback": {
+    "desc": "お試しモード：相手の名前がまだないときの、相手の呼び名（SWITCH TO のあと）",
+    "english": true
+  },
+  "settings.deleteAllConfirm": {
+    "desc": "お試しモードの記録を全部消す確認の画面：消すボタン",
+    "english": true
+  },
+  "settings.clearDemo": {
+    "desc": "お試しモード：この端末に書いた記録を全部消すボタン（このあと確認が出る）",
+    "english": true
+  },
+  "settings.logOut": {
+    "desc": "設定：ログアウトするボタン",
+    "english": true
+  },
+  "settings.changePasswordButton": {
+    "desc": "設定：パスワードを変えるボタン",
+    "english": true
+  },
+  "settings.fineTune": {
+    "desc": "設定：色のテーマを細かく調整する欄をひらく見出し",
+    "english": true
+  },
+  "settings.resetTheme": {
+    "desc": "設定：色のテーマをもとの色にもどすボタン",
+    "english": true
+  },
+  "settings.langJpEn": {
+    "desc": "設定：言語のえらび方「日本語＋英語のボタン」",
+    "english": true
+  },
+  "settings.langEnglish": {
+    "desc": "設定：言語のえらび方「全部英語」",
+    "english": true
+  },
+  "values.myAnswerTitle": {
+    "desc": "価値観：自分の答えを書くフォームの大きな見出し",
+    "english": true
+  },
+  "values.newTopicTitle": {
+    "desc": "価値観：お題を足すフォームの大きな見出し",
+    "english": true
+  },
+  "values.renameTitle": {
+    "desc": "価値観：お題の名前を変えるフォームの大きな見出し",
+    "english": true
+  },
+  "values.deleteConfirm": {
+    "desc": "お題を消す確認の画面：消すボタン",
+    "english": true
+  },
+  "values.edit": {
+    "desc": "価値観：自分の答えを直すボタン",
+    "english": true
+  },
+  "values.delete": {
+    "desc": "価値観：自分の答えを消すボタン（このあと確認が出る）",
+    "english": true
+  },
+  "values.write": {
+    "desc": "価値観：まだ答えていないお題に答えを書くボタン",
+    "english": true
+  },
+  "values.addTopic": {
+    "desc": "価値観：お題を足すボタン",
+    "english": true
+  },
+  "values.rename": {
+    "desc": "価値観：お題の名前を変えるボタン",
+    "english": true
+  },
+  "values.deleteTopic": {
+    "desc": "価値観：お題をふたりの答えごと消すボタン（このあと確認が出る）",
+    "english": true
+  },
+  "photoEditor.aspectOriginal": {
+    "desc": "写真の編集：切りとりの形「元の写真のまま」",
+    "english": true
+  },
+  "photoEditor.filterNone": {
+    "desc": "写真の編集：色のフィルター「なし」",
+    "english": true
+  },
+  "photoEditor.filterWarm": {
+    "desc": "写真の編集：色のフィルター「あたたかい色」",
+    "english": true
+  },
+  "photoEditor.filterRose": {
+    "desc": "写真の編集：色のフィルター「ばら色」",
+    "english": true
+  },
+  "photoEditor.filterFade": {
+    "desc": "写真の編集：色のフィルター「色あせた感じ」",
+    "english": true
+  },
+  "photoEditor.filterRetro": {
+    "desc": "写真の編集：色のフィルター「昔の写真ふう」",
+    "english": true
+  },
+  "photoEditor.filterMono": {
+    "desc": "写真の編集：色のフィルター「白黒」",
+    "english": true
+  },
+  "photoEditor.filterCool": {
+    "desc": "写真の編集：色のフィルター「つめたい色」",
+    "english": true
+  },
+  "photoEditor.frameNone": {
+    "desc": "写真の編集：ふち「なし」",
+    "english": true
+  },
+  "photoEditor.frameWhite": {
+    "desc": "写真の編集：ふち「白いふち」",
+    "english": true
+  },
+  "photoEditor.framePolaroid": {
+    "desc": "写真の編集：ふち「ポラロイドふう」",
+    "english": true
+  },
+  "photoEditor.frameNavy": {
+    "desc": "写真の編集：ふち「紺のふち」",
+    "english": true
+  },
+  "photoEditor.framePink": {
+    "desc": "写真の編集：ふち「ピンクのふち」",
+    "english": true
+  },
+  "photoEditor.tabCrop": {
+    "desc": "写真の編集：上のタブ「切りとり・回転」",
+    "english": true
+  },
+  "photoEditor.tabFilter": {
+    "desc": "写真の編集：上のタブ「色のフィルター」",
+    "english": true
+  },
+  "photoEditor.tabDeco": {
+    "desc": "写真の編集：上のタブ「スタンプ・文字・ふち」",
+    "english": true
+  },
+  "photoEditor.zoom": {
+    "desc": "写真の編集：拡大のつまみの名前",
+    "english": true
+  },
+  "photoEditor.tilt": {
+    "desc": "写真の編集：かたむきのつまみの名前",
+    "english": true
+  },
+  "photoEditor.rotateLeft": {
+    "desc": "写真の編集：左に90度回すボタン",
+    "english": true
+  },
+  "photoEditor.rotateRight": {
+    "desc": "写真の編集：右に90度回すボタン",
+    "english": true
+  },
+  "photoEditor.resetCrop": {
+    "desc": "写真の編集：切りとり・回転・拡大をもとにもどすボタン",
+    "english": true
+  },
+  "photoEditor.size": {
+    "desc": "写真の編集：えらんだスタンプ・文字の大きさのつまみの名前",
+    "english": true
+  },
+  "photoEditor.angle": {
+    "desc": "写真の編集：えらんだスタンプ・文字の角度のつまみの名前",
+    "english": true
+  },
+  "photoEditor.deleteItem": {
+    "desc": "写真の編集：えらんだスタンプ・文字を消すボタン",
+    "english": true
+  },
+  "photoEditor.fontBold": {
+    "desc": "写真の編集：文字の書体「太い」",
+    "english": true
+  },
+  "photoEditor.fontRound": {
+    "desc": "写真の編集：文字の書体「まるい」",
+    "english": true
+  },
+  "photoEditor.stickers": {
+    "desc": "写真の編集：スタンプの一覧の見出し",
+    "english": true
+  },
+  "photoEditor.addText": {
+    "desc": "写真の編集：文字を足すボタン",
+    "english": true
+  },
+  "photoEditor.addDate": {
+    "desc": "写真の編集：日付のスタンプを足すボタン",
+    "english": true
+  },
+  "photoEditor.frame": {
+    "desc": "写真の編集：ふちの一覧の見出し",
+    "english": true
+  },
+  "photoEditor.discard": {
+    "desc": "編集をやめる確認の画面：編集を捨てて閉じるボタン",
+    "english": true
+  },
+  "photoEditor.keepEditing": {
+    "desc": "編集をやめる確認の画面：閉じずに編集をつづけるボタン",
+    "english": true
+  },
+  "photoEditor.done": {
+    "desc": "写真の編集：編集を終えて写真を使うボタン",
+    "english": true
+  },
+  "photoEditor.cancel": {
+    "desc": "写真の編集：編集をやめるボタン（編集していれば確認が出る）",
+    "english": true
+  },
+  "photoEditor.title": {
+    "desc": "写真の編集の画面の見出し",
+    "english": true
+  },
+  "places.search": {
+    "desc": "場所さがし：さがすボタン",
+    "english": true
+  },
+  "places.pickOnMap": {
+    "desc": "記録のフォーム：地図で場所をえらぶ欄をひらくボタン",
+    "english": true
+  },
+  "places.clear": {
+    "desc": "記録のフォーム：えらんだ場所を外すボタン",
+    "english": true
+  },
+  "songs.change": {
+    "desc": "曲えらび：えらんだ曲をやめて、えらびなおすボタン",
+    "english": true
+  },
+  "songs.pick": {
+    "desc": "曲えらび：さがした曲の行の、この曲にするボタン",
+    "english": true
+  },
+  "shell.backToMore": {
+    "desc": "上のナビ：MORE の一覧にもどるリンク",
+    "english": true
+  },
+  "shell.loginTitle": {
+    "desc": "ログインの画面の大きな見出し",
+    "english": true
+  },
+  "shell.logIn": {
+    "desc": "ログインの画面：ログインするボタン",
+    "english": true
+  },
+  "dates.month1": {
+    "desc": "月の短い名前（1月）。日付えらびの見出しと、気分のグラフの目盛り",
+    "english": true
+  },
+  "dates.month2": {
+    "desc": "月の短い名前（2月）。日付えらびの見出しと、気分のグラフの目盛り",
+    "english": true
+  },
+  "dates.month3": {
+    "desc": "月の短い名前（3月）。日付えらびの見出しと、気分のグラフの目盛り",
+    "english": true
+  },
+  "dates.month4": {
+    "desc": "月の短い名前（4月）。日付えらびの見出しと、気分のグラフの目盛り",
+    "english": true
+  },
+  "dates.month5": {
+    "desc": "月の短い名前（5月）。日付えらびの見出しと、気分のグラフの目盛り",
+    "english": true
+  },
+  "dates.month6": {
+    "desc": "月の短い名前（6月）。日付えらびの見出しと、気分のグラフの目盛り",
+    "english": true
+  },
+  "dates.month7": {
+    "desc": "月の短い名前（7月）。日付えらびの見出しと、気分のグラフの目盛り",
+    "english": true
+  },
+  "dates.month8": {
+    "desc": "月の短い名前（8月）。日付えらびの見出しと、気分のグラフの目盛り",
+    "english": true
+  },
+  "dates.month9": {
+    "desc": "月の短い名前（9月）。日付えらびの見出しと、気分のグラフの目盛り",
+    "english": true
+  },
+  "dates.month10": {
+    "desc": "月の短い名前（10月）。日付えらびの見出しと、気分のグラフの目盛り",
+    "english": true
+  },
+  "dates.month11": {
+    "desc": "月の短い名前（11月）。日付えらびの見出しと、気分のグラフの目盛り",
+    "english": true
+  },
+  "dates.month12": {
+    "desc": "月の短い名前（12月）。日付えらびの見出しと、気分のグラフの目盛り",
+    "english": true
+  },
+  "dates.weekday0": {
+    "desc": "曜日の短い名前（日曜）。日付えらびの日の上",
+    "english": true
+  },
+  "dates.weekday1": {
+    "desc": "曜日の短い名前（月曜）。日付えらびの日の上",
+    "english": true
+  },
+  "dates.weekday2": {
+    "desc": "曜日の短い名前（火曜）。日付えらびの日の上",
+    "english": true
+  },
+  "dates.weekday3": {
+    "desc": "曜日の短い名前（水曜）。日付えらびの日の上",
+    "english": true
+  },
+  "dates.weekday4": {
+    "desc": "曜日の短い名前（木曜）。日付えらびの日の上",
+    "english": true
+  },
+  "dates.weekday5": {
+    "desc": "曜日の短い名前（金曜）。日付えらびの日の上",
+    "english": true
+  },
+  "dates.weekday6": {
+    "desc": "曜日の短い名前（土曜）。日付えらびの日の上",
+    "english": true
   }
 }

@@ -66,7 +66,7 @@ function mapBubble(L, map, mapEl, topInset = () => 0) {
           h('b', {}, e.title),
           e.body ? h('p', {}, e.body)
             : h('p', { class: 'none' }, wish ? T('map.noReasonWrittenYet') : T('map.noNoteYet')))),
-      h('button', { type: 'button', class: 'mpop-more', onclick: () => openDetail(e.id) }, 'DETAILS →'));
+      h('button', { type: 'button', class: 'mpop-more', onclick: () => openDetail(e.id) }, T('map.details')));
     pop.hidden = false;
     place();
     pop.classList.remove('pop-in'); void pop.offsetWidth; pop.classList.add('pop-in');
@@ -81,7 +81,7 @@ function mapPage() {
   const shownList = all.filter((e) => mapFilter === 'all' || e.section === mapFilter);
   const pts = shownList.filter((e) => e.lat != null);
   const count = (k) => all.filter((e) => e.section === k).length;
-  const chips = h('div', { class: 'chips' }, [['all', `ALL ${all.length}`], ['place', `PLACES ${count('place')}`], ['wish', `WISHES ${count('wish')}`]].map(([k, label]) =>
+  const chips = h('div', { class: 'chips' }, [['all', T('map.chipAll', { n: all.length })], ['place', T('map.chipPlaces', { n: count('place') })], ['wish', T('map.chipWishes', { n: count('wish') })]].map(([k, label]) =>
     h('button', { class: `chip ${k}${mapFilter === k ? ' on' : ''}`, onclick: () => { mapFilter = k; draw(); } }, label)));
 
   const mapEl = h('div', { class: 'map big-map' });
@@ -95,7 +95,7 @@ function mapPage() {
     h('span', { class: 'lgi' }, h('span', { class: 'lg wish' }), T('map.wantToGo')),
     h('span', { class: 'lgi' }, T('map.tapAPinToPeek')));
   const botInset = () => legend.offsetHeight;
-  const head = pageHead('Places');
+  const head = pageHead(T('name.places'));
   // 地図のぼかしは、見出しの文字の高さの半分あたりから始める（終わりはALL/PLACES/WISHESの行の下）
   const fadeStart = () => {
     const t = head.querySelector('h1');
@@ -151,7 +151,7 @@ function mapPage() {
   const row = (e) => newMark(h('button', { class: 'lrow', type: 'button', onclick: () => openDetail(e.id) },
     thumbOf(e),
     h('span', { class: 'ltext' }, h('b', {}, e.title),
-      h('small', {}, [e.section === 'place' ? 'PLACES' : 'WISHES', e.date && dots(e.date), e.lat == null && T('map.noPin')].filter(Boolean).join(' ・ '))),
+      h('small', {}, [e.section === 'place' ? T('map.placesLabel') : T('map.wishesLabel'), e.date && dots(e.date), e.lat == null && T('map.noPin')].filter(Boolean).join(' ・ '))),
     h('span', { 'aria-hidden': 'true' }, '›')), entryNew(e));
 
   // 一覧は足した順（新しいものが上）。地図のピンは shownList のまま全部
@@ -161,10 +161,10 @@ function mapPage() {
     const open = listOpen || listed.length <= LIST_SHORT;
     const hidden = listed.slice(LIST_SHORT);
     const more = !open && h('button', { type: 'button', class: 'btn ghost small list-more', 'aria-expanded': 'false', onclick: () => { listOpen = true; paintList(); } },
-      `MORE (${hidden.length})`);
+      T('map.moreCount', { n: hidden.length }));
     // 隠れている中に NEW! があれば、ボタンにも出す（ひらくまで「見た」ことにはしない）
-    if (more && hidden.some((e) => entryNew(e).length)) { more.classList.add('is-new'); more.append(h('span', { class: 'newtag', 'aria-label': 'NEW' }, 'NEW!')); }
-    const less = open && listed.length > LIST_SHORT && h('button', { type: 'button', class: 'btn ghost small list-more', 'aria-expanded': 'true', onclick: () => { listOpen = false; paintList(); list.lastElementChild?.scrollIntoView({ block: 'nearest' }); } }, 'LESS');
+    if (more && hidden.some((e) => entryNew(e).length)) { more.classList.add('is-new'); more.append(h('span', { class: 'newtag', 'aria-label': 'NEW' }, T('ui.newMark'))); }
+    const less = open && listed.length > LIST_SHORT && h('button', { type: 'button', class: 'btn ghost small list-more', 'aria-expanded': 'true', onclick: () => { listOpen = false; paintList(); list.lastElementChild?.scrollIntoView({ block: 'nearest' }); } }, T('map.less'));
     // 閉じているときは、MORE の上に縦の点（⋮）を出して、まだ下に続くのが分かるようにする
     const dots = more && h('span', { class: 'list-dots', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'));
     list.replaceChildren(...(open ? listed : listed.slice(0, LIST_SHORT)).map(row), dots || '', more || less || '');
@@ -177,8 +177,8 @@ function mapPage() {
     const form = inlineForm({ fields: S.fields(),
       onSubmit: (v) => store.saveEntry(newEntryRow(addKind, v)) });
     addBox.replaceChildren(
-      h('div', { class: 'seg', role: 'group', 'aria-label': T('map.whatToAdd') }, [['place', 'PLACES'], ['wish', 'WISHES']].map(([k, label]) =>
-        h('button', { type: 'button', class: `${k}${addKind === k ? ' on' : ''}`, 'aria-pressed': String(addKind === k), onclick: () => { addKind = k; renderAdd(); } }, label))),
+      h('div', { class: 'seg', role: 'group', 'aria-label': T('map.whatToAdd') }, [['place', 'map.placesLabel'], ['wish', 'map.wishesLabel']].map(([k, label]) =>
+        h('button', { type: 'button', class: `${k}${addKind === k ? ' on' : ''}`, 'aria-pressed': String(addKind === k), onclick: () => { addKind = k; renderAdd(); } }, T(label)))),
       h('p', { class: 'muted' }, S.lead()), form);
   };
   renderAdd();
@@ -187,7 +187,7 @@ function mapPage() {
     h('div', { class: 'places-top' }, head, chips, mapEl, shield, h('div', { class: 'places-spacer' }), legend),
     shownList.length ? list : h('p', { class: 'empty' }, T('map.nothingHereYetAddThe')),
     h('section', { class: 'madd', id: 'place-add' },
-      h('h2', { class: 'en madd-title' }, 'Add'), h('p', { class: 'jp' }, T('map.addAPlace')), addBox));
+      h('h2', { class: 'en madd-title' }, T('map.addTitle')), h('p', { class: 'jp' }, T('map.addAPlace')), addBox));
 }
 
 export { mapPage };

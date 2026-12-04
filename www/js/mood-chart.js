@@ -1,7 +1,7 @@
 // MOOD の折れ線グラフ（横にスクロール、2本指で期間を伸び縮み、点をタップで吹き出し）。
 import { h, reduceMotion } from './dom.js';
 import { T } from './i18n.js';
-import { MONTHS, ymd, parse, today, utc, daysBetween, dots, md, addDays } from './dates.js';
+import { monthShort, ymd, parse, today, utc, daysBetween, dots, md, addDays } from './dates.js';
 import { TH } from './theme.js';
 
 const LEVELS = ['moodChart.level1', 'moodChart.level2', 'moodChart.level3', 'moodChart.level4', 'moodChart.level5'];
@@ -91,7 +91,7 @@ function moodChart(list, onEdit) {
       if ((yy * 12 + mm) % 2 === 0) s += `<rect x="${x0}" y="0" width="${Math.max(0, x1 - x0)}" height="${BASE}" fill="${TH.navy}" fill-opacity=".045"/>`;
       if (ms >= start) s += `<line x1="${x(ms)}" x2="${x(ms)}" y1="0" y2="${BASE}" stroke="${TH.navy}" stroke-opacity=".25" stroke-width="1"/>`;
       const lx = Math.max(x0, ms >= start ? x0 : PADL) + 7;
-      if (x1 - lx > 34) s += `<text x="${lx}" y="22" class="mon">${MONTHS[mm - 1]}${mm === 1 || guard === 0 ? `<tspan class="yr" dx="5">${yy}</tspan>` : ''}</text>`;
+      if (x1 - lx > 34) s += `<text x="${lx}" y="22" class="mon">${monthShort(mm)}${mm === 1 || guard === 0 ? `<tspan class="yr" dx="5">${yy}</tspan>` : ''}</text>`;
       yy = ny; mm = nm;
     }
     // 気分の高さの目安線
@@ -144,7 +144,7 @@ function moodChart(list, onEdit) {
     if (!m) return;
     const { y: py, m: pm, d: pd } = parse(m.date);
     const editBtn = h('button', { type: 'button', class: 'mpop-edit', onclick: (ev) => { ev.stopPropagation(); onEdit(m.date); } },
-      'EDIT', h('span', { 'aria-hidden': 'true' }, '↓'));
+      T('moodChart.edit'), h('span', { 'aria-hidden': 'true' }, '↓'));
     pop.replaceChildren(
       h('div', { class: 'mpop-head' },
         h('span', { class: 'mpop-d' }, `${py === parse(t).y ? '' : `${py}.`}${pm}.${pd}`, h('small', {}, dow()[new Date(utc(m.date)).getUTCDay()])),
@@ -260,7 +260,7 @@ function moodChart(list, onEdit) {
           h('button', { type: 'button', 'aria-label': T('moodChart.showALongerPeriod'), onclick: () => zoomBy(1 / 1.6) }, '−'),
           spanLabelEl,
           h('button', { type: 'button', 'aria-label': T('moodChart.showAShorterPeriod'), onclick: () => zoomBy(1.6) }, '+')),
-        h('button', { type: 'button', class: 'mnow', onclick: () => scroller.scrollTo({ left: W, behavior: 'smooth' }) }, 'TODAY →'))));
+        h('button', { type: 'button', class: 'mnow', onclick: () => scroller.scrollTo({ left: W, behavior: 'smooth' }) }, T('moodChart.scrollToToday')))));
 }
 
 export { levels, moodChart };
