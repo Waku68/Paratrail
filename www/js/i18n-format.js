@@ -37,4 +37,15 @@ function parts(s, params, lang) {
 // 文言の中の差しこみの名前（i18n-check で、言語どうしでそろっているかを見る）
 const placeholders = (s) => [...new Set((typeof s === 'object' ? Object.values(s).join(' ') : s).match(PLACE) || [])].sort();
 
-export { format, parts, placeholders };
+// キーをさがす：その言語 → 英語 → 日本語。[文言, 見つかった言語] を返す（ないときは null）。
+// 「ふだんは英語」のキー（keys.json の english）は en.json にだけあるので、どの言語でも英語が出る。
+// 数で形が変わる文は、見つかった言語の決まりでえらぶ（日本語の画面で英語の DAY／DAYS をえらぶときも、英語の決まりで）
+function lookup(dict, lang, key) {
+  for (const l of [lang, 'en', 'ja']) {
+    const s = dict[l]?.[key];
+    if (s != null) return [s, l];
+  }
+  return null;
+}
+
+export { format, parts, placeholders, lookup };

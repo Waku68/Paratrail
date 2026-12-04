@@ -1,1315 +1,831 @@
 {
   "entries.placesWeSpentTimeTogether": {
-    "desc": "記録のカードと詳細：フォームの上の説明（entries.js の setLikeFilter）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のカードと詳細：フォームの上の説明（entries.js の setLikeFilter）"
   },
   "entries.place": {
-    "desc": "記録のカードと詳細：画面の文言（entries.js の setLikeFilter）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のカードと詳細：画面の文言（entries.js の setLikeFilter）"
   },
   "entries.eGEnoshimaAquarium": {
-    "desc": "記録のカードと詳細：画面の文言（entries.js の setLikeFilter）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のカードと詳細：画面の文言（entries.js の setLikeFilter）"
   },
   "entries.dateVisited": {
-    "desc": "記録のカードと詳細：画面の文言（entries.js の setLikeFilter）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のカードと詳細：画面の文言（entries.js の setLikeFilter）"
   },
   "entries.thingsTheyLove": {
-    "desc": "記録のカードと詳細：フォームの上の説明（entries.js の setLikeFilter）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のカードと詳細：フォームの上の説明（entries.js の setLikeFilter）"
   },
   "entries.type": {
-    "desc": "記録のカードと詳細：項目の名前（entries.js の setLikeFilter）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のカードと詳細：項目の名前（entries.js の setLikeFilter）"
   },
   "entries.what": {
-    "desc": "記録のカードと詳細：画面の文言（entries.js の setLikeFilter）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のカードと詳細：画面の文言（entries.js の setLikeFilter）"
   },
   "entries.eGMatchaLatte": {
-    "desc": "記録のカードと詳細：画面の文言（entries.js の setLikeFilter）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のカードと詳細：画面の文言（entries.js の setLikeFilter）"
   },
   "entries.whichSong": {
-    "desc": "記録のカードと詳細：項目の名前（entries.js の setLikeFilter）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のカードと詳細：項目の名前（entries.js の setLikeFilter）"
   },
   "entries.pickItSoYouBoth": {
-    "desc": "記録のカードと詳細：項目の説明（entries.js の setLikeFilter）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のカードと詳細：項目の説明（entries.js の setLikeFilter）"
   },
   "entries.placesWeWantToGo": {
-    "desc": "記録のカードと詳細：フォームの上の説明（entries.js の setLikeFilter）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のカードと詳細：フォームの上の説明（entries.js の setLikeFilter）"
   },
   "entries.place2": {
-    "desc": "記録のカードと詳細：画面の文言（entries.js の setLikeFilter）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のカードと詳細：画面の文言（entries.js の setLikeFilter）"
   },
   "entries.eG21stCenturyMuseum": {
-    "desc": "記録のカードと詳細：画面の文言（entries.js の setLikeFilter）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のカードと詳細：画面の文言（entries.js の setLikeFilter）"
   },
   "entries.whyAndWhatWeWant": {
-    "desc": "記録のカードと詳細：画面の文言（entries.js の setLikeFilter）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のカードと詳細：画面の文言（entries.js の setLikeFilter）"
   },
   "entries.giftsGivenAndReceived": {
-    "desc": "記録のカードと詳細：フォームの上の説明（entries.js の setLikeFilter）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のカードと詳細：フォームの上の説明（entries.js の setLikeFilter）"
   },
   "entries.givenOrReceived": {
-    "desc": "記録のカードと詳細：項目の名前（entries.js の setLikeFilter）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のカードと詳細：項目の名前（entries.js の setLikeFilter）"
   },
   "entries.gift": {
-    "desc": "記録のカードと詳細：画面の文言（entries.js の setLikeFilter）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のカードと詳細：画面の文言（entries.js の setLikeFilter）"
   },
   "entries.eGHandKnitScarf": {
-    "desc": "記録のカードと詳細：画面の文言（entries.js の setLikeFilter）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のカードと詳細：画面の文言（entries.js の setLikeFilter）"
   },
   "entries.thingsTheyDontLike": {
-    "desc": "記録のカードと詳細：フォームの上の説明（entries.js の setLikeFilter）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のカードと詳細：フォームの上の説明（entries.js の setLikeFilter）"
   },
   "entries.what2": {
-    "desc": "記録のカードと詳細：画面の文言（entries.js の setLikeFilter）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のカードと詳細：画面の文言（entries.js の setLikeFilter）"
   },
   "entries.eGPackedTrains": {
-    "desc": "記録のカードと詳細：画面の文言（entries.js の setLikeFilter）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のカードと詳細：画面の文言（entries.js の setLikeFilter）"
   },
   "entries.favoritePhotosOnlyYouCan": {
-    "desc": "記録のカードと詳細：フォームの上の説明（entries.js の setLikeFilter）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のカードと詳細：フォームの上の説明（entries.js の setLikeFilter）"
   },
   "entries.caption": {
-    "desc": "記録のカードと詳細：画面の文言（entries.js の setLikeFilter）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のカードと詳細：画面の文言（entries.js の setLikeFilter）"
   },
   "entries.eGLoveThisSmile": {
-    "desc": "記録のカードと詳細：画面の文言（entries.js の setLikeFilter）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のカードと詳細：画面の文言（entries.js の setLikeFilter）"
   },
   "entries.dateTaken": {
-    "desc": "記録のカードと詳細：画面の文言（entries.js の setLikeFilter）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のカードと詳細：画面の文言（entries.js の setLikeFilter）"
   },
   "entries.note": {
-    "desc": "記録のカードと詳細：項目の名前（entries.js の setLikeFilter）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のカードと詳細：項目の名前（entries.js の setLikeFilter）"
   },
   "entries.received": {
-    "desc": "記録のカードと詳細：画面の文言（entries.js の giftWayLabel）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のカードと詳細：画面の文言（entries.js の giftWayLabel）"
   },
   "entries.given": {
-    "desc": "記録のカードと詳細：画面の文言（entries.js の giftWayLabel）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のカードと詳細：画面の文言（entries.js の giftWayLabel）"
   },
   "entries.from": {
     "desc": "記録のカードと詳細：画面の文言（entries.js の fromLabel）",
     "params": {
       "name": "コードでは nameOf(giverOf(e))"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "entries.onlyYou": {
-    "desc": "記録のカードと詳細：画面の文言（entries.js の entryMeta）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のカードと詳細：画面の文言（entries.js の entryMeta）"
   },
   "entries.writeAComment": {
-    "desc": "記録のカードと詳細：入力欄の薄い字（placeholder）（entries.js の talk）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のカードと詳細：入力欄の薄い字（placeholder）（entries.js の talk）"
   },
   "entries.comment": {
-    "desc": "記録のカードと詳細：読み上げの名前（aria-label）（entries.js の talk）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のカードと詳細：読み上げの名前（aria-label）（entries.js の talk）"
   },
   "entries.deleteThis": {
-    "desc": "記録のカードと詳細：確認の画面の質問（entries.js の removeEntry）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のカードと詳細：確認の画面の質問（entries.js の removeEntry）"
   },
   "entries.thisCantBeUndone": {
-    "desc": "記録のカードと詳細：確認・お知らせの画面の説明文（entries.js の removeEntry）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のカードと詳細：確認・お知らせの画面の説明文（entries.js の removeEntry）"
   },
   "entries.whenDidWeGoTo": {
     "desc": "記録のカードと詳細：フォームの上の説明（entries.js の entryWent）",
     "params": {
       "title": "コードでは e.title"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "entries.photos": {
     "desc": "記録のカードと詳細：読み上げの名前（aria-label）（entries.js の photoGallery）",
     "params": {
       "pathsCount": "コードでは paths.length"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "entries.photo": {
     "desc": "記録のカードと詳細：読み上げの名前（aria-label）（entries.js の photoGallery）",
     "params": {
       "num": "コードでは i + 1"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "entries.details": {
-    "desc": "記録のカードと詳細：読み上げの名前（aria-label）（entries.js の openDetail）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のカードと詳細：読み上げの名前（aria-label）（entries.js の openDetail）"
   },
   "forms.pickADateFromThe": {
-    "desc": "記録のフォーム：読み上げの名前（aria-label）（forms.js の dayStrip）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のフォーム：読み上げの名前（aria-label）（forms.js の dayStrip）"
   },
   "forms.nextMonth": {
-    "desc": "記録のフォーム：読み上げの名前（aria-label）（forms.js の bm）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のフォーム：読み上げの名前（aria-label）（forms.js の bm）"
   },
   "forms.previousMonth": {
-    "desc": "記録のフォーム：読み上げの名前（aria-label）（forms.js の shift）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のフォーム：読み上げの名前（aria-label）（forms.js の shift）"
   },
   "forms.tapTheMonthForA": {
-    "desc": "記録のフォーム：画面の文言（forms.js の shift）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のフォーム：画面の文言（forms.js の shift）"
   },
   "forms.required": {
-    "desc": "記録のフォーム：画面の文言（forms.js の field）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のフォーム：画面の文言（forms.js の field）"
   },
   "forms.tapToChooseFromYour": {
-    "desc": "記録のフォーム：画面の文言（forms.js の control）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のフォーム：画面の文言（forms.js の control）"
   },
   "forms.device": {
-    "desc": "記録のフォーム：画面の文言（forms.js の withSong）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のフォーム：画面の文言（forms.js の withSong）"
   },
   "forms.option": {
     "desc": "記録のフォーム：読み上げの名前（aria-label）（forms.js の paintStrip）",
     "params": {
       "num": "コードでは i + 1",
       "title": "コードでは c.title"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "forms.addedAPhotoFromYou": {
     "desc": "記録のフォーム：画面の文言（forms.js の creditOf）",
     "params": {
       "from": "コードでは c.from",
       "title": "コードでは c.title"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "forms.loadingPhoto": {
-    "desc": "記録のフォーム：画面の文言（forms.js の pick）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のフォーム：画面の文言（forms.js の pick）"
   },
   "forms.noPhotoFound": {
-    "desc": "記録のフォーム：画面の文言（forms.js の pick）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のフォーム：画面の文言（forms.js の pick）"
   },
   "forms.otherPhotosYouCanUse": {
-    "desc": "記録のフォーム：画面の文言（forms.js の refresh）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のフォーム：画面の文言（forms.js の refresh）"
   },
   "forms.lookingForAPhotoOf": {
-    "desc": "記録のフォーム：画面の文言（forms.js の refresh）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のフォーム：画面の文言（forms.js の refresh）"
   },
   "forms.lookingForPhotos": {
-    "desc": "記録のフォーム：画面の文言（forms.js の refresh）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のフォーム：画面の文言（forms.js の refresh）"
   },
   "forms.couldntLoadThePhoto": {
-    "desc": "記録のフォーム：お知らせの見出し（forms.js の reedit）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のフォーム：お知らせの見出し（forms.js の reedit）"
   },
   "forms.removePhoto": {
     "desc": "記録のフォーム：読み上げの名前（aria-label）（forms.js の thumb）",
     "params": {
       "num": "コードでは i + 1"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "forms.pickUpToAtOnce": {
     "desc": "記録のフォーム：画面の文言（forms.js の paint）",
     "params": {
       "MAX_MORE": "コードでは MAX_MORE"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "forms.discardWhatYouWrote": {
-    "desc": "記録のフォーム：確認の画面の質問（forms.js の openForm）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のフォーム：確認の画面の質問（forms.js の openForm）"
   },
   "forms.ifYouCloseNowYour": {
-    "desc": "記録のフォーム：確認・お知らせの画面の説明文（forms.js の openForm）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のフォーム：確認・お知らせの画面の説明文（forms.js の openForm）"
   },
   "forms.date": {
-    "desc": "記録のフォーム：画面の文言（forms.js の inlineForm）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のフォーム：画面の文言（forms.js の inlineForm）"
   },
   "forms.note": {
-    "desc": "記録のフォーム：項目の名前（forms.js の inlineForm）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のフォーム：項目の名前（forms.js の inlineForm）"
   },
   "forms.whatHappenedHowYouFelt": {
-    "desc": "記録のフォーム：画面の文言（forms.js の inlineForm）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のフォーム：画面の文言（forms.js の inlineForm）"
   },
   "forms.location": {
-    "desc": "記録のフォーム：項目の名前（forms.js の inlineForm）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のフォーム：項目の名前（forms.js の inlineForm）"
   },
   "forms.addsAPinToThe": {
-    "desc": "記録のフォーム：項目の説明（forms.js の inlineForm）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のフォーム：項目の説明（forms.js の inlineForm）"
   },
   "forms.photo": {
-    "desc": "記録のフォーム：項目の名前（forms.js の inlineForm）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のフォーム：項目の名前（forms.js の inlineForm）"
   },
   "forms.morePhotos": {
-    "desc": "記録のフォーム：項目の名前（forms.js の inlineForm）",
-    "english": false,
-    "reviewed": false
+    "desc": "記録のフォーム：項目の名前（forms.js の inlineForm）"
   },
   "keepsake.todayIsOurAnniversary": {
     "desc": "日数の画像（SAVE）：画面の文言（keepsake.js の todaysTapes）",
     "params": {
       "span": "コードでは spanLabel(nm.months)"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "keepsake.daysToday": {
     "desc": "日数の画像（SAVE）：画面の文言（keepsake.js の todaysTapes）",
     "params": {
       "days": "コードでは days"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "keepsake.today": {
     "desc": "日数の画像（SAVE）：画面の文言（keepsake.js の todaysTapes）",
     "params": {
       "s": "コードでは s"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "keepsake.daysImage": {
     "desc": "日数の画像（SAVE）：画面の文言（keepsake.js の saveDays）",
     "params": {
       "days": "コードでは days"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "keepsake.saveAsImage": {
-    "desc": "日数の画像（SAVE）：読み上げの名前（aria-label）（keepsake.js の share）",
-    "english": false,
-    "reviewed": false
+    "desc": "日数の画像（SAVE）：読み上げの名前（aria-label）（keepsake.js の share）"
   },
   "keepsake.saveItToYourPhotos": {
-    "desc": "日数の画像（SAVE）：説明の文（keepsake.js の share）",
-    "english": false,
-    "reviewed": false
+    "desc": "日数の画像（SAVE）：説明の文（keepsake.js の share）"
   },
   "moodChart.moodOverTime": {
-    "desc": "気分のグラフ：画面の文言（mood-chart.js の x）",
-    "english": false,
-    "reviewed": false
+    "desc": "気分のグラフ：画面の文言（mood-chart.js の x）"
   },
   "moodChart.noNote": {
-    "desc": "気分のグラフ：説明の文（mood-chart.js の fillPop）",
-    "english": false,
-    "reviewed": false
+    "desc": "気分のグラフ：説明の文（mood-chart.js の fillPop）"
   },
   "moodChart.entryFor": {
     "desc": "気分のグラフ：画面の文言（mood-chart.js の fillPop）",
     "params": {
       "date": "コードでは md(m.date)"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "moodChart.daysLogged": {
-    "desc": "気分のグラフ：画面の文言（mood-chart.js の stat）",
-    "english": false,
-    "reviewed": false
+    "desc": "気分のグラフ：画面の文言（mood-chart.js の stat）"
   },
   "moodChart.days": {
-    "desc": "気分のグラフ：画面の文言（mood-chart.js の stat）",
-    "english": false,
-    "reviewed": false
+    "desc": "気分のグラフ：画面の文言（mood-chart.js の stat）"
   },
   "moodChart.latest": {
-    "desc": "気分のグラフ：画面の文言（mood-chart.js の stat）",
-    "english": false,
-    "reviewed": false
+    "desc": "気分のグラフ：画面の文言（mood-chart.js の stat）"
   },
   "moodChart.noneYet": {
-    "desc": "気分のグラフ：画面の文言（mood-chart.js の stat）",
-    "english": false,
-    "reviewed": false
+    "desc": "気分のグラフ：画面の文言（mood-chart.js の stat）"
   },
   "moodChart.n30DayAverage": {
-    "desc": "気分のグラフ：画面の文言（mood-chart.js の stat）",
-    "english": false,
-    "reviewed": false
+    "desc": "気分のグラフ：画面の文言（mood-chart.js の stat）"
   },
   "moodChart.noEntries": {
-    "desc": "気分のグラフ：画面の文言（mood-chart.js の stat）",
-    "english": false,
-    "reviewed": false
+    "desc": "気分のグラフ：画面の文言（mood-chart.js の stat）"
   },
   "moodChart.noEntriesYet": {
-    "desc": "気分のグラフ：説明の文（mood-chart.js の stat）",
-    "english": false,
-    "reviewed": false
+    "desc": "気分のグラフ：説明の文（mood-chart.js の stat）"
   },
   "moodChart.startWithAddMoodBelow": {
-    "desc": "気分のグラフ：画面の文言（mood-chart.js の stat）",
-    "english": false,
-    "reviewed": false
+    "desc": "気分のグラフ：画面の文言（mood-chart.js の stat）"
   },
   "moodChart.showALongerPeriod": {
-    "desc": "気分のグラフ：読み上げの名前（aria-label）（mood-chart.js の stat）",
-    "english": false,
-    "reviewed": false
+    "desc": "気分のグラフ：読み上げの名前（aria-label）（mood-chart.js の stat）"
   },
   "moodChart.showAShorterPeriod": {
-    "desc": "気分のグラフ：読み上げの名前（aria-label）（mood-chart.js の stat）",
-    "english": false,
-    "reviewed": false
+    "desc": "気分のグラフ：読み上げの名前（aria-label）（mood-chart.js の stat）"
   },
   "anniv.anniversary": {
     "desc": "DAYS（記念日）：題・ツールチップ（title）（pages/anniv.js の annivLines）",
     "params": {
       "span": "コードでは spanLabel(nm.months)"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "anniv.countedEveryYearWithA": {
-    "desc": "DAYS（記念日）：フォームの上の説明（pages/anniv.js の addAnniv）",
-    "english": false,
-    "reviewed": false
+    "desc": "DAYS（記念日）：フォームの上の説明（pages/anniv.js の addAnniv）"
   },
   "anniv.todayIsOurAnniversary": {
     "desc": "DAYS（記念日）：画面の文言（pages/anniv.js の block）",
     "params": {
       "span": "コードでは spanLabel(nm.months)"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "anniv.days": {
-    "desc": "DAYS（記念日）：画面の文言（pages/anniv.js の block）",
-    "english": false,
-    "reviewed": false
+    "desc": "DAYS（記念日）：画面の文言（pages/anniv.js の block）"
   },
   "anniv.theDayWeStartedDating": {
-    "desc": "DAYS（記念日）：画面の文言（pages/anniv.js の block）",
-    "english": false,
-    "reviewed": false
+    "desc": "DAYS（記念日）：画面の文言（pages/anniv.js の block）"
   },
   "anniv.whatDay": {
-    "desc": "DAYS（記念日）：画面の文言（pages/anniv.js の annivFields）",
-    "english": false,
-    "reviewed": false
+    "desc": "DAYS（記念日）：画面の文言（pages/anniv.js の annivFields）"
   },
   "anniv.eGOurFirstTrip": {
-    "desc": "DAYS（記念日）：画面の文言（pages/anniv.js の annivFields）",
-    "english": false,
-    "reviewed": false
+    "desc": "DAYS（記念日）：画面の文言（pages/anniv.js の annivFields）"
   },
   "home.saveAsAnImage": {
-    "desc": "HOME（日数の画面）：読み上げの名前（aria-label）（pages/home.js の slot）",
-    "english": false,
-    "reviewed": false
+    "desc": "HOME（日数の画面）：読み上げの名前（aria-label）（pages/home.js の slot）"
   },
   "home.demoModeEverythingIsSaved": {
-    "desc": "HOME（日数の画面）：説明の文（pages/home.js の slot）",
-    "english": false,
-    "reviewed": false
+    "desc": "HOME（日数の画面）：説明の文（pages/home.js の slot）"
   },
   "home.gift": {
-    "desc": "HOME（日数の画面）：画面の文言（pages/home.js の timeline）",
-    "english": false,
-    "reviewed": false
+    "desc": "HOME（日数の画面）：画面の文言（pages/home.js の timeline）"
   },
   "home.place": {
-    "desc": "HOME（日数の画面）：画面の文言（pages/home.js の timeline）",
-    "english": false,
-    "reviewed": false
+    "desc": "HOME（日数の画面）：画面の文言（pages/home.js の timeline）"
   },
   "home.anniversary": {
-    "desc": "HOME（日数の画面）：画面の文言（pages/home.js の timeline）",
-    "english": false,
-    "reviewed": false
+    "desc": "HOME（日数の画面）：画面の文言（pages/home.js の timeline）"
   },
   "home.theDayWeStartedDating": {
-    "desc": "HOME（日数の画面）：題・ツールチップ（title）（pages/home.js の timeline）",
-    "english": false,
-    "reviewed": false
+    "desc": "HOME（日数の画面）：題・ツールチップ（title）（pages/home.js の timeline）"
   },
   "home.addAMemoryFromAround": {
-    "desc": "HOME（日数の画面）：画面の文言（pages/home.js の addSlot）",
-    "english": false,
-    "reviewed": false
+    "desc": "HOME（日数の画面）：画面の文言（pages/home.js の addSlot）"
   },
   "home.whereToNext": {
-    "desc": "HOME（日数の画面）：画面の文言（pages/home.js の tag）",
-    "english": false,
-    "reviewed": false
+    "desc": "HOME（日数の画面）：画面の文言（pages/home.js の tag）"
   },
   "home.anniversary2": {
     "desc": "HOME（日数の画面）：項目の名前（pages/home.js の tag）",
     "params": {
       "span": "コードでは spanLabel(nm.months)"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "home.today": {
     "desc": "HOME（日数の画面）：画面の文言（pages/home.js の tag）",
     "params": {
       "label": "コードでは best.label"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "home.until": {
     "desc": "HOME（日数の画面）：画面の文言（pages/home.js の tag）",
     "params": {
       "label": "コードでは best.label"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "home.toBeContinued": {
-    "desc": "HOME（日数の画面）：画面の文言（pages/home.js の tag）",
-    "english": false,
-    "reviewed": false
+    "desc": "HOME（日数の画面）：画面の文言（pages/home.js の tag）"
   },
   "home.lookingBack": {
-    "desc": "HOME（日数の画面）：画面の文言（pages/home.js の tag）",
-    "english": false,
-    "reviewed": false
+    "desc": "HOME（日数の画面）：画面の文言（pages/home.js の tag）"
   },
   "map.wantToGo": {
-    "desc": "PLACES（地図と場所の記録）：画面の文言（pages/map.js の show）",
-    "english": false,
-    "reviewed": false
+    "desc": "PLACES（地図と場所の記録）：画面の文言（pages/map.js の show）"
   },
   "map.beenThere": {
-    "desc": "PLACES（地図と場所の記録）：画面の文言（pages/map.js の show）",
-    "english": false,
-    "reviewed": false
+    "desc": "PLACES（地図と場所の記録）：画面の文言（pages/map.js の show）"
   },
   "map.noReasonWrittenYet": {
-    "desc": "PLACES（地図と場所の記録）：説明の文（pages/map.js の show）",
-    "english": false,
-    "reviewed": false
+    "desc": "PLACES（地図と場所の記録）：説明の文（pages/map.js の show）"
   },
   "map.noNoteYet": {
-    "desc": "PLACES（地図と場所の記録）：画面の文言（pages/map.js の show）",
-    "english": false,
-    "reviewed": false
+    "desc": "PLACES（地図と場所の記録）：画面の文言（pages/map.js の show）"
   },
   "map.tapAPinToPeek": {
-    "desc": "PLACES（地図と場所の記録）：画面の文言（pages/map.js の topInset）",
-    "english": false,
-    "reviewed": false
+    "desc": "PLACES（地図と場所の記録）：画面の文言（pages/map.js の topInset）"
   },
   "map.couldntLoadTheMap": {
-    "desc": "PLACES（地図と場所の記録）：画面の文言（pages/map.js の fitSize）",
-    "english": false,
-    "reviewed": false
+    "desc": "PLACES（地図と場所の記録）：画面の文言（pages/map.js の fitSize）"
   },
   "map.photos": {
     "desc": "PLACES（地図と場所の記録）：読み上げの名前（aria-label）（pages/map.js の thumbOf）",
     "params": {
       "allPhotos": "コードでは allPhotos(e).length"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "map.noPin": {
-    "desc": "PLACES（地図と場所の記録）：画面の文言（pages/map.js の row）",
-    "english": false,
-    "reviewed": false
+    "desc": "PLACES（地図と場所の記録）：画面の文言（pages/map.js の row）"
   },
   "map.whatToAdd": {
-    "desc": "PLACES（地図と場所の記録）：読み上げの名前（aria-label）（pages/map.js の renderAdd）",
-    "english": false,
-    "reviewed": false
+    "desc": "PLACES（地図と場所の記録）：読み上げの名前（aria-label）（pages/map.js の renderAdd）"
   },
   "map.nothingHereYetAddThe": {
-    "desc": "PLACES（地図と場所の記録）：説明の文（pages/map.js の renderAdd）",
-    "english": false,
-    "reviewed": false
+    "desc": "PLACES（地図と場所の記録）：説明の文（pages/map.js の renderAdd）"
   },
   "map.addAPlace": {
-    "desc": "PLACES（地図と場所の記録）：説明の文（pages/map.js の renderAdd）",
-    "english": false,
-    "reviewed": false
+    "desc": "PLACES（地図と場所の記録）：説明の文（pages/map.js の renderAdd）"
   },
   "mood.whatHappenedOptional": {
-    "desc": "MOOD（気分）：入力欄の薄い字（placeholder）（pages/mood.js の paint）",
-    "english": false,
-    "reviewed": false
+    "desc": "MOOD（気分）：入力欄の薄い字（placeholder）（pages/mood.js の paint）"
   },
   "mood.deleteTheEntryForThis": {
-    "desc": "MOOD（気分）：確認の画面の質問（pages/mood.js の paint）",
-    "english": false,
-    "reviewed": false
+    "desc": "MOOD（気分）：確認の画面の質問（pages/mood.js の paint）"
   },
   "mood.youLoggedYouCanUpdate": {
     "desc": "MOOD（気分）：画面の文言（pages/mood.js の loadDay）",
     "params": {
       "date": "コードでは md(d)"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "mood.howDidYouFeelOn": {
     "desc": "MOOD（気分）：画面の文言（pages/mood.js の loadDay）",
     "params": {
       "date": "コードでは md(d)"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "mood.pleaseChooseAMood": {
-    "desc": "MOOD（気分）：画面の文言（pages/mood.js の loadDay）",
-    "english": false,
-    "reviewed": false
+    "desc": "MOOD（気分）：画面の文言（pages/mood.js の loadDay）"
   },
   "mood.logAMood": {
-    "desc": "MOOD（気分）：説明の文（pages/mood.js の editFromChart）",
-    "english": false,
-    "reviewed": false
+    "desc": "MOOD（気分）：説明の文（pages/mood.js の editFromChart）"
   },
   "mood.note": {
-    "desc": "MOOD（気分）：画面の文言（pages/mood.js の editFromChart）",
-    "english": false,
-    "reviewed": false
+    "desc": "MOOD（気分）：画面の文言（pages/mood.js の editFromChart）"
   },
   "mood.tapADotToSee": {
-    "desc": "MOOD（気分）：説明の文（pages/mood.js の editFromChart）",
-    "english": false,
-    "reviewed": false
+    "desc": "MOOD（気分）：説明の文（pages/mood.js の editFromChart）"
   },
   "more.nothingHereYetTapAdd": {
-    "desc": "MORE（その他の一覧）：説明の文（pages/more.js の add）",
-    "english": false,
-    "reviewed": false
+    "desc": "MORE（その他の一覧）：説明の文（pages/more.js の add）"
   },
   "more.widthTheScreen": {
     "desc": "MORE（その他の一覧）：画面の文言（pages/more.js の wLabel）",
     "params": {
       "v": "コードでは v"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "more.heightAutoGrowsDownward": {
-    "desc": "MORE（その他の一覧）：画面の文言（pages/more.js の hLabel）",
-    "english": false,
-    "reviewed": false
+    "desc": "MORE（その他の一覧）：画面の文言（pages/more.js の hLabel）"
   },
   "more.sizeOfThisBoard": {
-    "desc": "MORE（その他の一覧）：画面の文言（pages/more.js の apply）",
-    "english": false,
-    "reviewed": false
+    "desc": "MORE（その他の一覧）：画面の文言（pages/more.js の apply）"
   },
   "more.bothAnswered": {
-    "desc": "MORE（その他の一覧）：画面の文言（pages/more.js の board）",
-    "english": false,
-    "reviewed": false
+    "desc": "MORE（その他の一覧）：画面の文言（pages/more.js の board）"
   },
   "more.oneAnswerSoFar": {
-    "desc": "MORE（その他の一覧）：画面の文言（pages/more.js の board）",
-    "english": false,
-    "reviewed": false
+    "desc": "MORE（その他の一覧）：画面の文言（pages/more.js の board）"
   },
   "more.onlyYou": {
-    "desc": "MORE（その他の一覧）：画面の文言（pages/more.js の board）",
-    "english": false,
-    "reviewed": false
+    "desc": "MORE（その他の一覧）：画面の文言（pages/more.js の board）"
   },
   "more.nothingHereYet": {
-    "desc": "MORE（その他の一覧）：説明の文（pages/more.js の morePage）",
-    "english": false,
-    "reviewed": false
+    "desc": "MORE（その他の一覧）：説明の文（pages/more.js の morePage）"
   },
   "settings.couldntBundleThePhotosSo": {
-    "desc": "設定：お知らせの見出し（pages/settings.js の moreName）",
-    "english": false,
-    "reviewed": false
+    "desc": "設定：お知らせの見出し（pages/settings.js の moreName）"
   },
   "settings.couldntReadTheBackup": {
-    "desc": "設定：お知らせの見出し（pages/settings.js の restore）",
-    "english": false,
-    "reviewed": false
+    "desc": "設定：お知らせの見出し（pages/settings.js の restore）"
   },
   "settings.chooseAFileSavedWith": {
-    "desc": "設定：確認・お知らせの画面の説明文（pages/settings.js の restore）",
-    "english": false,
-    "reviewed": false
+    "desc": "設定：確認・お知らせの画面の説明文（pages/settings.js の restore）"
   },
   "settings.nothingToRestore": {
-    "desc": "設定：お知らせの見出し（pages/settings.js の has）",
-    "english": false,
-    "reviewed": false
+    "desc": "設定：お知らせの見出し（pages/settings.js の has）"
   },
   "settings.everythingInThisBackupIs": {
-    "desc": "設定：画面の文言（pages/settings.js の has）",
-    "english": false,
-    "reviewed": false
+    "desc": "設定：画面の文言（pages/settings.js の has）"
   },
   "settings.name": {
-    "desc": "設定：読み上げの名前（aria-label）（pages/settings.js の settingsPage）",
-    "english": false,
-    "reviewed": false
+    "desc": "設定：読み上げの名前（aria-label）（pages/settings.js の settingsPage）"
   },
   "settings.seenByBothOfYou": {
-    "desc": "設定：画面の文言（pages/settings.js の settingsPage）",
-    "english": false,
-    "reviewed": false
+    "desc": "設定：画面の文言（pages/settings.js の settingsPage）"
   },
   "settings.changesHereDontAffectYour": {
-    "desc": "設定：説明の文（pages/settings.js の settingsPage）",
-    "english": false,
-    "reviewed": false
+    "desc": "設定：説明の文（pages/settings.js の settingsPage）"
   },
   "settings.loginBackup": {
-    "desc": "設定：画面の文言（pages/settings.js の settingsPage）",
-    "english": false,
-    "reviewed": false
+    "desc": "設定：画面の文言（pages/settings.js の settingsPage）"
   },
   "settings.changePassword": {
-    "desc": "設定：画面の文言（pages/settings.js の settingsPage）",
-    "english": false,
-    "reviewed": false
+    "desc": "設定：画面の文言（pages/settings.js の settingsPage）"
   },
   "settings.backupRestore": {
-    "desc": "設定：画面の文言（pages/settings.js の settingsPage）",
-    "english": false,
-    "reviewed": false
+    "desc": "設定：画面の文言（pages/settings.js の settingsPage）"
   },
   "settings.savesEverythingYouWroteAnd": {
-    "desc": "設定：説明の文（pages/settings.js の settingsPage）",
-    "english": false,
-    "reviewed": false
+    "desc": "設定：説明の文（pages/settings.js の settingsPage）"
   },
   "settings.demoMode": {
-    "desc": "設定：画面の文言（pages/settings.js の settingsPage）",
-    "english": false,
-    "reviewed": false
+    "desc": "設定：画面の文言（pages/settings.js の settingsPage）"
   },
   "settings.youreViewingAs": {
     "desc": "設定：説明の文（pages/settings.js の settingsPage）",
     "params": {
       "name": "コードでは nameOf(me())"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "settings.deleteEverythingWrittenInDemo": {
-    "desc": "設定：確認の画面の質問（pages/settings.js の settingsPage）",
-    "english": false,
-    "reviewed": false
+    "desc": "設定：確認の画面の質問（pages/settings.js の settingsPage）"
   },
   "settings.enterYourCurrentAndNew": {
-    "desc": "設定：画面の文言（pages/settings.js の fail）",
-    "english": false,
-    "reviewed": false
+    "desc": "設定：画面の文言（pages/settings.js の fail）"
   },
   "settings.useAtLeast8Characters": {
-    "desc": "設定：画面の文言（pages/settings.js の fail）",
-    "english": false,
-    "reviewed": false
+    "desc": "設定：画面の文言（pages/settings.js の fail）"
   },
   "settings.theTwoNewPasswordsDont": {
-    "desc": "設定：画面の文言（pages/settings.js の fail）",
-    "english": false,
-    "reviewed": false
+    "desc": "設定：画面の文言（pages/settings.js の fail）"
   },
   "settings.passwordChangedUseTheNew": {
-    "desc": "設定：画面の文言（pages/settings.js の fail）",
-    "english": false,
-    "reviewed": false
+    "desc": "設定：画面の文言（pages/settings.js の fail）"
   },
   "settings.currentPassword": {
-    "desc": "設定：画面の文言（pages/settings.js の fail）",
-    "english": false,
-    "reviewed": false
+    "desc": "設定：画面の文言（pages/settings.js の fail）"
   },
   "settings.newPassword8Characters": {
-    "desc": "設定：画面の文言（pages/settings.js の fail）",
-    "english": false,
-    "reviewed": false
+    "desc": "設定：画面の文言（pages/settings.js の fail）"
   },
   "settings.newPasswordAgain": {
-    "desc": "設定：画面の文言（pages/settings.js の fail）",
-    "english": false,
-    "reviewed": false
+    "desc": "設定：画面の文言（pages/settings.js の fail）"
   },
   "settings.hue": {
-    "desc": "設定：読み上げの名前（aria-label）（pages/settings.js の swatch）",
-    "english": false,
-    "reviewed": false
+    "desc": "設定：読み上げの名前（aria-label）（pages/settings.js の swatch）"
   },
   "settings.colorTheme": {
-    "desc": "設定：画面の文言（pages/settings.js の set）",
-    "english": false,
-    "reviewed": false
+    "desc": "設定：画面の文言（pages/settings.js の set）"
   },
   "settings.shiftTheNavyTextColor": {
-    "desc": "設定：画面の文言（pages/settings.js の set）",
-    "english": false,
-    "reviewed": false
+    "desc": "設定：画面の文言（pages/settings.js の set）"
   },
   "settings.photosFlowersAndBoardsKeep": {
-    "desc": "設定：説明の文（pages/settings.js の set）",
-    "english": false,
-    "reviewed": false
+    "desc": "設定：説明の文（pages/settings.js の set）"
   },
   "settings.boards": {
-    "desc": "設定：画面の文言（pages/settings.js の boardItem）",
-    "english": false,
-    "reviewed": false
+    "desc": "設定：画面の文言（pages/settings.js の boardItem）"
   },
   "settings.corkPins": {
-    "desc": "設定：画面の文言（pages/settings.js の opt）",
-    "english": false,
-    "reviewed": false
+    "desc": "設定：画面の文言（pages/settings.js の opt）"
   },
   "settings.whiteboardMagnets": {
-    "desc": "設定：画面の文言（pages/settings.js の opt）",
-    "english": false,
-    "reviewed": false
+    "desc": "設定：画面の文言（pages/settings.js の opt）"
   },
   "settings.changeEachBoardsSizeWith": {
-    "desc": "設定：説明の文（pages/settings.js の opt）",
-    "english": false,
-    "reviewed": false
+    "desc": "設定：説明の文（pages/settings.js の opt）"
   },
   "settings.language": {
-    "desc": "設定：画面の文言（pages/settings.js の opt）",
-    "english": false,
-    "reviewed": false
+    "desc": "設定：画面の文言（pages/settings.js の opt）"
   },
   "settings.jpEnJapaneseTextEnglish": {
-    "desc": "設定：説明の文（pages/settings.js の opt）",
-    "english": false,
-    "reviewed": false
+    "desc": "設定：説明の文（pages/settings.js の opt）"
   },
   "values.whatYouThinkAboutThis": {
-    "desc": "VALUES（価値観）：画面の文言（pages/values.js の writeValue）",
-    "english": false,
-    "reviewed": false
+    "desc": "VALUES（価値観）：画面の文言（pages/values.js の writeValue）"
   },
   "values.aTopicForBothOf": {
-    "desc": "VALUES（価値観）：画面の文言（pages/values.js の writeValue）",
-    "english": false,
-    "reviewed": false
+    "desc": "VALUES（価値観）：画面の文言（pages/values.js の writeValue）"
   },
   "values.topic": {
-    "desc": "VALUES（価値観）：画面の文言（pages/values.js の writeValue）",
-    "english": false,
-    "reviewed": false
+    "desc": "VALUES（価値観）：画面の文言（pages/values.js の writeValue）"
   },
   "values.eGOurIdealDay": {
-    "desc": "VALUES（価値観）：画面の文言（pages/values.js の writeValue）",
-    "english": false,
-    "reviewed": false
+    "desc": "VALUES（価値観）：画面の文言（pages/values.js の writeValue）"
   },
   "values.yourAnswer": {
-    "desc": "VALUES（価値観）：項目の名前（pages/values.js の writeValue）",
-    "english": false,
-    "reviewed": false
+    "desc": "VALUES（価値観）：項目の名前（pages/values.js の writeValue）"
   },
   "values.justSayWhatYouThink": {
-    "desc": "VALUES（価値観）：画面の文言（pages/values.js の writeValue）",
-    "english": false,
-    "reviewed": false
+    "desc": "VALUES（価値観）：画面の文言（pages/values.js の writeValue）"
   },
   "values.cantChangeThisWhileOffline": {
-    "desc": "VALUES（価値観）：エラーの文（pages/values.js の needOnline）",
-    "english": false,
-    "reviewed": false
+    "desc": "VALUES（価値観）：エラーの文（pages/values.js の needOnline）"
   },
   "values.renameThisTopicBothAnswers": {
-    "desc": "VALUES（価値観）：フォームの上の説明（pages/values.js の renameTopic）",
-    "english": false,
-    "reviewed": false
+    "desc": "VALUES（価値観）：フォームの上の説明（pages/values.js の renameTopic）"
   },
   "values.thatTopicAlreadyExistsPlease": {
-    "desc": "VALUES（価値観）：エラーの文（pages/values.js の renameTopic）",
-    "english": false,
-    "reviewed": false
+    "desc": "VALUES（価値観）：エラーの文（pages/values.js の renameTopic）"
   },
   "values.deleteThisTopic": {
-    "desc": "VALUES（価値観）：確認の画面の質問（pages/values.js の deleteTopic）",
-    "english": false,
-    "reviewed": false
+    "desc": "VALUES（価値観）：確認の画面の質問（pages/values.js の deleteTopic）"
   },
   "values.bothOfYourAnswersWill": {
-    "desc": "VALUES（価値観）：画面の文言（pages/values.js の deleteTopic）",
-    "english": false,
-    "reviewed": false
+    "desc": "VALUES（価値観）：画面の文言（pages/values.js の deleteTopic）"
   },
   "values.thisCantBeUndone": {
-    "desc": "VALUES（価値観）：画面の文言（pages/values.js の deleteTopic）",
-    "english": false,
-    "reviewed": false
+    "desc": "VALUES（価値観）：画面の文言（pages/values.js の deleteTopic）"
   },
   "values.notWrittenYet": {
-    "desc": "VALUES（価値観）：説明の文（pages/values.js の side）",
-    "english": false,
-    "reviewed": false
+    "desc": "VALUES（価値観）：説明の文（pages/values.js の side）"
   },
   "values.noAnswerYet": {
-    "desc": "VALUES（価値観）：画面の文言（pages/values.js の side）",
-    "english": false,
-    "reviewed": false
+    "desc": "VALUES（価値観）：画面の文言（pages/values.js の side）"
   },
   "values.partner": {
-    "desc": "VALUES（価値観）：画面の文言（pages/values.js の side）",
-    "english": false,
-    "reviewed": false
+    "desc": "VALUES（価値観）：画面の文言（pages/values.js の side）"
   },
   "values.addATopicAndLine": {
-    "desc": "VALUES（価値観）：説明の文（pages/values.js の side）",
-    "english": false,
-    "reviewed": false
+    "desc": "VALUES（価値観）：説明の文（pages/values.js の side）"
   },
   "photoEditor.couldntOpenThisPhoto": {
-    "desc": "写真の編集：お知らせの見出し（photo-editor.js の tr）",
-    "english": false,
-    "reviewed": false
+    "desc": "写真の編集：お知らせの見出し（photo-editor.js の tr）"
   },
   "photoEditor.photoBeingEdited": {
-    "desc": "写真の編集：読み上げの名前（aria-label）（photo-editor.js の fresh）",
-    "english": false,
-    "reviewed": false
+    "desc": "写真の編集：読み上げの名前（aria-label）（photo-editor.js の fresh）"
   },
   "photoEditor.dragThePhotoToPosition": {
-    "desc": "写真の編集：画面の文言（photo-editor.js の cropPanel）",
-    "english": false,
-    "reviewed": false
+    "desc": "写真の編集：画面の文言（photo-editor.js の cropPanel）"
   },
   "photoEditor.us": {
-    "desc": "写真の編集：画面の文言（photo-editor.js の addItem）",
-    "english": false,
-    "reviewed": false
+    "desc": "写真の編集：画面の文言（photo-editor.js の addItem）"
   },
   "photoEditor.selected": {
-    "desc": "写真の編集：画面の文言（photo-editor.js の decoPanel）",
-    "english": false,
-    "reviewed": false
+    "desc": "写真の編集：画面の文言（photo-editor.js の decoPanel）"
   },
   "photoEditor.dragAStickerToMove": {
-    "desc": "写真の編集：画面の文言（photo-editor.js の decoPanel）",
-    "english": false,
-    "reviewed": false
+    "desc": "写真の編集：画面の文言（photo-editor.js の decoPanel）"
   },
   "photoEditor.discardYourEdits": {
-    "desc": "写真の編集：確認の画面の質問（photo-editor.js の cancel）",
-    "english": false,
-    "reviewed": false
+    "desc": "写真の編集：確認の画面の質問（photo-editor.js の cancel）"
   },
   "photoEditor.yourEditsSoFarWill": {
-    "desc": "写真の編集：確認・お知らせの画面の説明文（photo-editor.js の cancel）",
-    "english": false,
-    "reviewed": false
+    "desc": "写真の編集：確認・お知らせの画面の説明文（photo-editor.js の cancel）"
   },
   "photoEditor.couldntCreateThePhoto": {
-    "desc": "写真の編集：お知らせの見出し（photo-editor.js の save）",
-    "english": false,
-    "reviewed": false
+    "desc": "写真の編集：お知らせの見出し（photo-editor.js の save）"
   },
   "places.couldntLoadTheMap": {
-    "desc": "場所さがしと地図の部品：エラーの文（places.js の leaflet）",
-    "english": false,
-    "reviewed": false
+    "desc": "場所さがしと地図の部品：エラーの文（places.js の leaflet）"
   },
   "places.gsiJapan": {
-    "desc": "場所さがしと地図の部品：画面の文言（places.js の geoSearch）",
-    "english": false,
-    "reviewed": false
+    "desc": "場所さがしと地図の部品：画面の文言（places.js の geoSearch）"
   },
   "places.locationSet": {
-    "desc": "場所さがしと地図の部品：画面の文言（places.js の picked）",
-    "english": false,
-    "reviewed": false
+    "desc": "場所さがしと地図の部品：画面の文言（places.js の picked）"
   },
   "places.searchByPlaceName": {
-    "desc": "場所さがしと地図の部品：入力欄の薄い字（placeholder）（places.js の put）",
-    "english": false,
-    "reviewed": false
+    "desc": "場所さがしと地図の部品：入力欄の薄い字（placeholder）（places.js の put）"
   },
   "places.searching": {
-    "desc": "場所さがしと地図の部品：画面の文言（places.js の search）",
-    "english": false,
-    "reviewed": false
+    "desc": "場所さがしと地図の部品：画面の文言（places.js の search）"
   },
   "places.notFoundTryAShorter": {
-    "desc": "場所さがしと地図の部品：画面の文言（places.js の search）",
-    "english": false,
-    "reviewed": false
+    "desc": "場所さがしと地図の部品：画面の文言（places.js の search）"
   },
   "places.notRightPickAnotherBelow": {
-    "desc": "場所さがしと地図の部品：画面の文言（places.js の search）",
-    "english": false,
-    "reviewed": false
+    "desc": "場所さがしと地図の部品：画面の文言（places.js の search）"
   },
   "places.youCanAlsoTapThe": {
-    "desc": "場所さがしと地図の部品：説明の文（places.js の search）",
-    "english": false,
-    "reviewed": false
+    "desc": "場所さがしと地図の部品：説明の文（places.js の search）"
   },
   "scope.onlyYou": {
-    "desc": "見える範囲の印：画面の文言（scope.js）",
-    "english": false,
-    "reviewed": false
+    "desc": "見える範囲の印：画面の文言（scope.js）"
   },
   "scope.thisDevice": {
-    "desc": "見える範囲の印：画面の文言（scope.js）",
-    "english": false,
-    "reviewed": false
+    "desc": "見える範囲の印：画面の文言（scope.js）"
   },
   "shell.somethingWentWrong": {
-    "desc": "全体（ナビ・ログイン・同期・読みこみ）：お知らせの見出し（shell.js の act）",
-    "english": false,
-    "reviewed": false
+    "desc": "全体（ナビ・ログイン・同期・読みこみ）：お知らせの見出し（shell.js の act）"
   },
   "shell.justForTheTwoOf": {
-    "desc": "全体（ナビ・ログイン・同期・読みこみ）：説明の文（shell.js の toEmail）",
-    "english": false,
-    "reviewed": false
+    "desc": "全体（ナビ・ログイン・同期・読みこみ）：説明の文（shell.js の toEmail）"
   },
   "shell.couldntLogInCheckYour": {
-    "desc": "全体（ナビ・ログイン・同期・読みこみ）：画面の文言（shell.js の toEmail）",
-    "english": false,
-    "reviewed": false
+    "desc": "全体（ナビ・ログイン・同期・読みこみ）：画面の文言（shell.js の toEmail）"
   },
   "shell.nameLettersAndNumbers": {
-    "desc": "全体（ナビ・ログイン・同期・読みこみ）：画面の文言（shell.js の toEmail）",
-    "english": false,
-    "reviewed": false
+    "desc": "全体（ナビ・ログイン・同期・読みこみ）：画面の文言（shell.js の toEmail）"
   },
   "shell.password": {
-    "desc": "全体（ナビ・ログイン・同期・読みこみ）：画面の文言（shell.js の toEmail）",
-    "english": false,
-    "reviewed": false
+    "desc": "全体（ナビ・ログイン・同期・読みこみ）：画面の文言（shell.js の toEmail）"
   },
   "shell.offlineToSendLater": {
     "desc": "全体（ナビ・ログイン・同期・読みこみ）：画面の文言（shell.js の showSync）",
     "params": {
       "n": "コードでは n"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "shell.offlineNewEntriesWillBe": {
-    "desc": "全体（ナビ・ログイン・同期・読みこみ）：画面の文言（shell.js の showSync）",
-    "english": false,
-    "reviewed": false
+    "desc": "全体（ナビ・ログイン・同期・読みこみ）：画面の文言（shell.js の showSync）"
   },
   "shell.sending": {
     "desc": "全体（ナビ・ログイン・同期・読みこみ）：画面の文言（shell.js の showSync）",
     "params": {
       "n": "コードでは n"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "shell.someEntriesCouldntBeSent": {
-    "desc": "全体（ナビ・ログイン・同期・読みこみ）：お知らせの見出し（shell.js の setupSync）",
-    "english": false,
-    "reviewed": false
+    "desc": "全体（ナビ・ログイン・同期・読みこみ）：お知らせの見出し（shell.js の setupSync）"
   },
   "songs.play": {
     "desc": "曲：読み上げの名前（aria-label）（songs.js の songBadge）",
     "params": {
       "title": "コードでは e.title"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "songs.noPreviewFound": {
-    "desc": "曲：お知らせの見出し（songs.js の go）",
-    "english": false,
-    "reviewed": false
+    "desc": "曲：お知らせの見出し（songs.js の go）"
   },
   "songs.tryTitleArtistAsThe": {
-    "desc": "曲：確認・お知らせの画面の説明文（songs.js の go）",
-    "english": false,
-    "reviewed": false
+    "desc": "曲：確認・お知らせの画面の説明文（songs.js の go）"
   },
   "songs.couldntLookUpTheSong": {
-    "desc": "曲：お知らせの見出し（songs.js の go）",
-    "english": false,
-    "reviewed": false
+    "desc": "曲：お知らせの見出し（songs.js の go）"
   },
   "songs.fullSong": {
-    "desc": "曲：画面の文言（songs.js の musicLinks）",
-    "english": false,
-    "reviewed": false
+    "desc": "曲：画面の文言（songs.js の musicLinks）"
   },
   "songs.lookingUpTheSong": {
-    "desc": "曲：説明の文（songs.js の songPlayer）",
-    "english": false,
-    "reviewed": false
+    "desc": "曲：説明の文（songs.js の songPlayer）"
   },
   "songs.noPreviewFoundTryTitle": {
-    "desc": "曲：説明の文（songs.js の render）",
-    "english": false,
-    "reviewed": false
+    "desc": "曲：説明の文（songs.js の render）"
   },
   "songs.preview": {
-    "desc": "曲：読み上げの名前（aria-label）（songs.js の render）",
-    "english": false,
-    "reviewed": false
+    "desc": "曲：読み上げの名前（aria-label）（songs.js の render）"
   },
   "songs.n30SecondPreview": {
     "desc": "曲：画面の文言（songs.js の paint）",
     "params": {
       "from": "コードでは t.from"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "songs.notThisOne": {
-    "desc": "曲：画面の文言（songs.js の paint）",
-    "english": false,
-    "reviewed": false
+    "desc": "曲：画面の文言（songs.js の paint）"
   },
   "songs.couldntLookUpTheSong2": {
-    "desc": "曲：説明の文（songs.js の paint）",
-    "english": false,
-    "reviewed": false
+    "desc": "曲：説明の文（songs.js の paint）"
   },
   "songs.searchByTitleOrArtist": {
-    "desc": "曲：入力欄の薄い字（placeholder）（songs.js の songPicker）",
-    "english": false,
-    "reviewed": false
+    "desc": "曲：入力欄の薄い字（placeholder）（songs.js の songPicker）"
   },
   "songs.searchForTheSong": {
-    "desc": "曲：読み上げの名前（aria-label）（songs.js の songPicker）",
-    "english": false,
-    "reviewed": false
+    "desc": "曲：読み上げの名前（aria-label）（songs.js の songPicker）"
   },
   "songs.preview2": {
     "desc": "曲：読み上げの名前（aria-label）（songs.js の art）",
     "params": {
       "name": "コードでは t.name"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "songs.searching": {
-    "desc": "曲：画面の文言（songs.js の find）",
-    "english": false,
-    "reviewed": false
+    "desc": "曲：画面の文言（songs.js の find）"
   },
   "songs.couldntSearchCheckYourConnection": {
-    "desc": "曲：画面の文言（songs.js の find）",
-    "english": false,
-    "reviewed": false
+    "desc": "曲：画面の文言（songs.js の find）"
   },
   "songs.nothingFoundTryAddingThe": {
-    "desc": "曲：画面の文言（songs.js の find）",
-    "english": false,
-    "reviewed": false
+    "desc": "曲：画面の文言（songs.js の find）"
   },
   "songs.couldntReachAppleMusicSo": {
-    "desc": "曲：画面の文言（songs.js の find）",
-    "english": false,
-    "reviewed": false
+    "desc": "曲：画面の文言（songs.js の find）"
   },
   "songs.toPreviewPickToChoose": {
-    "desc": "曲：画面の文言（songs.js の find）",
-    "english": false,
-    "reviewed": false
+    "desc": "曲：画面の文言（songs.js の find）"
   },
   "state.noName": {
-    "desc": "共有の状態：画面の文言（state.js の nameOf）",
-    "english": false,
-    "reviewed": false
+    "desc": "共有の状態：画面の文言（state.js の nameOf）"
   },
   "store.thisDeviceIsOutOf": {
-    "desc": "保存（オフライン・同期）：エラーの文（store.js の save）",
-    "english": false,
-    "reviewed": false
+    "desc": "保存（オフライン・同期）：エラーの文（store.js の save）"
   },
   "store.couldntLoadThePhoto": {
-    "desc": "保存（オフライン・同期）：画面の文言（store.js の signUrls）",
-    "english": false,
-    "reviewed": false
+    "desc": "保存（オフライン・同期）：画面の文言（store.js の signUrls）"
   },
   "store.thisDeviceIsOutOf2": {
-    "desc": "保存（オフライン・同期）：エラーの文（store.js の saveOutbox）",
-    "english": false,
-    "reviewed": false
+    "desc": "保存（オフライン・同期）：エラーの文（store.js の saveOutbox）"
   },
   "store.photoNotFound": {
-    "desc": "保存（オフライン・同期）：エラーの文（store.js の localPhoto）",
-    "english": false,
-    "reviewed": false
+    "desc": "保存（オフライン・同期）：エラーの文（store.js の localPhoto）"
   },
   "store.couldntChangeThisEntryOnly": {
-    "desc": "保存（オフライン・同期）：エラーの文（store.js の send）",
-    "english": false,
-    "reviewed": false
+    "desc": "保存（オフライン・同期）：エラーの文（store.js の send）"
   },
   "store.cantChangeThisWhileOffline": {
-    "desc": "保存（オフライン・同期）：エラーの文（store.js の needNet）",
-    "english": false,
-    "reviewed": false
+    "desc": "保存（オフライン・同期）：エラーの文（store.js の needNet）"
   },
   "store.pleaseLogInAgainAnd": {
-    "desc": "保存（オフライン・同期）：エラーの文（store.js の stop）",
-    "english": false,
-    "reviewed": false
+    "desc": "保存（オフライン・同期）：エラーの文（store.js の stop）"
   },
   "store.yourCurrentPasswordIsWrong": {
-    "desc": "保存（オフライン・同期）：エラーの文（store.js の stop）",
-    "english": false,
-    "reviewed": false
+    "desc": "保存（オフライン・同期）：エラーの文（store.js の stop）"
   },
   "store.thatPasswordIsTooShort": {
-    "desc": "保存（オフライン・同期）：エラーの文（store.js の stop）",
-    "english": false,
-    "reviewed": false
+    "desc": "保存（オフライン・同期）：エラーの文（store.js の stop）"
   },
   "store.theNewPasswordMustBe": {
-    "desc": "保存（オフライン・同期）：エラーの文（store.js の stop）",
-    "english": false,
-    "reviewed": false
+    "desc": "保存（オフライン・同期）：エラーの文（store.js の stop）"
   },
   "store.thatPasswordIsTooEasy": {
-    "desc": "保存（オフライン・同期）：エラーの文（store.js の stop）",
-    "english": false,
-    "reviewed": false
+    "desc": "保存（オフライン・同期）：エラーの文（store.js の stop）"
   },
   "unit.days": {
     "desc": "日数（「あと◯日」などの文に入れる）",
     "params": {
       "n": "日数"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "unit.years": {
     "desc": "年数（「◯年」などの文に入れる）",
     "params": {
       "n": "年数"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "entries.commentLine": {
     "desc": "記録のカードと詳細：ひとことの1行（書いた人の名前と、ひとこと）",
     "params": {
       "name": "書いた人の名前",
       "body": "ひとことの中身"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "forms.dayRecorded": {
     "desc": "記録のフォーム：日付えらびの日の読み上げの名前（その日にもう記録があるとき）",
     "params": {
       "date": "月日"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "forms.photosLoadFailed": {
     "desc": "記録のフォーム：写真をまとめて足したとき、読めなかった枚数のお知らせ（1枚以上のときだけ出る）",
     "params": {
       "n": "読めなかった枚数"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "forms.morePhotosCount": {
     "desc": "記録のフォーム：ほかの写真の枚数（1枚以上のときだけ出る）。日本語はあと何枚足せるか、英語は上限を書いている",
@@ -1317,172 +833,118 @@
       "n": "いまの枚数",
       "left": "あと足せる枚数",
       "max": "上限の枚数"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "forms.pleaseChoose": {
     "desc": "記録のフォーム：えらぶ項目が空のまま保存しようとしたときのエラー",
     "params": {
       "label": "項目の名前"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "forms.pleaseFillIn": {
     "desc": "記録のフォーム：書く項目が空のまま保存しようとしたときのエラー",
     "params": {
       "label": "項目の名前"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "keepsake.yearsSince": {
     "desc": "日数の画像（SAVE）：足した記念日から何年たったかの見出し",
     "params": {
       "title": "記念日の名前",
       "years": "年数（unit.years）"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "keepsake.imageFailed": {
     "desc": "日数の画像（SAVE）：画像を作れなかったときのエラー",
     "params": {
       "error": "エラーの中身"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "moodChart.level1": {
-    "desc": "気分のグラフ：気分の段階 1（1 がいちばんつらい、5 がいちばんいい）。グラフの縦の目盛りで、2行に折る",
-    "english": false,
-    "reviewed": false
+    "desc": "気分のグラフ：気分の段階 1（1 がいちばんつらい、5 がいちばんいい）。グラフの縦の目盛りで、2行に折る"
   },
   "moodChart.level2": {
-    "desc": "気分のグラフ：気分の段階 2（1 がいちばんつらい、5 がいちばんいい）。グラフの縦の目盛りで、2行に折る",
-    "english": false,
-    "reviewed": false
+    "desc": "気分のグラフ：気分の段階 2（1 がいちばんつらい、5 がいちばんいい）。グラフの縦の目盛りで、2行に折る"
   },
   "moodChart.level3": {
-    "desc": "気分のグラフ：気分の段階 3（1 がいちばんつらい、5 がいちばんいい）。グラフの縦の目盛りで、2行に折る",
-    "english": false,
-    "reviewed": false
+    "desc": "気分のグラフ：気分の段階 3（1 がいちばんつらい、5 がいちばんいい）。グラフの縦の目盛りで、2行に折る"
   },
   "moodChart.level4": {
-    "desc": "気分のグラフ：気分の段階 4（1 がいちばんつらい、5 がいちばんいい）。グラフの縦の目盛りで、2行に折る",
-    "english": false,
-    "reviewed": false
+    "desc": "気分のグラフ：気分の段階 4（1 がいちばんつらい、5 がいちばんいい）。グラフの縦の目盛りで、2行に折る"
   },
   "moodChart.level5": {
-    "desc": "気分のグラフ：気分の段階 5（1 がいちばんつらい、5 がいちばんいい）。グラフの縦の目盛りで、2行に折る",
-    "english": false,
-    "reviewed": false
+    "desc": "気分のグラフ：気分の段階 5（1 がいちばんつらい、5 がいちばんいい）。グラフの縦の目盛りで、2行に折る"
   },
   "moodChart.levelShort1": {
-    "desc": "気分のグラフ：気分の段階 1 の短い名前（1 がいちばんつらい、5 がいちばんいい）。読み上げや平均の説明に入る",
-    "english": false,
-    "reviewed": false
+    "desc": "気分のグラフ：気分の段階 1 の短い名前（1 がいちばんつらい、5 がいちばんいい）。読み上げや平均の説明に入る"
   },
   "moodChart.levelShort2": {
-    "desc": "気分のグラフ：気分の段階 2 の短い名前（1 がいちばんつらい、5 がいちばんいい）。読み上げや平均の説明に入る",
-    "english": false,
-    "reviewed": false
+    "desc": "気分のグラフ：気分の段階 2 の短い名前（1 がいちばんつらい、5 がいちばんいい）。読み上げや平均の説明に入る"
   },
   "moodChart.levelShort3": {
-    "desc": "気分のグラフ：気分の段階 3 の短い名前（1 がいちばんつらい、5 がいちばんいい）。読み上げや平均の説明に入る",
-    "english": false,
-    "reviewed": false
+    "desc": "気分のグラフ：気分の段階 3 の短い名前（1 がいちばんつらい、5 がいちばんいい）。読み上げや平均の説明に入る"
   },
   "moodChart.levelShort4": {
-    "desc": "気分のグラフ：気分の段階 4 の短い名前（1 がいちばんつらい、5 がいちばんいい）。読み上げや平均の説明に入る",
-    "english": false,
-    "reviewed": false
+    "desc": "気分のグラフ：気分の段階 4 の短い名前（1 がいちばんつらい、5 がいちばんいい）。読み上げや平均の説明に入る"
   },
   "moodChart.levelShort5": {
-    "desc": "気分のグラフ：気分の段階 5 の短い名前（1 がいちばんつらい、5 がいちばんいい）。読み上げや平均の説明に入る",
-    "english": false,
-    "reviewed": false
+    "desc": "気分のグラフ：気分の段階 5 の短い名前（1 がいちばんつらい、5 がいちばんいい）。読み上げや平均の説明に入る"
   },
   "moodChart.weekday0": {
-    "desc": "気分のグラフ：曜日の短い名前（0 が日曜）",
-    "english": false,
-    "reviewed": false
+    "desc": "気分のグラフ：曜日の短い名前（0 が日曜）"
   },
   "moodChart.weekday1": {
-    "desc": "気分のグラフ：曜日の短い名前（0 が日曜）",
-    "english": false,
-    "reviewed": false
+    "desc": "気分のグラフ：曜日の短い名前（0 が日曜）"
   },
   "moodChart.weekday2": {
-    "desc": "気分のグラフ：曜日の短い名前（0 が日曜）",
-    "english": false,
-    "reviewed": false
+    "desc": "気分のグラフ：曜日の短い名前（0 が日曜）"
   },
   "moodChart.weekday3": {
-    "desc": "気分のグラフ：曜日の短い名前（0 が日曜）",
-    "english": false,
-    "reviewed": false
+    "desc": "気分のグラフ：曜日の短い名前（0 が日曜）"
   },
   "moodChart.weekday4": {
-    "desc": "気分のグラフ：曜日の短い名前（0 が日曜）",
-    "english": false,
-    "reviewed": false
+    "desc": "気分のグラフ：曜日の短い名前（0 が日曜）"
   },
   "moodChart.weekday5": {
-    "desc": "気分のグラフ：曜日の短い名前（0 が日曜）",
-    "english": false,
-    "reviewed": false
+    "desc": "気分のグラフ：曜日の短い名前（0 が日曜）"
   },
   "moodChart.weekday6": {
-    "desc": "気分のグラフ：曜日の短い名前（0 が日曜）",
-    "english": false,
-    "reviewed": false
+    "desc": "気分のグラフ：曜日の短い名前（0 が日曜）"
   },
   "moodChart.pointLabel": {
     "desc": "気分のグラフ：点の読み上げの名前",
     "params": {
       "date": "日付",
       "level": "気分の段階の短い名前"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "moodChart.pointLabelNote": {
     "desc": "気分のグラフ：点の読み上げの名前（メモがある日）",
     "params": {
       "date": "日付",
       "level": "気分の段階の短い名前"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "moodChart.averageNote": {
     "desc": "気分のグラフ：30日の平均の下の説明。英語は段階の名前を小文字で入れる",
     "params": {
       "level": "平均にいちばん近い段階の短い名前",
       "levelLower": "同じものを小文字にしたもの（英語用）"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "anniv.titleYears": {
     "desc": "DAYS（記念日）：足した記念日の行の題（何年目になるか）",
     "params": {
       "title": "記念日の名前",
       "years": "年数（unit.years）"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "anniv.daysUntilDate": {
     "desc": "DAYS（記念日）：その日まであと何日か",
     "params": {
       "date": "月日",
       "days": "日数（unit.days）"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "anniv.nextMonthly": {
     "desc": "DAYS（記念日）：つぎの月ごとの記念日まであと何日か",
@@ -1490,17 +952,13 @@
       "span": "何か月目か（例：1年3か月）",
       "date": "月日",
       "days": "日数（unit.days）"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "anniv.exactlyYears": {
     "desc": "DAYS（記念日）：今日がちょうど ◯年目のとき",
     "params": {
       "years": "年数（unit.years）"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "anniv.nextYearly": {
     "desc": "DAYS（記念日）：つぎの ◯年目まであと何日か",
@@ -1508,94 +966,66 @@
       "years": "年数（unit.years）",
       "date": "月日",
       "days": "日数（unit.days）"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "anniv.daysUntilHundred": {
     "desc": "DAYS（記念日）：つぎの 100日ごとの区切りまであと何日か",
     "params": {
       "hund": "区切りの日数（100 の倍数）",
       "days": "日数（unit.days）"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "home.aroundMonth": {
     "desc": "HOME（日数の画面）：思い出を足す枠の「その頃」の年月（英語は年月だけ）",
     "params": {
       "month": "年月（2024.08 の形）"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "home.yearsSince": {
     "desc": "HOME（日数の画面）：足した記念日から何年たったか",
     "params": {
       "title": "記念日の名前",
       "years": "年数（unit.years）"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "home.yearsAgo": {
     "desc": "HOME（日数の画面）：◯年前の今ごろの思い出のカードの札",
     "params": {
       "n": "何年前か"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "more.heightRows": {
     "desc": "MORE（その他の一覧）：カードの高さ（段の数）",
     "params": {
       "n": "段の数"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "more.sub.like": {
-    "desc": "MORE（その他の一覧）：「Likes」の行の下の小さな字",
-    "english": false,
-    "reviewed": false
+    "desc": "MORE（その他の一覧）：「Likes」の行の下の小さな字"
   },
   "more.sub.gift": {
-    "desc": "MORE（その他の一覧）：「Gifts」の行の下の小さな字",
-    "english": false,
-    "reviewed": false
+    "desc": "MORE（その他の一覧）：「Gifts」の行の下の小さな字"
   },
   "more.sub.values": {
-    "desc": "MORE（その他の一覧）：「Values」の行の下の小さな字",
-    "english": false,
-    "reviewed": false
+    "desc": "MORE（その他の一覧）：「Values」の行の下の小さな字"
   },
   "more.sub.dislike": {
-    "desc": "MORE（その他の一覧）：「Dislikes」の行の下の小さな字",
-    "english": false,
-    "reviewed": false
+    "desc": "MORE（その他の一覧）：「Dislikes」の行の下の小さな字"
   },
   "more.sub.anniv": {
-    "desc": "MORE（その他の一覧）：「Days」の行の下の小さな字",
-    "english": false,
-    "reviewed": false
+    "desc": "MORE（その他の一覧）：「Days」の行の下の小さな字"
   },
   "more.sub.secret": {
-    "desc": "MORE（その他の一覧）：「Secret」の行の下の小さな字",
-    "english": false,
-    "reviewed": false
+    "desc": "MORE（その他の一覧）：「Secret」の行の下の小さな字"
   },
   "more.sub.settings": {
-    "desc": "MORE（その他の一覧）：「Settings」の行の下の小さな字（英語では出さない）",
-    "english": false,
-    "reviewed": false
+    "desc": "MORE（その他の一覧）：「Settings」の行の下の小さな字（英語では出さない）"
   },
   "settings.othersRestore": {
     "desc": "設定：復元のとき、相手が書いたものは戻せないことの説明",
     "params": {
       "n": "相手が書いたものの数"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "settings.restoreCounts": {
     "desc": "設定：復元で戻すものの数（settings.restoreWill に入れる）",
@@ -1603,314 +1033,202 @@
       "entries": "記録の数",
       "moods": "気分の数",
       "comments": "ひとことの数"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "settings.restoreAsk": {
-    "desc": "設定：復元の確認の画面の質問",
-    "english": false,
-    "reviewed": false
+    "desc": "設定：復元の確認の画面の質問"
   },
   "settings.restoreWill": {
     "desc": "設定：復元の確認の画面の説明文",
     "params": {
       "counts": "戻すものの数（settings.restoreCounts）"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "settings.sharedLead": {
     "desc": "設定：SHARED の説明。{tag} には「自分だけ」の印（小さな札）が入る",
     "params": {
       "tag": "「自分だけ」の印（画面の部品）"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "values.example1": {
-    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）",
-    "english": false,
-    "reviewed": false
+    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）"
   },
   "values.example2": {
-    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）",
-    "english": false,
-    "reviewed": false
+    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）"
   },
   "values.example3": {
-    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）",
-    "english": false,
-    "reviewed": false
+    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）"
   },
   "values.example4": {
-    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）",
-    "english": false,
-    "reviewed": false
+    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）"
   },
   "values.example5": {
-    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）",
-    "english": false,
-    "reviewed": false
+    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）"
   },
   "values.example6": {
-    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）",
-    "english": false,
-    "reviewed": false
+    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）"
   },
   "values.example7": {
-    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）",
-    "english": false,
-    "reviewed": false
+    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）"
   },
   "values.example8": {
-    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）",
-    "english": false,
-    "reviewed": false
+    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）"
   },
   "values.example9": {
-    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）",
-    "english": false,
-    "reviewed": false
+    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）"
   },
   "values.example10": {
-    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）",
-    "english": false,
-    "reviewed": false
+    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）"
   },
   "values.example11": {
-    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）",
-    "english": false,
-    "reviewed": false
+    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）"
   },
   "values.example12": {
-    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）",
-    "english": false,
-    "reviewed": false
+    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）"
   },
   "values.example13": {
-    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）",
-    "english": false,
-    "reviewed": false
+    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）"
   },
   "values.example14": {
-    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）",
-    "english": false,
-    "reviewed": false
+    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）"
   },
   "values.example15": {
-    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）",
-    "english": false,
-    "reviewed": false
+    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）"
   },
   "values.example16": {
-    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）",
-    "english": false,
-    "reviewed": false
+    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）"
   },
   "values.example17": {
-    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）",
-    "english": false,
-    "reviewed": false
+    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）"
   },
   "values.example18": {
-    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）",
-    "english": false,
-    "reviewed": false
+    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）"
   },
   "values.example19": {
-    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）",
-    "english": false,
-    "reviewed": false
+    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）"
   },
   "values.example20": {
-    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）",
-    "english": false,
-    "reviewed": false
+    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）"
   },
   "values.example21": {
-    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）",
-    "english": false,
-    "reviewed": false
+    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）"
   },
   "values.example22": {
-    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）",
-    "english": false,
-    "reviewed": false
+    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）"
   },
   "values.example23": {
-    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）",
-    "english": false,
-    "reviewed": false
+    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）"
   },
   "values.example24": {
-    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）",
-    "english": false,
-    "reviewed": false
+    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）"
   },
   "values.example25": {
-    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）",
-    "english": false,
-    "reviewed": false
+    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）"
   },
   "values.example26": {
-    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）",
-    "english": false,
-    "reviewed": false
+    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）"
   },
   "values.example27": {
-    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）",
-    "english": false,
-    "reviewed": false
+    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）"
   },
   "values.example28": {
-    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）",
-    "english": false,
-    "reviewed": false
+    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）"
   },
   "values.example29": {
-    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）",
-    "english": false,
-    "reviewed": false
+    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）"
   },
   "values.example30": {
-    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）",
-    "english": false,
-    "reviewed": false
+    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）"
   },
   "values.example31": {
-    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）",
-    "english": false,
-    "reviewed": false
+    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）"
   },
   "values.example32": {
-    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）",
-    "english": false,
-    "reviewed": false
+    "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）"
   },
   "shell.loadFailed": {
     "desc": "全体：起動のときに読みこめなかったときのエラー",
     "params": {
       "error": "エラーの中身"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "unit.months": {
     "desc": "月数（「1年3ヶ月」などの文に入れる）",
     "params": {
       "n": "月数"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "dates.spanYears": {
     "desc": "記念日の長さ：ちょうど ◯年（日本語は「◯周年」）",
     "params": {
       "n": "年数"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "dates.spanYearsMonths": {
     "desc": "記念日の長さ：◯年◯か月（1年以上で、ちょうどでないとき）",
     "params": {
       "years": "年数（unit.years）",
       "months": "月数（unit.months）"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "moodChart.aboutDays": {
     "desc": "気分のグラフ：記録と記録のあいだの、だいたいの長さ（日）",
     "params": {
       "n": "日数"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "moodChart.aboutWeeks": {
     "desc": "気分のグラフ：記録と記録のあいだの、だいたいの長さ（週）",
     "params": {
       "n": "週の数"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "moodChart.aboutMonths": {
     "desc": "気分のグラフ：記録と記録のあいだの、だいたいの長さ（月）",
     "params": {
       "n": "月数"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "moodChart.aboutYears": {
     "desc": "気分のグラフ：記録と記録のあいだの、だいたいの長さ（年。小数1けた。英語は短く yrs）",
     "params": {
       "n": "年数（小数1けた）"
-    },
-    "english": false,
-    "reviewed": false
+    }
   },
   "cats.food": {
-    "desc": "好きなもの（LIKES）：決まった種類「食べ物」の表示の名前（保存するのは日本語の「食べ物」のまま）",
-    "english": false,
-    "reviewed": false
+    "desc": "好きなもの（LIKES）：決まった種類「食べ物」の表示の名前（保存するのは日本語の「食べ物」のまま）"
   },
   "cats.drinks": {
-    "desc": "好きなもの（LIKES）：決まった種類「飲み物」の表示の名前（保存するのは日本語の「飲み物」のまま）",
-    "english": false,
-    "reviewed": false
+    "desc": "好きなもの（LIKES）：決まった種類「飲み物」の表示の名前（保存するのは日本語の「飲み物」のまま）"
   },
   "cats.habits": {
-    "desc": "好きなもの（LIKES）：決まった種類「仕草」の表示の名前（保存するのは日本語の「仕草」のまま）",
-    "english": false,
-    "reviewed": false
+    "desc": "好きなもの（LIKES）：決まった種類「仕草」の表示の名前（保存するのは日本語の「仕草」のまま）"
   },
   "cats.places": {
-    "desc": "好きなもの（LIKES）：決まった種類「場所」の表示の名前（保存するのは日本語の「場所」のまま）",
-    "english": false,
-    "reviewed": false
+    "desc": "好きなもの（LIKES）：決まった種類「場所」の表示の名前（保存するのは日本語の「場所」のまま）"
   },
   "cats.songs": {
-    "desc": "好きなもの（LIKES）：決まった種類「曲」の表示の名前（保存するのは日本語の「曲」のまま）",
-    "english": false,
-    "reviewed": false
+    "desc": "好きなもの（LIKES）：決まった種類「曲」の表示の名前（保存するのは日本語の「曲」のまま）"
   },
   "cats.other": {
-    "desc": "好きなもの（LIKES）：決まった種類「その他」の表示の名前（保存するのは日本語の「その他」のまま）",
-    "english": false,
-    "reviewed": false
+    "desc": "好きなもの（LIKES）：決まった種類「その他」の表示の名前（保存するのは日本語の「その他」のまま）"
   },
   "theme.original": {
-    "desc": "設定：色のテーマ「ORIGINAL」の名前（英語は大文字）",
-    "english": false,
-    "reviewed": false
+    "desc": "設定：色のテーマ「ORIGINAL」の名前（英語は大文字）"
   },
   "theme.peach": {
-    "desc": "設定：色のテーマ「PEACH」の名前（英語は大文字）",
-    "english": false,
-    "reviewed": false
+    "desc": "設定：色のテーマ「PEACH」の名前（英語は大文字）"
   },
   "theme.lemon": {
-    "desc": "設定：色のテーマ「LEMON」の名前（英語は大文字）",
-    "english": false,
-    "reviewed": false
+    "desc": "設定：色のテーマ「LEMON」の名前（英語は大文字）"
   },
   "theme.mint": {
-    "desc": "設定：色のテーマ「MINT」の名前（英語は大文字）",
-    "english": false,
-    "reviewed": false
+    "desc": "設定：色のテーマ「MINT」の名前（英語は大文字）"
   },
   "theme.sky": {
-    "desc": "設定：色のテーマ「SKY」の名前（英語は大文字）",
-    "english": false,
-    "reviewed": false
+    "desc": "設定：色のテーマ「SKY」の名前（英語は大文字）"
   },
   "theme.lavender": {
-    "desc": "設定：色のテーマ「LAVENDER」の名前（英語は大文字）",
-    "english": false,
-    "reviewed": false
+    "desc": "設定：色のテーマ「LAVENDER」の名前（英語は大文字）"
   }
 }

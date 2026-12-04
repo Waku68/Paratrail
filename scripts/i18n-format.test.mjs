@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { format, parts, placeholders } from '../www/js/i18n-format.js';
+import { format, parts, placeholders, lookup } from '../www/js/i18n-format.js';
 
 const dict = Object.fromEntries(['ja', 'en'].map((l) => [l, JSON.parse(readFileSync(new URL(`../www/i18n/${l}.json`, import.meta.url), 'utf8'))]));
 const T = (lang, key, params) => {
@@ -112,6 +112,21 @@ test('要素をはさむ（parts）：文字と要素の並び', () => {
   // 差しこみがないとき・先頭と最後の空の文字は入れない
   assert.deepEqual(parts('ただの文', undefined, 'ja'), ['ただの文']);
   assert.deepEqual(parts('{a}', { a: tag }, 'ja'), [tag]);
+});
+
+test('lookup：その言語 → 英語 → 日本語。数の形は、見つかった言語の決まりでえらぶ', () => {
+  const d = { ja: { a: 'あ', j: 'にほんご' }, en: { a: 'A', unit: { one: 'DAY', other: 'DAYS' } } };
+  assert.deepEqual(lookup(d, 'ja', 'a'), ['あ', 'ja']);
+  assert.deepEqual(lookup(d, 'en', 'a'), ['A', 'en']);
+  assert.deepEqual(lookup(d, 'en', 'j'), ['にほんご', 'ja']);
+  assert.equal(lookup(d, 'ja', 'nope'), null);
+  // 「ふだんは英語」のキー（en.json にだけある）を日本語の画面で使う：1 は DAY
+  const [s, l] = lookup(d, 'ja', 'unit');
+  assert.equal(l, 'en');
+  assert.equal(format(s, { n: 1 }, l), 'DAY');
+  assert.equal(format(s, { n: 2 }, l), 'DAYS');
+  // 日本語の決まりでえらぶと、1 でも DAYS になってしまう（だから見つかった言語を返す）
+  assert.equal(format(s, { n: 1 }, 'ja'), 'DAYS');
 });
 
 test('placeholders：差しこみの名前を、重ねずに並べる', () => {
