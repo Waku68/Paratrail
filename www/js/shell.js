@@ -3,7 +3,7 @@ import { CONFIG } from './config.js';
 import { createStore } from './store.js';
 import { notice } from './ask.js';
 import { h, reduceMotion } from './dom.js';
-import { lang, tr } from './i18n.js';
+import { tr } from './i18n.js';
 import { store, data, setStore, setData } from './state.js';
 import { selfEdited, commitSeen, sectionNew, moodsNew, dropSeenObserver } from './seen.js';
 import { leaflet } from './places.js';
@@ -128,12 +128,6 @@ function fadeIn(root) {
   els.forEach((e) => io.observe(e));
 }
 
-// 通知の言語をそろえるため、Service Worker にも今の言語を教えておく
-function tellSwLang() {
-  if (!('serviceWorker' in navigator)) return;
-  navigator.serviceWorker.ready.then((reg) => reg.active?.postMessage({ type: 'lang', lang })).catch(() => {});
-}
-
 /* ---------- ログイン ---------- */
 function loginPage() {
   const email = h('input', { type: 'text', required: true, autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false' });
@@ -180,17 +174,6 @@ function setupSync() {
   setInterval(() => { if (navigator.onLine && store.pending()) store.flush(); }, 30000);
   kick();
 }
-// アプリの部品を端末に覚えさせて、ネットがなくても開けるようにする
-function setupOffline() {
-  if (!('serviceWorker' in navigator)) return;
-  navigator.serviceWorker.register('sw.js').catch(() => {});
-  navigator.serviceWorker.ready.then((reg) => {
-    const urls = [location.href.split('#')[0], ...performance.getEntriesByType('resource').map((e) => e.name)];
-    reg.active?.postMessage({ type: 'warm', urls });
-    reg.active?.postMessage({ type: 'lang', lang });
-  }).catch(() => {});
-}
-
 async function start() {
   try {
     if (!store) setStore(await createStore());
@@ -199,10 +182,10 @@ async function start() {
     setupSync();
     setupLive();
     // 地図の部品は、最初の画面が出たあと手があいたときに先に読みこんでおく
-    (window.requestIdleCallback || ((f) => setTimeout(f, 2500)))(() => leaflet().catch(() => {}).finally(setupOffline));
+    (window.requestIdleCallback || ((f) => setTimeout(f, 2500)))(() => leaflet().catch(() => {}));
   } catch (e) {
     app.replaceChildren(h('p', { class: 'empty' }, tr('読みこめませんでした：', "Couldn't load: ") + (e.message || e)));
   }
 }
 
-export { act, refresh, draw, setPages, pageNav, pageHead, fadeIn, tellSwLang, start };
+export { act, refresh, draw, setPages, pageNav, pageHead, fadeIn, start };

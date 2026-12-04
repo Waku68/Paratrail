@@ -70,7 +70,6 @@ function demoStore() {
     async uploadPhoto(blob) { return blobToDataUrl(blob); },
     async photoUrl(path) { return path; },
     async removePhoto() {},
-    async savePush() {}, async removePush() {},
   };
 }
 
@@ -410,13 +409,6 @@ async function supaStore() {
       }
       await write({ kind: 'removePhoto', path });
     },
-    async savePush(sub) {
-      needNet();
-      const j = sub.toJSON();
-      ok(await sb.from('push_subscriptions').upsert(
-        { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth }, { onConflict: 'endpoint' }));
-    },
-    async removePush(endpoint) { needNet(); ok(await sb.from('push_subscriptions').delete().eq('endpoint', endpoint)); },
   };
   return api;
 }

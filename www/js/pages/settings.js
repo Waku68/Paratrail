@@ -1,4 +1,4 @@
-// SETTINGS：SHARED（名前）／DEVICE（言語、色のテーマ、ボード、通知）／ACCOUNT（パスワード、バックアップ、ログアウト）。
+// SETTINGS：SHARED（名前）／DEVICE（言語、色のテーマ、ボード）／ACCOUNT（パスワード、バックアップ、ログアウト）。
 import { CONFIG } from '../config.js';
 import { h } from '../dom.js';
 import { lang, tr, setLang } from '../i18n.js';
@@ -9,27 +9,9 @@ import { localKey } from '../store.js';
 import { morePhotos } from '../photos.js';
 import * as theme from '../theme.js';
 import { boardLook, setBoardLook } from '../cork.js';
-import { act, refresh, draw, pageNav, pageHead, tellSwLang, start } from '../shell.js';
+import { act, refresh, draw, pageNav, pageHead, start } from '../shell.js';
 import { scopeTag } from '../scope.js';
 
-const b64ToBytes = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
-async function enablePush() {
-  if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
-    throw new Error(tr('このブラウザでは通知を受け取れません。iPhoneの場合は、共有ボタンから「ホーム画面に追加」して、そのアイコンから開いてください。', "This browser can't receive notifications. On iPhone, use Share → Add to Home Screen and open the app from that icon."));
-  }
-  if ((await Notification.requestPermission()) !== 'granted') throw new Error(tr('通知が許可されませんでした。端末の設定で許可してください。', 'Notifications were not allowed. Please allow them in your device settings.'));
-  await navigator.serviceWorker.register('sw.js');
-  const reg = await navigator.serviceWorker.ready;
-  const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(CONFIG.VAPID_PUBLIC_KEY) });
-  await store.savePush(sub);
-  await store.saveProfile({ notify: true });
-}
-async function disablePush() {
-  const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : null;
-  const sub = reg && (await reg.pushManager.getSubscription());
-  if (sub) { await store.removePush(sub.endpoint); await sub.unsubscribe(); }
-  await store.saveProfile({ notify: false });
-}
 function download(blob, name) {
   const a = h('a', { href: URL.createObjectURL(blob), download: name });
   document.body.append(a); a.click(); a.remove();
@@ -131,11 +113,6 @@ function fold(key, summary, cls, ...kids) {
 function settingsPage() {
   const my = data.profiles.find((p) => p.id === me()) || {};
   const name = h('input', { type: 'text', value: my.display_name || '', 'aria-label': tr('名前', 'Name') });
-  const canPush = store.mode === 'supabase' && !!CONFIG.VAPID_PUBLIC_KEY;
-  const toggle = h('input', { type: 'checkbox', disabled: !canPush, onchange: (ev) => act(ev.target.checked ? enablePush : disablePush) });
-  if (canPush && my.notify && 'serviceWorker' in navigator) {
-    navigator.serviceWorker.getRegistration().then((r) => r?.pushManager.getSubscription()).then((s) => { toggle.checked = !!s; }).catch(() => {});
-  }
   const backupBtn = h('button', { class: 'btn ghost', onclick: async () => { backupBtn.disabled = true; try { await backup(); } finally { backupBtn.disabled = false; } } }, 'SAVE BACKUP');
   const restoreBtn = h('button', { class: 'btn ghost', onclick: async () => { restoreBtn.disabled = true; try { await restore(); } finally { restoreBtn.disabled = false; } } }, 'RESTORE');
   return h('div', {}, pageNav(true), pageHead('Settings'),
@@ -149,12 +126,7 @@ function settingsPage() {
       h('p', { class: 'sg-lead' }, tr('ここで変えても、相手の画面やほかの端末は変わりません。', "Changes here don't affect your partner's screen or your other devices.")),
       langItem(),
       themeItem(),
-      boardItem(),
-      item(tr('記念日の通知', 'Anniversary notifications'),
-        h('label', { class: 'check' }, toggle, tr('この端末で受け取る', 'Get them on this device')),
-        h('p', { class: 'muted' }, canPush
-          ? tr('月ごとの記念日・100日ごと・足した記念日の朝8時ごろ。iPhoneは「ホーム画面に追加」したアイコンから開いてオンに。', 'Around 8 AM on monthly anniversaries, every 100 days and days you added. On iPhone, turn it on from the Home Screen icon.')
-          : tr('本番の保存先と通知の鍵を設定すると使えます。', 'Works once the live database and notification keys are set up.')))),
+      boardItem()),
     group('Account', h('span', { class: 'sg-sub' }, tr('ログインとバックアップ', 'Login & backup')),
       store.mode === 'supabase' && fold('password', tr('パスワードを変える', 'Change password'), 'sitem sfold', passwordForm()),
       fold('backup', tr('バックアップと復元', 'Backup & restore'), 'sitem sfold',
@@ -237,7 +209,7 @@ function boardItem() {
   return card;
 }
 function langItem() {
-  const opt = (v, label) => h('button', { type: 'button', class: `chip${lang === v ? ' on' : ''}`, 'aria-pressed': String(lang === v), onclick: () => { setLang(v); tellSwLang(); draw(); } }, label);
+  const opt = (v, label) => h('button', { type: 'button', class: `chip${lang === v ? ' on' : ''}`, 'aria-pressed': String(lang === v), onclick: () => { setLang(v); draw(); } }, label);
   return item(tr('表示の言語', 'Language'),
     h('div', { class: 'chips' }, opt('ja', 'JP + EN'), opt('en', 'ALL ENGLISH')),
     h('p', { class: 'muted' }, tr('JP + EN は、日本語でボタンだけ英語。', 'JP + EN: Japanese text, English buttons.')));

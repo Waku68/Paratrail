@@ -6,7 +6,6 @@
 cd tests
 npm install            # 初回だけ。Chrome は入っているものを使う（場所は CHROME=/path/to/chrome で指定できる）
 npm test               # ../www を流して out/ に各画面の中身（HTML）を書き出す。最後の行が「0 errors」なら通っている
-npm run offline        # Service Worker ありで、オフラインでも開き直せるか
 npm run lint           # 未定義の名前や、使っていない import がないか
 ```
 
