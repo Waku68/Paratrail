@@ -1,6 +1,6 @@
 // Likes の種類（食べ物・曲 など）。
-import { lang } from './i18n.js?v=95';
-import { data } from './state.js?v=95';
+import { lang } from './i18n.js';
+import { data } from './state.js';
 
 const LIKE_CATS = ['食べ物', '飲み物', '仕草', '場所', '曲', 'その他'];
 const LIKE_CATS_EN = ['Food', 'Drinks', 'Habits', 'Places', 'Songs', 'Other'];

@@ -1,8 +1,8 @@
 // コルクボードのポラロイド：タップでえらぶ（S / M / L / DONE の帯が出る）→ えらんだカードはそのまま指で動かせる（重ねてもいい）。
 // 長押しで詳細を開く。大きさは帯の S / M / L で変える（つまんで変えるのはやめた）。
 // 並びと大きさはこの端末だけに残す（相手の画面は変わらない）。動かしていないものは、今までどおりの並び。
-import { h } from './dom.js?v=95';
-import { localKey } from './store.js?v=95';
+import { h } from './dom.js';
+import { localKey } from './store.js';
 
 const KEY = localKey('our-odyssey-cork');
 const SIZES = { S: 0.72, M: 1, L: 1.45 };

@@ -1,8 +1,8 @@
 // 見える範囲のしるし。しるしのないものは、ふたりで共有（相手にも見えて、どの端末からも同じ）。
 //  me：自分だけ（相手には見えない）… MOOD の気分、SECRET の写真
 //  device：この端末だけ（相手の画面やほかの端末は変わらない）… 言語・色・ボードの見た目と大きさ・カードの並び・通知
-import { h } from './dom.js?v=95';
-import { tr } from './i18n.js?v=95';
+import { h } from './dom.js';
+import { tr } from './i18n.js';
 
 // 狭いところ（MORE の行）は CSS で文字を隠して、アイコンだけにする（読み上げには残る）
 const ICON = {

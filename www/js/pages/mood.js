@@ -1,14 +1,14 @@
 // MOOD：気分の記録（本人だけに見える）。グラフと、日ごとの入力。
-import { h, reduceMotion } from '../dom.js?v=95';
-import { tr } from '../i18n.js?v=95';
-import { today, md } from '../dates.js?v=95';
-import { store, data, me } from '../state.js?v=95';
-import { markSeenNow, moodSig } from '../seen.js?v=95';
-import { ask } from '../ask.js?v=95';
-import { scopeTag } from '../scope.js?v=95';
-import { dayStrip } from '../forms.js?v=95';
-import { levels, moodChart } from '../mood-chart.js?v=95';
-import { act, draw, pageNav, pageHead } from '../shell.js?v=95';
+import { h, reduceMotion } from '../dom.js';
+import { tr } from '../i18n.js';
+import { today, md } from '../dates.js';
+import { store, data, me } from '../state.js';
+import { markSeenNow, moodSig } from '../seen.js';
+import { ask } from '../ask.js';
+import { scopeTag } from '../scope.js';
+import { dayStrip } from '../forms.js';
+import { levels, moodChart } from '../mood-chart.js';
+import { act, draw, pageNav, pageHead } from '../shell.js';
 
 let moodSel = null;
 
