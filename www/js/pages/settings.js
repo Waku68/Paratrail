@@ -27,7 +27,7 @@ async function backup() {
   try {
     const JSZip = (await import('../../vendor/jszip.js')).default;
     const zip = new JSZip();
-    zip.file('our-odyssey.json', json);
+    zip.file('our-odyssey.json', json);   // 中のファイル名は変えない（Our Odyssey のバックアップも戻せるように）。外のファイル名だけ Paratrail
     for (const e of data.entries.filter((x) => x.photo)) {
       const blob = await (await fetch(await store.photoUrl(e.photo))).blob();
       zip.file(`photos/${e.id}.jpg`, blob);
@@ -35,9 +35,9 @@ async function backup() {
     for (const e of data.entries) {
       for (const [i, p] of morePhotos(e).entries()) zip.file(moreName(e, i), await (await fetch(await store.photoUrl(p))).blob());
     }
-    download(await zip.generateAsync({ type: 'blob' }), `our-odyssey-${stamp}.zip`);
+    download(await zip.generateAsync({ type: 'blob' }), `paratrail-${stamp}.zip`);
   } catch {
-    download(new Blob([json], { type: 'application/json' }), `our-odyssey-${stamp}.json`);
+    download(new Blob([json], { type: 'application/json' }), `paratrail-${stamp}.json`);
     notice(T('settings.couldntBundleThePhotosSo'));
   }
 }

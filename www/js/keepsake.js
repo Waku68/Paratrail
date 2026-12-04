@@ -195,7 +195,7 @@ async function render(t) {
 async function saveDays() {
   const t = today();
   const days = daysBetween(CONFIG.START_DATE, t);
-  const name = `our-odyssey-${days}days.png`;
+  const name = `paratrail-${days}days.png`;
   let file = null, url = '';
   const img = h('img', { class: 'keep-img', alt: T('keepsake.daysImage', { days }) });
   const box = h('div', { class: 'keep-box busy' }, img);

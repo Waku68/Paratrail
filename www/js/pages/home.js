@@ -239,7 +239,7 @@ function pressIn(nodes) {
   nodes.forEach((n) => pressObs.observe(n));
 }
 // 消印。傾きは場所の名前で決める（置きなおしても変わらない）
-//  丸い消印：上の弧に場所の名前、まんなかに日付、下の弧に OUR ODYSSEY。右に波線
+//  丸い消印：上の弧に場所の名前、まんなかに日付、下の弧に PARATRAIL。右に波線
 //  横長の消印（slim）：左に日付の丸（上に年、帯に月日、下にハート）、右に2本の波線と、そのあいだに場所の名前
 let stampN = 0;
 function postmark(name, date, slim) {
@@ -270,7 +270,7 @@ function postmark(name, date, slim) {
 <path d="M98 30c7-5 14 5 21 0s14 5 21 0M98 44c7-5 14 5 21 0s14 5 21 0M98 58c7-5 14 5 21 0s14 5 21 0M98 72c7-5 14 5 21 0s14 5 21 0" stroke-width="2"/>
 <g fill="currentColor" stroke="none"><text class="pm-n"><textPath href="#${id}t" startOffset="50%" text-anchor="middle"></textPath></text>
 <text class="pm-d" x="50" y="55" text-anchor="middle">${dots(date)}</text>
-<text class="pm-o"><textPath href="#${id}b" startOffset="50%" text-anchor="middle">OUR ODYSSEY</textPath></text></g></g></svg>`;
+<text class="pm-o"><textPath href="#${id}b" startOffset="50%" text-anchor="middle">PARATRAIL</textPath></text></g></g></svg>`;
   node.querySelector('.pm-n textPath').textContent = [...name].length > 9 ? `${[...name].slice(0, 8).join('')}…` : name;
   return node;
 }

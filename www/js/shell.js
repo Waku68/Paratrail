@@ -114,7 +114,7 @@ const tabBar = (active) => h('nav', { class: 'tabbar', 'aria-label': T('shell.ta
 
 const pageNav = (back) => h('div', { class: 'nav' },
   back ? h('a', { class: 'link', href: '#/more' }, T('shell.backToMore')) : h('span'),
-  h('span', { class: 'word' }, 'Our Odyssey'), h('span', { class: 'nav-spacer' }));
+  h('span', { class: 'word' }, 'Paratrail'), h('span', { class: 'nav-spacer' }));
 // 大きな英語の見出し（日本語の副題は出さない）
 const pageHead = (en, ...extra) => h('div', { class: 'head' }, h('h1', {}, en), extra);
 
@@ -134,7 +134,7 @@ function loginPage() {
   const toEmail = (v) => (v.includes('@') ? v.trim() : `${v.trim().toLowerCase()}@${CONFIG.LOGIN_DOMAIN}`);
   const pw = h('input', { type: 'password', required: true, autocomplete: 'current-password' });
   const err = h('p', { class: 'err' });
-  return h('div', {}, h('div', { class: 'nav' }, h('span'), h('span', { class: 'word' }, 'Our Odyssey'), h('span')),
+  return h('div', {}, h('div', { class: 'nav' }, h('span'), h('span', { class: 'word' }, 'Paratrail'), h('span')),
     h('div', { class: 'head' }, h('h1', {}, T('shell.loginTitle')), h('p', { class: 'jp' }, T('shell.justForTheTwoOf'))),
     h('form', { style: 'display: flex; flex-direction: column; gap: 14px', onsubmit: async (ev) => {
       ev.preventDefault(); err.textContent = '';

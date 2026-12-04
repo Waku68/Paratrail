@@ -1,4 +1,4 @@
-// Our Odyssey の設定。
+// Paratrail の設定。
 // SUPABASE_URL と SUPABASE_ANON_KEY が空のあいだは「お試しモード」で動き、
 // データはこの端末のブラウザにだけ保存されます。
 export const CONFIG = {
