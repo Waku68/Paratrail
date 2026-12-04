@@ -66,6 +66,8 @@
 - （10）共有：Cache の `share/` に書いて `Share.share({ files: [uri] })`。前に出したファイルは、次に出すときに `share/` ごと消す（共有シートが読み終わる前に消さないように）。大きなファイルは 3 MB ずつ base64 にして `writeFile` と `appendFile` で書く（3 の倍数なので、かけらをつなげても base64 として正しい）。共有シートを閉じると Share は `Share canceled` で失敗するので、それはエラーにしない。WebView の `navigator.share` には頼らない。
 - （10）前に出た／裏に回ったは App の `resume`／`pause`（ホーム画面から戻ってきた・ホーム画面に出た）。`appStateChange` はコントロールセンターを下ろしただけでも動くので使わない。ブラウザでは今までどおり `visibilitychange`（アプリでは両方は聞かない）。`focus`・`pageshow`・`online` はそのまま。
 - （10）iPhone で確かめられるのは、今はお試しモードで通るところ（設定の Preferences への書きこみ、共有）だけ。outbox・写真・ログインの状態・前に出た／裏に回った（どれも Supabase のときだけ使う）は、テストの代役（`fakeCapacitor`・`fake-supabase.js`）でしか確かめていない。iPhone では Phase 2 で。`fake-supabase.js` は `auth.storage` を使わないので、テストで見ているのは「渡している」「Preferences に読み書きする」ところまで。
+- （10）分けて書く（`appendFile`）のも iPhone ではまだ通っていない。テストの代役は base64 の文字をつなげるだけで、本物はかけらごとに戻してつなげる。お試しモードのバックアップは 3 MB より小さいので、TestFlight でも1回で書き終わる（3 MB をこえる写真入りのバックアップは Phase 2 から）。
+- （10）Phase 2 でなおす：まだ送っていない写真を読めなかったとき、`send()` は「写真がない」とみなして、送らずにその記録を消す（IndexedDB のときと同じ作り）。Filesystem では一時的な読みまちがいでも写真がなくなるので、「ファイルがない」と「読めなかった（あとでもう一度）」を分ける。ただし、読めない写真が1枚あるとうしろの書きこみが全部止まるので、何回かで見切る。
 - （3）テストの live（ログインありの画面）は、リポジトリの config.js の Supabase 欄が空なので、テストの中で config.js を差しかえて代役（`fake-supabase.js`、`https://fake.supabase.co`）につなぐようにした。ログイン名のドメインも `example.com` を入れる。
 - （3）くらべる元は、9603fae をリポジトリの外に書き出して、同じ手直し（ふたりの値を外す）をしたもの。手直しの道具は元の値が入っているので、リポジトリには入れていない。
 - （3）Windows で流すときは `CHROME` に Chrome の場所を入れる。`cmp.sh` には `/tmp/...` の形（`cygpath -u`）で渡す（`C:\...` の形だと、ファイルが見つからないと出る）。

@@ -202,10 +202,11 @@ async function saveDays() {
   const img = h('img', { class: 'keep-img', alt: T('keepsake.daysImage', { days }) });
   const box = h('div', { class: 'keep-box busy' }, img);
   const err = h('p', { class: 'err', role: 'alert' });
+  // 共有シートが出るまでのあいだに、もう一度押せないようにする（アプリでは、2回目が1回目のファイルを消してしまう）
   const share = async () => {
-    if (!png) return;
-    err.textContent = '';
-    try { await shareFile(png, name, { webShare: true }); } catch (e) { err.textContent = e.message || String(e); }
+    if (!png || save.disabled) return;
+    err.textContent = ''; save.disabled = true;
+    try { await shareFile(png, name, { webShare: true }); } catch (e) { err.textContent = e.message || String(e); } finally { save.disabled = false; }
   };
   const save = h('button', { class: 'btn', type: 'button', disabled: true, onclick: share }, T('keepsake.save'));
   const dlg = h('dialog', { class: 'modal keep', 'aria-label': T('keepsake.saveAsImage') },
