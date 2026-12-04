@@ -3,7 +3,7 @@ import { h, reduceMotion } from './dom.js';
 import { T } from './i18n.js';
 import { monthShort, weekdayShort, pad, ymd, parse, today, utc, md, lastDay } from './dates.js';
 import { store } from './state.js';
-import { ask, notice } from './ask.js';
+import { ask, notice, btnLabel } from './ask.js';
 import { editPhoto } from './photo-editor.js';
 import { photoImg, pickFile, pickFiles, maxSide, fitImage, morePhotos } from './photos.js';
 import { geoField, placePhoto, namePhotos, smallThumb } from './places.js';
@@ -338,7 +338,7 @@ function openForm({ title, en, scope, lead, fields, initial, onSubmit }) {
   const dlg = h('dialog', { class: 'modal', 'aria-label': title });
   const fp = formParts({ fields, initial, onSubmit, after: async () => { closeDialog(dlg, true); await refresh(); } });
   dlg.guard = async () => !fp.isDirty() || ask(T('forms.discardWhatYouWrote'),
-    { text: T('forms.ifYouCloseNowYour'), ok: T('forms.discard'), cancel: T('forms.keepWriting'), danger: true });
+    { text: T('forms.ifYouCloseNowYour'), ok: btnLabel(T('forms.discard'), T('forms.discardSub')), cancel: btnLabel(T('forms.keepWriting'), T('forms.keepWritingSub')), danger: true });
   dlg.append(h('form', { class: 'sheet', novalidate: true, onsubmit: fp.handle },
     h('div', { class: 'mhead' },
       h('div', {}, en && h('div', { class: 'tag' }, en), scope && scopeTag(scope), h('h2', {}, title), lead && h('p', { class: 'lead' }, lead)),

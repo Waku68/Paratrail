@@ -665,6 +665,7 @@ dialog.ask.closing::backdrop { animation: fade .15s ease reverse forwards; }
 .ask-btns { display: flex; flex-direction: column; gap: 8px; margin-top: 18px; }
 .ask-btns .btn { width: 100%; min-height: 48px; border-radius: 10px; letter-spacing: .06em; }
 .ask-btns .btn.danger { background: #8E1230; border-color: #8E1230; color: #fff; }
+.btn .btn-sub { display: block; margin-top: 2px; font-family: var(--jp); font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: none; opacity: .85; }
 @media (prefers-reduced-motion: reduce) { dialog.ask, dialog.ask::backdrop { animation: none !important; } }
 /* 吹き出しをピンの下に出すとき（上に入りきらないとき） */
 .mpop-bubble.below { transform: translateY(14px); }

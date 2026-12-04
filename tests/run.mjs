@@ -192,7 +192,7 @@ async function demoFlow(browser, lang) {
   await page.locator('.cork-board .pol', { hasText: '抹茶ラテ' }).click({ delay: 600 }); await snap('detail-like');
   await page.locator('dialog[open] .talk summary').click().catch(() => {});
   await page.locator('dialog[open] .talk input').fill('テストのひとこと'); await page.locator('dialog[open] .talk button[type=submit]').click(); await snap('detail-commented');
-  await page.locator('dialog[open] .talk .c button').last().click(); await snap('detail-comment-deleted');
+  await page.locator('dialog[open] .talk .c button').last().click(); await page.locator('dialog.ask[open] .btn').first().click(); await snap('detail-comment-deleted');
   await page.locator('dialog[open] .x').click(); await page.waitForTimeout(300);
   await page.locator('.cork-board .pol', { hasText: 'Wonderwall' }).click({ delay: 600 }); await snap('detail-song', 900);
   await page.locator('dialog[open] .song .chip').first().click(); await snap('detail-song-next');

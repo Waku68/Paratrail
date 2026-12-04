@@ -4,7 +4,7 @@ import { T } from '../i18n.js';
 import { store, data, me, nameOf, partner, byCreated } from '../state.js';
 import { openForm, F } from '../forms.js';
 import { removeEntry } from '../entries.js';
-import { ask } from '../ask.js';
+import { ask, btnLabel } from '../ask.js';
 import { act, pageNav, pageHead } from '../shell.js';
 
 // お題の例（EXAMPLES からえらべる）。えらんだときの言語のまま保存する
@@ -80,7 +80,7 @@ function renameTopic(topic) {
 async function deleteTopic(topic) {
   const rows = topicRows(topic);
   const both = rows.some((e) => e.author !== me());
-  if (!(await ask(T('values.deleteThisTopic'), { ok: T('values.deleteConfirm'), danger: true,
+  if (!(await ask(T('values.deleteThisTopic'), { ok: btnLabel(T('values.deleteConfirm'), T('values.deleteConfirmSub')), danger: true,
     text: both ? T('values.bothOfYourAnswersWill') : T('values.thisCantBeUndone') }))) return;
   act(async () => { needOnline(); for (const e of rows) await store.removeEntry(e.id); });
 }

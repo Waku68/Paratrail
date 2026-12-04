@@ -3,7 +3,7 @@
 import { T } from './i18n.js';
 
 import { h as el } from './dom.js';
-import { ask, notice } from './ask.js';
+import { ask, notice, btnLabel } from './ask.js';
 
 const NAVY = '#16204F', PINK = '#F2C4CE', PINK_D = '#E79AAB', PAPER = '#FBF1EF';
 const COLORS = [NAVY, PINK_D, PINK, '#FFFFFF'];
@@ -459,7 +459,7 @@ export async function editPhoto(file, opts = {}) {
     let asking = false;
     const cancel = async () => {
       if (asking) return;
-      if (dirty) { asking = true; const ok = await ask(T('photoEditor.discardYourEdits'), { text: T('photoEditor.yourEditsSoFarWill'), ok: T('photoEditor.discard'), cancel: T('photoEditor.keepEditing'), danger: true }); asking = false; if (!ok) return; }
+      if (dirty) { asking = true; const ok = await ask(T('photoEditor.discardYourEdits'), { text: T('photoEditor.yourEditsSoFarWill'), ok: btnLabel(T('photoEditor.discard'), T('photoEditor.discardSub')), cancel: btnLabel(T('photoEditor.keepEditing'), T('photoEditor.keepEditingSub')), danger: true }); asking = false; if (!ok) return; }
       finish(null);
     };
     const save = async () => {

@@ -101,6 +101,9 @@
   "entries.deleteThis": {
     "desc": "記録を消す確認の画面の質問"
   },
+  "entries.deleteThisComment": {
+    "desc": "自分のひとことを消す確認の画面の質問"
+  },
   "entries.thisCantBeUndone": {
     "desc": "記録を消す確認の画面の説明（もとに戻せない）"
   },
@@ -1288,8 +1291,11 @@
     "english": true
   },
   "ask.cancel": {
-    "desc": "確認の画面：やめるボタン（ほかの文字を指定しないとき）",
+    "desc": "確認の画面：やめるボタン（ほかの文字を指定しないとき）。その言語の画面では、下に ask.cancelSub を小さく添える",
     "english": true
+  },
+  "ask.cancelSub": {
+    "desc": "確認の画面：やめるボタン（CANCEL）の下に小さく添える字。英語だけの画面では出さない"
   },
   "ui.newMark": {
     "desc": "相手が足した・変えたもので、まだ見ていないものにつく印",
@@ -1326,8 +1332,11 @@
     "english": true
   },
   "entries.deleteConfirm": {
-    "desc": "記録を消す確認の画面：消すボタン",
+    "desc": "記録・ひとことを消す確認の画面：消すボタン。その言語の画面では、下に entries.deleteConfirmSub を小さく添える",
     "english": true
+  },
+  "entries.deleteConfirmSub": {
+    "desc": "記録・ひとことを消す確認の画面：消すボタン（DELETE）の下に小さく添える字。英語だけの画面では出さない"
   },
   "entries.beenThere": {
     "desc": "行きたい場所のカード：「行った」にして Places に移すボタン",
@@ -1394,12 +1403,18 @@
     "english": true
   },
   "forms.discard": {
-    "desc": "書きかけで閉じる確認の画面：書いたものを捨てて閉じるボタン",
+    "desc": "書きかけで閉じる確認の画面：書いたものを捨てて閉じるボタン。その言語の画面では、下に forms.discardSub を小さく添える",
     "english": true
   },
+  "forms.discardSub": {
+    "desc": "書きかけで閉じる確認の画面：書いたものを捨てて閉じるボタン（DISCARD）の下に小さく添える字。英語だけの画面では出さない"
+  },
   "forms.keepWriting": {
-    "desc": "書きかけで閉じる確認の画面：閉じずに書きつづけるボタン",
+    "desc": "書きかけで閉じる確認の画面：閉じずに書きつづけるボタン。その言語の画面では、下に forms.keepWritingSub を小さく添える",
     "english": true
+  },
+  "forms.keepWritingSub": {
+    "desc": "書きかけで閉じる確認の画面：閉じずに書きつづけるボタン（KEEP WRITING）の下に小さく添える字。英語だけの画面では出さない"
   },
   "forms.cancel": {
     "desc": "記録のフォーム：保存せずに閉じるボタン",
@@ -1543,8 +1558,11 @@
     "english": true
   },
   "mood.deleteConfirm": {
-    "desc": "気分を消す確認の画面：消すボタン",
+    "desc": "気分を消す確認の画面：消すボタン。その言語の画面では、下に mood.deleteConfirmSub を小さく添える",
     "english": true
+  },
+  "mood.deleteConfirmSub": {
+    "desc": "気分を消す確認の画面：消すボタン（DELETE）の下に小さく添える字。英語だけの画面では出さない"
   },
   "mood.deleteDay": {
     "desc": "MOOD：その日の気分を消すボタン（このあと確認が出る）",
@@ -1602,8 +1620,11 @@
     "english": true
   },
   "settings.restoreConfirm": {
-    "desc": "復元の確認の画面：戻すボタン",
+    "desc": "復元の確認の画面：戻すボタン。その言語の画面では、下に settings.restoreConfirmSub を小さく添える",
     "english": true
+  },
+  "settings.restoreConfirmSub": {
+    "desc": "復元の確認の画面：戻すボタン（RESTORE）の下に小さく添える字。英語だけの画面では出さない"
   },
   "settings.saveBackup": {
     "desc": "設定：バックアップのファイルを保存するボタン",
@@ -1641,8 +1662,11 @@
     "english": true
   },
   "settings.deleteAllConfirm": {
-    "desc": "お試しモードの記録を全部消す確認の画面：消すボタン",
+    "desc": "お試しモードの記録を全部消す確認の画面：消すボタン。その言語の画面では、下に settings.deleteAllConfirmSub を小さく添える",
     "english": true
+  },
+  "settings.deleteAllConfirmSub": {
+    "desc": "お試しモードの記録を全部消す確認の画面：消すボタン（DELETE ALL）の下に小さく添える字。英語だけの画面では出さない"
   },
   "settings.clearDemo": {
     "desc": "お試しモード：この端末に書いた記録を全部消すボタン（このあと確認が出る）",
@@ -1685,8 +1709,11 @@
     "english": true
   },
   "values.deleteConfirm": {
-    "desc": "お題を消す確認の画面：消すボタン",
+    "desc": "お題を消す確認の画面：消すボタン。その言語の画面では、下に values.deleteConfirmSub を小さく添える",
     "english": true
+  },
+  "values.deleteConfirmSub": {
+    "desc": "お題を消す確認の画面：消すボタン（DELETE）の下に小さく添える字。英語だけの画面では出さない"
   },
   "values.edit": {
     "desc": "価値観：自分の答えを直すボタン",
@@ -1833,12 +1860,18 @@
     "english": true
   },
   "photoEditor.discard": {
-    "desc": "編集をやめる確認の画面：編集を捨てて閉じるボタン",
+    "desc": "編集をやめる確認の画面：編集を捨てて閉じるボタン。その言語の画面では、下に photoEditor.discardSub を小さく添える",
     "english": true
   },
+  "photoEditor.discardSub": {
+    "desc": "編集をやめる確認の画面：編集を捨てて閉じるボタン（DISCARD）の下に小さく添える字。英語だけの画面では出さない"
+  },
   "photoEditor.keepEditing": {
-    "desc": "編集をやめる確認の画面：閉じずに編集をつづけるボタン",
+    "desc": "編集をやめる確認の画面：閉じずに編集をつづけるボタン。その言語の画面では、下に photoEditor.keepEditingSub を小さく添える",
     "english": true
+  },
+  "photoEditor.keepEditingSub": {
+    "desc": "編集をやめる確認の画面：編集にもどるボタン（KEEP EDITING）の下に小さく添える字。英語だけの画面では出さない"
   },
   "photoEditor.done": {
     "desc": "写真の編集：編集を終えて写真を使うボタン",

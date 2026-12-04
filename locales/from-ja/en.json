@@ -32,6 +32,7 @@
   "entries.writeAComment": "ひとこと書く",
   "entries.comment": "ひとこと",
   "entries.deleteThis": "消しますか？",
+  "entries.deleteThisComment": "このひとことを消しますか？",
   "entries.thisCantBeUndone": "元には戻せません。",
   "entries.whenDidWeGoTo": "「{title}」に行った日を残す",
   "entries.photos": "写真 {n}枚",
@@ -353,5 +354,15 @@
   "photoEditor.stickerTulipP": "ピンクのチューリップ",
   "photoEditor.addSticker": "{name}を足す",
   "photoEditor.textLabel": "文字",
-  "photoEditor.colorLabel": "色 {color}"
+  "photoEditor.colorLabel": "色 {color}",
+  "ask.cancelSub": "やめる",
+  "entries.deleteConfirmSub": "消す",
+  "mood.deleteConfirmSub": "消す",
+  "values.deleteConfirmSub": "消す",
+  "settings.deleteAllConfirmSub": "ぜんぶ消す",
+  "settings.restoreConfirmSub": "戻す",
+  "forms.discardSub": "捨てる",
+  "forms.keepWritingSub": "書きつづける",
+  "photoEditor.discardSub": "やめる",
+  "photoEditor.keepEditingSub": "編集をつづける"
 }

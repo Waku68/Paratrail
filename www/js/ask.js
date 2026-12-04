@@ -1,7 +1,7 @@
 // ブラウザ標準の confirm / alert のかわりに出す、サイトの見た目に合わせた小さなポップ。
 // ask(...) → OK なら true、やめたら false（Promise）。notice(...) → 閉じたら終わる（Promise）。
 import { h as el, reduceMotion } from './dom.js';
-import { T } from './i18n.js';
+import { T, lang } from './i18n.js';
 
 function open({ title, text, ok, cancel, danger }) {
   return new Promise((resolve) => {
@@ -28,5 +28,7 @@ function open({ title, text, ok, cancel, danger }) {
   });
 }
 
-export const ask = (title, { text, ok = T('ask.ok'), cancel = T('ask.cancel'), danger = false } = {}) => open({ title, text, ok, cancel, danger });
+// 大事なボタン（確認の画面）：英語の大きな字の下に、その言語の字を小さく添える。英語だけの画面では添えない（設計書 §3.7）
+export const btnLabel = (big, small) => (lang === 'en' ? big : [big, el('small', { class: 'btn-sub' }, small)]);
+export const ask = (title, { text, ok = T('ask.ok'), cancel = btnLabel(T('ask.cancel'), T('ask.cancelSub')), danger = false } = {}) => open({ title, text, ok, cancel, danger });
 export const notice = (title, { text, ok = T('ask.ok') } = {}) => open({ title, text, ok, cancel: null });

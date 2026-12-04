@@ -4,7 +4,7 @@ import { T } from '../i18n.js';
 import { today, md } from '../dates.js';
 import { store, data, me } from '../state.js';
 import { markSeenNow, moodSig } from '../seen.js';
-import { ask } from '../ask.js';
+import { ask, btnLabel } from '../ask.js';
 import { scopeTag } from '../scope.js';
 import { dayStrip } from '../forms.js';
 import { levels, moodChart } from '../mood-chart.js';
@@ -32,7 +32,7 @@ function moodPage() {
   const paint = () => levelBtns.forEach((b, i) => { b.classList.toggle('on', v.level === i + 1); b.setAttribute('aria-pressed', String(v.level === i + 1)); });
   const note = h('textarea', { placeholder: T('mood.whatHappenedOptional'), oninput: (ev) => { v.note = ev.target.value; } });
   const saveBtn = h('button', { class: 'btn', type: 'submit' });
-  const del = h('button', { type: 'button', class: 'link', onclick: async () => { if (await ask(T('mood.deleteTheEntryForThis'), { ok: T('mood.deleteConfirm'), danger: true })) act(async () => { for (const id of [v.id, ...extras(moodSel, v.id)]) await store.removeMood(id); }); } }, T('mood.deleteDay'));
+  const del = h('button', { type: 'button', class: 'link', onclick: async () => { if (await ask(T('mood.deleteTheEntryForThis'), { ok: btnLabel(T('mood.deleteConfirm'), T('mood.deleteConfirmSub')), danger: true })) act(async () => { for (const id of [v.id, ...extras(moodSel, v.id)]) await store.removeMood(id); }); } }, T('mood.deleteDay'));
   const loadDay = (d) => {
     const m = byDay.get(d);
     v.id = m?.id; v.level = m?.level; v.note = m?.note || '';

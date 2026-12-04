@@ -4,7 +4,7 @@ import { h } from '../dom.js';
 import { lang, setLang, T, Tn } from '../i18n.js';
 import { today } from '../dates.js';
 import { store, data, me, nameOf, partner } from '../state.js';
-import { ask, notice } from '../ask.js';
+import { ask, notice, btnLabel } from '../ask.js';
 import { localKey } from '../store.js';
 import { morePhotos } from '../photos.js';
 import * as theme from '../theme.js';
@@ -85,7 +85,7 @@ async function restore() {
     return;
   }
   const count = T('settings.restoreCounts', { entries: myE.length, moods: lostM.length, comments: myC.length });
-  if (!(await ask(T('settings.restoreAsk'), { text: `${T('settings.restoreWill', { counts: count })}${othersNote ? ` ${othersNote}` : ''}`, ok: T('settings.restoreConfirm') }))) return;
+  if (!(await ask(T('settings.restoreAsk'), { text: `${T('settings.restoreWill', { counts: count })}${othersNote ? ` ${othersNote}` : ''}`, ok: btnLabel(T('settings.restoreConfirm'), T('settings.restoreConfirmSub')) }))) return;
   await act(async () => {
     for (const e of myE) {
       const blob = e.photo ? await photoOf(e.id) : null;
@@ -136,7 +136,7 @@ function settingsPage() {
           h('p', { class: 'muted' }, T('settings.youreViewingAs', { name: nameOf(me()) })),
           h('div', { class: 'row' },
             h('button', { class: 'btn ghost', onclick: () => { store.switchUser(); refresh(); } }, T('settings.switchTo', { name: partner() ? nameOf(partner().id) : T('settings.partnerFallback') })),
-            h('button', { class: 'link', onclick: async () => { if (await ask(T('settings.deleteEverythingWrittenInDemo'), { ok: T('settings.deleteAllConfirm'), danger: true })) { localStorage.removeItem(localKey('our-odyssey-demo')); location.reload(); } } }, T('settings.clearDemo'))))
+            h('button', { class: 'link', onclick: async () => { if (await ask(T('settings.deleteEverythingWrittenInDemo'), { ok: btnLabel(T('settings.deleteAllConfirm'), T('settings.deleteAllConfirmSub')), danger: true })) { localStorage.removeItem(localKey('our-odyssey-demo')); location.reload(); } } }, T('settings.clearDemo'))))
         : item(null, h('button', { class: 'btn ghost', onclick: async () => { await store.signOut(); location.hash = '#/'; start(); } }, T('settings.logOut')))));
 }
 function passwordForm() {
