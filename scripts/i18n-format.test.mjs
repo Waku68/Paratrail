@@ -62,6 +62,13 @@ test('手で直した文が、前と同じ文字になる', () => {
   assert.equal(T('en', 'moodChart.averageNote', { level: 'Good', levelLower: 'good' }), 'of 5 · mostly good');
   assert.equal(T('ja', 'moodChart.averageNote', { level: 'いい', levelLower: 'いい' }), '5段階で・いい寄り');
   assert.equal(T('ja', 'moodChart.level1'), 'とても\nつらい');
+  // 復元の確認（画面のテストは日本語のときしか通らない）
+  const counts = (l) => T(l, 'settings.restoreCounts', { entries: 3, moods: 1, comments: 0 });
+  assert.equal(T('en', 'settings.restoreWill', { counts: counts('en') }), '3 entries, 1 moods, 0 comments will be restored. Nothing that exists now will change.');
+  assert.equal(T('ja', 'settings.restoreWill', { counts: counts('ja') }), '記録 3件、気分 1件、ひとこと 0件を戻します。いまある記録は変わりません。');
+  assert.equal(T('en', 'settings.othersRestore', { n: 2 }), '2 item(s) written by your partner have to be restored from their device.');
+  assert.equal(T('en', 'shell.loadFailed', { error: 'x' }), "Couldn't load: x");
+  assert.equal(T('en', 'keepsake.imageFailed', { error: 'x' }), 'Could not make the image: x');
 });
 
 test('長さの書き方（7b）：前の lang === \'en\' の分かれ道と同じ文字', () => {

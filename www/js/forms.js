@@ -1,6 +1,6 @@
 // ダイアログと入力フォーム（日付の帯、写真の欄、地図の欄など）。
 import { h, reduceMotion } from './dom.js';
-import { lang, T } from './i18n.js';
+import { T } from './i18n.js';
 import { MONTHS, WEEK, pad, ymd, parse, today, utc, md, lastDay } from './dates.js';
 import { store } from './state.js';
 import { ask, notice } from './ask.js';
@@ -201,7 +201,7 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = 'SAVE'
       };
       async function choose() {
         const file = await pickFile(); if (!file) return;
-        const out = await editPhoto(file, { maxSide: maxSide(), lang, withState: true });
+        const out = await editPhoto(file, { maxSide: maxSide(), withState: true });
         if (out) { seq++; show(out.blob, { file, state: out.state }); mine = true; auto = false; picked = -1; paintStrip(); say(''); }
       }
       // 今の写真をもう一度ひらいて直す
@@ -211,7 +211,7 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = 'SAVE'
           try { src = await (await fetch(await store.photoUrl(v.photo))).blob(); } catch { notice(T('forms.couldntLoadThePhoto')); return; }
         }
         if (!src) return;
-        const out = await editPhoto(src, { maxSide: maxSide(), lang, withState: true, state });
+        const out = await editPhoto(src, { maxSide: maxSide(), withState: true, state });
         if (out) { show(out.blob, { file: src, state: out.state }); mine = true; auto = false; }
       };
       const rm = h('button', { type: 'button', class: 'link', hidden: !v.photo, onclick: () => {
@@ -232,7 +232,7 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = 'SAVE'
         // 1枚なら編集画面を通す（表紙と同じ）。何枚かまとめてえらんだら、大きさだけそろえて並べる
         // （スマホのメモリを使いすぎないように、1枚ずつ順に読む）
         if (files.length === 1) {
-          const blob = await editPhoto(files[0], { maxSide: maxSide(), lang });
+          const blob = await editPhoto(files[0], { maxSide: maxSide() });
           if (!blob) return;
           extras.push({ blob });
         } else {

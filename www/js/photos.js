@@ -1,6 +1,5 @@
 // 写真をえらぶ・表示する・大きさをそろえる。
 import { h } from './dom.js';
-import { lang } from './i18n.js';
 import { store } from './state.js';
 import { editPhoto } from './photo-editor.js';
 
@@ -39,7 +38,7 @@ const maxSide = () => (store.mode === 'demo' ? 900 : 1600);
 // 写真をえらんで、切り取り・回転・飾りつけをしてから使う。やめたら null。
 async function pickPhoto(opts = {}) {
   const f = await pickFile(); if (!f) return null;
-  return editPhoto(f, { maxSide: maxSide(), lang, ...opts });
+  return editPhoto(f, { maxSide: maxSide(), ...opts });
 }
 
 // 拾ってきた写真を、保存する大きさまで縮める
