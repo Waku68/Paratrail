@@ -188,7 +188,9 @@ async function start() {
     (window.requestIdleCallback || ((f) => setTimeout(f, 2500)))(() => leaflet().catch(() => {}));
   } catch (e) {
     console.warn('start:', e?.message || e);
-    app.replaceChildren(h('p', { class: 'empty' }, T('shell.loadFailed', { error: e.message || e })));
+    // ここでは設定の LOG に行けないので、確かめ用の画面（ログも見られる）へのリンクを置く
+    app.replaceChildren(h('p', { class: 'empty' }, T('shell.loadFailed', { error: e.message || e })),
+      h('p', {}, h('a', { class: 'link', href: 'check.html' }, T('log.checkPage'))));
   }
 }
 

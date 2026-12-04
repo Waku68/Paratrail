@@ -729,6 +729,16 @@ async function nativeFlow(browser) {
     errors.splice(before, errors.length - before, ...errors.slice(before).filter((e) => !e.includes('boot test')));   // わざと出したエラー
     await page.goto(`${BASE}check.html`); await page.waitForTimeout(800);
     check((await page.locator('.log-view').textContent()).includes('boot test'), '開くときのエラーが check.html のログにない');
+    // 読みこめなかったとき（設定の LOG に行けない）は、その画面から check.html へ行ける。エラーはログに残っている
+    await page.goto(BASE); await page.waitForTimeout(600);
+    await page.evaluate(() => localStorage.setItem('paratrail-demo', '{"entries":5}'));
+    await page.reload(); await page.waitForTimeout(900);
+    const failLink = page.locator('#app a.link[href="check.html"]');
+    check(await failLink.count() === 1, '読みこめなかった画面に check.html へのリンクがない');
+    if (await failLink.count()) {
+      await failLink.click(); await page.waitForTimeout(800);
+      check(/ WARN start: /.test(await page.locator('.log-view').textContent()), '読みこめなかったエラーが check.html のログにない');
+    }
     check(downloads === 0, `アプリなのにダウンロードした（${downloads}）`);
     await ctx.close();
   }
