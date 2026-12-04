@@ -1,13 +1,41 @@
 // 言語（ふだんは日本語＋ボタンだけ英語、設定で全部英語）。この端末だけに覚えておく。
+// 画面の文言はキーで書く：T('settings.language')。文言は www/i18n/<言語>.json、キーの説明は locales/keys.json（設計書 §3.7）。
+// 関数の名前が T（大文字）なのは、画面のコードで t を「今日」や「文字」の変数名にたくさん使っているため（重ならないように）。
+import { format, parts } from './i18n-format.js';
 
 const LANG_KEY = 'our-odyssey-lang';
+const LANGS = ['ja', 'en'];
 let lang = (() => { try { return localStorage.getItem(LANG_KEY) === 'en' ? 'en' : 'ja'; } catch { return 'ja'; } })();
-const tr = (ja, en) => (lang === 'en' ? en : ja);
 document.documentElement.lang = lang;
+
+// 言語のファイルは、最初に1回だけ読む（アプリに入っているので速い）。読めなければ、真っ白にせずに理由を出す
+const dict = {};
+try {
+  await Promise.all(LANGS.map(async (l) => {
+    const r = await fetch(new URL(`../i18n/${l}.json`, import.meta.url));
+    if (!r.ok) throw new Error(`${l}.json: ${r.status}`);
+    dict[l] = await r.json();
+  }));
+} catch (e) {
+  const app = document.getElementById('app');
+  if (app) app.textContent = `言語のファイルを読めませんでした / Couldn't load the language files (${e.message || e})`;
+  throw e;
+}
+
+// その言語になければ英語、それもなければ日本語。どこにもないキーはエラーにする（テストで気づけるように）
+function raw(key) {
+  const s = dict[lang]?.[key] ?? dict.en?.[key] ?? dict.ja?.[key];
+  if (s == null) { console.error(`i18n: キーがありません：${key}`); return key; }
+  return s;
+}
+const T = (key, params) => format(raw(key), params, lang);
+// 差しこみに要素を入れるとき（文字と要素の並びを返す。h() の子にそのまま渡せる）
+const Tn = (key, params) => parts(raw(key), params, lang);
+
 function setLang(v) {
   lang = v === 'en' ? 'en' : 'ja';
   try { localStorage.setItem(LANG_KEY, lang); } catch { /* 保存できなくても今回は切りかえる */ }
   document.documentElement.lang = lang;
 }
 
-export { lang, tr, setLang };
+export { lang, T, Tn, setLang };

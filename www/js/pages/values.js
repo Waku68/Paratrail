@@ -1,6 +1,6 @@
 // VALUES：同じお題に、ふたりそれぞれの答えを並べる。
 import { h } from '../dom.js';
-import { tr } from '../i18n.js';
+import { T } from '../i18n.js';
 import { store, data, me, nameOf, partner, byCreated } from '../state.js';
 import { openForm, F } from '../forms.js';
 import { removeEntry } from '../entries.js';
@@ -9,49 +9,49 @@ import { act, pageNav, pageHead } from '../shell.js';
 
 // お題の例（EXAMPLES からえらべる）。えらんだときの言語のまま保存する
 const EXAMPLES = [
-  ['理想の休日の過ごし方', 'Our ideal day off'],
-  ['将来住みたい場所', 'Where we want to live someday'],
-  ['結婚についてどう思う？', 'What do we think about marriage?'],
-  ['子どものこと', 'Thoughts on having kids'],
-  ['お金の使い方・貯め方', 'How we spend and save money'],
-  ['家事の分担', 'Splitting the housework'],
-  ['ケンカしたときの仲直りのしかた', 'How we make up after a fight'],
-  ['連絡はどれくらいの頻度がいい？', 'How often should we text or call?'],
-  ['ひとりの時間はどれくらいほしい？', 'How much alone time do we need?'],
-  ['記念日の祝い方', 'How to celebrate anniversaries'],
-  ['仕事と生活のバランス', 'Work-life balance'],
-  ['10年後のふたり', 'Us, ten years from now'],
-  ['家族との付き合い方', 'Our relationship with our families'],
-  ['友だちとの付き合い方', 'Time with friends'],
-  ['ほかの人とふたりきりで会うのはOK？', 'Is meeting someone else one-on-one okay?'],
-  ['うれしい愛情表現', 'How we like to be shown love'],
-  ['されたら嫌なこと', 'Things we really don\'t like'],
-  ['旅行のスタイル', 'Our travel style'],
-  ['一緒に住むなら大事にしたいこと', 'What matters if we live together'],
-  ['ペットを飼うなら', 'If we had a pet'],
-  ['理想の老後', 'How we picture growing old'],
-  ['幸せを感じる瞬間', 'When we feel happiest'],
-  ['大切にしている習慣', 'Habits we care about'],
-  ['誕生日やプレゼントのこと', 'Birthdays and gifts'],
-  ['落ちこんだときにしてほしいこと', 'What helps when we\'re feeling down'],
-  ['健康のために気をつけていること', 'How we take care of our health'],
-  ['いつか叶えたい夢', 'Dreams we want to come true'],
-  ['スマホやプライバシーのこと', 'Phones and privacy'],
-  ['SNSにふたりのことを載せる？', 'Posting about us on social media'],
-  ['食事で大事にしたいこと', 'What matters to us about food'],
-  ['尊敬する人・なりたい自分', 'Who we look up to, who we want to be'],
-  ['朝型？夜型？理想の1日のリズム', 'Morning or night? Our ideal daily rhythm'],
+  'values.example1',
+  'values.example2',
+  'values.example3',
+  'values.example4',
+  'values.example5',
+  'values.example6',
+  'values.example7',
+  'values.example8',
+  'values.example9',
+  'values.example10',
+  'values.example11',
+  'values.example12',
+  'values.example13',
+  'values.example14',
+  'values.example15',
+  'values.example16',
+  'values.example17',
+  'values.example18',
+  'values.example19',
+  'values.example20',
+  'values.example21',
+  'values.example22',
+  'values.example23',
+  'values.example24',
+  'values.example25',
+  'values.example26',
+  'values.example27',
+  'values.example28',
+  'values.example29',
+  'values.example30',
+  'values.example31',
+  'values.example32',
 ];
 
 function writeValue(topic, mine) {
   const all = data.entries.filter((e) => e.section === 'value');
   // もうあるお題は例に出さない
   const used = new Set(all.map((e) => e.title));
-  const examples = EXAMPLES.map(([ja, en]) => tr(ja, en)).filter((t) => !used.has(t));
+  const examples = EXAMPLES.map((k) => T(k)).filter((t) => !used.has(t));
   openForm({ title: topic ? 'My answer' : 'New topic', en: 'Values',
-    lead: topic ? tr('このお題への自分の考え', 'What you think about this topic') : tr('ふたりで答えたいお題と、自分の答え', 'A topic for both of us, and your answer'),
-    fields: [{ ...F.title(tr('お題', 'Topic'), tr('例：理想の休日の過ごし方', 'e.g. Our ideal day off')), readonly: !!topic, examples },
-      { name: 'body', type: 'textarea', label: tr('自分の考え', 'Your answer'), required: true, ph: tr('思っていることをそのまま', 'Just say what you think') }],
+    lead: topic ? T('values.whatYouThinkAboutThis') : T('values.aTopicForBothOf'),
+    fields: [{ ...F.title(T('values.topic'), T('values.eGOurIdealDay')), readonly: !!topic, examples },
+      { name: 'body', type: 'textarea', label: T('values.yourAnswer'), required: true, ph: T('values.justSayWhatYouThink') }],
     initial: mine || { title: topic || '' },
     onSubmit: (v) => (mine ? store.saveEntry({ id: mine.id, body: v.body }) : store.saveEntry({ section: 'value', title: v.title.trim(), body: v.body })) });
 }
@@ -62,17 +62,17 @@ const topicRows = (topic) => data.entries.filter((e) => e.section === 'value' &&
   .sort((a, b) => (a.author === me()) - (b.author === me()));
 const needOnline = () => {
   // つながっていないと、片方だけ変わって残ることがあるので止める
-  if (store.mode !== 'demo' && !navigator.onLine) throw new Error(tr('オフライン中は変えられません。つながってからもう一度ためしてください。', "Can't change this while offline. Try again once you're connected."));
+  if (store.mode !== 'demo' && !navigator.onLine) throw new Error(T('values.cantChangeThisWhileOffline'));
 };
 function renameTopic(topic) {
   const used = new Set(data.entries.filter((e) => e.section === 'value').map((e) => e.title));
-  openForm({ title: 'Rename', en: 'Values', lead: tr('お題の名前をなおす（ふたりの答えはそのまま）', 'Rename this topic (both answers stay)'),
-    fields: [F.title(tr('お題', 'Topic'), topic)], initial: { title: topic },
+  openForm({ title: 'Rename', en: 'Values', lead: T('values.renameThisTopicBothAnswers'),
+    fields: [F.title(T('values.topic'), topic)], initial: { title: topic },
     onSubmit: async (v) => {
       const title = v.title.trim();
       if (title === topic) return;
       // ほかのお題と同じ名前にすると2つが混ざるので、止める
-      if (used.has(title)) throw new Error(tr('そのお題はもうあります。別の名前にしてください。', 'That topic already exists. Please use a different name.'));
+      if (used.has(title)) throw new Error(T('values.thatTopicAlreadyExistsPlease'));
       needOnline();
       for (const e of topicRows(topic)) await store.saveEntry({ id: e.id, title });
     } });
@@ -80,8 +80,8 @@ function renameTopic(topic) {
 async function deleteTopic(topic) {
   const rows = topicRows(topic);
   const both = rows.some((e) => e.author !== me());
-  if (!(await ask(tr('お題ごと消しますか？', 'Delete this topic?'), { ok: 'DELETE', danger: true,
-    text: both ? tr('ふたりの答えも消えます。元には戻せません。', "Both of your answers will be deleted. This can't be undone.") : tr('元には戻せません。', "This can't be undone.") }))) return;
+  if (!(await ask(T('values.deleteThisTopic'), { ok: 'DELETE', danger: true,
+    text: both ? T('values.bothOfYourAnswersWill') : T('values.thisCantBeUndone') }))) return;
   act(async () => { needOnline(); for (const e of rows) await store.removeEntry(e.id); });
 }
 function valuesPage() {
@@ -90,7 +90,7 @@ function valuesPage() {
   const p = partner();
   const side = (who, e, topic, isMe) => h('div', {},
     h('div', { class: 'who' }, who),
-    e ? h('p', {}, e.body) : h('p', { class: 'muted' }, isMe ? tr('まだ書いていません', 'Not written yet') : tr('まだ書いていないみたい', 'No answer yet')),
+    e ? h('p', {}, e.body) : h('p', { class: 'muted' }, isMe ? T('values.notWrittenYet') : T('values.noAnswerYet')),
     isMe && (e
       ? h('div', { class: 'row' }, h('button', { class: 'link', onclick: () => writeValue(topic, e) }, 'EDIT'),
         h('button', { class: 'link', onclick: () => removeEntry(e) }, 'DELETE'))
@@ -104,8 +104,8 @@ function valuesPage() {
         h('div', { class: 'topic-head' }, h('h2', {}, t),
           h('div', { class: 'row' }, h('button', { class: 'link', onclick: () => renameTopic(t) }, 'RENAME'),
             h('button', { class: 'link', onclick: () => deleteTopic(t) }, 'DELETE TOPIC'))),
-        h('div', { class: 'pair' }, side(nameOf(me()), mine, t, true), side(p ? nameOf(p.id) : tr('あいて', 'Partner'), theirs, t, false)));
-    })) : h('p', { class: 'empty' }, tr('お題を足して、ふたりの答えを並べてみよう。', 'Add a topic and line up both of your answers.')));
+        h('div', { class: 'pair' }, side(nameOf(me()), mine, t, true), side(p ? nameOf(p.id) : T('values.partner'), theirs, t, false)));
+    })) : h('p', { class: 'empty' }, T('values.addATopicAndLine')));
 }
 
 export { valuesPage, writeValue };

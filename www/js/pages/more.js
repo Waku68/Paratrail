@@ -1,6 +1,6 @@
 // MORE：Likes・Gifts・Values・Dislikes・Days をコルクボードで見せる一覧と、それぞれの「VIEW ALL」のページ。
 import { h } from '../dom.js';
-import { tr } from '../i18n.js';
+import { T } from '../i18n.js';
 import { md, dots } from '../dates.js';
 import { data, nameOf } from '../state.js';
 import { entryNew, newMark, sectionNew } from '../seen.js';
@@ -33,18 +33,18 @@ function sectionPage(key) {
     S.own && h('p', { class: 'muted' }, S.lead()),
     chips,
     items.length ? h('div', { class: 'cards' }, items.map((e) => entryCard(e, key)))
-      : h('p', { class: 'empty' }, tr('まだ何もありません。「+ ADD」から最初のひとつを。', 'Nothing here yet. Tap "+ ADD" to start.')));
+      : h('p', { class: 'empty' }, T('more.nothingHereYetTapAdd')));
 }
 
 /* ---------- その他（その場で開く） ---------- */
 const MORE = [
-  { key: 'like', en: 'Likes', jp: '好きなもの', sub: 'Things they love' },
-  { key: 'gift', en: 'Gifts', jp: '贈りもの', sub: 'Given & received' },
-  { key: 'values', en: 'Values', jp: '価値観', sub: 'What we think' },
-  { key: 'dislike', en: 'Dislikes', jp: '嫌いなもの', sub: 'Not for them' },
-  { key: 'anniv', en: 'Days', jp: '記念日', sub: 'Anniversaries' },
-  { key: 'secret', en: 'Secret', jp: '写真', sub: 'Photos', scope: 'me' },
-  { key: 'settings', en: 'Settings', jp: '設定', sub: '', link: true },
+  { key: 'like', en: 'Likes', sub: 'more.sub.like' },
+  { key: 'gift', en: 'Gifts', sub: 'more.sub.gift' },
+  { key: 'values', en: 'Values', sub: 'more.sub.values' },
+  { key: 'dislike', en: 'Dislikes', sub: 'more.sub.dislike' },
+  { key: 'anniv', en: 'Days', sub: 'more.sub.anniv' },
+  { key: 'secret', en: 'Secret', sub: 'more.sub.secret', scope: 'me' },
+  { key: 'settings', en: 'Settings', sub: 'more.sub.settings', link: true },
 ];
 
 const moreOpen = new Set();
@@ -106,8 +106,8 @@ function keepPlace(anchor, fn) {
   root.style.overflowAnchor = '';
 }
 function sizeControls(key, b, n, tidy) {
-  const wLabel = (v) => tr(`横幅：画面の ${v} 倍`, `Width: ${v}× the screen`);
-  const hLabel = (v) => (v ? tr(`高さ：${v}段`, `Height: ${v} ${v === 1 ? 'row' : 'rows'}`) : tr('高さ：自動（カードに合わせて下へのびる）', 'Height: auto (grows downward)'));
+  const wLabel = (v) => T('more.widthTheScreen', { v });
+  const hLabel = (v) => (v ? T('more.heightRows', { n: v }) : T('more.heightAutoGrowsDownward'));
   const AUTO = ROWS_MAX + 1;   // 高さのスライダーのいちばん右は「自動」
   const cur = boardSize(key);
   const wl = h('span', {}, wLabel(cur.w)), hl = h('span', {}, hLabel(cur.rows));
@@ -125,7 +125,7 @@ function sizeControls(key, b, n, tidy) {
   hs.addEventListener('input', () => apply(hs, { rows: +hs.value >= AUTO ? 0 : +hs.value }));
   const open = sizeOpen.has(key);
   const panel = h('div', { class: 'board-size', hidden: !open },
-    h('div', { class: 'bs-title' }, tr('このボードの大きさ', 'Size of this board'), scopeTag('device')),
+    h('div', { class: 'bs-title' }, T('more.sizeOfThisBoard'), scopeTag('device')),
     h('label', { class: 'board-slider', for: ws.id }, wl, ws),
     h('label', { class: 'board-slider', for: hs.id }, hl, hs));
   // SIZE / DONE はパネルを出し入れするだけ（ページは作り直さない）
@@ -153,7 +153,7 @@ function morePreview(key) {
     const topics = [...new Set(all.map((e) => e.title))];
     return board(topics.length, [...topics].reverse().map((tp) => {
       const both = new Set(all.filter((e) => e.title === tp).map((e) => e.author)).size >= 2;
-      return { seed: `value:${tp}`, title: tp, fresh: all.filter((e) => e.title === tp).flatMap(entryNew), sub: both ? tr('ふたりとも答えた', 'Both answered') : tr('まだ片方だけ', 'One answer so far'), onclick: () => go('values') };
+      return { seed: `value:${tp}`, title: tp, fresh: all.filter((e) => e.title === tp).flatMap(entryNew), sub: both ? T('more.bothAnswered') : T('more.oneAnswerSoFar'), onclick: () => go('values') };
     }), () => writeValue());
   }
   if (key === 'anniv') {
@@ -166,14 +166,14 @@ function morePreview(key) {
   const items = data.entries.filter((e) => e.section === key).sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
   return board(items.length, items.map((e) => ({
     seed: e.id, photo: e.photo, title: e.title, onclick: () => openDetail(e.id), fresh: entryNew(e), badge: isSong(e) ? songBadge(e) : null,
-    sub: SECTIONS[key].own ? (e.date ? dots(e.date) : tr('自分だけ', 'Only you'))
+    sub: SECTIONS[key].own ? (e.date ? dots(e.date) : T('more.onlyYou'))
       : [catText(e), e.section === 'gift' ? fromLabel(e) : nameOf(e.author)].filter(Boolean).join('・'),
   })), () => addEntry(key));
 }
 function morePage() {
   return h('div', {}, pageNav(), pageHead('More'),
     h('ul', { class: 'acc' }, MORE.map((m) => {
-      const sub = tr(m.jp, m.sub);
+      const sub = T(m.sub);
       if (m.link) {
         return h('li', {}, h('a', { class: 'acc-head', href: `#/more/${m.key}` },
           h('span', { class: 'en' }, m.en), h('span', { class: 'jp' }, sub), h('span', { class: 'chev', 'aria-hidden': 'true' }, '→')));
@@ -190,7 +190,7 @@ function morePage() {
         if (now) moreOpen.add(m.key); else moreOpen.delete(m.key);
       } }, h('span', { class: 'en' }, m.en), h('span', { class: 'jp' }, `${sub}・${p.n}`, MORE_SECTIONS[m.key] && sectionNew(MORE_SECTIONS[m.key]) ? h('span', { class: 'newchip' }, 'NEW') : null, m.scope && scopeTag(m.scope)), gearIcon());
       li.append(head, h('div', { class: 'acc-panel' }, h('div', { class: 'acc-inner' },
-        p.items.length ? p.items : h('p', { class: 'muted' }, tr('まだ何もありません。', 'Nothing here yet.')),
+        p.items.length ? p.items : h('p', { class: 'muted' }, T('more.nothingHereYet')),
         h('div', { class: 'row' },
           h('button', { class: 'btn small', type: 'button', onclick: p.add }, '+ ADD'),
           h('a', { class: 'btn ghost small acc-all', href: `#/more/${m.key}` }, `VIEW ALL (${p.n})`), p.tidy, p.size),

@@ -1,7 +1,7 @@
 // SETTINGS：SHARED（名前）／DEVICE（言語、色のテーマ、ボード）／ACCOUNT（パスワード、バックアップ、ログアウト）。
 import { CONFIG } from '../config.js';
 import { h } from '../dom.js';
-import { lang, tr, setLang } from '../i18n.js';
+import { lang, setLang, T, Tn } from '../i18n.js';
 import { today } from '../dates.js';
 import { store, data, me, nameOf, partner } from '../state.js';
 import { ask, notice } from '../ask.js';
@@ -38,7 +38,7 @@ async function backup() {
     download(await zip.generateAsync({ type: 'blob' }), `our-odyssey-${stamp}.zip`);
   } catch {
     download(new Blob([json], { type: 'application/json' }), `our-odyssey-${stamp}.json`);
-    notice(tr('写真をまとめられなかったので、文章だけを保存しました', "Couldn't bundle the photos, so only the text was saved"));
+    notice(T('settings.couldntBundleThePhotosSo'));
   }
 }
 // バックアップのファイル（.zip か .json）から、なくなった記録を戻す。いまある記録は変えない。
@@ -67,7 +67,7 @@ async function restore() {
     }
     if (!Array.isArray(b?.entries)) throw new Error('entries');
   } catch {
-    notice(tr('バックアップを読めませんでした', "Couldn't read the backup"), { text: tr('SAVE BACKUP で保存したファイル（.zip か .json）をえらんでください。', 'Choose a file saved with SAVE BACKUP (.zip or .json).') });
+    notice(T('settings.couldntReadTheBackup'), { text: T('settings.chooseAFileSavedWith') });
     return;
   }
   const has = (list) => new Set(list.map((x) => x.id));
@@ -79,13 +79,13 @@ async function restore() {
   const lostC = (b.comments || []).filter((c) => c?.id && !hadC.has(c.id));
   const myC = lostC.filter((c) => c.author === me() && alive.has(c.entry_id));
   const others = lostE.length - myE.length + lostC.filter((c) => c.author !== me()).length;
-  const othersNote = others ? tr(`相手が書いた ${others}件は、相手の端末から戻してください。`, `${others} item(s) written by your partner have to be restored from their device.`) : '';
+  const othersNote = others ? T('settings.othersRestore', { n: others }) : '';
   if (!myE.length && !lostM.length && !myC.length) {
-    notice(tr('戻すものはありませんでした', 'Nothing to restore'), { text: othersNote || tr('このバックアップの中身は、ぜんぶいまもあります。', 'Everything in this backup is still here.') });
+    notice(T('settings.nothingToRestore'), { text: othersNote || T('settings.everythingInThisBackupIs') });
     return;
   }
-  const count = tr(`記録 ${myE.length}件、気分 ${lostM.length}件、ひとこと ${myC.length}件`, `${myE.length} entries, ${lostM.length} moods, ${myC.length} comments`);
-  if (!(await ask(tr('なくなった記録を戻しますか？', 'Restore the missing items?'), { text: `${count}${tr('を戻します。いまある記録は変わりません。', ' will be restored. Nothing that exists now will change.')}${othersNote ? ` ${othersNote}` : ''}`, ok: 'RESTORE' }))) return;
+  const count = T('settings.restoreCounts', { entries: myE.length, moods: lostM.length, comments: myC.length });
+  if (!(await ask(T('settings.restoreAsk'), { text: `${T('settings.restoreWill', { counts: count })}${othersNote ? ` ${othersNote}` : ''}`, ok: 'RESTORE' }))) return;
   await act(async () => {
     for (const e of myE) {
       const blob = e.photo ? await photoOf(e.id) : null;
@@ -112,32 +112,31 @@ function fold(key, summary, cls, ...kids) {
 }
 function settingsPage() {
   const my = data.profiles.find((p) => p.id === me()) || {};
-  const name = h('input', { type: 'text', value: my.display_name || '', 'aria-label': tr('名前', 'Name') });
+  const name = h('input', { type: 'text', value: my.display_name || '', 'aria-label': T('settings.name') });
   const backupBtn = h('button', { class: 'btn ghost', onclick: async () => { backupBtn.disabled = true; try { await backup(); } finally { backupBtn.disabled = false; } } }, 'SAVE BACKUP');
   const restoreBtn = h('button', { class: 'btn ghost', onclick: async () => { restoreBtn.disabled = true; try { await restore(); } finally { restoreBtn.disabled = false; } } }, 'RESTORE');
   return h('div', {}, pageNav(true), pageHead('Settings'),
-    group('Shared', h('span', { class: 'sg-sub' }, tr('ふたりで共有', 'Seen by both of you')),
-      h('p', { class: 'sg-lead' }, tr('名前や記録は相手にも見えます。', 'Your name and entries are visible to your partner, except things marked '), scopeTag('me'),
-        tr(' のもの（MOOD・SECRET）だけは見えません。', ' (MOOD, SECRET).')),
-      item(tr('名前', 'Name'),
+    group('Shared', h('span', { class: 'sg-sub' }, T('settings.seenByBothOfYou')),
+      h('p', { class: 'sg-lead' }, Tn('settings.sharedLead', { tag: scopeTag('me') })),
+      item(T('settings.name'),
         h('div', { class: 'row', style: 'flex-wrap: nowrap' }, name,
           h('button', { class: 'btn', onclick: () => act(() => store.saveProfile({ display_name: name.value.trim() })) }, 'SAVE')))),
     group('Device', scopeTag('device'),
-      h('p', { class: 'sg-lead' }, tr('ここで変えても、相手の画面やほかの端末は変わりません。', "Changes here don't affect your partner's screen or your other devices.")),
+      h('p', { class: 'sg-lead' }, T('settings.changesHereDontAffectYour')),
       langItem(),
       themeItem(),
       boardItem()),
-    group('Account', h('span', { class: 'sg-sub' }, tr('ログインとバックアップ', 'Login & backup')),
-      store.mode === 'supabase' && fold('password', tr('パスワードを変える', 'Change password'), 'sitem sfold', passwordForm()),
-      fold('backup', tr('バックアップと復元', 'Backup & restore'), 'sitem sfold',
-        h('p', { class: 'muted' }, tr('書いた内容と写真を1つのファイルにしてこの端末に保存します。RESTORE は、消えた自分の記録だけを戻します。気分は本人の分しか入らないので、ふたりそれぞれ保存してください。', 'Saves everything you wrote and all photos into one file on this device. RESTORE brings back only your own missing items. Moods are per person, so each of you should save one.')),
+    group('Account', h('span', { class: 'sg-sub' }, T('settings.loginBackup')),
+      store.mode === 'supabase' && fold('password', T('settings.changePassword'), 'sitem sfold', passwordForm()),
+      fold('backup', T('settings.backupRestore'), 'sitem sfold',
+        h('p', { class: 'muted' }, T('settings.savesEverythingYouWroteAnd')),
         h('div', { class: 'row' }, backupBtn, restoreBtn)),
       store.mode === 'demo'
-        ? item(tr('お試しモード', 'Demo mode'),
-          h('p', { class: 'muted' }, tr(`いまは「${nameOf(me())}」として見ています。`, `You're viewing as ${nameOf(me())}.`)),
+        ? item(T('settings.demoMode'),
+          h('p', { class: 'muted' }, T('settings.youreViewingAs', { name: nameOf(me()) })),
           h('div', { class: 'row' },
             h('button', { class: 'btn ghost', onclick: () => { store.switchUser(); refresh(); } }, `SWITCH TO ${partner() ? nameOf(partner().id) : 'PARTNER'}`),
-            h('button', { class: 'link', onclick: async () => { if (await ask(tr('お試しで書いた内容をぜんぶ消しますか？', 'Delete everything written in demo mode?'), { ok: 'DELETE ALL', danger: true })) { localStorage.removeItem(localKey('our-odyssey-demo')); location.reload(); } } }, 'CLEAR DEMO DATA')))
+            h('button', { class: 'link', onclick: async () => { if (await ask(T('settings.deleteEverythingWrittenInDemo'), { ok: 'DELETE ALL', danger: true })) { localStorage.removeItem(localKey('our-odyssey-demo')); location.reload(); } } }, 'CLEAR DEMO DATA')))
         : item(null, h('button', { class: 'btn ghost', onclick: async () => { await store.signOut(); location.hash = '#/'; start(); } }, 'LOG OUT'))));
 }
 function passwordForm() {
@@ -149,21 +148,21 @@ function passwordForm() {
   const form = h('form', { class: 'pwform', onsubmit: async (ev) => {
     ev.preventDefault(); msg.classList.remove('err'); msg.textContent = '';
     const fail = (t) => { msg.classList.add('err'); msg.textContent = t; };
-    if (!cur.value || !next.value) return fail(tr('いまのパスワードと新しいパスワードを入れてください。', 'Enter your current and new password.'));
-    if (next.value.length < 8) return fail(tr('新しいパスワードは8文字以上にしてください。', 'Use at least 8 characters.'));
-    if (next.value !== again.value) return fail(tr('確認用のパスワードが一致しません。', "The two new passwords don't match."));
+    if (!cur.value || !next.value) return fail(T('settings.enterYourCurrentAndNew'));
+    if (next.value.length < 8) return fail(T('settings.useAtLeast8Characters'));
+    if (next.value !== again.value) return fail(T('settings.theTwoNewPasswordsDont'));
     btn.disabled = true;
     try {
       await store.changePassword(cur.value, next.value);
       cur.value = next.value = again.value = '';
-      msg.textContent = tr('パスワードを変えました。次からは新しいパスワードでログインしてください。', 'Password changed. Use the new one next time you log in.');
+      msg.textContent = T('settings.passwordChangedUseTheNew');
     } catch (e) { fail(e.message || String(e)); } finally { btn.disabled = false; }
   } },
   // パスワード管理アプリが「どのアカウントのパスワードか」わかるように、ログイン名も入れておく（見えない）
   h('input', { type: 'text', autocomplete: 'username', value: login, hidden: true, readonly: true, 'aria-hidden': 'true', tabindex: '-1' }),
-  h('label', {}, tr('いまのパスワード', 'Current password'), cur),
-  h('label', {}, tr('新しいパスワード（8文字以上）', 'New password (8+ characters)'), next),
-  h('label', {}, tr('新しいパスワード（もう一度）', 'New password (again)'), again),
+  h('label', {}, T('settings.currentPassword'), cur),
+  h('label', {}, T('settings.newPassword8Characters'), next),
+  h('label', {}, T('settings.newPasswordAgain'), again),
   msg, h('div', { class: 'row' }, btn));
   return form;
 }
@@ -171,7 +170,7 @@ function themeItem() {
   let cur = theme.load();
   const swatch = (t) => { const c = theme.colors(t); return h('span', { class: 'sw', style: `background:${c.pink};box-shadow:inset 0 0 0 6px ${c.paper}, 0 0 0 1.5px ${c.navy}` }); };
   const chips = h('div', { class: 'chips theme-chips' });
-  const slider = h('input', { type: 'range', min: '0', max: '359', step: '1', class: 'hue', 'aria-label': tr('色相', 'Hue') });
+  const slider = h('input', { type: 'range', min: '0', max: '359', step: '1', class: 'hue', 'aria-label': T('settings.hue') });
   const ink = h('input', { type: 'checkbox' });
   const set = (t, save) => {
     cur = { hue: Math.round(t.hue) % 360, ink: !!t.ink };
@@ -187,32 +186,32 @@ function themeItem() {
   slider.addEventListener('change', () => set({ hue: +slider.value, ink: cur.ink }, true));
   ink.addEventListener('change', () => set({ hue: cur.hue, ink: ink.checked }, true));
   set(cur, false);
-  return item(tr('色のテーマ', 'Color theme'),
+  return item(T('settings.colorTheme'),
     chips,
     fold('hue', 'FINE-TUNE', 'sfold small',
-      h('label', { class: 'hue-row' }, tr('色相', 'Hue'), slider),
-      h('label', { class: 'check' }, ink, tr('文字の紺色もいっしょに変える', 'Shift the navy text color too')),
+      h('label', { class: 'hue-row' }, T('settings.hue'), slider),
+      h('label', { class: 'check' }, ink, T('settings.shiftTheNavyTextColor')),
       h('div', { class: 'row' }, h('button', { type: 'button', class: 'link', onclick: () => set({ hue: theme.PRESETS[0].hue, ink: false }, true) }, 'RESET'))),
-    h('p', { class: 'muted' }, tr('写真や花・ボードの色はそのまま。', 'Photos, flowers and boards keep their colors.')));
+    h('p', { class: 'muted' }, T('settings.photosFlowersAndBoardsKeep')));
 }
 // ボード（LIKES などのコルクボード）の見た目。ぜんぶのボード共通・この端末だけ。大きさは MORE の各ボードの SIZE で
 function boardItem() {
-  const card = item(tr('ボード', 'Boards'));
+  const card = item(T('settings.boards'));
   const render = () => {
     const look = boardLook();
     const opt = (v, label) => h('button', { type: 'button', class: `chip${look === v ? ' on' : ''}`, 'aria-pressed': String(look === v), onclick: () => { setBoardLook(v); render(); } }, label);
-    card.replaceChildren(h('h3', {}, tr('ボード', 'Boards')),
-      h('div', { class: 'chips' }, opt('cork', tr('コルクと画鋲', 'CORK & PINS')), opt('white', tr('ホワイトボードと磁石', 'WHITEBOARD & MAGNETS'))),
-      h('p', { class: 'muted' }, tr('大きさは MORE の各ボードの SIZE から。', 'Change each board’s size with SIZE on MORE.')));
+    card.replaceChildren(h('h3', {}, T('settings.boards')),
+      h('div', { class: 'chips' }, opt('cork', T('settings.corkPins')), opt('white', T('settings.whiteboardMagnets'))),
+      h('p', { class: 'muted' }, T('settings.changeEachBoardsSizeWith')));
   };
   render();
   return card;
 }
 function langItem() {
   const opt = (v, label) => h('button', { type: 'button', class: `chip${lang === v ? ' on' : ''}`, 'aria-pressed': String(lang === v), onclick: () => { setLang(v); draw(); } }, label);
-  return item(tr('表示の言語', 'Language'),
+  return item(T('settings.language'),
     h('div', { class: 'chips' }, opt('ja', 'JP + EN'), opt('en', 'ALL ENGLISH')),
-    h('p', { class: 'muted' }, tr('JP + EN は、日本語でボタンだけ英語。', 'JP + EN: Japanese text, English buttons.')));
+    h('p', { class: 'muted' }, T('settings.jpEnJapaneseTextEnglish')));
 }
 
 export { settingsPage };

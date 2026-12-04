@@ -1,8 +1,8 @@
 // HOME：日数（DAYS）と2人の写真、その下の年表。
 import { CONFIG } from '../config.js';
 import { h, svgIcon, reduceMotion } from '../dom.js';
-import { tr } from '../i18n.js';
-import { today, daysBetween, nextMonthly, nextYearly, spanLabel, plural, dots, md } from '../dates.js';
+import { T } from '../i18n.js';
+import { today, daysBetween, nextMonthly, nextYearly, spanLabel, dots, md } from '../dates.js';
 import { store, data, me, byCreated } from '../state.js';
 import { newMark, entryNew } from '../seen.js';
 import { photoImg, pickPhoto } from '../photos.js';
@@ -48,7 +48,7 @@ function home() {
   const heroEl = h('div', { class: 'home' },
       h('div', { class: 'tag' }, `Since ${dots(CONFIG.START_DATE)}`),
       // その日の日数を画像にして保存（毎日。記念日はテープも入る）
-      svgIcon(h('button', { type: 'button', class: 'save-days', 'aria-label': tr('この日数を画像で保存', 'Save as an image'), onclick: saveDays }), `${SAVE_ICON}SAVE`),
+      svgIcon(h('button', { type: 'button', class: 'save-days', 'aria-label': T('home.saveAsAnImage'), onclick: saveDays }), `${SAVE_ICON}SAVE`),
       h('p', { class: 'big first' }, String(days)),
       h('p', { class: 'big unit' }, days === 1 ? 'Day' : 'Days'),
       h('div', { class: 'stage' },
@@ -59,7 +59,7 @@ function home() {
   const pin = h('div', { class: 'hero-pin' }, heroEl);
   const tl = timeline();
   const root = h('div', {}, pin,
-    store.mode === 'demo' && h('p', { class: 'note' }, tr('お試しモード：書いた内容はこの端末にだけ保存されます。', 'Demo mode: everything is saved on this device only.')),
+    store.mode === 'demo' && h('p', { class: 'note' }, T('home.demoModeEverythingIsSaved')),
     tl);
   requestAnimationFrame(() => { fadeIn(root); pinHero(pin, heroEl); });
   return root;
@@ -104,8 +104,8 @@ function pinHero(pin, hero) {
   layout(); if (!native) update();
 }
 function timeline() {
-  const kind = { gift: tr('贈りもの', 'Gift'), place: tr('過ごした場所', 'Place'), anniversary: tr('記念日', 'Anniversary') };
-  const items = [{ date: CONFIG.START_DATE, title: tr('付き合いはじめた日', 'The day we started dating'), k: kind.anniversary },
+  const kind = { gift: T('home.gift'), place: T('home.place'), anniversary: T('home.anniversary') };
+  const items = [{ date: CONFIG.START_DATE, title: T('home.theDayWeStartedDating'), k: kind.anniversary },
     ...data.entries.filter((e) => e.date && kind[e.section]).map((e) => ({ id: e.id, section: e.section, date: e.date, title: e.title, k: kind[e.section], photo: e.photo, body: e.body }))];
   // 上が古く、下にスクロールするほど新しくなる
   items.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
@@ -277,8 +277,8 @@ function postmark(name, date, slim) {
 // 足す枠：「この頃の思い出」。その頃の日付を入れた状態でフォームがひらく
 function addSlot(date) {
   return h('div', { class: 'slot-add', 'data-k': `+${date}` },
-    h('div', { class: 'sa-when' }, `${dots(date).slice(0, 7)} ${tr('ごろ', '')}`.trim()),
-    h('div', { class: 'sa-t' }, tr('この頃の思い出を足す', 'Add a memory from around then')),
+    h('div', { class: 'sa-when' }, T('home.aroundMonth', { month: dots(date).slice(0, 7) })),
+    h('div', { class: 'sa-t' }, T('home.addAMemoryFromAround')),
     h('div', { class: 'sa-btns' },
       h('button', { type: 'button', class: 'chip', onclick: () => addEntry('place', { date }) }, '+ PLACE'),
       h('button', { type: 'button', class: 'chip', onclick: () => addEntry('gift', { date }) }, '+ GIFT')));
@@ -299,27 +299,27 @@ function endCard(kind, recent = new Set()) {
     if (!w) return null;
     return wrap('end-wish', () => openDetail(w.id),
       h('div', { class: 'snap' }, w.photo ? photoImg(w.photo, '') : h('div', { class: 'blank' }, '?'),
-        h('div', { class: 'cap' }, tag('NEXT', tr('次はここへ', 'Where to next')), h('div', { class: 't' }, w.title), w.body && h('div', { class: 'desc' }, w.body))));
+        h('div', { class: 'cap' }, tag('NEXT', T('home.whereToNext')), h('div', { class: 't' }, w.title), w.body && h('div', { class: 'desc' }, w.body))));
   }
   if (kind === 'next') {
     const nm = nextMonthly(CONFIG.START_DATE, t);
-    let best = { date: nm.date, label: tr(`${spanLabel(nm.months)}の記念日`, `${spanLabel(nm.months)} anniversary`) };
+    let best = { date: nm.date, label: T('home.anniversary2', { span: spanLabel(nm.months) }) };
     for (const e of data.entries.filter((x) => x.section === 'anniversary' && x.date)) {
       const ny = nextYearly(e.date, t);
-      if (ny.years > 0 && ny.date < best.date) best = { date: ny.date, label: tr(`「${e.title}」から${ny.years}年`, `${plural(ny.years, 'year')} since "${e.title}"`) };
+      if (ny.years > 0 && ny.date < best.date) best = { date: ny.date, label: T('home.yearsSince', { title: e.title, years: T('unit.years', { n: ny.years }) }) };
     }
     const left = daysBetween(t, best.date);
     return wrap('end-next', () => { location.hash = '#/more/anniv'; },
       tag('NEXT', md(best.date)),
       h('div', { class: 'num' }, left === 0 ? 'TODAY' : String(left), left > 0 && h('small', {}, left === 1 ? 'DAY' : 'DAYS')),
-      h('div', { class: 't' }, left === 0 ? tr(`今日は${best.label}！`, `${best.label} today!`) : tr(`${best.label}まで`, `until ${best.label}`)));
+      h('div', { class: 't' }, left === 0 ? T('home.today', { label: best.label }) : T('home.until', { label: best.label })));
   }
   if (kind === 'today') {
     const days = daysBetween(CONFIG.START_DATE, t);
     return wrap('end-today', null,
       tag('TODAY', dots(t).slice(5)),
       h('div', { class: 'num' }, String(days), h('small', {}, days === 1 ? 'DAY' : 'DAYS')),
-      h('div', { class: 't' }, tr('つづく…', 'To be continued…')));
+      h('div', { class: 't' }, T('home.toBeContinued')));
   }
   if (kind === 'memory') {
     const all = data.entries.filter((e) => e.photo && e.date && e.date < t && ['place', 'gift'].includes(e.section) && !recent.has(e.id));
@@ -330,7 +330,7 @@ function endCard(kind, recent = new Set()) {
     const ago = Number(t.slice(0, 4)) - Number(e.date.slice(0, 4));
     return wrap('end-memory', () => openDetail(e.id),
       h('div', { class: 'snap' }, photoImg(e.photo, ''),
-        h('div', { class: 'cap' }, tag(near.length ? tr(`${ago}年前の今ごろ`, ago === 1 ? 'A year ago' : `${ago} years ago`) : tr('あの日の一枚', 'Looking back'), dots(e.date)),
+        h('div', { class: 'cap' }, tag(near.length ? T('home.yearsAgo', { n: ago }) : T('home.lookingBack'), dots(e.date)),
           h('div', { class: 't' }, e.title))));
   }
   return null;

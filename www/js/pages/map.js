@@ -1,6 +1,6 @@
 // PLACES：過ごした場所と行きたいところの地図と一覧。
 import { h } from '../dom.js';
-import { tr } from '../i18n.js';
+import { T } from '../i18n.js';
 import { dots } from '../dates.js';
 import { store, data } from '../state.js';
 import { newMark, entryNew } from '../seen.js';
@@ -55,7 +55,7 @@ function mapBubble(L, map, mapEl, topInset = () => 0) {
     if (cur?.id === e.id && curLng === lng) { hide(); return; }
     cur = e; curLng = lng;
     const wish = e.section === 'wish';
-    const meta = [wish ? tr('行きたいところ', 'Want to go') : tr('過ごした場所', 'Been there'), e.date && dots(e.date), fromLabel(e)].filter(Boolean).join(' ・ ');
+    const meta = [wish ? T('map.wantToGo') : T('map.beenThere'), e.date && dots(e.date), fromLabel(e)].filter(Boolean).join(' ・ ');
     pop.className = `mpop-bubble ${e.section}`;
     pop.replaceChildren(
       h('button', { type: 'button', class: 'mpop-x', 'aria-label': 'Close', onclick: hide }, '×'),
@@ -65,7 +65,7 @@ function mapBubble(L, map, mapEl, topInset = () => 0) {
           h('small', {}, meta),
           h('b', {}, e.title),
           e.body ? h('p', {}, e.body)
-            : h('p', { class: 'none' }, wish ? tr('行きたい理由はまだ書いてありません', 'No reason written yet') : tr('ひとことはまだありません', 'No note yet')))),
+            : h('p', { class: 'none' }, wish ? T('map.noReasonWrittenYet') : T('map.noNoteYet')))),
       h('button', { type: 'button', class: 'mpop-more', onclick: () => openDetail(e.id) }, 'DETAILS →'));
     pop.hidden = false;
     place();
@@ -91,9 +91,9 @@ function mapPage() {
   const topInset = () => shield.offsetHeight;
   // 地図の下端は凡例の行の裏まで伸ばし、その文字の高さでぼかす（凡例の上は触ってもページのスクロール）
   const legend = h('p', { class: 'legend' },
-    h('span', { class: 'lgi' }, h('span', { class: 'lg place' }), tr('過ごした場所', 'Been there')),
-    h('span', { class: 'lgi' }, h('span', { class: 'lg wish' }), tr('行きたいところ', 'Want to go')),
-    h('span', { class: 'lgi' }, tr('・ピンをタップでひとこと', '・Tap a pin to peek')));
+    h('span', { class: 'lgi' }, h('span', { class: 'lg place' }), T('map.beenThere')),
+    h('span', { class: 'lgi' }, h('span', { class: 'lg wish' }), T('map.wantToGo')),
+    h('span', { class: 'lgi' }, T('map.tapAPinToPeek')));
   const botInset = () => legend.offsetHeight;
   const head = pageHead('Places');
   // 地図のぼかしは、見出しの文字の高さの半分あたりから始める（終わりはALL/PLACES/WISHESの行の下）
@@ -139,19 +139,19 @@ function mapPage() {
     };
     if ('ResizeObserver' in window) new ResizeObserver(fitSize).observe(mapEl);
     setTimeout(fitSize, 380);
-  }).catch(() => { mapEl.textContent = tr('地図を読みこめませんでした。', "Couldn't load the map."); });
+  }).catch(() => { mapEl.textContent = T('map.couldntLoadTheMap'); });
 
   // 写真が何枚かあるときは、3枚まで少しずつ傾けて重ねる（いちばん上が表紙）
   const thumbOf = (e) => {
     const ps = allPhotos(e).slice(0, 3);
     if (ps.length < 2) return e.photo ? photoImg(e.photo, 'lthumb') : h('span', { class: `lthumb dot ${e.section}` });
-    return h('span', { class: `lthumb lstack n${ps.length}`, 'aria-label': tr(`写真 ${allPhotos(e).length}枚`, `${allPhotos(e).length} photos`) },
+    return h('span', { class: `lthumb lstack n${ps.length}`, 'aria-label': T('map.photos', { allPhotos: allPhotos(e).length }) },
       ps.map((p, i) => photoImg(p, `ls ls${i}`)).reverse());
   };
   const row = (e) => newMark(h('button', { class: 'lrow', type: 'button', onclick: () => openDetail(e.id) },
     thumbOf(e),
     h('span', { class: 'ltext' }, h('b', {}, e.title),
-      h('small', {}, [e.section === 'place' ? 'PLACES' : 'WISHES', e.date && dots(e.date), e.lat == null && tr('地図なし', 'no pin')].filter(Boolean).join(' ・ '))),
+      h('small', {}, [e.section === 'place' ? 'PLACES' : 'WISHES', e.date && dots(e.date), e.lat == null && T('map.noPin')].filter(Boolean).join(' ・ '))),
     h('span', { 'aria-hidden': 'true' }, '›')), entryNew(e));
 
   // 一覧は足した順（新しいものが上）。地図のピンは shownList のまま全部
@@ -177,7 +177,7 @@ function mapPage() {
     const form = inlineForm({ fields: S.fields(),
       onSubmit: (v) => store.saveEntry(newEntryRow(addKind, v)) });
     addBox.replaceChildren(
-      h('div', { class: 'seg', role: 'group', 'aria-label': tr('追加する種類', 'What to add') }, [['place', 'PLACES'], ['wish', 'WISHES']].map(([k, label]) =>
+      h('div', { class: 'seg', role: 'group', 'aria-label': T('map.whatToAdd') }, [['place', 'PLACES'], ['wish', 'WISHES']].map(([k, label]) =>
         h('button', { type: 'button', class: `${k}${addKind === k ? ' on' : ''}`, 'aria-pressed': String(addKind === k), onclick: () => { addKind = k; renderAdd(); } }, label))),
       h('p', { class: 'muted' }, S.lead()), form);
   };
@@ -185,9 +185,9 @@ function mapPage() {
 
   return h('div', {}, pageNav(),
     h('div', { class: 'places-top' }, head, chips, mapEl, shield, h('div', { class: 'places-spacer' }), legend),
-    shownList.length ? list : h('p', { class: 'empty' }, tr('まだ何もありません。下から最初のひとつを。', 'Nothing here yet. Add the first one below.')),
+    shownList.length ? list : h('p', { class: 'empty' }, T('map.nothingHereYetAddThe')),
     h('section', { class: 'madd', id: 'place-add' },
-      h('h2', { class: 'en madd-title' }, 'Add'), h('p', { class: 'jp' }, tr('場所を追加', 'Add a place')), addBox));
+      h('h2', { class: 'en madd-title' }, 'Add'), h('p', { class: 'jp' }, T('map.addAPlace')), addBox));
 }
 
 export { mapPage };

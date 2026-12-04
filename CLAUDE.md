@@ -10,7 +10,7 @@
 - 変更したら `node scripts/check-www.mjs`（文法と、鍵・本物の Supabase の値が入っていないか）。iOS の部分を変えたら、push して Actions の **Check** が通るのを見る。
 - 画面を変えたら `tests/` の確認を流す（`cd tests && npm install && npm test`。Windows では `CHROME` に Chrome の場所を入れる。使い方は `tests/README.md`）。画面を変えないはずの変更は、前後を `cmp.sh` でくらべる。
 - `www/` は Our Odyssey の `main` の 9603fae から持ってきた（Phase 1、`docs/phase1.md`）。Our Odyssey から変更を移すときも、ふたりの値（付き合った日・今の Supabase の URL と鍵・ログイン名のドメイン・通知の鍵・ふたりの名前）を入れない。`js/config.js` の Supabase 欄は空のまま（お試しモード）。
-- 画面の文言はキーで書く（`t('home.saveDays.label')`。Our Odyssey の `tr('日本語', 'English')` は Phase 1 で持ってくるときにやめる）。訳は `www/i18n/<言語>.json`、キーごとの説明（どの画面の、何をする文言か）と言語ごとの方針メモ（口調・相手の呼び方・決まった訳語）は `locales/`。キーを足したら説明も書く。訳は LLM で、訳したのとはちがうモデルに新しい会話で読みなおさせる。くわしくは設計書 §3.7。
+- 画面の文言はキーで書く（`T('settings.language')`、差しこみは `T('anniv.daysUntilDate', { date, days })`、要素をはさむときは `Tn`。キーはコードにそのまま書く（組み立てない）。Our Odyssey の `tr('日本語', 'English')` は使わない。`check-www.mjs` が止める）。訳は `www/i18n/<言語>.json`、キーごとの説明（どの画面の、何をする文言か）と言語ごとの方針メモ（口調・相手の呼び方・決まった訳語）は `locales/`。キーを足したら説明も書く。訳は LLM で、訳したのとはちがうモデルに新しい会話で読みなおさせる。くわしくは設計書 §3.7。
 - 操作ボタンは「ふだんは英語、大事なものは訳す」。短くてよく見かける戻せる操作とタブは英語、戻せない操作・確認・許可のお願い・エラーはその言語。どちらかは `locales/keys.json` の説明に印をつける。読み上げの名前（`aria-label`）はどれも訳す。
 - 言語ごとのフォントはユーザーが見ながら決める。Claude は勝手に決めず、候補を並べた見くらべ用のページを作って見てもらう（決まるまでは端末のフォント）。
 - Phase 0 の確かめ用の画面は `www/check.html`（日本語だけ、キーにもしていない）。アプリを開くと `www/index.html`（今の画面）が出る。

@@ -1,6 +1,6 @@
 // MOOD：気分の記録（本人だけに見える）。グラフと、日ごとの入力。
 import { h, reduceMotion } from '../dom.js';
-import { tr } from '../i18n.js';
+import { T } from '../i18n.js';
 import { today, md } from '../dates.js';
 import { store, data, me } from '../state.js';
 import { markSeenNow, moodSig } from '../seen.js';
@@ -30,20 +30,20 @@ function moodPage() {
   const status = h('p', { class: 'mstatus' });
   const levelBtns = levels().map((label, i) => h('button', { type: 'button', onclick: () => { v.level = i + 1; paint(); } }, label));
   const paint = () => levelBtns.forEach((b, i) => { b.classList.toggle('on', v.level === i + 1); b.setAttribute('aria-pressed', String(v.level === i + 1)); });
-  const note = h('textarea', { placeholder: tr('なにがあった？（なくてもいい）', 'What happened? (optional)'), oninput: (ev) => { v.note = ev.target.value; } });
+  const note = h('textarea', { placeholder: T('mood.whatHappenedOptional'), oninput: (ev) => { v.note = ev.target.value; } });
   const saveBtn = h('button', { class: 'btn', type: 'submit' });
-  const del = h('button', { type: 'button', class: 'link', onclick: async () => { if (await ask(tr('この日の記録を消しますか？', 'Delete the entry for this day?'), { ok: 'DELETE', danger: true })) act(async () => { for (const id of [v.id, ...extras(moodSel, v.id)]) await store.removeMood(id); }); } }, 'DELETE THIS DAY');
+  const del = h('button', { type: 'button', class: 'link', onclick: async () => { if (await ask(T('mood.deleteTheEntryForThis'), { ok: 'DELETE', danger: true })) act(async () => { for (const id of [v.id, ...extras(moodSel, v.id)]) await store.removeMood(id); }); } }, 'DELETE THIS DAY');
   const loadDay = (d) => {
     const m = byDay.get(d);
     v.id = m?.id; v.level = m?.level; v.note = m?.note || '';
     note.value = v.note; paint(); err.textContent = '';
-    status.textContent = m ? tr(`${md(d)}の記録があります。なおせます。`, `You logged ${md(d)}. You can update it.`) : tr(`${md(d)}は、どんな気分だった？`, `How did you feel on ${md(d)}?`);
+    status.textContent = m ? T('mood.youLoggedYouCanUpdate', { date: md(d) }) : T('mood.howDidYouFeelOn', { date: md(d) });
     saveBtn.textContent = m ? 'UPDATE' : 'SAVE';
     del.hidden = !m;
   };
   const form = h('form', { class: 'madd', id: 'mood-add', onsubmit: (ev) => {
     ev.preventDefault();
-    if (!v.level) { err.textContent = tr('気分をえらんでください。', 'Please choose a mood.'); return; }
+    if (!v.level) { err.textContent = T('mood.pleaseChooseAMood'); return; }
     if (saveBtn.disabled) return;
     saveBtn.disabled = true;
     const d = moodSel, row = { date: d, level: v.level, note: v.note || '', shared: false };
@@ -58,17 +58,17 @@ function moodPage() {
     requestAnimationFrame(() => document.getElementById('mood-add')?.scrollIntoView({ behavior: reduceMotion() ? 'auto' : 'smooth', block: 'start' }));
   };
   form.append(
-    h('h2', { class: 'en madd-title' }, 'Add mood'), h('p', { class: 'jp' }, tr('気分を追加', 'Log a mood')),
+    h('h2', { class: 'en madd-title' }, 'Add mood'), h('p', { class: 'jp' }, T('mood.logAMood')),
     h('div', { class: 'mcard' },
       strip, status,
       h('div', { class: 'levels' }, levelBtns),
-      h('label', { class: 'field' }, h('span', { class: 'flabel' }, tr('メモ', 'Note')), note),
+      h('label', { class: 'field' }, h('span', { class: 'flabel' }, T('mood.note')), note),
       err, h('div', { class: 'row' }, saveBtn, del)));
   loadDay(moodSel);
 
   return h('div', {}, pageNav(),
     h('div', { class: 'mood-top' }, pageHead('Mood', scopeTag('me')), moodChart(mine, editFromChart)),
-    h('p', { class: 'muted mhint' }, tr('点をタップでメモ、2本指で広げると期間が変わります。ここは自分にしか見えません。', 'Tap a dot to see the note; pinch to change the period. Only you can see this.')),
+    h('p', { class: 'muted mhint' }, T('mood.tapADotToSee')),
     h('button', { class: 'down', type: 'button', onclick: () => form.scrollIntoView({ behavior: 'smooth', block: 'start' }) }, 'ADD MOOD', h('span', { 'aria-hidden': 'true' }, '↓')),
     form);
 }

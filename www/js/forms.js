@@ -1,6 +1,6 @@
 // ダイアログと入力フォーム（日付の帯、写真の欄、地図の欄など）。
 import { h, reduceMotion } from './dom.js';
-import { lang, tr } from './i18n.js';
+import { lang, T } from './i18n.js';
 import { MONTHS, WEEK, pad, ymd, parse, today, utc, md, lastDay } from './dates.js';
 import { store } from './state.js';
 import { ask, notice } from './ask.js';
@@ -43,7 +43,7 @@ function dayStrip({ value, onChange, marks = new Set(), max = null, allowNone = 
   let sel = value || null;
   let { y, m } = parse(sel || today());
   const label = h('span', { class: 'pill-text' });
-  const native = h('input', { type: 'date', class: 'month-native', 'aria-label': tr('カレンダーから日付をえらぶ', 'Pick a date from the calendar'), max: max || null,
+  const native = h('input', { type: 'date', class: 'month-native', 'aria-label': T('forms.pickADateFromThe'), max: max || null,
     onclick: () => { try { native.showPicker(); } catch { /* 未対応のブラウザはそのまま */ } },
     onchange: (ev) => { if (ev.target.value) pick(ev.target.value); } });
   const strip = h('div', { class: 'strip' });
@@ -54,7 +54,7 @@ function dayStrip({ value, onChange, marks = new Set(), max = null, allowNone = 
   };
   const bm = () => { const i = h('i', { class: 'bm' }); i.innerHTML = BOOKMARK; return i; };
   const noneBtn = allowNone ? h('button', { type: 'button', class: 'chip', onclick: () => { sel = null; render(); onChange(null); } }, 'NO DATE') : null;
-  const next = h('button', { type: 'button', class: 'mnav', 'aria-label': tr('次の月', 'Next month'), onclick: () => shift(1) }, '›');
+  const next = h('button', { type: 'button', class: 'mnav', 'aria-label': T('forms.nextMonth'), onclick: () => shift(1) }, '›');
   function render() {
     label.textContent = `${MONTHS[m - 1]}  ${y}`;
     native.value = sel || '';
@@ -64,7 +64,7 @@ function dayStrip({ value, onChange, marks = new Set(), max = null, allowNone = 
       const d = ymd(y, m, i + 1);
       const cls = ['day', d === sel && 'on', d === t && 'today', marks.has(d) && 'marked'].filter(Boolean).join(' ');
       return h('button', { type: 'button', class: cls, disabled: !!max && d > max, 'aria-pressed': String(d === sel),
-        'aria-label': `${md(d)}${marks.has(d) ? tr('（記録あり）', ' (recorded)') : ''}`, onclick: () => pick(d) },
+        'aria-label': marks.has(d) ? T('forms.dayRecorded', { date: md(d) }) : md(d), onclick: () => pick(d) },
       bm(), h('span', { class: 'wd' }, WEEK[new Date(utc(d)).getUTCDay()]), h('span', { class: 'dn' }, pad(i + 1)));
     }));
     if (noneBtn) noneBtn.classList.toggle('on', !sel);
@@ -81,12 +81,12 @@ function dayStrip({ value, onChange, marks = new Set(), max = null, allowNone = 
   ro.observe(strip);
   const root = h('div', { class: 'daypick' },
     h('div', { class: 'month' },
-      h('button', { type: 'button', class: 'mnav', 'aria-label': tr('前の月', 'Previous month'), onclick: () => shift(-1) }, '‹'),
+      h('button', { type: 'button', class: 'mnav', 'aria-label': T('forms.previousMonth'), onclick: () => shift(-1) }, '‹'),
       h('span', { class: 'pill' }, label, native), next),
     strip,
     h('div', { class: 'row daypick-foot' },
       h('button', { type: 'button', class: 'chip', onclick: () => pick(max && today() > max ? max : today()) }, 'TODAY'), noneBtn,
-      h('span', { class: 'muted' }, tr('月の部分をタップするとカレンダー', 'Tap the month for a calendar'))));
+      h('span', { class: 'muted' }, T('forms.tapTheMonthForA'))));
   root.pick = pick;
   return root;
 }
@@ -110,7 +110,7 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = 'SAVE'
   const touch = () => { dirty = true; };
   const err = h('p', { class: 'err', role: 'alert' });
   const field = (f, inner, tag = 'div', extra = null) => h(tag, { class: 'field' },
-    f.label && h('span', { class: 'flabel' }, f.label, f.required && !f.readonly && h('span', { class: 'req' }, tr('必須', 'required')), extra),
+    f.label && h('span', { class: 'flabel' }, f.label, f.required && !f.readonly && h('span', { class: 'req' }, T('forms.required')), extra),
     inner, f.hint && h('span', { class: 'hint' }, f.hint));
   const control = (f) => {
     if (f.type === 'geo') return field(f, geoField(v, (info) => onGeo(info)));
@@ -119,7 +119,7 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = 'SAVE'
     }
     if (f.type === 'photo') {
       const img = v.photo ? photoImg(v.photo, 'drop-img') : h('img', { class: 'drop-img', alt: '', hidden: true });
-      const txt = h('span', { class: 'drop-txt', hidden: !!v.photo }, '+ ADD PHOTO', h('small', {}, tr('タップして端末の写真から', 'Tap to choose from your device')));
+      const txt = h('span', { class: 'drop-txt', hidden: !!v.photo }, '+ ADD PHOTO', h('small', {}, T('forms.tapToChooseFromYour')));
       const show = (blob, d) => {
         newPhoto = blob; draft = d;
         img.src = URL.createObjectURL(blob); img.hidden = false; txt.hidden = true; rm.hidden = false; ed.hidden = false; drop.classList.remove('is-empty'); touch();
@@ -136,20 +136,19 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = 'SAVE'
       const withSong = (list) => (songCand ? [songCand, ...list.filter((c) => c.url !== songCand.url)] : list);
       const credit = h('span', { class: 'hint photo-credit', hidden: true });
       const strip = h('div', { class: 'cands', hidden: true });
-      const fromDevice = h('button', { type: 'button', class: 'cand dev', onclick: () => choose() }, h('span', {}, '+'), h('small', {}, tr('端末から', 'Device')));
+      const fromDevice = h('button', { type: 'button', class: 'cand dev', onclick: () => choose() }, h('span', {}, '+'), h('small', {}, T('forms.device')));
       const say = (t) => { credit.hidden = !t; credit.textContent = t || ''; };
       const paintStrip = () => {
         strip.hidden = !cands.length;
         strip.replaceChildren(...cands.map((c, i) => h('button', { type: 'button', class: `cand${i === picked ? ' on' : ''}`, title: c.title,
-          'aria-label': tr(`候補${i + 1}：${c.title}`, `Option ${i + 1}: ${c.title}`), 'aria-pressed': String(i === picked), onclick: () => pick(i, true) },
+          'aria-label': T('forms.option', { num: i + 1, title: c.title }), 'aria-pressed': String(i === picked), onclick: () => pick(i, true) },
           h('img', { src: smallThumb(c.url), alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }))), fromDevice);
       };
-      const creditOf = (c) => tr(`${c.from}「${c.title}」の写真を仮に入れました。下から別の写真もえらべます`,
-        `Added a photo from ${c.from} "${c.title}". You can pick another below.`);
+      const creditOf = (c) => T('forms.addedAPhotoFromYou', { from: c.from, title: c.title });
       async function pick(i, byHand) {
         const c = cands[i]; if (!c) return;
         const my = ++seq;
-        picked = i; paintStrip(); say(tr('写真を読みこみ中…', 'Loading photo…'));
+        picked = i; paintStrip(); say(T('forms.loadingPhoto'));
         let blob = null;
         try { blob = await fitImage(await (await fetch(c.url)).blob()); } catch { blob = null; }
         if (my !== seq) return;
@@ -157,7 +156,7 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = 'SAVE'
           cands.splice(i, 1); picked = -1; paintStrip();
           if (cands.length && (byHand || !mine)) return pick(Math.min(i, cands.length - 1), byHand);
           if (auto) { clearPhoto(); auto = false; }
-          say(cands.length ? '' : tr('写真は見つかりませんでした', 'No photo found'));
+          say(cands.length ? '' : T('forms.noPhotoFound'));
           return;
         }
         show(blob, { file: blob }); auto = true; mine = false;
@@ -167,7 +166,7 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = 'SAVE'
         const seen = new Set();
         cands = [geoCand, ...withSong(textCands)].filter((c) => c && !seen.has(c.url) && seen.add(c.url)).slice(0, 10);
         picked = -1; paintStrip();
-        if (mine) { say(cands.length ? tr('ほかの写真の候補です。タップすると入れかわります', 'Other photos you can use — tap to swap') : ''); return; }
+        if (mine) { say(cands.length ? T('forms.otherPhotosYouCanUse') : ''); return; }
         if (cands.length) pick(0, false);
         else { if (auto) { clearPhoto(); auto = false; } say(''); }
       };
@@ -175,7 +174,7 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = 'SAVE'
       if (!f.manual) onGeo = async (info) => {
         const my = ++seq;
         if (!info) { geoCand = null; refresh(); return; }
-        say(tr('この場所の写真をさがしています…', 'Looking for a photo of this place…'));
+        say(T('forms.lookingForAPhotoOf'));
         const t = await placePhoto({ ...info, name: v.title });
         if (my !== seq) return;
         geoCand = t && { ...t, from: 'Wikipedia' };
@@ -188,7 +187,7 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = 'SAVE'
           const q = text.trim();
           const my = ++seq;
           if (q.length < 2) { textCands = []; refresh(); return; }
-          if (!mine && !geoCand) say(tr('写真をさがしています…', 'Looking for photos…'));
+          if (!mine && !geoCand) say(T('forms.lookingForPhotos'));
           // 曲なら、まずジャケット写真を候補にする
           const found = v.category === SONG_CAT ? [...await songPhotos(q), ...await namePhotos(q)] : await namePhotos(q);
           if (my !== seq || q !== (v.title || '').trim()) return;
@@ -209,7 +208,7 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = 'SAVE'
       const reedit = async () => {
         let src = draft?.file, state = draft?.state;
         if (!src && v.photo) {
-          try { src = await (await fetch(await store.photoUrl(v.photo))).blob(); } catch { notice(tr('写真を読みこめませんでした', "Couldn't load the photo")); return; }
+          try { src = await (await fetch(await store.photoUrl(v.photo))).blob(); } catch { notice(T('forms.couldntLoadThePhoto')); return; }
         }
         if (!src) return;
         const out = await editPhoto(src, { maxSide: maxSide(), lang, withState: true, state });
@@ -246,17 +245,17 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = 'SAVE'
             }
           })();
           try { await extrasLoading; } finally { extrasLoading = null; }
-          if (bad) notice(tr(`${bad}枚の写真を読みこめませんでした`, `Couldn't load ${bad} photo${bad > 1 ? 's' : ''}`));
+          if (bad) notice(T('forms.photosLoadFailed', { n: bad }));
         }
         touch(); paint();
       } }, h('span', {}, '+'), h('small', {}, 'ADD PHOTOS'));
       const thumb = (it, i) => h('div', { class: 'mph' },
         it.blob ? h('img', { src: (it.url ??= URL.createObjectURL(it.blob)), alt: '' }) : photoImg(it.path, ''),
-        h('button', { type: 'button', class: 'mph-x', 'aria-label': tr(`${i + 1}枚目の写真を外す`, `Remove photo ${i + 1}`), onclick: () => { extras.splice(i, 1); touch(); paint(); } }, '×'));
+        h('button', { type: 'button', class: 'mph-x', 'aria-label': T('forms.removePhoto', { num: i + 1 }), onclick: () => { extras.splice(i, 1); touch(); paint(); } }, '×'));
       function paint() {
         grid.replaceChildren(...extras.map(thumb), extras.length < MAX_MORE ? add : '');
-        count.textContent = extras.length ? tr(`${extras.length}枚（あと${MAX_MORE - extras.length}枚まで）`, `${extras.length} photo${extras.length > 1 ? 's' : ''} (up to ${MAX_MORE})`)
-          : tr(`まとめて${MAX_MORE}枚までえらべます`, `Pick up to ${MAX_MORE} at once`);
+        count.textContent = extras.length ? T('forms.morePhotosCount', { n: extras.length, left: MAX_MORE - extras.length, max: MAX_MORE })
+          : T('forms.pickUpToAtOnce', { MAX_MORE });
       }
       paint();
       return field(f, h('div', { class: 'photo-field' }, grid, count));
@@ -307,7 +306,7 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = 'SAVE'
       const missing = f.required && (f.type === 'photo' ? !newPhoto && !v.photo : f.name && !String(v[f.name] ?? '').trim());
       if (missing) {
         const pick = ['date', 'category', 'photo'].includes(f.type);
-        err.textContent = tr(`「${f.label}」を${pick ? 'えらんで' : '書いて'}ください。`, `Please ${pick ? 'choose' : 'fill in'} "${f.label}".`);
+        err.textContent = T(pick ? 'forms.pleaseChoose' : 'forms.pleaseFillIn', { label: f.label });
         return;
       }
     }
@@ -338,8 +337,8 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = 'SAVE'
 function openForm({ title, en, scope, lead, fields, initial, onSubmit }) {
   const dlg = h('dialog', { class: 'modal', 'aria-label': title });
   const fp = formParts({ fields, initial, onSubmit, after: async () => { closeDialog(dlg, true); await refresh(); } });
-  dlg.guard = async () => !fp.isDirty() || ask(tr('書きかけの内容を捨てますか？', 'Discard what you wrote?'),
-    { text: tr('閉じると、いま書いた内容と写真は消えます。', 'If you close now, your text and photo will be lost.'), ok: 'DISCARD', cancel: 'KEEP WRITING', danger: true });
+  dlg.guard = async () => !fp.isDirty() || ask(T('forms.discardWhatYouWrote'),
+    { text: T('forms.ifYouCloseNowYour'), ok: 'DISCARD', cancel: 'KEEP WRITING', danger: true });
   dlg.append(h('form', { class: 'sheet', novalidate: true, onsubmit: fp.handle },
     h('div', { class: 'mhead' },
       h('div', {}, en && h('div', { class: 'tag' }, en), scope && scopeTag(scope), h('h2', {}, title), lead && h('p', { class: 'lead' }, lead)),
@@ -359,11 +358,11 @@ function inlineForm({ fields, onSubmit }) {
 /* ---------- 各欄 ---------- */
 const F = {
   title: (label, ph) => ({ name: 'title', type: 'text', label, required: true, ph }),
-  date: (label = tr('日付', 'Date')) => ({ name: 'date', type: 'date', label }),
-  get body() { return { name: 'body', type: 'textarea', label: tr('ひとこと', 'Note'), ph: tr('そのときのこと、思ったことを自由に', 'What happened, how you felt — anything') }; },
-  get geo() { return { type: 'geo', label: tr('地図の場所', 'Location'), hint: tr('入れておくと地図にピンが立ちます', 'Adds a pin to the map') }; },
-  get photo() { return { type: 'photo', label: tr('写真', 'Photo') }; },
-  get morePhotos() { return { type: 'photos', label: tr('ほかの写真', 'More photos') }; },
+  date: (label = T('forms.date')) => ({ name: 'date', type: 'date', label }),
+  get body() { return { name: 'body', type: 'textarea', label: T('forms.note'), ph: T('forms.whatHappenedHowYouFelt') }; },
+  get geo() { return { type: 'geo', label: T('forms.location'), hint: T('forms.addsAPinToThe') }; },
+  get photo() { return { type: 'photo', label: T('forms.photo') }; },
+  get morePhotos() { return { type: 'photos', label: T('forms.morePhotos') }; },
 };
 
 export { showDialog, closeDialog, dayStrip, openForm, inlineForm, F };

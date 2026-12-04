@@ -1,5 +1,5 @@
 // 日付の計算と表示。日付は 'YYYY-MM-DD' の文字で持つ。
-import { lang, tr } from './i18n.js';
+import { lang } from './i18n.js';
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const WEEK = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -11,7 +11,8 @@ const today = () => { const d = new Date(); return ymd(d.getFullYear(), d.getMon
 const utc = (s) => { const { y, m, d } = parse(s); return Date.UTC(y, m - 1, d); };
 export const daysBetween = (a, b) => Math.round((utc(b) - utc(a)) / 864e5);
 const dots = (s) => s.replaceAll('-', '.');
-const md = (s) => { const { m, d } = parse(s); return tr(`${m}月${d}日`, `${MONTHS[m - 1]} ${d}`); };
+// 月日（日本語は 12月4日、英語は Dec 4）。言語ごとの書き方は Intl にまかせる
+const md = (s) => { const { m, d } = parse(s); return new Intl.DateTimeFormat(lang === 'en' ? 'en-US' : 'ja-JP', { month: 'short', day: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(2000, m - 1, d))); };
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const lastDay = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
 

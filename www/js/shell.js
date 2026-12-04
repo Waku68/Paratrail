@@ -3,7 +3,7 @@ import { CONFIG } from './config.js';
 import { createStore } from './store.js';
 import { notice } from './ask.js';
 import { h, reduceMotion } from './dom.js';
-import { tr } from './i18n.js';
+import { T } from './i18n.js';
 import { store, data, setStore, setData } from './state.js';
 import { selfEdited, commitSeen, sectionNew, moodsNew, dropSeenObserver } from './seen.js';
 import { leaflet } from './places.js';
@@ -11,7 +11,7 @@ import { leaflet } from './places.js';
 const app = document.getElementById('app');
 
 async function act(fn) {
-  try { await fn(); await refresh(); } catch (e) { notice(tr('うまくいきませんでした', "Something went wrong"), { text: e.message || String(e) }); }
+  try { await fn(); await refresh(); } catch (e) { notice(T('shell.somethingWentWrong'), { text: e.message || String(e) }); }
 }
 
 /* ---------- 読みこみと画面の切りかえ ---------- */
@@ -135,13 +135,13 @@ function loginPage() {
   const pw = h('input', { type: 'password', required: true, autocomplete: 'current-password' });
   const err = h('p', { class: 'err' });
   return h('div', {}, h('div', { class: 'nav' }, h('span'), h('span', { class: 'word' }, 'Our Odyssey'), h('span')),
-    h('div', { class: 'head' }, h('h1', {}, 'Login'), h('p', { class: 'jp' }, tr('ふたりだけの場所です', 'Just for the two of us'))),
+    h('div', { class: 'head' }, h('h1', {}, 'Login'), h('p', { class: 'jp' }, T('shell.justForTheTwoOf'))),
     h('form', { style: 'display: flex; flex-direction: column; gap: 14px', onsubmit: async (ev) => {
       ev.preventDefault(); err.textContent = '';
       try { await store.signIn(toEmail(email.value), pw.value); await start(); }
-      catch { err.textContent = tr('ログインできませんでした。名前とパスワードを確かめてください。', "Couldn't log in. Check your name and password."); }
+      catch { err.textContent = T('shell.couldntLogInCheckYour'); }
     } },
-      h('label', {}, tr('名前（半角の英数字）', 'Name (letters and numbers)'), email), h('label', {}, tr('パスワード', 'Password'), pw), err,
+      h('label', {}, T('shell.nameLettersAndNumbers'), email), h('label', {}, T('shell.password'), pw), err,
       h('button', { class: 'btn', type: 'submit' }, 'LOG IN')));
 }
 
@@ -153,8 +153,8 @@ function showSync() {
   const off = !navigator.onLine;
   syncPill.hidden = !(off || n);
   syncPill.textContent = off
-    ? (n ? tr(`オフライン中・${n}件をあとで送ります`, `Offline · ${n} to send later`) : tr('オフライン中・書いたものはあとで送ります', 'Offline · new entries will be sent later'))
-    : tr(`${n}件を送っています…`, `Sending ${n}…`);
+    ? (n ? T('shell.offlineToSendLater', { n }) : T('shell.offlineNewEntriesWillBe'))
+    : T('shell.sending', { n });
 }
 let syncReady = false;
 function setupSync() {
@@ -163,7 +163,7 @@ function setupSync() {
   document.body.append(syncPill);
   store.onChange = showSync;
   store.onSync = ({ sent, failed }) => {
-    if (failed.length) notice(tr('送れなかった記録がありました', "Some entries couldn't be sent"), { text: String(failed[0].error.message || failed[0].error) });
+    if (failed.length) notice(T('shell.someEntriesCouldntBeSent'), { text: String(failed[0].error.message || failed[0].error) });
     // あずけていた分が送れたら、相手の更新もいっしょに取りなおす（書いている途中なら邪魔しない）
     if (sent && !document.querySelector('dialog[open]')) refresh().catch(() => {});
   };
@@ -184,7 +184,7 @@ async function start() {
     // 地図の部品は、最初の画面が出たあと手があいたときに先に読みこんでおく
     (window.requestIdleCallback || ((f) => setTimeout(f, 2500)))(() => leaflet().catch(() => {}));
   } catch (e) {
-    app.replaceChildren(h('p', { class: 'empty' }, tr('読みこめませんでした：', "Couldn't load: ") + (e.message || e)));
+    app.replaceChildren(h('p', { class: 'empty' }, T('shell.loadFailed', { error: e.message || e })));
   }
 }
 

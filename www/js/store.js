@@ -1,6 +1,6 @@
 // データ層。Supabase が設定されていればそちら、なければこの端末だけに保存するお試しモード。
 import { CONFIG } from './config.js';
-import { tr } from './i18n.js';
+import { T } from './i18n.js';
 
 // この端末に覚えておくデータの名前。SITE_ID があるときだけうしろに付けて、同じドメインの別のサイトと混ざらないようにする
 export const localKey = (name) => (CONFIG.SITE_ID ? `${name}@${CONFIG.SITE_ID}` : name);
@@ -31,7 +31,7 @@ function demoStore() {
   try { db = JSON.parse(localStorage.getItem(KEY)) || fresh(); } catch { db = fresh(); }
   const save = () => {
     try { localStorage.setItem(KEY, JSON.stringify(db)); }
-    catch { throw new Error(tr('この端末の保存容量がいっぱいです。写真を減らすか、本番の保存先を設定してください。', 'This device is out of storage. Remove some photos or set up the live database.')); }
+    catch { throw new Error(T('store.thisDeviceIsOutOf')); }
   };
   const blobToDataUrl = (blob) => new Promise((ok, ng) => {
     const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = ng; r.readAsDataURL(blob);
@@ -144,7 +144,7 @@ async function supaStore() {
       for (const it of items) {
         const r = byPath.get(it.name);
         urls.delete(it.path);
-        if (r?.signedUrl) { urlCache[it.path] = { url: r.signedUrl, exp }; it.res(r.signedUrl); } else it.rej(new Error(r?.error || tr('写真を読みこめませんでした', "Couldn't load the photo")));
+        if (r?.signedUrl) { urlCache[it.path] = { url: r.signedUrl, exp }; it.res(r.signedUrl); } else it.rej(new Error(r?.error || T('store.couldntLoadThePhoto')));
       }
       writeLS(URL_KEY, urlCache);
     } catch (e) {
@@ -161,13 +161,13 @@ async function supaStore() {
   let outbox = readLS(OUTBOX_KEY, []);
   for (const o of outbox) o.sending = false;
   const saveOutbox = () => {
-    if (!writeLS(OUTBOX_KEY, outbox)) throw new Error(tr('この端末の保存容量がいっぱいで、記録をあずかれませんでした。', "This device is out of storage, so the entry couldn't be kept."));
+    if (!writeLS(OUTBOX_KEY, outbox)) throw new Error(T('store.thisDeviceIsOutOf2'));
   };
   const pendingPhotos = new Set(outbox.filter((o) => o.kind === 'upload').map((o) => o.path));
   const localUrls = new Map();
   const localPhoto = (path) => {
     if (!localUrls.has(path)) {
-      localUrls.set(path, idb.get(path).then((b) => (b ? URL.createObjectURL(b) : Promise.reject(new Error(tr('写真が見つかりません', 'Photo not found'))))));
+      localUrls.set(path, idb.get(path).then((b) => (b ? URL.createObjectURL(b) : Promise.reject(new Error(T('store.photoNotFound'))))));
     }
     return localUrls.get(path);
   };
@@ -253,8 +253,7 @@ async function supaStore() {
     if (op.kind !== 'insert' && Array.isArray(res.data) && !res.data.length) {
       const still = await sb.from(op.table).select('id').eq('id', op.id);
       if (!still.error && still.data?.length) {
-        const e = new Error(tr('この記録は変えられませんでした。なおす・消すのは、書いた本人だけができます。',
-          "Couldn't change this entry. Only the person who wrote it can edit or delete it."));
+        const e = new Error(T('store.couldntChangeThisEntryOnly'));
         e.status = 403; throw e;
       }
     }
@@ -294,7 +293,7 @@ async function supaStore() {
     if (f) throw f.error;
   }
   const needNet = () => {
-    if (!navigator.onLine) throw new Error(tr('オフライン中は変えられません。つながってからもう一度ためしてください。', "Can't change this while offline. Try again once you're connected."));
+    if (!navigator.onLine) throw new Error(T('store.cantChangeThisWhileOffline'));
   };
 
   const api = {
@@ -330,16 +329,16 @@ async function supaStore() {
     async changePassword(current, next) {
       needNet();
       const email = session?.user?.email;
-      if (!email) throw new Error(tr('ログインし直してから、もう一度ためしてください。', 'Please log in again and retry.'));
+      if (!email) throw new Error(T('store.pleaseLogInAgainAnd'));
       const check = await sb.auth.signInWithPassword({ email, password: current });
-      if (check.error) throw new Error(tr('いまのパスワードがちがいます。', 'Your current password is wrong.'));
+      if (check.error) throw new Error(T('store.yourCurrentPasswordIsWrong'));
       session = check.data.session;
       const { error } = await sb.auth.updateUser({ password: next });
       if (error) {
         const m = error.message || '';
-        if (/at least|characters|short/i.test(m)) throw new Error(tr('パスワードが短すぎます。もっと長くしてください。', 'That password is too short.'));
-        if (/different|same/i.test(m)) throw new Error(tr('いまと同じパスワードです。ちがうものにしてください。', 'The new password must be different.'));
-        if (/weak|pwned|guess/i.test(m)) throw new Error(tr('かんたんすぎるパスワードです。英数字をまぜて長めにしてください。', 'That password is too easy to guess.'));
+        if (/at least|characters|short/i.test(m)) throw new Error(T('store.thatPasswordIsTooShort'));
+        if (/different|same/i.test(m)) throw new Error(T('store.theNewPasswordMustBe'));
+        if (/weak|pwned|guess/i.test(m)) throw new Error(T('store.thatPasswordIsTooEasy'));
         throw new Error(m);
       }
     },

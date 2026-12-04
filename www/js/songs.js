@@ -1,7 +1,7 @@
 /* ---------- 曲：タップで聴く ----------
    Likes の「曲」は、曲名で Apple Music（iTunes）をさがして、30秒の試聴を流す。全曲を聴くときは各アプリで開く */
 import { h, svgIcon } from './dom.js';
-import { tr } from './i18n.js';
+import { T } from './i18n.js';
 import { notice } from './ask.js';
 import { store } from './state.js';
 
@@ -144,7 +144,7 @@ const PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.6v14H
 // コルクボードのポラロイドに付ける小さな再生ボタン（タップでその場で試聴）
 function songBadge(e) {
   const key = `like:${e.id}`;
-  const b = h('span', { class: 'song-play', role: 'button', tabindex: '0', 'aria-label': tr(`「${e.title}」を聴く`, `Play "${e.title}"`) });
+  const b = h('span', { class: 'song-play', role: 'button', tabindex: '0', 'aria-label': T('songs.play', { title: e.title }) });
   const paint = () => { const on = isPlaying(key); b.classList.toggle('on', on); svgIcon(b, on ? PAUSE : PLAY); };
   onAudio(b, paint); paint();
   songFor(e).catch(() => {});   // 先にさがしておくと、タップしてすぐ鳴る
@@ -157,9 +157,9 @@ function songBadge(e) {
     b.classList.add('busy');
     try {
       const tracks = ready || await songFor(e);
-      if (!tracks.length) { notice(tr('試聴できる曲が見つかりませんでした', 'No preview found'), { text: tr('曲名を「曲名 アーティスト名」にすると見つかりやすくなります。', 'Try "title artist" as the name.') }); return; }
+      if (!tracks.length) { notice(T('songs.noPreviewFound'), { text: T('songs.tryTitleArtistAsThe') }); return; }
       playTrack(key, pickedTrack(e, tracks));
-    } catch { notice(tr('曲をさがせませんでした', "Couldn't look up the song")); }
+    } catch { notice(T('songs.couldntLookUpTheSong')); }
     finally { b.classList.remove('busy'); }
   };
   b.addEventListener('click', go);
@@ -170,21 +170,21 @@ function songBadge(e) {
 const fullSongLinks = (q) => [
   h('a', { class: 'chip', href: `https://open.spotify.com/search/${encodeURIComponent(q)}`, target: '_blank', rel: 'noopener' }, 'SPOTIFY'),
   h('a', { class: 'chip', href: `https://music.youtube.com/search?q=${encodeURIComponent(q)}`, target: '_blank', rel: 'noopener' }, 'YOUTUBE')];
-const musicLinks = (q) => h('div', { class: 'song-links' }, h('span', { class: 'muted' }, tr('全部聴く：', 'Full song:')), fullSongLinks(q));
+const musicLinks = (q) => h('div', { class: 'song-links' }, h('span', { class: 'muted' }, T('songs.fullSong')), fullSongLinks(q));
 // 詳細やカードに出すプレーヤー
 function songPlayer(e) {
   const box = h('div', { class: 'song' });
   const key = `like:${e.id}`;
   let tracks = [], i = 0;
-  const status = h('p', { class: 'muted' }, tr('曲をさがしています…', 'Looking up the song…'));
+  const status = h('p', { class: 'muted' }, T('songs.lookingUpTheSong'));
   box.append(status);
   const render = () => {
     const t = tracks[i];
     if (!t) {
-      box.replaceChildren(h('p', { class: 'muted' }, tr('試聴できる曲が見つかりませんでした。曲名を「曲名 アーティスト名」にすると見つかりやすくなります。', 'No preview found. Try "title artist" as the name.')), musicLinks(songQuery(e.title)));
+      box.replaceChildren(h('p', { class: 'muted' }, T('songs.noPreviewFoundTryTitle')), musicLinks(songQuery(e.title)));
       return;
     }
-    const btn = h('button', { type: 'button', class: 'song-btn', 'aria-label': tr('試聴', 'Preview'), onclick: () => playTrack(key, t) });
+    const btn = h('button', { type: 'button', class: 'song-btn', 'aria-label': T('songs.preview'), onclick: () => playTrack(key, t) });
     const bar = h('i', {});
     const paint = () => {
       const on = isPlaying(key) && audio.el.src === t.preview;
@@ -198,15 +198,15 @@ function songPlayer(e) {
       h('div', { class: 'song-main' },
         h('div', { class: 'song-art' }, t.art && h('img', { src: t.art, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }), btn),
         h('div', { class: 'song-txt' }, h('b', {}, t.name), h('small', {}, t.artist),
-          h('span', { class: 'song-bar' }, bar), h('small', { class: 'song-note' }, tr(`${t.from} の30秒試聴`, `30-second ${t.from} preview`)))),
+          h('span', { class: 'song-bar' }, bar), h('small', { class: 'song-note' }, T('songs.n30SecondPreview', { from: t.from })))),
       h('div', { class: 'song-links' },
-        others && h('button', { type: 'button', class: 'chip', onclick: () => { if (audio.key === key) { audio.el.pause(); audio.key = null; } i = (i + 1) % tracks.length; setSongPick(e, i); render(); } }, tr('ちがう曲？', 'NOT THIS ONE?')),
+        others && h('button', { type: 'button', class: 'chip', onclick: () => { if (audio.key === key) { audio.el.pause(); audio.key = null; } i = (i + 1) % tracks.length; setSongPick(e, i); render(); } }, T('songs.notThisOne')),
         t.url && h('a', { class: 'chip', href: t.url, target: '_blank', rel: 'noopener' }, t.from.toUpperCase()),
         fullSongLinks(`${t.name} ${t.artist}`)));
     paint();
   };
   songFor(e).then((r) => { tracks = r; i = Math.min(songPick(e), Math.max(0, r.length - 1)); render(); })
-    .catch(() => { box.replaceChildren(h('p', { class: 'muted' }, tr('曲をさがせませんでした（電波を確かめてください）', "Couldn't look up the song (check your connection)")), musicLinks(songQuery(e.title))); });
+    .catch(() => { box.replaceChildren(h('p', { class: 'muted' }, T('songs.couldntLookUpTheSong2')), musicLinks(songQuery(e.title))); });
   return box;
 }
 // 足す・なおすときに、曲をえらぶ欄。さがした結果からタップでえらぶ（試聴して確かめられる）
@@ -214,7 +214,7 @@ function songPlayer(e) {
 function songPicker({ value, query = '', onPick }) {
   let sel = value?.preview ? value : null, list = [], seq = 0, timer = 0, typed = false;
   const input = h('input', { type: 'text', class: 'song-q', enterkeyhint: 'search', value: query,
-    placeholder: tr('曲名やアーティスト名でさがす', 'Search by title or artist'), 'aria-label': tr('曲をさがす', 'Search for the song'),
+    placeholder: T('songs.searchByTitleOrArtist'), 'aria-label': T('songs.searchForTheSong'),
     oninput: () => { typed = true; find(400); },
     onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); find(0); } } });
   const status = h('p', { class: 'hint song-status' });
@@ -223,7 +223,7 @@ function songPicker({ value, query = '', onPick }) {
   const root = h('div', { class: 'song-pick' }, chosen, input, status, rows);
   const keyOf = (t) => `pick:${t.id}`;
   const art = (t) => {
-    const btn = h('button', { type: 'button', class: 'song-btn', 'aria-label': tr(`「${t.name}」を試聴`, `Preview "${t.name}"`),
+    const btn = h('button', { type: 'button', class: 'song-btn', 'aria-label': T('songs.preview2', { name: t.name }),
       onclick: (ev) => { ev.stopPropagation(); playTrack(keyOf(t), t); } });
     btn.track = t;
     return h('div', { class: 'song-art' }, t.art && h('img', { src: t.art, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }), btn);
@@ -253,15 +253,15 @@ function songPicker({ value, query = '', onPick }) {
     timer = setTimeout(async () => {
       const q = input.value.trim(), my = ++seq;
       if (!q) { list = []; say(''); render(); return; }
-      say(tr('さがしています…', 'Searching…'));
+      say(T('songs.searching'));
       let found = null;
       try { found = await searchSongs(q); } catch { found = null; }
       if (my !== seq) return;
       list = found || [];
-      say(!found ? tr('曲をさがせませんでした（電波を確かめてください）', "Couldn't search (check your connection)")
-        : !list.length ? tr('見つかりませんでした。アーティスト名も足してみてください', 'Nothing found. Try adding the artist.')
-          : list[0].from === 'Deezer' ? tr('Apple Music につながらなかったので、予備の Deezer の結果です', "Couldn't reach Apple Music, so these are from Deezer")
-            : tr('▶ で試聴、PICK でえらぶ。見つからなければアーティスト名も足してください', '▶ to preview, PICK to choose. Not here? Add the artist.'));
+      say(!found ? T('songs.couldntSearchCheckYourConnection')
+        : !list.length ? T('songs.nothingFoundTryAddingThe')
+          : list[0].from === 'Deezer' ? T('songs.couldntReachAppleMusicSo')
+            : T('songs.toPreviewPickToChoose'));
       render();
     }, ms);
   }

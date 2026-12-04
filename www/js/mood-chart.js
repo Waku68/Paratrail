@@ -1,13 +1,16 @@
 // MOOD の折れ線グラフ（横にスクロール、2本指で期間を伸び縮み、点をタップで吹き出し）。
 import { h, reduceMotion } from './dom.js';
-import { lang, tr } from './i18n.js';
-import { MONTHS, WEEK, ymd, parse, today, utc, daysBetween, dots, md, plural, addDays } from './dates.js';
+import { lang, T } from './i18n.js';
+import { MONTHS, ymd, parse, today, utc, daysBetween, dots, md, plural, addDays } from './dates.js';
 import { TH } from './theme.js';
 
-const levels = () => tr(['とても\nつらい', 'つらい', 'ふつう', 'いい', 'とても\nいい'], ['Very\nbad', 'Bad', 'Okay', 'Good', 'Very\ngood']);
+const LEVELS = ['moodChart.level1', 'moodChart.level2', 'moodChart.level3', 'moodChart.level4', 'moodChart.level5'];
+const levels = () => LEVELS.map((k) => T(k));
 
-const levelShort = () => tr(['とてもつらい', 'つらい', 'ふつう', 'いい', 'とてもいい'], ['Very bad', 'Bad', 'Okay', 'Good', 'Very good']);
-const dow = () => tr(['日', '月', '火', '水', '木', '金', '土'], WEEK);
+const LEVEL_SHORT = ['moodChart.levelShort1', 'moodChart.levelShort2', 'moodChart.levelShort3', 'moodChart.levelShort4', 'moodChart.levelShort5'];
+const levelShort = () => LEVEL_SHORT.map((k) => T(k));
+const DOW = ['moodChart.weekday0', 'moodChart.weekday1', 'moodChart.weekday2', 'moodChart.weekday3', 'moodChart.weekday4', 'moodChart.weekday5', 'moodChart.weekday6'];
+const dow = () => DOW.map((k) => T(k));
 
 let moodPop = null;     // 吹き出しを出している日
 let moodScale = 14;     // 1日あたりの幅（px）。ピンチや ＋− で変わる
@@ -60,7 +63,7 @@ function moodChart(list, onEdit) {
   const x = (d) => PADL + daysBetween(start, d) * DAY;
 
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('class', 'mchart'); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', tr('気分の移り変わり', 'Mood over time'));
+  svg.setAttribute('class', 'mchart'); svg.setAttribute('role', 'img'); svg.setAttribute('aria-label', T('moodChart.moodOverTime'));
   const pop = h('div', { class: 'mpop', hidden: true });
   const canvas = h('div', { class: 'mcanvas' }, svg, pop);
   const scroller = h('div', { class: 'mscroll' }, canvas);
@@ -126,7 +129,7 @@ function moodChart(list, onEdit) {
     // 点（メモがある日は中に小さな印）
     for (const m of list) {
       const on = m.date === moodPop, cx = x(m.date), cy = yOf(m.level);
-      s += `<g class="pt${on ? ' on' : ''}" data-date="${m.date}" role="button" tabindex="0" aria-label="${dots(m.date)} ${levelShort()[m.level - 1]}${m.note ? tr('（メモあり）', ' (with note)') : ''}">`
+      s += `<g class="pt${on ? ' on' : ''}" data-date="${m.date}" role="button" tabindex="0" aria-label="${T(m.note ? 'moodChart.pointLabelNote' : 'moodChart.pointLabel', { date: dots(m.date), level: levelShort()[m.level - 1] })}">`
         + `<line x1="${cx}" x2="${cx}" y1="${BASE}" y2="${BASE + 9}" stroke="${TH.navy}" stroke-width="2"/>`
         + `<circle cx="${cx}" cy="${cy}" r="20" fill="transparent"/>`
         + `<circle cx="${cx}" cy="${cy}" r="${on ? 9 : 7}" fill="${on ? TH.navy : TH.paper}" stroke="${TH.navy}" stroke-width="2.5"/>`
@@ -152,9 +155,9 @@ function moodChart(list, onEdit) {
       h('div', { class: 'mpop-head' },
         h('span', { class: 'mpop-d' }, `${py === parse(t).y ? '' : `${py}.`}${pm}.${pd}`, h('small', {}, dow()[new Date(utc(m.date)).getUTCDay()])),
         h('span', { class: 'mpop-lv' }, levelShort()[m.level - 1])),
-      h('p', { class: m.note ? 'mpop-note' : 'mpop-note none' }, m.note || tr('メモはありません', 'No note')),
+      h('p', { class: m.note ? 'mpop-note' : 'mpop-note none' }, m.note || T('moodChart.noNote')),
       h('div', { class: 'mpop-foot' }, editBtn));
-    pop.setAttribute('aria-label', tr(`${md(m.date)}の記録`, `Entry for ${md(m.date)}`));
+    pop.setAttribute('aria-label', T('moodChart.entryFor', { date: md(m.date) }));
   }
   function placePop() {
     const m = moodPop && list.find((r) => r.date === moodPop);
@@ -250,19 +253,19 @@ function moodChart(list, onEdit) {
   const avg = recent.length ? recent.reduce((a, m) => a + m.level, 0) / recent.length : null;
   const stat = (k, v, sub, jp) => h('div', { class: 'mstat' }, h('span', { class: 'k' }, k), h('span', { class: jp ? 'v jp' : 'v' }, v), h('small', {}, sub));
   const stats = h('div', { class: 'mstats' },
-    stat(tr('記録した日', 'Days logged'), String(new Set(list.map((m) => m.date)).size), tr('日ぶん', 'days')),
-    stat(tr('いちばん最近', 'Latest'), last ? levelShort()[last.level - 1] : '—', last ? (parse(last.date).y === parse(t).y ? dots(last.date).slice(5) : dots(last.date)) : tr('まだなし', 'none yet'), true),
-    stat(tr('この30日をならすと', '30-day average'), avg ? avg.toFixed(1) : '—', avg ? tr(`5段階で・${levelShort()[Math.round(avg) - 1]}寄り`, `of 5 · mostly ${levelShort()[Math.round(avg) - 1].toLowerCase()}`) : tr('記録なし', 'no entries')));
+    stat(T('moodChart.daysLogged'), String(new Set(list.map((m) => m.date)).size), T('moodChart.days')),
+    stat(T('moodChart.latest'), last ? levelShort()[last.level - 1] : '—', last ? (parse(last.date).y === parse(t).y ? dots(last.date).slice(5) : dots(last.date)) : T('moodChart.noneYet'), true),
+    stat(T('moodChart.n30DayAverage'), avg ? avg.toFixed(1) : '—', avg ? T('moodChart.averageNote', { level: levelShort()[Math.round(avg) - 1], levelLower: levelShort()[Math.round(avg) - 1].toLowerCase() }) : T('moodChart.noEntries')));
 
   return h('div', { class: 'mood' }, stats,
     h('div', { class: 'mwrap' },
       h('div', { class: 'mchart-body' }, scroller, yax,
-        !list.length && h('p', { class: 'mempty' }, tr('まだ記録がありません。', 'No entries yet.'), h('br'), tr('下の「ADD MOOD」から。', 'Start with ADD MOOD below.'))),
+        !list.length && h('p', { class: 'mempty' }, T('moodChart.noEntriesYet'), h('br'), T('moodChart.startWithAddMoodBelow'))),
       h('div', { class: 'mctrl' },
         h('div', { class: 'mzoom' },
-          h('button', { type: 'button', 'aria-label': tr('期間を広く（縮める）', 'Show a longer period'), onclick: () => zoomBy(1 / 1.6) }, '−'),
+          h('button', { type: 'button', 'aria-label': T('moodChart.showALongerPeriod'), onclick: () => zoomBy(1 / 1.6) }, '−'),
           spanLabelEl,
-          h('button', { type: 'button', 'aria-label': tr('期間をせまく（広げる）', 'Show a shorter period'), onclick: () => zoomBy(1.6) }, '+')),
+          h('button', { type: 'button', 'aria-label': T('moodChart.showAShorterPeriod'), onclick: () => zoomBy(1.6) }, '+')),
         h('button', { type: 'button', class: 'mnow', onclick: () => scroller.scrollTo({ left: W, behavior: 'smooth' }) }, 'TODAY →'))));
 }
 

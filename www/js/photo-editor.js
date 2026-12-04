@@ -1,5 +1,6 @@
 // 写真の編集画面。えらんだ写真を、切り取り・回転・色味・飾り（スタンプ、文字、日付、ふち）してから使う。
 // editPhoto(file) → JPEG の Blob（やめたら null）。withState のときは { blob, state } を返し、state を渡すと続きから直せる。
+import { T } from './i18n.js';
 
 import { h as el } from './dom.js';
 import { ask, notice } from './ask.js';
@@ -223,9 +224,8 @@ function renderAll(state, src, W, photoLayer, selId) {
 
 /* ---------- 画面 ---------- */
 export async function editPhoto(file, opts = {}) {
-  const tr = (ja, en) => (opts.lang === 'en' ? en : ja);
   let src;
-  try { src = await loadSource(file); } catch { notice(tr('この写真は開けませんでした', "Couldn't open this photo")); return null; }
+  try { src = await loadSource(file); } catch { notice(T('photoEditor.couldntOpenThisPhoto')); return null; }
   await Promise.all([loadTulips(),
     document.fonts?.load('400 40px Anton').catch(() => {}), document.fonts?.load('800 40px "M PLUS 1p"').catch(() => {})]);
 
@@ -235,7 +235,7 @@ export async function editPhoto(file, opts = {}) {
   const state = opts.state ? JSON.parse(JSON.stringify(opts.state)) : fresh();
   let tab = 'crop', sel = null, dirty = false, layer = null, layerKey = '';
 
-  const canvas = el('canvas', { class: 'ed-canvas', 'aria-label': tr('編集中の写真', 'Photo being edited') });
+  const canvas = el('canvas', { class: 'ed-canvas', 'aria-label': T('photoEditor.photoBeingEdited') });
   const stage = el('div', { class: 'ed-stage' }, canvas);
   const panel = el('div', { class: 'ed-panel' });
   const tabsEl = el('div', { class: 'ed-tabs', role: 'tablist' });
@@ -376,7 +376,7 @@ export async function editPhoto(file, opts = {}) {
         el('button', { type: 'button', class: 'btn ghost small', onclick: () => { state.rot = (state.rot + 1) % 4; clampPan(state, src); change(); } }, 'ROTATE ⟳'),
         el('button', { type: 'button', class: 'link', onclick: () => { Object.assign(state, { rot: 0, tilt: 0, zoom: 1, px: 0, py: 0 }); change(); buildPanel(); } }, 'RESET')),
       cropRefs.zoom, tilt,
-      el('p', { class: 'muted ed-hint' }, tr('写真をドラッグで位置合わせ、2本指で拡大', 'Drag the photo to position it; pinch to zoom')));
+      el('p', { class: 'muted ed-hint' }, T('photoEditor.dragThePhotoToPosition')));
   }
   function filterPanel() {
     // 小さな見本を色味ごとに作る
@@ -397,7 +397,7 @@ export async function editPhoto(file, opts = {}) {
   function addItem(kind) {
     const it = { id: uid(), kind, x: 0.5, y: 0.5, r: 0, s: kind === 'tulipB' || kind === 'tulipP' ? 0.3 : kind === 'text' ? 0.2 : kind === 'date' ? 0.13 : 0.2,
       color: DEFAULT_COLOR[kind] || NAVY, font: 'bold' };
-    if (kind === 'text') it.text = tr('ふたりで', 'US');
+    if (kind === 'text') it.text = T('photoEditor.us');
     if (kind === 'date') { const g = geo(state, src, 1); it.text = dateText; it.x = g.x0 + g.pw * 0.72; it.y = (g.y0 + g.ph * 0.91) / g.H; }
     if (kind === 'text' && state.frame === 'polaroid') { const g = geo(state, src, 1); it.y = (g.y0 + g.ph + (g.H - g.y0 - g.ph) / 2) / g.H; it.color = NAVY; it.font = 'round'; it.s = 0.16; }
     state.items.push(it); sel = it.id; change(); buildPanel();
@@ -420,7 +420,7 @@ export async function editPhoto(file, opts = {}) {
       selRefs.size = slider('SIZE', 0.04, 1.6, 0.01, it.s, (v) => { it.s = v; change(); }, (v) => `${Math.round(v * 100)}`);
       selRefs.angle = slider('ANGLE', -180, 180, 1, 0, (v) => { it.r = (v * Math.PI) / 180; change(); }, (v) => `${v}°`);
       parts.push(el('div', { class: 'ed-sel' },
-        el('div', { class: 'ed-sel-head' }, el('b', {}, tr('えらんだ飾り', 'SELECTED')),
+        el('div', { class: 'ed-sel-head' }, el('b', {}, T('photoEditor.selected')),
           el('button', { type: 'button', class: 'btn ghost small', onclick: () => { state.items = state.items.filter((x) => x !== it); sel = null; change(); buildPanel(); } }, 'DELETE')),
         isText && el('input', { type: 'text', class: 'ed-text', value: it.text, maxlength: 40, 'aria-label': 'Text',
           oninput: (e) => { it.text = e.target.value; document.fonts?.load(fontOf(it, 40), it.text).then(draw).catch(() => {}); change(); } }),
@@ -440,7 +440,7 @@ export async function editPhoto(file, opts = {}) {
         el('button', { type: 'button', class: 'btn ghost small', onclick: () => addItem('date') }, '+ DATE')),
       el('div', { class: 'ed-lab' }, 'FRAME'),
       el('div', { class: 'chips' }, FRAMES.map(([k, label]) => chip(label, state.frame === k, () => { state.frame = k; change(); buildPanel(); }))),
-      el('p', { class: 'muted ed-hint' }, tr('飾りはドラッグで移動、2本指で大きさと向き', 'Drag a sticker to move it; pinch to resize and turn it')));
+      el('p', { class: 'muted ed-hint' }, T('photoEditor.dragAStickerToMove')));
     const box = el('div', { class: 'ed-sec' }, parts);
     requestAnimationFrame(syncSel);
     return box;
@@ -458,7 +458,7 @@ export async function editPhoto(file, opts = {}) {
     let asking = false;
     const cancel = async () => {
       if (asking) return;
-      if (dirty) { asking = true; const ok = await ask(tr('編集をやめますか？', 'Discard your edits?'), { text: tr('ここまでの編集は消えます。', 'Your edits so far will be lost.'), ok: 'DISCARD', cancel: 'KEEP EDITING', danger: true }); asking = false; if (!ok) return; }
+      if (dirty) { asking = true; const ok = await ask(T('photoEditor.discardYourEdits'), { text: T('photoEditor.yourEditsSoFarWill'), ok: 'DISCARD', cancel: 'KEEP EDITING', danger: true }); asking = false; if (!ok) return; }
       finish(null);
     };
     const save = async () => {
@@ -472,7 +472,7 @@ export async function editPhoto(file, opts = {}) {
       if (g.s > 1) W = Math.max(600, W / g.s);
       const out = renderAll(state, src, Math.round(W), null, null);
       const blob = await new Promise((ok) => out.toBlob(ok, 'image/jpeg', 0.86));
-      if (!blob) { doneBtn.disabled = false; notice(tr('写真を作れませんでした', "Couldn't create the photo")); return; }
+      if (!blob) { doneBtn.disabled = false; notice(T('photoEditor.couldntCreateThePhoto')); return; }
       const st = JSON.parse(JSON.stringify(state));
       finish(opts.withState ? { blob, state: st } : blob);
     };

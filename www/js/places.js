@@ -1,6 +1,6 @@
 // 地図（Leaflet）と、場所さがし・場所の写真さがし。
 import { h } from './dom.js';
-import { lang, tr } from './i18n.js';
+import { lang, T } from './i18n.js';
 import { TH } from './theme.js';
 
 let leafletP;
@@ -8,7 +8,7 @@ function leaflet() {
   leafletP ??= new Promise((ok, ng) => {
     document.head.append(h('link', { rel: 'stylesheet', href: 'vendor/leaflet/leaflet.css' }));
     const s = h('script', { src: 'vendor/leaflet/leaflet.js' });
-    s.onload = () => ok(window.L); s.onerror = () => ng(new Error(tr('地図を読みこめませんでした。', "Couldn't load the map.")));
+    s.onload = () => ok(window.L); s.onerror = () => ng(new Error(T('places.couldntLoadTheMap')));
     document.head.append(s);
   });
   return leafletP;
@@ -118,7 +118,7 @@ async function geoSearch(q) {
       const r = await fetch(`https://msearch.gsi.go.jp/address-search/AddressSearch?q=${encodeURIComponent(q)}`);
       for (const x of (await r.json()).slice(0, 5)) {
         const [lng, lat] = x.geometry?.coordinates || [];
-        if (lat != null) out.push({ lat, lng, name: x.properties?.title || q, sub: tr('国土地理院', 'GSI Japan') });
+        if (lat != null) out.push({ lat, lng, name: x.properties?.title || q, sub: T('places.gsiJapan') });
       }
     } catch { /* どちらもだめ */ }
   }
@@ -126,7 +126,7 @@ async function geoSearch(q) {
 }
 function geoField(v, onSet = () => {}) {
   const box = h('div', { hidden: true });
-  const picked = () => tr('場所をえらんであります', 'Location set');
+  const picked = () => T('places.locationSet');
   const status = h('span', { class: 'muted' }, v.lat != null ? picked() : '');
   const hits = h('div', { class: 'geo-hits', hidden: true });
   let map, marker, L, seq = 0;
@@ -137,7 +137,7 @@ function geoField(v, onSet = () => {}) {
     marker = pin(L, lat, shownLng).addTo(map);
     onSet({ lat, lng, wiki });
   };
-  const q = h('input', { type: 'text', placeholder: tr('場所の名前でさがす（例：富士急ハイランド）', 'Search by place name'), enterkeyhint: 'search' });
+  const q = h('input', { type: 'text', placeholder: T('places.searchByPlaceName'), enterkeyhint: 'search' });
   const choose = (list, i) => {
     const x = list[i];
     map.setView([x.lat, x.lng], 15); put(x.lat, x.lng, x.wiki);
@@ -147,21 +147,21 @@ function geoField(v, onSet = () => {}) {
     const text = q.value.trim();
     if (!text || !map) return;
     const my = ++seq;
-    status.textContent = tr('さがしています…', 'Searching…');
+    status.textContent = T('places.searching');
     const list = await geoSearch(text);
     if (my !== seq) return;
     hits.hidden = list.length < 2;
     hits.replaceChildren(...list.map((x, i) => h('button', { type: 'button', class: 'geo-hit', onclick: () => choose(list, i) },
       h('b', {}, x.name), x.sub && h('small', {}, x.sub))));
-    if (!list.length) { status.textContent = tr('見つかりませんでした。名前を短くするか、地図をタップしてえらべます。', 'Not found. Try a shorter name, or tap the map.'); return; }
+    if (!list.length) { status.textContent = T('places.notFoundTryAShorter'); return; }
     choose(list, 0);
-    if (list.length > 1) status.textContent = tr('ちがったら下の候補からえらび直せます', 'Not right? Pick another below');
+    if (list.length > 1) status.textContent = T('places.notRightPickAnotherBelow');
   };
   // 日本語入力の「確定」の Enter では検索しない
   q.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !ev.isComposing && ev.keyCode !== 229) { ev.preventDefault(); search(); } });
   const mapEl = h('div', { class: 'map pick' });
   box.append(h('div', { class: 'row search-row' }, q, h('button', { type: 'button', class: 'btn ghost small', onclick: search }, 'SEARCH')), hits, mapEl,
-    h('p', { class: 'hint' }, tr('地図をタップしても場所をえらべます', 'You can also tap the map')));
+    h('p', { class: 'hint' }, T('places.youCanAlsoTapThe')));
   const open = async () => {
     box.hidden = false;
     if (map) return;

@@ -30,5 +30,11 @@ for (const f of files) {
   if (/\bsb_(publishable|secret)_[A-Za-z0-9_-]{10,}/.test(text)) { bad++; console.error(`Supabase の鍵らしいものがあります：${f}`); }
   if (/VAPID_PUBLIC_KEY:\s*'[A-Za-z0-9_-]{20,}'/.test(text)) { bad++; console.error(`Web Push の鍵が入っています：${f}`); }
 }
+// 画面の文言はキーで書く（T('settings.language')）。日本語と英語を並べる昔の tr('…', '…') は戻さない（設計書 §3.7）
+for (const f of files.filter((p) => /[\\/]www[\\/]js[\\/].*\.js$/.test(p))) {
+  readFileSync(f, 'utf8').split('\n').forEach((line, i) => {
+    if (/\btr\(/.test(line)) { bad++; console.error(`tr( が残っています（T('キー') で書く）：${f}:${i + 1}`); }
+  });
+}
 console.log(bad ? `${bad} 件の問題` : `OK（${files.length} ファイル）`);
 process.exit(bad ? 1 : 0);

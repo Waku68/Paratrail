@@ -3,7 +3,7 @@
 // iPhone では共有の画面の「画像を保存」で写真アプリに入る。共有が使えないブラウザではダウンロードになる。
 import { CONFIG } from './config.js';
 import { h, reduceMotion } from './dom.js';
-import { tr } from './i18n.js';
+import { T } from './i18n.js';
 import { today, daysBetween, nextMonthly, nextYearly, spanLabel, plural, dots } from './dates.js';
 import { store, data, byCreated } from './state.js';
 import { TH } from './theme.js';
@@ -24,14 +24,14 @@ function todaysTapes(t = today()) {
   if (nm.months > 0 && nm.date === t) {
     const s = enSpan(nm.months);
     out.push({ en: true, text: `HAPPY ANNIVERSARY ✦ ${s} ✦`, card: `✦ HAPPY ${s} ✦`,
-      say: tr(`今日は ${spanLabel(nm.months)} の記念日！`, `Today is our ${spanLabel(nm.months)} anniversary!`) });
+      say: T('keepsake.todayIsOurAnniversary', { span: spanLabel(nm.months) }) });
   }
-  if (days > 0 && days % 100 === 0) out.push({ en: true, text: `HAPPY ${days} DAYS ✦`, card: `✦ HAPPY ${days} DAYS ✦`, say: tr(`今日で ${days}日！`, `${days} days today!`) });
+  if (days > 0 && days % 100 === 0) out.push({ en: true, text: `HAPPY ${days} DAYS ✦`, card: `✦ HAPPY ${days} DAYS ✦`, say: T('keepsake.daysToday', { days }) });
   for (const e of data.entries.filter((x) => x.section === 'anniversary' && x.date)) {
     const ny = nextYearly(e.date, t);
     if (ny.date !== t || ny.years <= 0) continue;
-    const s = tr(`「${e.title}」から ${ny.years}年`, `${plural(ny.years, 'year')} since "${e.title}"`);
-    out.push({ en: false, text: `${s} ♡`, card: `♡ ${s} ♡`, say: tr(`今日は${s}！`, `${s} today!`) });
+    const s = T('keepsake.yearsSince', { title: e.title, years: T('unit.years', { n: ny.years }) });
+    out.push({ en: false, text: `${s} ♡`, card: `♡ ${s} ♡`, say: T('keepsake.today', { s }) });
   }
   if (out.length > 3) {
     const rest = out.splice(2);
@@ -197,7 +197,7 @@ async function saveDays() {
   const days = daysBetween(CONFIG.START_DATE, t);
   const name = `our-odyssey-${days}days.png`;
   let file = null, url = '';
-  const img = h('img', { class: 'keep-img', alt: tr(`${days}日の画像`, `${days} days image`) });
+  const img = h('img', { class: 'keep-img', alt: T('keepsake.daysImage', { days }) });
   const box = h('div', { class: 'keep-box busy' }, img);
   const err = h('p', { class: 'err', role: 'alert' });
   const share = async () => {
@@ -210,11 +210,11 @@ async function saveDays() {
     h('a', { href: url, download: name }).click();
   };
   const save = h('button', { class: 'btn', type: 'button', disabled: true, onclick: share }, 'SAVE');
-  const dlg = h('dialog', { class: 'modal keep', 'aria-label': tr('画像で保存', 'Save as image') },
+  const dlg = h('dialog', { class: 'modal keep', 'aria-label': T('keepsake.saveAsImage') },
     h('div', { class: 'sheet' },
       h('div', { class: 'mhead' },
         h('div', {}, h('div', { class: 'tag' }, 'SAVE'), h('h2', {}, `${days} ${days === 1 ? 'DAY' : 'DAYS'}`),
-          h('p', { class: 'lead' }, tr('写真アプリに保存できます。画像を長押ししても保存できます。', 'Save it to your photos. You can also press and hold the image.'))),
+          h('p', { class: 'lead' }, T('keepsake.saveItToYourPhotos'))),
         h('button', { type: 'button', class: 'x', 'aria-label': 'Close', onclick: () => closeDialog(dlg) }, '×')),
       h('div', { class: 'mbody' }, box),
       h('div', { class: 'mfoot' }, err, h('div', { class: 'row' }, save,
@@ -229,7 +229,7 @@ async function saveDays() {
     img.src = url; box.classList.remove('busy'); save.disabled = false;
   } catch (e) {
     box.classList.remove('busy'); img.remove();
-    err.textContent = `${tr('画像を作れませんでした', 'Could not make the image')}: ${e.message || e}`;
+    err.textContent = T('keepsake.imageFailed', { error: e.message || e });
   }
 }
 
