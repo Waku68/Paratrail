@@ -1959,5 +1959,53 @@
   "dates.weekday6": {
     "desc": "曜日の短い名前（土曜）。日付えらびの日の上",
     "english": true
+  },
+  "ui.close": {
+    "desc": "読み上げの名前：画面（モーダル・吹き出し）の右上の × ボタン"
+  },
+  "ui.newLabel": {
+    "desc": "読み上げの名前：まだ見ていない新しいものにつく印（NEW!）"
+  },
+  "shell.tabs": {
+    "desc": "読み上げの名前：画面の下のタブの並び"
+  },
+  "cork.sizeGroup": {
+    "desc": "読み上げの名前：MORE のボードで、えらんだカードの大きさ（S・M・L）のボタンの並び"
+  },
+  "photoEditor.dialogLabel": {
+    "desc": "読み上げの名前：写真の編集の画面"
+  },
+  "photoEditor.stickerHeart": {
+    "desc": "写真の編集：スタンプの名前（読み上げで「◯を足す」に入る）：ハート"
+  },
+  "photoEditor.stickerStar": {
+    "desc": "写真の編集：スタンプの名前（読み上げで「◯を足す」に入る）：ほし"
+  },
+  "photoEditor.stickerSparkle": {
+    "desc": "写真の編集：スタンプの名前（読み上げで「◯を足す」に入る）：きらきら"
+  },
+  "photoEditor.stickerFlower": {
+    "desc": "写真の編集：スタンプの名前（読み上げで「◯を足す」に入る）：花"
+  },
+  "photoEditor.stickerTulipB": {
+    "desc": "写真の編集：スタンプの名前（読み上げで「◯を足す」に入る）：青いチューリップ"
+  },
+  "photoEditor.stickerTulipP": {
+    "desc": "写真の編集：スタンプの名前（読み上げで「◯を足す」に入る）：ピンクのチューリップ"
+  },
+  "photoEditor.addSticker": {
+    "desc": "読み上げの名前：写真の編集のスタンプのボタン",
+    "params": {
+      "name": "スタンプの名前（photoEditor.sticker*）"
+    }
+  },
+  "photoEditor.textLabel": {
+    "desc": "読み上げの名前：写真の編集で、えらんだ文字のスタンプの中身を書く欄"
+  },
+  "photoEditor.colorLabel": {
+    "desc": "読み上げの名前：写真の編集で、スタンプ・文字の色をえらぶボタン",
+    "params": {
+      "color": "色の番号（#FFFFFF の形）"
+    }
   }
 }

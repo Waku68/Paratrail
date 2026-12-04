@@ -215,7 +215,7 @@ async function saveDays() {
       h('div', { class: 'mhead' },
         h('div', {}, h('div', { class: 'tag' }, T('keepsake.saveTag')), h('h2', {}, `${days} ${T('keepsake.dayUnitTitle', { n: days })}`),
           h('p', { class: 'lead' }, T('keepsake.saveItToYourPhotos'))),
-        h('button', { type: 'button', class: 'x', 'aria-label': 'Close', onclick: () => closeDialog(dlg) }, '×')),
+        h('button', { type: 'button', class: 'x', 'aria-label': T('ui.close'), onclick: () => closeDialog(dlg) }, '×')),
       h('div', { class: 'mbody' }, box),
       h('div', { class: 'mfoot' }, err, h('div', { class: 'row' }, save,
         h('button', { class: 'btn ghost', type: 'button', onclick: () => closeDialog(dlg) }, T('keepsake.close'))))));

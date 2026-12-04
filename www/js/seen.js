@@ -57,7 +57,7 @@ let seenObs = null;
 function newMark(el, pairs) {
   if (!pairs?.length) return el;
   el.classList.add('is-new');
-  el.append(h('span', { class: 'newtag', 'aria-label': 'NEW' }, T('ui.newMark')));
+  el.append(h('span', { class: 'newtag', 'aria-label': T('ui.newLabel') }, T('ui.newMark')));
   el.newPairs = pairs;
   seenObs ??= new IntersectionObserver((list) => {
     for (const it of list) {

@@ -58,7 +58,7 @@ function mapBubble(L, map, mapEl, topInset = () => 0) {
     const meta = [wish ? T('map.wantToGo') : T('map.beenThere'), e.date && dots(e.date), fromLabel(e)].filter(Boolean).join(' ・ ');
     pop.className = `mpop-bubble ${e.section}`;
     pop.replaceChildren(
-      h('button', { type: 'button', class: 'mpop-x', 'aria-label': 'Close', onclick: hide }, '×'),
+      h('button', { type: 'button', class: 'mpop-x', 'aria-label': T('ui.close'), onclick: hide }, '×'),
       h('div', { class: 'mpop-in' },
         e.photo && photoImg(e.photo, 'mpop-ph'),
         h('div', { class: 'mpop-txt' },
@@ -163,7 +163,7 @@ function mapPage() {
     const more = !open && h('button', { type: 'button', class: 'btn ghost small list-more', 'aria-expanded': 'false', onclick: () => { listOpen = true; paintList(); } },
       T('map.moreCount', { n: hidden.length }));
     // 隠れている中に NEW! があれば、ボタンにも出す（ひらくまで「見た」ことにはしない）
-    if (more && hidden.some((e) => entryNew(e).length)) { more.classList.add('is-new'); more.append(h('span', { class: 'newtag', 'aria-label': 'NEW' }, T('ui.newMark'))); }
+    if (more && hidden.some((e) => entryNew(e).length)) { more.classList.add('is-new'); more.append(h('span', { class: 'newtag', 'aria-label': T('ui.newLabel') }, T('ui.newMark'))); }
     const less = open && listed.length > LIST_SHORT && h('button', { type: 'button', class: 'btn ghost small list-more', 'aria-expanded': 'true', onclick: () => { listOpen = false; paintList(); list.lastElementChild?.scrollIntoView({ block: 'nearest' }); } }, T('map.less'));
     // 閉じているときは、MORE の上に縦の点（⋮）を出して、まだ下に続くのが分かるようにする
     const dots = more && h('span', { class: 'list-dots', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'));

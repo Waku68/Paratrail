@@ -190,7 +190,7 @@ function movable(name, grid, cards, onChange) {
     if (picked === c) return;
     unpick();
     picked = c;
-    bar = h('div', { class: 'cork-bar', role: 'group', 'aria-label': 'Size' },
+    bar = h('div', { class: 'cork-bar', role: 'group', 'aria-label': T('cork.sizeGroup') },
       Object.keys(SIZES).map((k) => h('button', { type: 'button', 'data-k': k, onclick: () => { raise(c); resize(c, SIZES[k]); keep(); } }, k)),
       h('button', { type: 'button', class: 'done', onclick: unpick }, T('cork.done')));
     c.el.classList.add('picked');

@@ -149,7 +149,7 @@ function openDetail(id) {
     dlg.replaceChildren(h('div', { class: 'sheet' },
       h('div', { class: 'mhead' },
         h('div', {}, SECTIONS[e.section] && h('div', { class: `tag ${e.section}` }, T(SECTIONS[e.section].name)), SECTIONS[e.section]?.own && scopeTag('me'), h('h2', { class: 'dtitle' }, e.title), h('p', { class: 'lead' }, meta)),
-        h('button', { type: 'button', class: 'x', 'aria-label': 'Close', onclick: () => closeDialog(dlg) }, '×')),
+        h('button', { type: 'button', class: 'x', 'aria-label': T('ui.close'), onclick: () => closeDialog(dlg) }, '×')),
       h('div', { class: 'mbody' },
         morePhotos(e).length ? photoGallery(allPhotos(e)) : e.photo && photoImg(e.photo, 'dphoto'),
         e.body ? h('p', { class: 'dbody' }, e.body) : null,

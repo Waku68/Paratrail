@@ -555,5 +555,19 @@
   "dates.weekday3": "Wed",
   "dates.weekday4": "Thu",
   "dates.weekday5": "Fri",
-  "dates.weekday6": "Sat"
+  "dates.weekday6": "Sat",
+  "ui.close": "Close",
+  "ui.newLabel": "NEW",
+  "shell.tabs": "Tabs",
+  "cork.sizeGroup": "Size",
+  "photoEditor.dialogLabel": "Edit photo",
+  "photoEditor.stickerHeart": "Heart",
+  "photoEditor.stickerStar": "Star",
+  "photoEditor.stickerSparkle": "Sparkle",
+  "photoEditor.stickerFlower": "Flower",
+  "photoEditor.stickerTulipB": "Blue tulip",
+  "photoEditor.stickerTulipP": "Pink tulip",
+  "photoEditor.addSticker": "Add {name}",
+  "photoEditor.textLabel": "Text",
+  "photoEditor.colorLabel": "Color {color}"
 }

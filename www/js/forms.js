@@ -342,7 +342,7 @@ function openForm({ title, en, scope, lead, fields, initial, onSubmit }) {
   dlg.append(h('form', { class: 'sheet', novalidate: true, onsubmit: fp.handle },
     h('div', { class: 'mhead' },
       h('div', {}, en && h('div', { class: 'tag' }, en), scope && scopeTag(scope), h('h2', {}, title), lead && h('p', { class: 'lead' }, lead)),
-      h('button', { type: 'button', class: 'x', 'aria-label': 'Close', onclick: () => closeDialog(dlg) }, '×')),
+      h('button', { type: 'button', class: 'x', 'aria-label': T('ui.close'), onclick: () => closeDialog(dlg) }, '×')),
     h('div', { class: 'mbody' }, fp.controls),
     h('div', { class: 'mfoot' }, fp.err, h('div', { class: 'row' }, fp.submit,
       h('button', { class: 'btn ghost', type: 'button', onclick: () => closeDialog(dlg) }, T('forms.cancel'))))));

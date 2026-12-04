@@ -339,5 +339,19 @@
   "theme.lemon": "レモン",
   "theme.mint": "ミント",
   "theme.sky": "そら",
-  "theme.lavender": "ラベンダー"
+  "theme.lavender": "ラベンダー",
+  "ui.close": "閉じる",
+  "ui.newLabel": "新着",
+  "shell.tabs": "タブ",
+  "cork.sizeGroup": "大きさ",
+  "photoEditor.dialogLabel": "写真の編集",
+  "photoEditor.stickerHeart": "ハート",
+  "photoEditor.stickerStar": "ほし",
+  "photoEditor.stickerSparkle": "きらきら",
+  "photoEditor.stickerFlower": "花",
+  "photoEditor.stickerTulipB": "青いチューリップ",
+  "photoEditor.stickerTulipP": "ピンクのチューリップ",
+  "photoEditor.addSticker": "{name}を足す",
+  "photoEditor.textLabel": "文字",
+  "photoEditor.colorLabel": "色 {color}"
 }

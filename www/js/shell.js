@@ -107,7 +107,7 @@ window.addEventListener('hashchange', () => { if (store?.user()) { draw(); windo
 
 const TAB_NEW = [() => sectionNew(['place', 'gift', 'anniversary', 'hero']), () => sectionNew(['place', 'wish']), moodsNew,
   () => sectionNew(['like', 'gift', 'value', 'dislike', 'anniversary'])];
-const tabBar = (active) => h('nav', { class: 'tabbar', 'aria-label': 'Tabs' }, TABS.map((t, i) =>
+const tabBar = (active) => h('nav', { class: 'tabbar', 'aria-label': T('shell.tabs') }, TABS.map((t, i) =>
   h('a', { href: t.href, class: [i === active && 'on', TAB_NEW[i]?.() && 'has-new'].filter(Boolean).join(' '), 'aria-current': i === active ? 'page' : null,
     onclick: (ev) => { if (i === active && shown?.depth === 0) { ev.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); } } },
   tabIcon(t.icon), h('span', { class: 'en' }, T(t.name)))));

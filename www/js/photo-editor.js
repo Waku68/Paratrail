@@ -240,7 +240,7 @@ export async function editPhoto(file, opts = {}) {
   const stage = el('div', { class: 'ed-stage' }, canvas);
   const panel = el('div', { class: 'ed-panel' });
   const tabsEl = el('div', { class: 'ed-tabs', role: 'tablist' });
-  const dlg = el('dialog', { class: 'modal editor', 'aria-label': 'Edit photo' });
+  const dlg = el('dialog', { class: 'modal editor', 'aria-label': T('photoEditor.dialogLabel') });
 
   /* 描く */
   let cssW = 0, cssH = 0, raf = 0;
@@ -409,8 +409,8 @@ export async function editPhoto(file, opts = {}) {
     const ctx = c.getContext('2d');
     const it = { kind, x: 0.5, y: 0.5, r: 0, s: kind === 'tulipB' || kind === 'tulipP' ? 0.42 : 0.78, color: DEFAULT_COLOR[kind] || NAVY };
     drawItem(ctx, it, 72, 72);
-    const names = { heart: 'Heart', star: 'Star', sparkle: 'Sparkle', flower: 'Flower', tulipB: 'Blue tulip', tulipP: 'Pink tulip' };
-    return el('button', { type: 'button', class: 'ed-stk', 'aria-label': `Add ${names[kind]}`, onclick: () => addItem(kind) }, c);
+    const names = { heart: 'photoEditor.stickerHeart', star: 'photoEditor.stickerStar', sparkle: 'photoEditor.stickerSparkle', flower: 'photoEditor.stickerFlower', tulipB: 'photoEditor.stickerTulipB', tulipP: 'photoEditor.stickerTulipP' };
+    return el('button', { type: 'button', class: 'ed-stk', 'aria-label': T('photoEditor.addSticker', { name: T(names[kind]) }), onclick: () => addItem(kind) }, c);
   }
   function decoPanel() {
     const it = selItem();
@@ -423,13 +423,13 @@ export async function editPhoto(file, opts = {}) {
       parts.push(el('div', { class: 'ed-sel' },
         el('div', { class: 'ed-sel-head' }, el('b', {}, T('photoEditor.selected')),
           el('button', { type: 'button', class: 'btn ghost small', onclick: () => { state.items = state.items.filter((x) => x !== it); sel = null; change(); buildPanel(); } }, T('photoEditor.deleteItem'))),
-        isText && el('input', { type: 'text', class: 'ed-text', value: it.text, maxlength: 40, 'aria-label': 'Text',
+        isText && el('input', { type: 'text', class: 'ed-text', value: it.text, maxlength: 40, 'aria-label': T('photoEditor.textLabel'),
           oninput: (e) => { it.text = e.target.value; document.fonts?.load(fontOf(it, 40), it.text).then(draw).catch(() => {}); change(); } }),
         it.kind === 'text' && el('div', { class: 'chips' },
           chip(T('photoEditor.fontBold'), it.font !== 'round', () => { it.font = 'bold'; change(); buildPanel(); }),
           chip(T('photoEditor.fontRound'), it.font === 'round', () => { it.font = 'round'; change(); buildPanel(); })),
         !isTulip && el('div', { class: 'ed-colors' }, [...(it.kind === 'date' ? ['#FF8A3D'] : []), ...COLORS].map((c) =>
-          el('button', { type: 'button', class: `ed-color${it.color === c ? ' on' : ''}`, style: `background:${c}`, 'aria-label': `Color ${c}`,
+          el('button', { type: 'button', class: `ed-color${it.color === c ? ' on' : ''}`, style: `background:${c}`, 'aria-label': T('photoEditor.colorLabel', { color: c }),
             onclick: () => { it.color = c; change(); buildPanel(); } }))),
         selRefs.size, selRefs.angle));
     }
