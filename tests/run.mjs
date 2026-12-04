@@ -869,3 +869,4 @@ try {
 fs.writeFileSync(path.join(out, 'errors.txt'), errors.join('\n') + '\n');
 console.log(`${fs.readdirSync(out).length} files, ${errors.length} errors`);
 if (errors.length) console.log(errors.slice(0, 12).join('\n'));
+process.exitCode = errors.length ? 1 : 0;   // CI（check.yml の screens）で、エラーがあれば落とす

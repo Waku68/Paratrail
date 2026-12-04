@@ -1,5 +1,6 @@
 # 毎回の確かめ。
 #  ・www と scripts の文法、鍵が入っていないか（Linux）
+#  ・画面のテスト：ヘッドレス Chrome で全画面と主な操作を流す（Linux。tests/run.mjs。代役の Supabase とアプリで）
 #  ・署名なしで iPhone のシミュレーター用にビルドできるか（Mac。Apple のアカウントは要らない）
 name: Check
 
@@ -23,6 +24,50 @@ jobs:
       - run: node scripts/check-www.mjs
       - run: node --test scripts/i18n-format.test.mjs
       - run: node scripts/i18n-check.mjs
+
+  screens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash   # bash -eo pipefail（tee につないでも、テストが落ちたら止まる）
+        working-directory: tests
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: tests/package-lock.json
+      - run: npm ci
+      - name: lint（未定義の名前・使っていない import）
+        run: npm run lint
+      # Chrome は runner に入っているものを使う（Playwright のブラウザは落とさない）。
+      # 時刻・時間帯・言語はテストの中で決めている（2026-11-28 10:00、Asia/Tokyo、ja-JP）
+      - name: 画面のテスト
+        run: |
+          echo "Chrome：$(google-chrome --version)"
+          EXTRA=1 CHROME=/usr/bin/google-chrome node run.mjs ../www "$RUNNER_TEMP/screens" 2>&1 | tee "$RUNNER_TEMP/screens.log"
+      # ログ本体はサインインしないと読めないので、結果は注釈に出す（サインインなしで API から読める）
+      - name: 通ったら、数を注釈に出す
+        if: success()
+        run: echo "::notice title=画面のテスト::$(google-chrome --version)／$(tail -n 1 "$RUNNER_TEMP/screens.log")"
+      - name: 失敗したら、エラーを注釈に出す
+        if: failure()
+        run: |
+          f="$RUNNER_TEMP/screens/errors.txt"
+          grep -q . "$f" 2>/dev/null || f="$RUNNER_TEMP/screens.log"
+          [ -f "$f" ] || exit 0
+          msg=$(head -n 40 "$f"); msg=${msg//'%'/'%25'}; msg=${msg//$'\r'/}; msg=${msg//$'\n'/'%0A'}
+          echo "::error title=画面のテストが通らない::$msg"
+      - name: 失敗したら、書き出しを残す（Actions の画面から、7日）
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: screens
+          path: ${{ runner.temp }}/screens
+          retention-days: 7
+          if-no-files-found: ignore
 
   ios-unsigned:
     runs-on: xcode-27

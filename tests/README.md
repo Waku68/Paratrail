@@ -2,12 +2,14 @@
 
 ヘッドレス Chrome でサイトを開き、全画面と主な操作（追加・編集・削除・写真の編集・地図・気分・設定・バックアップと復元・ログイン・NEW!・ログの画面）を順に流します。本物の Supabase には一切つながりません（お試しモードと、`fake-supabase.js` の代役で動かします）。
 
+GitHub Actions の Check（`.github/workflows/check.yml` の `screens`）でも、push のたびに `EXTRA=1` で流れる（Linux の Chrome。エラーがあれば落ちて、書き出しが Actions の画面に7日残る）。前後のくらべ（下）は手元でする。
+
 最後に、アプリの代役（`run.mjs` の `fakeCapacitor`。`window.Capacitor` と Preferences・Filesystem・Share・App をページの中だけで動かす）で、アプリの中でしか通らない道（`js/native.js`：消えない保存場所・共有・前に出た／裏に回った・見た写真の控え）も流します（書き出しは `native-*`）。本物の iPhone での動きは TestFlight で見ます。
 
 ```sh
 cd tests
-npm install            # 初回だけ。Chrome は入っているものを使う（場所は CHROME=/path/to/chrome で指定できる）
-npm test               # ../www を流して out/ に各画面の中身（HTML）を書き出す。最後の行が「0 errors」なら通っている
+npm ci                 # 初回だけ（package-lock.json の版を入れる）。Chrome は入っているものを使う（場所は CHROME=/path/to/chrome で指定できる）
+npm test               # ../www を流して out/ に各画面の中身（HTML）を書き出す。最後の行が「0 errors」なら通っている（エラーがあると終わりのコードが 1）
 npm run lint           # 未定義の名前や、使っていない import がないか
 ```
 
