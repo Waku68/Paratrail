@@ -97,7 +97,7 @@ function songFor(e) {
   }
   return songCache.get(key);
 }
-const PICK_KEY = 'our-odyssey-song-pick';
+const PICK_KEY = 'paratrail-song-pick';
 const songPick = (e) => prefs.getJSON(PICK_KEY)?.[songKey(e)] || 0;
 function setSongPick(e, i) {
   const m = prefs.getJSON(PICK_KEY) || {};

@@ -2,8 +2,8 @@
 // 選んだテーマはこの端末だけに覚えておく（相手の画面は変わらない）。
 import { prefs } from './native.js';
 
-const KEY = 'our-odyssey-theme';
-const CSS_KEY = 'our-odyssey-theme-css';   // index.html の最初で、読みこみ前に色を当てるための控え
+const KEY = 'paratrail-theme';
+const CSS_KEY = 'paratrail-theme-css';   // index.html の最初で、読みこみ前に色を当てるための控え
 
 export const BASE = { pink: '#F2C4CE', pinkD: '#E79AAB', navy: '#16204F', paper: '#FBF1EF', accent: '#F74D7E' };
 const BASE_HUE = 347;   // もとのピンクの色相

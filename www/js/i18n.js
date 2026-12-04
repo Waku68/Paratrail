@@ -4,7 +4,7 @@
 import { format, parts, lookup } from './i18n-format.js';
 import { prefs } from './native.js';
 
-const LANG_KEY = 'our-odyssey-lang';
+const LANG_KEY = 'paratrail-lang';
 const LANGS = ['ja', 'en'];
 let lang = prefs.get(LANG_KEY) === 'en' ? 'en' : 'ja';
 document.documentElement.lang = lang;

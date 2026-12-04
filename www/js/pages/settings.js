@@ -26,7 +26,7 @@ async function backup() {
   try {
     const JSZip = (await import('../../vendor/jszip.js')).default;
     const zip = new JSZip();
-    zip.file('our-odyssey.json', json);   // 中のファイル名は変えない（Our Odyssey のバックアップも戻せるように）。外のファイル名だけ Paratrail
+    zip.file('paratrail.json', json);   // 戻すときは、Our Odyssey のバックアップ（中は our-odyssey.json）も読める
     for (const e of data.entries.filter((x) => x.photo)) {
       const blob = await (await fetch(await store.photoUrl(e.photo))).blob();
       zip.file(`photos/${e.id}.jpg`, blob);
@@ -63,7 +63,7 @@ async function restore() {
     else {
       const JSZip = (await import('../../vendor/jszip.js')).default;
       const zip = await JSZip.loadAsync(file);
-      b = JSON.parse(await zip.file('our-odyssey.json').async('string'));
+      b = JSON.parse(await (zip.file('paratrail.json') || zip.file('our-odyssey.json')).async('string'));
       photoOf = async (id) => { const f = zip.file(`photos/${id}.jpg`) || zip.file(id); return f ? new Blob([await f.async('arraybuffer')], { type: 'image/jpeg' }) : null; };
     }
     if (!Array.isArray(b?.entries)) throw new Error('entries');
@@ -137,7 +137,7 @@ function settingsPage() {
           h('p', { class: 'muted' }, T('settings.youreViewingAs', { name: nameOf(me()) })),
           h('div', { class: 'row' },
             h('button', { class: 'btn ghost', onclick: () => { store.switchUser(); refresh(); } }, T('settings.switchTo', { name: partner() ? nameOf(partner().id) : T('settings.partnerFallback') })),
-            h('button', { class: 'link', onclick: async () => { if (await ask(T('settings.deleteEverythingWrittenInDemo'), { ok: btnLabel(T('settings.deleteAllConfirm'), T('settings.deleteAllConfirmSub')), danger: true })) { localStorage.removeItem(localKey('our-odyssey-demo')); location.reload(); } } }, T('settings.clearDemo'))))
+            h('button', { class: 'link', onclick: async () => { if (await ask(T('settings.deleteEverythingWrittenInDemo'), { ok: btnLabel(T('settings.deleteAllConfirm'), T('settings.deleteAllConfirmSub')), danger: true })) { localStorage.removeItem(localKey('paratrail-demo')); location.reload(); } } }, T('settings.clearDemo'))))
         : item(null, h('button', { class: 'btn ghost', onclick: async () => { await store.signOut(); location.hash = '#/'; start(); } }, T('settings.logOut')))));
 }
 function passwordForm() {

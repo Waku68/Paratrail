@@ -19,7 +19,7 @@ export async function createStore() {
 
 /* ---------- お試しモード（localStorage） ---------- */
 function demoStore() {
-  const KEY = localKey('our-odyssey-demo');
+  const KEY = localKey('paratrail-demo');
   const fresh = () => ({
     me: 'a',
     profiles: [
@@ -76,7 +76,7 @@ function demoStore() {
 
 /* ---------- 端末の中に写真をあずかる場所 ----------
    ブラウザでは IndexedDB、アプリでは Filesystem の Library（native.js の blobBox） */
-const box = blobBox(localKey('our-odyssey'));
+const box = blobBox(localKey('paratrail'));
 
 // つながっているのに返事が来ない（電波が弱い）ときに、いつまでも待たないようにする
 function timedFetch(input, init = {}) {
@@ -104,7 +104,7 @@ async function supaStore() {
 
   /* 写真のURL */
   const urls = new Map();
-  const URL_KEY = localKey('our-odyssey-photo-urls'), URL_LIFE = 60 * 60 * 6;
+  const URL_KEY = localKey('paratrail-photo-urls'), URL_LIFE = 60 * 60 * 6;
   let urlCache = readLS(URL_KEY, {});
   // 期限切れのURLも、オフラインのときは端末に残った写真を出すのに使うので、しばらく取っておく
   for (const [k, v] of Object.entries(urlCache)) if (!(v.exp > Date.now() - 30 * 864e5)) delete urlCache[k];
@@ -137,7 +137,7 @@ async function supaStore() {
 
   /* 最後に取れた内容と、まだ送っていない分 */
   // どちらも、アプリでは Filesystem にも同じものを書いておき、localStorage が消されていたらそこから戻す（native.js の fileMirror）
-  const CACHE_KEY = localKey('our-odyssey-cache'), OUTBOX_KEY = localKey('our-odyssey-outbox');
+  const CACHE_KEY = localKey('paratrail-cache'), OUTBOX_KEY = localKey('paratrail-outbox');
   const snapFile = fileMirror(CACHE_KEY), outboxFile = fileMirror(OUTBOX_KEY);
   const restoreLS = async (k, file, d) => {
     let v = null;
@@ -301,7 +301,7 @@ async function supaStore() {
       let ch = null;
       const start = () => {
         if (ch || !session) return;
-        ch = sb.channel('our-odyssey-changes');
+        ch = sb.channel('paratrail-changes');
         for (const table of ['entries', 'comments', 'moods', 'profiles']) ch.on('postgres_changes', { event: '*', schema: 'public', table }, () => cb(table));
         ch.subscribe((status) => { if (status === 'SUBSCRIBED') cb('reconnect'); });
       };

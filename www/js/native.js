@@ -14,8 +14,8 @@ const msg = (e) => e?.message || String(e);
 /* ---------- 小さな設定（色・言語・ボード・NEW!・曲のえらびなおし） ----------
    読むのは localStorage（すぐ読める）。アプリでは書くたびに Preferences にも同じものを書いておき、
    起動のときに localStorage になければ Preferences から戻す（iOS は端末の空きが少ないと、WebView の保存場所を消すことがある）。
-   戻すのは、ここを通して書いた our-odyssey-* だけ。 */
-const PREF_PREFIX = 'our-odyssey-';
+   戻すのは、ここを通して書いた paratrail-* だけ。 */
+const PREF_PREFIX = 'paratrail-';
 const lsGet = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
 export const prefs = {
   get: lsGet,

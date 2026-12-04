@@ -6,7 +6,7 @@ import { localKey } from './store.js';
 import { prefs as kv } from './native.js';
 import { T } from './i18n.js';
 
-const KEY = localKey('our-odyssey-cork');
+const KEY = localKey('paratrail-cork');
 const SIZES = { S: 0.72, M: 1, L: 1.45 };
 const HOLD = 400, SLOP = 8, EDGE = 80, MIN_K = 0.55, MAX_K = 2.5;
 
@@ -21,7 +21,7 @@ function save() { kv.setJSON(KEY, saved); }   // 入らなくても、この画�
 //  look：cork（コルクと画鋲）/ white（ホワイトボードと磁石）
 //  sizes[ボード]：{ w：横幅（画面の 1〜3 倍）, rows：高さ（段の数 1〜8。0 は自動＝カードに合わせて下へのびる）}
 //  前の、ボードぜんぶ共通の大きさ（w / rows、もっと前の shape: 'wide'＝1倍・2段）は、自分の大きさをまだ決めていないボードに使う
-const PREF_KEY = localKey('our-odyssey-board');
+const PREF_KEY = localKey('paratrail-board');
 const W_MAX = 3, ROWS_MAX = 8;
 function prefs() {
   return kv.getJSON(PREF_KEY) || {};

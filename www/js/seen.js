@@ -9,7 +9,7 @@ import { prefs } from './native.js';
 let seen = null;
 const seenLater = {};
 const selfEdited = new Set();
-const seenKey = () => `our-odyssey-seen:${me()}`;
+const seenKey = () => `paratrail-seen:${me()}`;
 function hashStr(str) {
   let a = 0xdeadbeef, b = 0x41c6ce57;
   for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }

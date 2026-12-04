@@ -81,8 +81,8 @@ async function newPage(browser, mode, lang) {
     let s = 42; Math.random = () => { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296; };
     if (!sessionStorage.getItem('seeded')) {
       sessionStorage.setItem('seeded', '1');
-      if (lang === 'en') localStorage.setItem('our-odyssey-lang', 'en');
-      if (mode === 'demo') localStorage.setItem('our-odyssey-demo', JSON.stringify(demo));
+      if (lang === 'en') localStorage.setItem('paratrail-lang', 'en');
+      if (mode === 'demo') localStorage.setItem('paratrail-demo', JSON.stringify(demo));
     }
     window.__seed = live;
   }, { mode, lang, demo, live });
@@ -307,7 +307,7 @@ async function demoFlow(browser, lang) {
   await snap('backup', 500);
   await page.locator('dialog.ask[open] .btn').first().click().catch(() => {});
   if (process.env.EXTRA) {   // 追加した機能：バックアップから戻す、HOME の写真の入れかえで古い分を残さない
-    const db = () => page.evaluate(() => JSON.parse(localStorage.getItem('our-odyssey-demo')));
+    const db = () => page.evaluate(() => JSON.parse(localStorage.getItem('paratrail-demo')));
     const log = (...a) => console.log(`[${lang}]`, ...a);
     const dz = page.waitForEvent('download');
     await page.locator('button', { hasText: 'SAVE BACKUP' }).click();
@@ -350,7 +350,7 @@ async function demoFlow(browser, lang) {
       await choose(() => page.locator('.slot.a').click());
       await page.waitForTimeout(600); await ed().locator('button', { hasText: 'DONE' }).click(); await page.waitForTimeout(900);
     }
-    await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('our-odyssey-demo')); d.me = d.me === 'a' ? 'b' : 'a'; localStorage.setItem('our-odyssey-demo', JSON.stringify(d)); });
+    await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('paratrail-demo')); d.me = d.me === 'a' ? 'b' : 'a'; localStorage.setItem('paratrail-demo', JSON.stringify(d)); });
     await page.reload(); await page.waitForTimeout(900);
     for (let k = 0; k < 2; k++) {
       await choose(() => page.locator('.slot.a').click());
@@ -381,7 +381,7 @@ async function demoFlow(browser, lang) {
 // PLACES：一覧は最近足した5件だけ（MORE で全部）／場所に写真を何枚もつける（足す・外す・見る）
 async function placesMorePhotos(page, snap, lang, IMG, choose, ed) {
   const check = (ok, msg) => { if (!ok) errors.push(`[demo/${lang}] ${msg}`); };
-  const db = () => page.evaluate(() => JSON.parse(localStorage.getItem('our-odyssey-demo')));
+  const db = () => page.evaluate(() => JSON.parse(localStorage.getItem('paratrail-demo')));
   const IMG2 = path.join(root, 'assets/tulip-blue.webp');
   // 途中で読みこみ直しているので、id の通し番号が前に足したものと重ならないように進めておく
   await page.evaluate(() => { let n = 500; crypto.randomUUID = () => `99999999-0000-4000-8000-${String(++n).padStart(12, '0')}`; });
@@ -585,15 +585,15 @@ async function nativeFlow(browser) {
     await page.locator('.chip', { hasText: 'ALL ENGLISH' }).click(); await page.waitForTimeout(200);
     await page.locator('.theme-chips .chip', { hasText: 'MINT' }).click(); await page.waitForTimeout(200);
     const p1 = await page.evaluate(() => ({ ...window.__native.prefs }));
-    check(p1['our-odyssey-lang'] === 'en', `言語が Preferences に入らない（${p1['our-odyssey-lang']}）`);
-    check(JSON.parse(p1['our-odyssey-theme'] || '{}').hue === 150 && /--pink:/.test(p1['our-odyssey-theme-css'] || ''), '色のテーマが Preferences に入らない');
+    check(p1['paratrail-lang'] === 'en', `言語が Preferences に入らない（${p1['paratrail-lang']}）`);
+    check(JSON.parse(p1['paratrail-theme'] || '{}').hue === 150 && /--pink:/.test(p1['paratrail-theme-css'] || ''), '色のテーマが Preferences に入らない');
     // iOS が WebView の保存場所を消した → 開きなおすと Preferences から戻る
     const pink = await page.evaluate(() => document.documentElement.style.getPropertyValue('--pink'));
-    await page.evaluate(() => { for (const k of ['our-odyssey-lang', 'our-odyssey-theme', 'our-odyssey-theme-css']) localStorage.removeItem(k); });
+    await page.evaluate(() => { for (const k of ['paratrail-lang', 'paratrail-theme', 'paratrail-theme-css']) localStorage.removeItem(k); });
     await page.reload(); await snap('restored', 900);
     check(await page.evaluate(() => document.documentElement.lang) === 'en', '言語が Preferences から戻らない');
     check(await page.evaluate(() => document.documentElement.style.getPropertyValue('--pink')) === pink, '色のテーマが Preferences から戻らない');
-    check(await page.evaluate(() => localStorage.getItem('our-odyssey-lang')) === 'en', '戻した言語が localStorage に入らない');
+    check(await page.evaluate(() => localStorage.getItem('paratrail-lang')) === 'en', '戻した言語が localStorage に入らない');
     // 日数の画像：Cache に書いて共有シート
     await go(page, '#/'); await page.waitForTimeout(400); await page.evaluate(() => window.scrollTo(0, 0));
     await page.locator('.save-days').click();
@@ -620,6 +620,20 @@ async function nativeFlow(browser) {
       `Cache の中がちがう（前の画像が残っている・zip でない）：${JSON.stringify(sh.cache)}`);
     check(!(await page.locator('dialog.ask[open]').count()), 'バックアップのあとにお知らせが出た');
     await snap('backup', 300);
+    // 中のファイルは paratrail.json。前の Our Odyssey のバックアップ（中が our-odyssey.json）も戻せる
+    const JSZip = require('jszip');
+    const z = await JSZip.loadAsync(Buffer.from(await page.evaluate(() => window.__native.dirs.CACHE['share/paratrail-2026-11-28.zip'].data), 'base64'));
+    check(!!z.file('paratrail.json') && !z.file('our-odyssey.json'), `バックアップの中のファイルの名前がちがう（${Object.keys(z.files).filter((n) => n.endsWith('.json'))}）`);
+    z.file('our-odyssey.json', await z.file('paratrail.json').async('string')); z.remove('paratrail.json');
+    const oldZip = path.join(out, 'native-demo-old-backup.zip');
+    fs.writeFileSync(oldZip, await z.generateAsync({ type: 'nodebuffer' }));
+    const demoDb = () => page.evaluate(() => JSON.parse(localStorage.getItem('paratrail-demo')));
+    await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('paratrail-demo')); d.entries = d.entries.filter((e) => e.title !== '満員電車'); localStorage.setItem('paratrail-demo', JSON.stringify(d)); });
+    await page.reload(); await page.waitForTimeout(900); await openFolds(page);
+    const fc = page.waitForEvent('filechooser');
+    await page.locator('button', { hasText: 'RESTORE' }).click(); await (await fc).setFiles(oldZip); await page.waitForTimeout(600);
+    await page.locator('dialog.ask[open] .btn').first().click(); await page.waitForTimeout(900);
+    check((await demoDb()).entries.some((e) => e.title === '満員電車'), '前の Our Odyssey のバックアップ（our-odyssey.json）から戻せない');
     // 大きなファイルは 3 MB ずつに分けて書く。つなげたものが元と同じか
     const big = await page.evaluate(async () => {
       const { shareFile } = await import('/js/native.js');
@@ -658,7 +672,7 @@ async function nativeFlow(browser) {
     });
     check(auth === 'v1/v1/false', `ログインの状態の置き場がちがう（${auth}）`);
     let L = await lib();
-    check(L['our-odyssey-cache.json']?.entries?.length > 0, '最後に取れた内容が Library に書かれない');
+    check(L['paratrail-cache.json']?.entries?.length > 0, '最後に取れた内容が Library に書かれない');
     // つながらないときに書く → まだ送っていない書きこみと写真が Library にも入る
     await page.evaluate(() => { window.__fake.offline = true; });
     await go(page, '#/more/dislike'); await page.waitForTimeout(300);
@@ -673,20 +687,20 @@ async function nativeFlow(browser) {
     check(photo.same, 'まだ送っていない写真を Library から読みもどせない');
     await page.waitForTimeout(300);
     L = await lib();
-    const ob = L['our-odyssey-outbox.json'] || [];
+    const ob = L['paratrail-outbox.json'] || [];
     check(ob.some((o) => o.kind === 'insert' && o.row?.title === 'アプリでオフライン') && ob.some((o) => o.kind === 'upload' && o.path === photo.path),
       `まだ送っていない分が Library にない（${JSON.stringify(ob.map((o) => o.kind))}）`);
-    check(L[`our-odyssey/${photo.path}`] > 0, 'まだ送っていない写真が Library にない');
+    check(L[`paratrail/${photo.path}`] > 0, 'まだ送っていない写真が Library にない');
     await snap('offline', 300);
     // iOS が WebView の保存場所を消した → 開きなおすと Library から戻し、ログインしたら送る
-    await page.evaluate(() => { localStorage.removeItem('our-odyssey-outbox'); });
+    await page.evaluate(() => { localStorage.removeItem('paratrail-outbox'); });
     await page.reload(); await page.waitForTimeout(900); await login(); await page.waitForTimeout(800);
     const sent = await page.evaluate((p) => ({ entry: window.__fake.tables.entries.some((e) => e.title === 'アプリでオフライン'), photo: window.__fake.uploads.includes(p) }), photo.path);
     L = await lib();
     check(sent.entry && sent.photo, `Library から戻した分が送られない（${JSON.stringify(sent)}）`);
-    check((L['our-odyssey-outbox.json'] || ['?']).length === 0 && !(`our-odyssey/${photo.path}` in L), `送ったあとも Library に残っている（${JSON.stringify(Object.keys(L))}）`);
+    check((L['paratrail-outbox.json'] || ['?']).length === 0 && !(`paratrail/${photo.path}` in L), `送ったあとも Library に残っている（${JSON.stringify(Object.keys(L))}）`);
     // 裏に回った → NEW! の「見た」を Preferences にも書く
-    const seenKey = `our-odyssey-seen:${U1}`;
+    const seenKey = `paratrail-seen:${U1}`;
     await page.evaluate((k) => { localStorage.removeItem(k); delete window.__native.prefs[k]; window.__native.fire('pause'); }, seenKey);
     await page.waitForTimeout(200);
     check(!!(await page.evaluate((k) => window.__native.prefs[k], seenKey)), '裏に回ったときに「見た」が Preferences に残らない');
@@ -703,7 +717,7 @@ async function nativeFlow(browser) {
     // ログアウトしたら、最後に取れた内容は Library からも消す
     await go(page, '#/more/settings'); await page.waitForTimeout(300);
     await page.locator('button', { hasText: 'LOG OUT' }).click(); await page.waitForTimeout(700);
-    check(!('our-odyssey-cache.json' in await lib()), 'ログアウトしても、最後に取れた内容が Library に残る');
+    check(!('paratrail-cache.json' in await lib()), 'ログアウトしても、最後に取れた内容が Library に残る');
     await ctx.close();
   }
 }
