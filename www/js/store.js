@@ -147,17 +147,28 @@ async function supaStore() {
   };
   // アプリ：控え（native.js の photoCache）にあればそれ。なければ署名つきの URL で取ってきて控えに書く。
   // 取れなければ署名つきの URL をそのまま返す（そのときは覚えておかず、次にまた控えを作りにいく）
+  // 取ってきて書くのは、いちどに KEEP_AT_ONCE 枚まで（一覧に写真がたくさんあっても、メモリと書きこみが重ならないように）
+  const KEEP_AT_ONCE = 4, waiting = [];
+  let keeping = 0;
+  const inTurn = async (fn) => {
+    if (keeping < KEEP_AT_ONCE) keeping++; else await new Promise((ok) => waiting.push(ok));
+    try { return await fn(); } finally { const next = waiting.shift(); if (next) next(); else keeping--; }
+  };
   const cached = new Map();
   const cachedPhoto = (path) => {
     if (!cached.has(path)) {
       cached.set(path, (async () => {
         const hit = await photoCache.get(path);
         if (hit) return hit;
-        const url = await signedUrl(path);
-        try {
-          const r = await fetch(url);
-          if (r.ok) return await photoCache.put(path, await r.blob());
-        } catch { /* 下へ */ }
+        const url = await signedUrl(path);   // URL はまとめて発行するので、順番待ちの前に
+        const kept = await inTurn(async () => {
+          try {
+            const r = await fetch(url);
+            if (r.ok) return await photoCache.put(path, await r.blob());
+          } catch { /* 下へ */ }
+          return null;
+        });
+        if (kept) return kept;
         cached.delete(path);
         return url;
       })().catch((e) => { cached.delete(path); throw e; }));

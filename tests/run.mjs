@@ -755,6 +755,21 @@ async function nativeFlow(browser) {
     // 写真を消したら、控えも消す
     await page.evaluate(async (p) => { const { store } = await import('/js/state.js'); await store.removePhoto(p); }, photo.path); await page.waitForTimeout(200);
     check(!(await page.evaluate((p) => `photos/${p}` in window.__native.dirs.CACHE, photo.path)), '消した写真の控えが残る');
+    // 一覧に写真がたくさんあっても、取ってきて書くのはいちどに4枚まで。どれも控えから出る
+    const many = await page.evaluate(async (U2) => {
+      const { store } = await import('/js/state.js');
+      const f = window.fetch; let now = 0, most = 0;
+      window.fetch = async (...a) => {
+        if (!String(a[0]).includes('/sign/photos/')) return f(...a);
+        most = Math.max(most, ++now);
+        try { await new Promise((ok) => setTimeout(ok, 50)); return await f(...a); } finally { now--; }
+      };
+      try {
+        const us = await Promise.all(Array.from({ length: 12 }, (_, i) => store.photoUrl(`${U2}/many-${i}.jpg`)));
+        return { most, all: us.every((u) => u.startsWith('data:image/png;base64,')) };
+      } finally { window.fetch = f; }
+    }, U2);
+    check(many.most > 1 && many.most <= 4 && many.all, `写真の控えを作るのが、いちどに4枚までになっていない（${JSON.stringify(many)}）`);
     // ログアウトしたら、最後に取れた内容は Library からも、見た写真の控えも消す
     await go(page, '#/more/settings'); await page.waitForTimeout(300);
     await page.locator('button', { hasText: 'LOG OUT' }).click(); await page.waitForTimeout(700);
