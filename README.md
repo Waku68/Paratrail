@@ -3,10 +3,10 @@
 ふたりの思い出と記念日を残す iPhone アプリ（作っているところ）。
 
 - 画面：`www/` の HTML・CSS・JS（ビルドなし）。Capacitor でアプリに入れて配る
-- iOS：`ios/App/`（Xcode のプロジェクトは XcodeGen の設計図 `project.yml` から作る）
+- iOS：`ios/App/`（Xcode のプロジェクトは XcodeGen の設計図 `project.yml` から作る）。iOS 17 以上・iPhone だけ・縦向きだけ
 - ビルド：GitHub Actions の Mac（Xcode 27）。Mac がなくても作れるようにしてある
 
-いまは **Phase 0**（Mac なしで iPhone に入るまでと、確かめ）です。`docs/phase0.md` を見てください。
+いまは **Phase 1**（今の Our Odyssey の画面を、アプリの中でお試しモードのまま動かす）です。`docs/phase1.md` を見てください（Phase 0 は `docs/phase0.md`）。
 
 ## つくり
 

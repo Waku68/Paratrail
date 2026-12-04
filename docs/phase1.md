@@ -33,7 +33,7 @@
 | 10 | ネイティブの部分の窓口：消えない保存場所（Preferences・Filesystem、§3.5）、共有（バックアップと日数の画像）、外のリンク、前に出た／裏に回った。ブラウザでも動くように Web の代わりも | 変わる（アプリの中だけ。ブラウザでは前と同じ） | 済み（2026-12-04。窓口は `www/js/native.js`。小さな設定は Preferences にも書いて起動のときに戻す、まだ送っていない書きこみ・最後に取れた内容・まだ送っていない写真は Library、ログインの状態は Preferences、バックアップと日数の画像は Cache に書いて共有シート、前に出た／裏に回ったは App の resume／pause。外のリンクはコードなし（下の「わかったこと」）。ブラウザでの書き出しは前後で同じ（タイミングしだいのところだけ）。アプリの代役のテスト（`native-*`）を足した。TestFlight（2026-12-04、5b73830）で、開く・日数の画像の「画像を保存」・バックアップの「ファイルに保存」と RESTORE・共有シートを閉じてもエラーなし・閉じて開きなおしても言語と色が残る、をユーザーが確かめた） |
 | 11 | 写真の控え（Service Worker のかわりに Filesystem の Cache） | — | 済み（2026-12-04。アプリでは、画面に出す写真を Cache の `photos/<置き場の名前>` に書き（取ってきて書くのは、いちどに4枚まで）、`convertFileSrc` のファイルの URL で出す（`native.js` の `photoCache`、`store.js` の `cachedPhoto`）。送った写真もそのまま控えに入れる。写真を消したらその控えを、ログアウトしたら控えを全部消す。ブラウザでは前と同じ（署名つきの URL。ブラウザのキャッシュまかせ）。ブラウザでの書き出しは前後で同じ（タイミングしだいのところだけ）。アプリの代役のテストに、控えから出す・開きなおしても取りに行かない・いちどに4枚まで・消す、を足した） |
 | 12 | 設定の奥に「ログ」の画面。そこから確かめ用の画面（`check.html`）にも行けるようにする | 変わる | 済み（2026-12-04。設定のいちばん下の `LOG →` から `#/more/settings/log`（MORE の下のもう1段下の画面。`← SETTINGS` で戻る）。`log.js` を `app.js` のいちばん初めに読みこむようにした（今までは `check.html` だけだった）。見る・`COPY`（頭に版・端末・言語・時刻の1行）・`SHARE`（.txt にして共有シート、ブラウザではダウンロード）・`CLEAR`（確認のあと）。アプリでは版（`Paratrail 0.0.1 (ビルド)`）も出す。いちばん下の `CHECK PAGE →` で `check.html` へ、`check.html` からは「← アプリにもどる（LOG）」。画面に出して済ませていたエラー（保存・バックアップ・日数の画像・送れなかった書きこみなど）も `console.warn` でログに残す。前とちがったのは設定の画面のいちばん下の1行だけ（とタイミングしだいのところ）。キー 15（訳すもの 7、ふだんは英語 8）。テストあり） |
-| 13 | iOS 17 以上にする（`project.yml`、A4） | — | |
+| 13 | iOS 17 以上にする（`project.yml`、A4） | — | 済み（2026-12-04。`project.yml` の `deploymentTarget` を 17.0 に。Check に、できたアプリと共有の部品の `MinimumOSVersion` が 17.0 か、`npx cap sync` が書いた `CapApp-SPM/Package.swift` が `.iOS(.v17)` か、を足した。画面のコードは変えていない（CSS は iOS 16 までの機能しか使っていない）） |
 | 14 | `check.yml` で画面のテスト（Playwright）を毎回流す | — | |
 
 - 7 では、英語のまま書いてあるボタンの文字（`tr()` を通っていないもの）は、まず一覧にしておき、「ふだんは英語、大事なものは訳す」の印（`keys.json`）をつけるときにまとめて扱う。
@@ -84,6 +84,8 @@
 - （12）`i18n-check.mjs` と `check-www.mjs` が「のぞくファイル」を名前だけで見ていて、`pages/log.js` が文言のキーの確かめからもれていた。`www/js` の直下の `check.js`・`log.js`・`native.js` だけをのぞくようにした。
 - （12）`check.html` は別のページなので、行き来するとアプリを読みこみなおす（ログイン・設定・ログは残る）。`check.html` の中は開発用なので日本語だけ（キーにしない）。Phase 0 の確かめが使う名前（`paratrail-check` など）は、アプリの保存とぶつからない。
 - （12）iPhone で見ること（次の TestFlight）：設定 → `LOG →` が開く、版の行が出る、`COPY` したものをメモなどに貼れる、`SHARE` で共有シートが出る、`CHECK PAGE →` と「← アプリにもどる」で行き来できる。
+- （13）リポジトリの `ios/App/CapApp-SPM/Package.swift`（`.iOS(.v16)`、プラグインなし）は Phase 0 のひな形のまま。CI の `npx cap sync ios` が、XcodeGen が作った `project.pbxproj` の `IPHONEOS_DEPLOYMENT_TARGET` を読んで、プラグイン入りで書きなおす（`@capacitor/cli` の `getMajoriOSVersion`）。手で直さない決まり（CLAUDE.md）なので、そのままにして、Check で書きなおしたあとの中身を見る。
+- （13）iOS 17 で使えなくなる iPhone は 8・8 Plus・X（設計の A4）。TestFlight でも iOS 16 の端末には入らなくなる。
 - （10 のあと、TestFlight）Likes の曲で、試聴が出てこない曲があった（「明日も」SHISHAMO・「感電」米津玄師）。どちらも Apple Music にあり、試聴もある（2026-12-04 に PC から iTunes の検索で確認）。原因は iPhone だと、iTunes の検索が `musics://` への 301 を返して読めないこと（iPhone の User-Agent のときだけ。PC では 200）。Our Odyssey では Supabase の関数 `songs` が代わりにさがしているが、お試しモードの Paratrail にはそれがないので Deezer だけになり、Deezer は日本語の曲名だと 0 件になる。Phase 3 で Apple Music API（Edge Function `music`）にすれば直る。それまではこのまま。
 - （3）テストの live（ログインありの画面）は、リポジトリの config.js の Supabase 欄が空なので、テストの中で config.js を差しかえて代役（`fake-supabase.js`、`https://fake.supabase.co`）につなぐようにした。ログイン名のドメインも `example.com` を入れる。
 - （3）くらべる元は、9603fae をリポジトリの外に書き出して、同じ手直し（ふたりの値を外す）をしたもの。手直しの道具は元の値が入っているので、リポジトリには入れていない。

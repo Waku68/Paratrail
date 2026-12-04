@@ -8,8 +8,10 @@
 name: App
 options:
   bundleIdPrefix: com.waku68
+  # iOS 17 以上（設計の A4。ウィジェットの設定〔App Intents〕で写真をえらべるのが 17 から）。
+  # npx cap sync は、ここからできた project.pbxproj の IPHONEOS_DEPLOYMENT_TARGET を読んで CapApp-SPM/Package.swift の platforms を書く
   deploymentTarget:
-    iOS: "16.0"
+    iOS: "17.0"
   createIntermediateGroups: true
   developmentLanguage: ja
 settings:

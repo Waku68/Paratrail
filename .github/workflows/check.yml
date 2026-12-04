@@ -58,6 +58,8 @@ jobs:
             xcodegen generate
             (cd ../.. && npx cap sync ios)
             xcodegen generate
+            # プラグインの入れ物も iOS 17 以上（project.yml の deploymentTarget から cap sync が書く）
+            grep -qF 'platforms: [.iOS(.v17)]' CapApp-SPM/Package.swift || { echo "error: CapApp-SPM/Package.swift の platforms が iOS 17 でない：$(grep platforms CapApp-SPM/Package.swift)"; exit 1; }
           } 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
       - name: 使う Xcode
         run: xcodebuild -version 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
@@ -111,6 +113,9 @@ jobs:
             done
             # iPhone だけ（設計の A4）。XcodeGen の既定のままだと iPad も入ってしまう
             same "$(plutil -extract UIDeviceFamily json -o - "$APP/Info.plist" | tr -d ' \n')" "[1]" "アプリの対応機種（UIDeviceFamily）"
+            # iOS 17 以上（設計の A4）。共有の部品も同じ
+            same "$(pb MinimumOSVersion "$APP/Info.plist")" "17.0" "アプリの最低の iOS（MinimumOSVersion）"
+            same "$(pb MinimumOSVersion "$EXT/Info.plist")" "17.0" "共有の部品の最低の iOS（MinimumOSVersion）"
             same "$(pb CFBundleIdentifier "$EXT/Info.plist")" "com.waku68.paratrail.share" "共有の部品の ID"
             # 版とビルド番号は、アプリと共有の部品で同じでないと App Store Connect が受けつけない
             same "$(pb CFBundleShortVersionString "$EXT/Info.plist")" "$(pb CFBundleShortVersionString "$APP/Info.plist")" "版（CFBundleShortVersionString）"
@@ -118,7 +123,7 @@ jobs:
             same "$(pb NSExtension:NSExtensionPrincipalClass "$EXT/Info.plist")" "ShareExtension.ShareViewController" "共有の部品の最初のクラス"
             test -f "$EXT/$(pb CFBundleExecutable "$EXT/Info.plist")"
             echo "共有の部品の名前：$(pb CFBundleName "$EXT/Info.plist")／表示名：$(pb CFBundleDisplayName "$EXT/Info.plist")／対応機種：$(plutil -extract UIDeviceFamily json -o - "$EXT/Info.plist" 2>/dev/null | tr -d ' \n')"
-            echo "アプリ：$(lipo -archs "$APP/App")／Frameworks：$(ls "$APP/Frameworks" 2>/dev/null | tr '\n' ' ')"
+            echo "アプリ：$(lipo -archs "$APP/App")／最低の iOS：$(pb MinimumOSVersion "$APP/Info.plist")／Frameworks：$(ls "$APP/Frameworks" 2>/dev/null | tr '\n' ' ')"
           } 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
       - name: 通ったら、使った Xcode などを注釈に出す
         if: success()
