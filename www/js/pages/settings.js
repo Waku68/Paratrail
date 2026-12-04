@@ -43,7 +43,7 @@ async function backup() {
   const json = JSON.stringify({ exported_at: new Date().toISOString(), start_date: CONFIG.START_DATE,
     profiles: data.profiles.map((p) => ({ id: p.id, display_name: p.display_name })), entries, moods: data.moods, comments: data.comments }, null, 2);
   try {
-    const JSZip = (await import('https://esm.sh/jszip@3.10.1')).default;
+    const JSZip = (await import('../../vendor/jszip.js')).default;
     const zip = new JSZip();
     zip.file('our-odyssey.json', json);
     for (const e of data.entries.filter((x) => x.photo)) {
@@ -78,7 +78,7 @@ async function restore() {
   try {
     if (/\.json$/i.test(file.name)) b = JSON.parse(await file.text());
     else {
-      const JSZip = (await import('https://esm.sh/jszip@3.10.1')).default;
+      const JSZip = (await import('../../vendor/jszip.js')).default;
       const zip = await JSZip.loadAsync(file);
       b = JSON.parse(await zip.file('our-odyssey.json').async('string'));
       photoOf = async (id) => { const f = zip.file(`photos/${id}.jpg`) || zip.file(id); return f ? new Blob([await f.async('arraybuffer')], { type: 'image/jpeg' }) : null; };

@@ -15,4 +15,5 @@
 - 言語ごとのフォントはユーザーが見ながら決める。Claude は勝手に決めず、候補を並べた見くらべ用のページを作って見てもらう（決まるまでは端末のフォント）。
 - Phase 0 の確かめ用の画面は `www/check.html`（日本語だけ、キーにもしていない）。アプリを開くと `www/index.html`（今の画面）が出る。
 - 保存用のキー（`our-odyssey-*` の localStorage・IndexedDB・チャンネル名）とバックアップの中のファイル名 `our-odyssey.json` は変えない（移すときに古いデータとバックアップを読むため）。画面に出る名前だけ Paratrail にする。
+- ライブラリとフォントは外の CDN から読まない。`scripts/vendor/`（`package.json` で版を決めて `node vendor.mjs`）で `www/vendor/` に置き、ライセンスも `www/vendor/licenses/` に写す。`www/vendor/` は手で直さない。拡張子は `.js`（`.mjs` は iOS で読めるか未確認）。
 - `.js` `.css` に `?v=` の番号は付けない（アプリに同梱するので要らない）。`modulepreload` も書かない。

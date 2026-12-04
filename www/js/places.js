@@ -6,8 +6,8 @@ import { TH } from './theme.js';
 let leafletP;
 function leaflet() {
   leafletP ??= new Promise((ok, ng) => {
-    document.head.append(h('link', { rel: 'stylesheet', href: 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css' }));
-    const s = h('script', { src: 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js' });
+    document.head.append(h('link', { rel: 'stylesheet', href: 'vendor/leaflet/leaflet.css' }));
+    const s = h('script', { src: 'vendor/leaflet/leaflet.js' });
     s.onload = () => ok(window.L); s.onerror = () => ng(new Error(tr('地図を読みこめませんでした。', "Couldn't load the map.")));
     document.head.append(s);
   });

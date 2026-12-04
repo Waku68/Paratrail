@@ -1,0 +1,14 @@
+{
+  "name": "paratrail-vendor",
+  "private": true,
+  "type": "module",
+  "description": "www/vendor/ に入れるライブラリとフォントを取ってくる道具（CI では入れない。手で node vendor.mjs）",
+  "devDependencies": {
+    "@fontsource/anton": "5.3.0",
+    "@fontsource/m-plus-1p": "5.3.0",
+    "@supabase/supabase-js": "2.119.0",
+    "esbuild": "0.28.2",
+    "jszip": "3.10.1",
+    "leaflet": "1.9.4"
+  }
+}

@@ -114,7 +114,7 @@ function timedFetch(input, init = {}) {
 // ネットがなくても書けるように、書きこみはいったん端末の「送る予定リスト」に入れてから送る。
 // 読みこみは最後に取れた内容を端末に覚えておき、つながらないときはそれに「まだ送っていない分」を重ねて出す。
 async function supaStore() {
-  const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2.119.0');
+  const { createClient } = await import('../vendor/supabase.js');
   const sb = createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY, { global: { fetch: timedFetch } });
   let session = (await sb.auth.getSession()).data.session;
   sb.auth.onAuthStateChange((_e, s) => { session = s; });

@@ -15,7 +15,7 @@ const [root, out] = process.argv.slice(2).map((p) => path.resolve(p));
 const here = path.dirname(fileURLToPath(import.meta.url));
 fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(out, { recursive: true });
 const PORT = Number(process.env.PORT || 8123), BASE = `http://localhost:${PORT}/`;
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.woff2': 'font/woff2', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
 const server = http.createServer((req, res) => {
   let p = decodeURIComponent(req.url.split('?')[0]); if (p.endsWith('/')) p += 'index.html';
   const f = path.join(root, p);
@@ -100,8 +100,14 @@ async function newPage(browser, mode, lang) {
           .replace(/LOGIN_DOMAIN: '[^']*'/, "LOGIN_DOMAIN: 'example.com'");
         return route.fulfill({ status: 200, contentType: 'text/javascript', body: src });
       }
+      // アプリに入れた supabase-js（www/vendor/）も、代役に差しかえる
+      if (url.pathname === '/vendor/supabase.js') return route.fulfill({ status: 200, contentType: 'text/javascript', body: fs.readFileSync(path.join(here, 'fake-supabase.js'), 'utf8') });
+      // NOFONTS=1：フォントを読まない。フォントをアプリに入れる前の版（Google Fonts はテストでは読めなかった）とくらべるときに使う。
+      // フォントがあると文字の幅が変わり、写真の位置などがずれるため
+      if (process.env.NOFONTS && url.pathname.startsWith('/vendor/fonts/')) return route.abort();
       return route.continue();
     }
+    // ここから下の esm.sh・unpkg は、前の版（ライブラリを CDN から読んでいたころ）をくらべる元として流すときのため
     if (url.hostname === 'esm.sh' && url.pathname.includes('supabase')) return route.fulfill({ status: 200, contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: fs.readFileSync(path.join(here, 'fake-supabase.js'), 'utf8') });
     if (process.env.EXTRA && url.hostname === 'esm.sh' && url.pathname.includes('jszip')) return route.fulfill({ status: 200, contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: fs.readFileSync(path.join(here, 'node_modules/jszip/dist/jszip.min.js'), 'utf8') + '\nexport default window.JSZip;' });
     if (url.hostname === 'unpkg.com' && url.pathname.includes('/leaflet@')) {
