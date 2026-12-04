@@ -364,5 +364,12 @@
   "forms.discardSub": "捨てる",
   "forms.keepWritingSub": "書きつづける",
   "photoEditor.discardSub": "やめる",
-  "photoEditor.keepEditingSub": "編集をつづける"
+  "photoEditor.keepEditingSub": "編集をつづける",
+  "log.lead": "この端末で起きたエラーと、最近の動きの記録です。古いものから消えていきます。うまく動かないときは、「COPY」か「SHARE」で問い合わせに添えてください。",
+  "log.empty": "まだ何もありません。",
+  "log.copied": "コピーしました。",
+  "log.copyFailed": "コピーできませんでした。「SHARE」をためしてください。",
+  "log.clearAsk": "ログを消しますか？",
+  "log.clearConfirmSub": "消す",
+  "log.checkPageNote": "開発用です。アプリのネイティブの部分（保存・共有・通知など）を1つずつためす画面です。"
 }

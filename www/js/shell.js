@@ -12,7 +12,7 @@ import { onAppState } from './native.js';
 const app = document.getElementById('app');
 
 async function act(fn) {
-  try { await fn(); await refresh(); } catch (e) { notice(T('shell.somethingWentWrong'), { text: e.message || String(e) }); }
+  try { await fn(); await refresh(); } catch (e) { console.warn('act:', e?.message || e); notice(T('shell.somethingWentWrong'), { text: e.message || String(e) }); }
 }
 
 /* ---------- 読みこみと画面の切りかえ ---------- */
@@ -85,9 +85,10 @@ const LEGACY = {
 let pages = {};
 const setPages = (p) => { pages = p; };
 function route() {
-  const [, a = '', b] = location.hash.split('/');
+  const [, a = '', b, c] = location.hash.split('/');
   if (a === 'map') return { tab: 1, depth: 0, page: pages.map };
   if (a === 'mood') return { tab: 2, depth: 0, page: pages.mood };
+  if (a === 'more' && c && pages.deep?.[`${b}/${c}`]) return { tab: 3, depth: 2, page: pages.deep[`${b}/${c}`] };   // #/more/◯◯/◯◯
   if (a === 'more') return pages.sub[b] ? { tab: 3, depth: 1, page: pages.sub[b] } : { tab: 3, depth: 0, page: pages.more };
   return { tab: 0, depth: 0, page: pages.home };
 }
@@ -113,8 +114,9 @@ const tabBar = (active) => h('nav', { class: 'tabbar', 'aria-label': T('shell.ta
     onclick: (ev) => { if (i === active && shown?.depth === 0) { ev.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); } } },
   tabIcon(t.icon), h('span', { class: 'en' }, T(t.name)))));
 
+// back：true なら MORE へ、{ href, label } ならそこへ戻るリンク
 const pageNav = (back) => h('div', { class: 'nav' },
-  back ? h('a', { class: 'link', href: '#/more' }, T('shell.backToMore')) : h('span'),
+  back ? h('a', { class: 'link', href: back.href || '#/more' }, back.label || T('shell.backToMore')) : h('span'),
   h('span', { class: 'word' }, 'Paratrail'), h('span', { class: 'nav-spacer' }));
 // 大きな英語の見出し（日本語の副題は出さない）
 const pageHead = (en, ...extra) => h('div', { class: 'head' }, h('h1', {}, en), extra);
@@ -185,6 +187,7 @@ async function start() {
     // 地図の部品は、最初の画面が出たあと手があいたときに先に読みこんでおく
     (window.requestIdleCallback || ((f) => setTimeout(f, 2500)))(() => leaflet().catch(() => {}));
   } catch (e) {
+    console.warn('start:', e?.message || e);
     app.replaceChildren(h('p', { class: 'empty' }, T('shell.loadFailed', { error: e.message || e })));
   }
 }

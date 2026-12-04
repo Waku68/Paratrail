@@ -1,6 +1,6 @@
 # 動作確認
 
-ヘッドレス Chrome でサイトを開き、全画面と主な操作（追加・編集・削除・写真の編集・地図・気分・設定・バックアップと復元・ログイン・NEW!）を順に流します。本物の Supabase には一切つながりません（お試しモードと、`fake-supabase.js` の代役で動かします）。
+ヘッドレス Chrome でサイトを開き、全画面と主な操作（追加・編集・削除・写真の編集・地図・気分・設定・バックアップと復元・ログイン・NEW!・ログの画面）を順に流します。本物の Supabase には一切つながりません（お試しモードと、`fake-supabase.js` の代役で動かします）。
 
 最後に、アプリの代役（`run.mjs` の `fakeCapacitor`。`window.Capacitor` と Preferences・Filesystem・Share・App をページの中だけで動かす）で、アプリの中でしか通らない道（`js/native.js`：消えない保存場所・共有・前に出た／裏に回った・見た写真の控え）も流します（書き出しは `native-*`）。本物の iPhone での動きは TestFlight で見ます。
 

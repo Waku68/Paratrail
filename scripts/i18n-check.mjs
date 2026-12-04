@@ -151,7 +151,8 @@ function readArg(src, i, toClose = false) {
 const NS = new Set(Object.keys(keys).map((k) => k.split('.')[0]));
 const KEY_LIT = /'([a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9]+)+)'/g;
 const walk = (d) => readdirSync(d).flatMap((n) => { const p = join(d, n); return statSync(p).isDirectory() ? walk(p) : [p]; });
-const code = walk(join(root, 'www/js')).filter((p) => p.endsWith('.js') && !/[\\/](check|log)\.js$/.test(p));
+// 確かめ用の画面（js/check.js）とログの仕組み（js/log.js）は文言のキーを使わない。pages/ の下の同じ名前のファイルはのぞかない
+const code = walk(join(root, 'www/js')).filter((p) => p.endsWith('.js') && !/[\\/]www[\\/]js[\\/](check|log)\.js$/.test(p));
 const used = new Set();
 for (const f of code) {
   const src = readFileSync(f, 'utf8');

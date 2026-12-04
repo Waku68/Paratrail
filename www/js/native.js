@@ -182,6 +182,13 @@ export async function shareFile(blob, name, { webShare = false } = {}) {
   document.body.append(a); a.click(); a.remove();
 }
 
+/* ---------- アプリの版（ログの画面に出す） ----------
+   アプリでは { version, build }（App.getInfo）。ブラウザ・取れなかったときは null */
+export async function appInfo() {
+  if (!isApp || !P.App?.getInfo) return null;
+  try { const { version, build } = await within(P.App.getInfo(), 3000, 'app info'); return { version, build }; } catch { return null; }
+}
+
 /* ---------- 前に出た／裏に回った ----------
    アプリでは App の resume／pause（ホーム画面から戻ってきた・ホーム画面に出た）、ブラウザでは visibilitychange。
    cb(true) が前に出たとき、cb(false) が裏に回ったとき */

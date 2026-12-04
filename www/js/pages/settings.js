@@ -1,4 +1,4 @@
-// SETTINGS：SHARED（名前）／DEVICE（言語、色のテーマ、ボード）／ACCOUNT（パスワード、バックアップ、ログアウト）。
+// SETTINGS：SHARED（名前）／DEVICE（言語、色のテーマ、ボード）／ACCOUNT（パスワード、バックアップ、ログアウト）。いちばん下に LOG の画面へのリンク。
 import { CONFIG } from '../config.js';
 import { h } from '../dom.js';
 import { lang, setLang, T, Tn } from '../i18n.js';
@@ -35,11 +35,11 @@ async function backup() {
       for (const [i, p] of morePhotos(e).entries()) zip.file(moreName(e, i), await (await fetch(await store.photoUrl(p))).blob());
     }
     zipped = await zip.generateAsync({ type: 'blob' });
-  } catch { /* まとめられなければ、文章だけを出す */ }
+  } catch (e) { console.warn('backup zip:', e?.message || e); /* まとめられなければ、文章だけを出す */ }
   try {
     if (zipped) { await shareFile(zipped, `paratrail-${stamp}.zip`); return; }
     await shareFile(new Blob([json], { type: 'application/json' }), `paratrail-${stamp}.json`);
-  } catch (e) { notice(T('shell.somethingWentWrong'), { text: e.message || String(e) }); return; }
+  } catch (e) { console.warn('backup:', e?.message || e); notice(T('shell.somethingWentWrong'), { text: e.message || String(e) }); return; }
   notice(T('settings.couldntBundleThePhotosSo'));
 }
 // バックアップのファイル（.zip か .json）から、なくなった記録を戻す。いまある記録は変えない。
@@ -138,7 +138,9 @@ function settingsPage() {
           h('div', { class: 'row' },
             h('button', { class: 'btn ghost', onclick: () => { store.switchUser(); refresh(); } }, T('settings.switchTo', { name: partner() ? nameOf(partner().id) : T('settings.partnerFallback') })),
             h('button', { class: 'link', onclick: async () => { if (await ask(T('settings.deleteEverythingWrittenInDemo'), { ok: btnLabel(T('settings.deleteAllConfirm'), T('settings.deleteAllConfirmSub')), danger: true })) { localStorage.removeItem(localKey('paratrail-demo')); location.reload(); } } }, T('settings.clearDemo'))))
-        : item(null, h('button', { class: 'btn ghost', onclick: async () => { await store.signOut(); location.hash = '#/'; start(); } }, T('settings.logOut')))));
+        : item(null, h('button', { class: 'btn ghost', onclick: async () => { await store.signOut(); location.hash = '#/'; start(); } }, T('settings.logOut')))),
+    // 困ったときに見る画面（エラーと記録）。ふだんは使わないので、いちばん下に小さく
+    h('div', { class: 'sfoot' }, h('a', { class: 'link', href: '#/more/settings/log' }, T('settings.openLog'))));
 }
 function passwordForm() {
   const login = (store.user()?.email || '').split('@')[0];

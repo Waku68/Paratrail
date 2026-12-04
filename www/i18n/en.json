@@ -580,5 +580,20 @@
   "photoEditor.stickerTulipP": "Pink tulip",
   "photoEditor.addSticker": "Add {name}",
   "photoEditor.textLabel": "Text",
-  "photoEditor.colorLabel": "Color {color}"
+  "photoEditor.colorLabel": "Color {color}",
+  "name.log": "Log",
+  "shell.backToSettings": "← SETTINGS",
+  "settings.openLog": "LOG →",
+  "log.copy": "COPY",
+  "log.share": "SHARE",
+  "log.clear": "CLEAR",
+  "log.clearConfirm": "CLEAR",
+  "log.checkPage": "CHECK PAGE →",
+  "log.lead": "Errors and recent activity on this device. Older lines drop off as new ones come in. If something isn't working, add this to your message with COPY or SHARE.",
+  "log.empty": "Nothing here yet.",
+  "log.copied": "Copied.",
+  "log.copyFailed": "Couldn't copy. Try SHARE instead.",
+  "log.clearAsk": "Clear the log?",
+  "log.clearConfirmSub": "Clear",
+  "log.checkPageNote": "For development: tests the app's native parts (storage, sharing, notifications and more) one at a time."
 }

@@ -37,7 +37,7 @@ for (const f of files.filter((p) => /[\\/]www[\\/]js[\\/].*\.js$/.test(p))) {
   });
 }
 // ネイティブのプラグインは js/native.js を通して呼ぶ（ブラウザ用の代わりもそこにある。設計書 §3.5）。確かめ用の画面（check.js）はのぞく
-for (const f of files.filter((p) => /[\\/]www[\\/]js[\\/].*\.js$/.test(p) && !/[\\/](native|check)\.js$/.test(p))) {
+for (const f of files.filter((p) => /[\\/]www[\\/]js[\\/].*\.js$/.test(p) && !/[\\/]www[\\/]js[\\/](native|check)\.js$/.test(p))) {
   readFileSync(f, 'utf8').split('\n').forEach((line, i) => {
     if (/\bCapacitor\b/.test(line)) { bad++; console.error(`Capacitor を直接使っています（js/native.js を通す）：${f}:${i + 1}`); }
   });

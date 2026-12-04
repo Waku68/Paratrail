@@ -301,6 +301,7 @@ async function supaStore() {
       catch (e) {
         op.sending = false;
         if (retryable(e)) break;
+        console.warn(`send ${op.kind}:`, e?.message || e);
         failed.push({ op, error: e });
       }
       outbox = outbox.filter((o) => o !== op);

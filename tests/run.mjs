@@ -375,7 +375,46 @@ async function demoFlow(browser, lang) {
   if (!/^1080x(19[2-9]\d|2[0-5]\d\d)$/.test(png.size)) errors.push(`[demo/${lang}] SAVE image size: ${png.size}`);
   fs.writeFileSync(path.join(out, `demo-${lang}-save.png`), Buffer.from(png.data, 'base64'));
   await page.locator('dialog[open] .x').click(); await page.waitForTimeout(300);
+  await logScreen(page, ctx, snap, lang);
   await ctx.close();
+}
+
+// 設定の奥の LOG：この端末のエラーと記録を見る・コピー・共有（ブラウザではダウンロード）・消す。いちばん下から check.html へ
+async function logScreen(page, ctx, snap, lang) {
+  const check = (ok, msg) => { if (!ok) errors.push(`[demo/${lang}] LOG: ${msg}`); };
+  await go(page, '#/more/settings'); await page.waitForTimeout(300);
+  await page.locator('.sfoot a', { hasText: 'LOG →' }).click(); await page.waitForTimeout(400);
+  check(page.url().endsWith('#/more/settings/log'), `画面に行かない（${page.url()}）`);
+  check(await page.locator('.head h1').textContent() === 'Log', '見出しがちがう');
+  const now = await page.evaluate(() => document.documentElement.lang);   // 流れの途中で言語を切りかえているので、今の言語で見る
+  // 開いている間に出たものも、すぐに出る
+  await page.evaluate(() => console.warn('テストの行 test line'));
+  await page.waitForTimeout(100);
+  check(/ WARN テストの行 test line$/m.test(await page.locator('.logview').textContent()), '出たものが画面に出ない');
+  // COPY：頭に版・端末・言語・時刻の1行をつける（ブラウザでは版のかわりに web）
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: BASE });
+  await page.locator('button', { hasText: 'COPY' }).click(); await page.waitForTimeout(300);
+  const clip = await page.evaluate(() => navigator.clipboard.readText());
+  check(/^Paratrail web · .+ · (ja|en) · 2026-11-28T01:00:00\.000Z\r?\n/.test(clip) && clip.includes(` · ${now} · `) && clip.includes('テストの行 test line'), `コピーした中身がちがう（${clip.slice(0, 80)} … ${clip.slice(-160)}）`);
+  check(await page.locator('.log-status').textContent() === (now === 'ja' ? 'コピーしました。' : 'Copied.'), `コピーしたお知らせが出ない（${await page.locator('.log-status').textContent()}）`);
+  // SHARE：ブラウザでは .txt をダウンロード（Web の共有シートは使わないようにして確かめる）
+  await page.evaluate(() => Object.defineProperty(navigator, 'canShare', { value: undefined, configurable: true }));
+  const dl = page.waitForEvent('download');
+  await page.locator('button', { hasText: 'SHARE' }).click();
+  const d = await dl;
+  check(d.suggestedFilename() === 'paratrail-log-2026-11-28.txt', `ファイルの名前がちがう（${d.suggestedFilename()}）`);
+  check(fs.readFileSync(await d.path(), 'utf8').includes('テストの行 test line'), 'ダウンロードしたファイルにログがない');
+  // CLEAR：確認してから消す
+  await page.locator('.row .link', { hasText: 'CLEAR' }).click(); await page.waitForTimeout(300);
+  check(await page.locator('dialog.ask[open]').count() === 1, '消す前に確認が出ない');
+  await page.locator('dialog.ask[open] .btn').first().click(); await page.waitForTimeout(300);
+  check(await page.locator('.logbox .empty').count() === 1 && await page.evaluate(() => localStorage.getItem('paratrail-log')) === null, 'CLEAR で消えない');
+  await snap('log', 200);   // 消してから書き出す（記録には時刻が入るので）
+  // いちばん下から check.html へ。check.html からはここへ戻れる
+  check(await page.locator('.log-foot a').getAttribute('href') === 'check.html', 'check.html へのリンクがない');
+  check(fs.readFileSync(path.join(root, 'check.html'), 'utf8').includes('href="index.html#/more/settings/log"'), 'check.html から戻るリンクがない');
+  await page.locator('.nav a.link').click(); await page.waitForTimeout(300);
+  check(page.url().endsWith('#/more/settings'), `← SETTINGS で設定にもどらない（${page.url()}）`);
 }
 
 // PLACES：一覧は最近足した5件だけ（MORE で全部）／場所に写真を何枚もつける（足す・外す・見る）
@@ -556,7 +595,7 @@ function fakeCapacitor() {
         get: ({ key }) => later({ value: key in prefs ? prefs[key] : null }),
         set: ({ key, value }) => { prefs[key] = String(value); keep(); return later(); },
         remove: ({ key }) => { delete prefs[key]; keep(); return later(); },
-        keys: () => later({ keys: Object.keys(prefs) }),
+        keys: () => (sessionStorage.getItem('__failKeys') ? fail('keys failed (test)') : later({ keys: Object.keys(prefs) })),
       },
       Filesystem: {
         writeFile: count('writeFile', ({ path, data, directory, encoding }) => { dir(directory)[path] = { data, encoding: enc(encoding) }; keep(); return later({ uri: `file:///${directory}/${path}` }); }),
@@ -578,7 +617,10 @@ function fakeCapacitor() {
         },
       },
       Share: { share: (o) => { N.shared.push(o); return N.cancelShare ? fail('Share canceled') : later({ activityType: 'fake' }); } },
-      App: { addListener: (name, cb) => { (N.listeners[name] ||= []).push(cb); return later({ remove() {} }); } },
+      App: {
+        addListener: (name, cb) => { (N.listeners[name] ||= []).push(cb); return later({ remove() {} }); },
+        getInfo: () => later({ name: 'Paratrail', id: 'app.paratrail.test', version: '0.0.1', build: '7' }),
+      },
     },
   };
 }
@@ -661,6 +703,32 @@ async function nativeFlow(browser) {
       return { same: same && bin.charCodeAt(n - 1) === bytes[n - 1], appends: window.__native.calls.appendFile - before };
     });
     check(big.same && big.appends === 2, `分けて書いたファイルが元とちがう（${JSON.stringify(big)}）`);
+    // LOG：開いたとき（ほかのモジュールが動く前）に出たものも残る。版を出す。SHARE は Cache に書いて共有シート
+    await page.evaluate(() => sessionStorage.setItem('__failKeys', '1'));
+    await page.reload(); await page.waitForTimeout(900);
+    await page.evaluate(() => sessionStorage.removeItem('__failKeys'));
+    await go(page, '#/more/settings/log'); await page.waitForTimeout(400);
+    check(/ WARN restore prefs: keys failed \(test\)|WARN keys failed \(test\)/.test(await page.locator('.logview').textContent()), `開いたときに出たものがログにない（${(await page.locator('.logbox').textContent()).slice(-120)}）`);
+    check(await page.locator('.log-ver').textContent() === 'Paratrail 0.0.1 (7)', `アプリの版が出ない（${await page.locator('.log-ver').textContent()}）`);
+    await page.locator('button', { hasText: 'SHARE' }).click(); await page.waitForTimeout(500);
+    sh = await shared(page);
+    const logFile = 'file:///CACHE/share/paratrail-log-2026-11-28.txt';
+    const logTxt = Buffer.from(await page.evaluate(() => window.__native.dirs.CACHE['share/paratrail-log-2026-11-28.txt']?.data || ''), 'base64').toString('utf8');
+    check(sh.list.at(-1) === logFile && /^Paratrail 0\.0\.1 \(7\) · .+ · en · /.test(logTxt) && logTxt.includes('keys failed (test)'), `ログの共有がちがう（${sh.list.at(-1)} ${logTxt.slice(0, 60)}）`);
+    await page.locator('.row .link', { hasText: 'CLEAR' }).click(); await page.waitForTimeout(300);
+    await page.locator('dialog.ask[open] .btn').first().click(); await page.waitForTimeout(300);
+    await snap('log', 200);
+    // 開くときにこわれて真っ白になっても、エラーは残っていて check.html で見られる（log.js をいちばん初めに読みこんでいるので）
+    const before = errors.length;
+    await page.route('**/js/dom.js', async (route) => {
+      const r = await route.fetch();
+      await route.fulfill({ response: r, body: `${await r.text()}\nthrow new Error('boot test');` });
+    });
+    await page.reload(); await page.waitForTimeout(900);
+    await page.unroute('**/js/dom.js');
+    errors.splice(before, errors.length - before, ...errors.slice(before).filter((e) => !e.includes('boot test')));   // わざと出したエラー
+    await page.goto(`${BASE}check.html`); await page.waitForTimeout(800);
+    check((await page.locator('.log-view').textContent()).includes('boot test'), '開くときのエラーが check.html のログにない');
     check(downloads === 0, `アプリなのにダウンロードした（${downloads}）`);
     await ctx.close();
   }

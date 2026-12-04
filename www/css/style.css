@@ -858,3 +858,12 @@ dialog.ask.closing::backdrop { animation: fade .15s ease reverse forwards; }
 .sfold.small > summary .chev { font-size: 13px; }
 .sfold.small .fold-body { padding-top: 4px; }
 .sfold.small .hue-row { display: block; margin-top: 6px; }
+/* 設定のいちばん下（LOG の画面へ）と、LOG の画面 */
+.sfoot { margin-top: 26px; border-top: var(--line); padding-top: 4px; }
+.log-ver { margin: 4px 0 0; }
+.log-status { min-height: 1.7em; margin: 6px 0 0; }
+.logbox { margin-top: 4px; max-height: 60vh; overflow: auto; border: var(--line); border-radius: 3px; }
+.logview { margin: 0; padding: 10px 12px; font: 500 11px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.logbox .empty { margin: 0; border: none; }
+.log-foot { margin-top: 26px; border-top: var(--line); padding-top: 4px; }
+.log-foot .muted { margin: 0; }

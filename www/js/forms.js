@@ -330,7 +330,7 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = T('for
       const keep = new Set([v.photo, ...morePhotos(v)]);
       for (const p of [initial.photo, ...morePhotos(initial)]) if (p && !keep.has(p)) store.removePhoto(p).catch(() => {});
       await after();
-    } catch (e) { err.textContent = e.message || String(e); submit.disabled = false; }
+    } catch (e) { console.warn('save:', e?.message || e); err.textContent = e.message || String(e); submit.disabled = false; }
   };
   return { controls: fields.map(control), err, submit, handle, isDirty: () => dirty };
 }

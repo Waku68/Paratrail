@@ -2040,5 +2040,58 @@
     "params": {
       "color": "色の番号（#FFFFFF の形）"
     }
+  },
+  "name.log": {
+    "desc": "画面の見出し：ログ（設定の奥の、エラーと記録の画面）",
+    "english": true
+  },
+  "shell.backToSettings": {
+    "desc": "上のナビ：設定にもどるリンク（LOG の画面）",
+    "english": true
+  },
+  "settings.openLog": {
+    "desc": "設定のいちばん下：LOG の画面（この端末のエラーと記録）へ行くリンク",
+    "english": true
+  },
+  "log.copy": {
+    "desc": "LOG：ログをコピーするボタン",
+    "english": true
+  },
+  "log.share": {
+    "desc": "LOG：ログをファイルにして共有シートを出すボタン（ブラウザではダウンロード）",
+    "english": true
+  },
+  "log.clear": {
+    "desc": "LOG：ログを消すボタン（確認が出る）",
+    "english": true
+  },
+  "log.clearConfirm": {
+    "desc": "ログを消す確認の画面：消すボタン。その言語の画面では、下に log.clearConfirmSub を小さく添える",
+    "english": true
+  },
+  "log.checkPage": {
+    "desc": "LOG のいちばん下：確かめ用の画面（check.html、開発用）へ行くリンク",
+    "english": true
+  },
+  "log.lead": {
+    "desc": "LOG：画面の上の説明。何が出ているか、困ったときに COPY・SHARE で送ってほしいこと"
+  },
+  "log.empty": {
+    "desc": "LOG：ログが空のときの字"
+  },
+  "log.copied": {
+    "desc": "LOG：COPY でコピーできたときの短いお知らせ（ボタンの下に数秒出る）"
+  },
+  "log.copyFailed": {
+    "desc": "LOG：COPY でコピーできなかったときの短いお知らせ"
+  },
+  "log.clearAsk": {
+    "desc": "LOG：ログを消す確認の質問"
+  },
+  "log.clearConfirmSub": {
+    "desc": "ログを消す確認の画面：消すボタン（CLEAR）の下に小さく添える字。英語だけの画面では出さない"
+  },
+  "log.checkPageNote": {
+    "desc": "LOG のいちばん下：確かめ用の画面（CHECK PAGE →）が何かの説明"
   }
 }

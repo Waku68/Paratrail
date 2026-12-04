@@ -206,7 +206,7 @@ async function saveDays() {
   const share = async () => {
     if (!png || save.disabled) return;
     err.textContent = ''; save.disabled = true;
-    try { await shareFile(png, name, { webShare: true }); } catch (e) { err.textContent = e.message || String(e); } finally { save.disabled = false; }
+    try { await shareFile(png, name, { webShare: true }); } catch (e) { console.warn('days image share:', e?.message || e); err.textContent = e.message || String(e); } finally { save.disabled = false; }
   };
   const save = h('button', { class: 'btn', type: 'button', disabled: true, onclick: share }, T('keepsake.save'));
   const dlg = h('dialog', { class: 'modal keep', 'aria-label': T('keepsake.saveAsImage') },
@@ -226,6 +226,7 @@ async function saveDays() {
     box.style.aspectRatio = `${W} / ${H}`; box.style.width = `min(100%, calc(52vh * ${W} / ${H}))`;
     img.src = url; box.classList.remove('busy'); save.disabled = false;
   } catch (e) {
+    console.warn('days image:', e?.message || e);
     box.classList.remove('busy'); img.remove();
     err.textContent = T('keepsake.imageFailed', { error: e.message || e });
   }
