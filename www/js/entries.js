@@ -120,7 +120,7 @@ function entryWent(e) {
 }
 // 写真が何枚かあるとき：横にめくって見る。下の数字と点で、いま何枚目か分かる（点をタップするとその写真へ）
 function photoGallery(paths) {
-  const track = h('div', { class: 'dgallery', tabindex: '0', 'aria-label': T('entries.photos', { pathsCount: paths.length }) }, paths.map((p) => photoImg(p, 'dphoto')));
+  const track = h('div', { class: 'dgallery', tabindex: '0', 'aria-label': T('entries.photos', { n: paths.length }) }, paths.map((p) => photoImg(p, 'dphoto')));
   const num = h('span', { class: 'dg-num' });
   const dots = paths.map((_, i) => h('button', { type: 'button', class: 'dg-dot', 'aria-label': T('entries.photo', { num: i + 1 }),
     onclick: () => track.scrollTo({ left: track.children[i].offsetLeft - track.offsetLeft, behavior: 'smooth' }) }));

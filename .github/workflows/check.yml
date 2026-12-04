@@ -22,6 +22,7 @@ jobs:
           node-version: 24
       - run: node scripts/check-www.mjs
       - run: node --test scripts/i18n-format.test.mjs
+      - run: node scripts/i18n-check.mjs
 
   ios-unsigned:
     runs-on: xcode-27

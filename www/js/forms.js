@@ -255,7 +255,7 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = T('for
       function paint() {
         grid.replaceChildren(...extras.map(thumb), extras.length < MAX_MORE ? add : '');
         count.textContent = extras.length ? T('forms.morePhotosCount', { n: extras.length, left: MAX_MORE - extras.length, max: MAX_MORE })
-          : T('forms.pickUpToAtOnce', { MAX_MORE });
+          : T('forms.pickUpToAtOnce', { max: MAX_MORE });
       }
       paint();
       return field(f, h('div', { class: 'photo-field' }, grid, count));

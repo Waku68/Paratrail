@@ -1,800 +1,800 @@
 {
   "entries.placesWeSpentTimeTogether": {
-    "desc": "記録のカードと詳細：フォームの上の説明（entries.js の setLikeFilter）"
+    "desc": "行った場所（Places）を足すフォームの見出しの下の説明"
   },
   "entries.place": {
-    "desc": "記録のカードと詳細：画面の文言（entries.js の setLikeFilter）"
+    "desc": "行った場所のフォーム：場所の名前の欄の名前"
   },
   "entries.eGEnoshimaAquarium": {
-    "desc": "記録のカードと詳細：画面の文言（entries.js の setLikeFilter）"
+    "desc": "行った場所のフォーム：場所の名前の欄の薄い字（入力の例）。その言語の人になじみのある場所にかえてよい"
   },
   "entries.dateVisited": {
-    "desc": "記録のカードと詳細：画面の文言（entries.js の setLikeFilter）"
+    "desc": "行った場所のフォーム：行った日の欄の名前"
   },
   "entries.thingsTheyLove": {
-    "desc": "記録のカードと詳細：フォームの上の説明（entries.js の setLikeFilter）"
+    "desc": "相手の好きなもの（Likes）を足すフォームの見出しの下の説明"
   },
   "entries.type": {
-    "desc": "記録のカードと詳細：項目の名前（entries.js の setLikeFilter）"
+    "desc": "好きなもののフォーム：種類（食べ物・曲など）をえらぶ欄の名前"
   },
   "entries.what": {
-    "desc": "記録のカードと詳細：画面の文言（entries.js の setLikeFilter）"
+    "desc": "好きなもののフォーム：好きなものの名前の欄の名前"
   },
   "entries.eGMatchaLatte": {
-    "desc": "記録のカードと詳細：画面の文言（entries.js の setLikeFilter）"
+    "desc": "好きなもののフォーム：名前の欄の薄い字（入力の例）"
   },
   "entries.whichSong": {
-    "desc": "記録のカードと詳細：項目の名前（entries.js の setLikeFilter）"
+    "desc": "好きなもののフォーム（種類が曲のとき）：曲をえらぶ欄の名前"
   },
   "entries.pickItSoYouBoth": {
-    "desc": "記録のカードと詳細：項目の説明（entries.js の setLikeFilter）"
+    "desc": "好きなもののフォーム：曲をえらぶ欄の説明（えらぶと、ふたりとも同じ曲を試聴できる）"
   },
   "entries.placesWeWantToGo": {
-    "desc": "記録のカードと詳細：フォームの上の説明（entries.js の setLikeFilter）"
+    "desc": "いつか行きたい場所（Wishes）を足すフォームの見出しの下の説明"
   },
   "entries.place2": {
-    "desc": "記録のカードと詳細：画面の文言（entries.js の setLikeFilter）"
+    "desc": "行きたい場所のフォーム：場所の名前の欄の名前"
   },
   "entries.eG21stCenturyMuseum": {
-    "desc": "記録のカードと詳細：画面の文言（entries.js の setLikeFilter）"
+    "desc": "行きたい場所のフォーム：場所の名前の欄の薄い字（入力の例）。その言語の人になじみのある場所にかえてよい"
   },
   "entries.whyAndWhatWeWant": {
-    "desc": "記録のカードと詳細：画面の文言（entries.js の setLikeFilter）"
+    "desc": "行きたい場所のフォーム：メモの欄の薄い字（行きたい理由・そこでしたいこと）"
   },
   "entries.giftsGivenAndReceived": {
-    "desc": "記録のカードと詳細：フォームの上の説明（entries.js の setLikeFilter）"
+    "desc": "贈りもの（Gifts）を足すフォームの見出しの下の説明"
   },
   "entries.givenOrReceived": {
-    "desc": "記録のカードと詳細：項目の名前（entries.js の setLikeFilter）"
+    "desc": "贈りもののフォーム：あげたか、もらったかをえらぶ欄の名前"
   },
   "entries.gift": {
-    "desc": "記録のカードと詳細：画面の文言（entries.js の setLikeFilter）"
+    "desc": "贈りもののフォーム：贈りものの名前の欄の名前"
   },
   "entries.eGHandKnitScarf": {
-    "desc": "記録のカードと詳細：画面の文言（entries.js の setLikeFilter）"
+    "desc": "贈りもののフォーム：名前の欄の薄い字（入力の例）"
   },
   "entries.thingsTheyDontLike": {
-    "desc": "記録のカードと詳細：フォームの上の説明（entries.js の setLikeFilter）"
+    "desc": "相手の苦手なもの（Dislikes）を足すフォームの見出しの下の説明"
   },
   "entries.what2": {
-    "desc": "記録のカードと詳細：画面の文言（entries.js の setLikeFilter）"
+    "desc": "苦手なもののフォーム：苦手なものの名前の欄の名前"
   },
   "entries.eGPackedTrains": {
-    "desc": "記録のカードと詳細：画面の文言（entries.js の setLikeFilter）"
+    "desc": "苦手なもののフォーム：名前の欄の薄い字（入力の例）"
   },
   "entries.favoritePhotosOnlyYouCan": {
-    "desc": "記録のカードと詳細：フォームの上の説明（entries.js の setLikeFilter）"
+    "desc": "自分だけの写真（Secret）の画面とフォームの説明。相手には見えないことを伝える"
   },
   "entries.caption": {
-    "desc": "記録のカードと詳細：画面の文言（entries.js の setLikeFilter）"
+    "desc": "自分だけの写真のフォーム：写真にそえるひとことの欄の名前"
   },
   "entries.eGLoveThisSmile": {
-    "desc": "記録のカードと詳細：画面の文言（entries.js の setLikeFilter）"
+    "desc": "自分だけの写真のフォーム：ひとことの欄の薄い字（入力の例）"
   },
   "entries.dateTaken": {
-    "desc": "記録のカードと詳細：画面の文言（entries.js の setLikeFilter）"
+    "desc": "自分だけの写真のフォーム：撮った日の欄の名前"
   },
   "entries.note": {
-    "desc": "記録のカードと詳細：項目の名前（entries.js の setLikeFilter）"
+    "desc": "自分だけの写真のフォーム：メモの欄の名前"
   },
   "entries.received": {
-    "desc": "記録のカードと詳細：画面の文言（entries.js の giftWayLabel）"
+    "desc": "贈りもの：もらったもの（えらぶ欄の選択肢と、カードの種類の表示）"
   },
   "entries.given": {
-    "desc": "記録のカードと詳細：画面の文言（entries.js の giftWayLabel）"
+    "desc": "贈りもの：あげたもの（えらぶ欄の選択肢と、カードの種類の表示）"
   },
   "entries.from": {
-    "desc": "記録のカードと詳細：画面の文言（entries.js の fromLabel）",
+    "desc": "贈りもののカード：だれからの贈りものか",
     "params": {
-      "name": "コードでは nameOf(giverOf(e))"
+      "name": "贈った人の名前"
     }
   },
   "entries.onlyYou": {
-    "desc": "記録のカードと詳細：画面の文言（entries.js の entryMeta）"
+    "desc": "自分だけの写真のカード：書いた人の名前のかわりに出す「自分だけ」"
   },
   "entries.writeAComment": {
-    "desc": "記録のカードと詳細：入力欄の薄い字（placeholder）（entries.js の talk）"
+    "desc": "記録の詳細：ひとことを書く欄の薄い字"
   },
   "entries.comment": {
-    "desc": "記録のカードと詳細：読み上げの名前（aria-label）（entries.js の talk）"
+    "desc": "読み上げの名前：記録の詳細の、ひとことを書く欄"
   },
   "entries.deleteThis": {
-    "desc": "記録のカードと詳細：確認の画面の質問（entries.js の removeEntry）"
+    "desc": "記録を消す確認の画面の質問"
   },
   "entries.thisCantBeUndone": {
-    "desc": "記録のカードと詳細：確認・お知らせの画面の説明文（entries.js の removeEntry）"
+    "desc": "記録を消す確認の画面の説明（もとに戻せない）"
   },
   "entries.whenDidWeGoTo": {
-    "desc": "記録のカードと詳細：フォームの上の説明（entries.js の entryWent）",
+    "desc": "行きたい場所を「行った」にするフォームの説明",
     "params": {
-      "title": "コードでは e.title"
+      "title": "行きたい場所の名前"
     }
   },
   "entries.photos": {
-    "desc": "記録のカードと詳細：読み上げの名前（aria-label）（entries.js の photoGallery）",
+    "desc": "読み上げの名前：記録の詳細の、横にめくれる写真の並び（写真の数）",
     "params": {
-      "pathsCount": "コードでは paths.length"
+      "n": "写真の数（2枚以上）"
     }
   },
   "entries.photo": {
-    "desc": "記録のカードと詳細：読み上げの名前（aria-label）（entries.js の photoGallery）",
+    "desc": "読み上げの名前：写真の並びの下の点（何枚目の写真に動くか）",
     "params": {
-      "num": "コードでは i + 1"
+      "num": "何枚目か"
     }
   },
   "entries.details": {
-    "desc": "記録のカードと詳細：読み上げの名前（aria-label）（entries.js の openDetail）"
+    "desc": "読み上げの名前：記録の詳細の画面"
   },
   "forms.pickADateFromThe": {
-    "desc": "記録のフォーム：読み上げの名前（aria-label）（forms.js の dayStrip）"
+    "desc": "読み上げの名前：日付えらびの、カレンダーをひらく欄（月の見出しを押すとひらく）"
   },
   "forms.nextMonth": {
-    "desc": "記録のフォーム：読み上げの名前（aria-label）（forms.js の bm）"
+    "desc": "読み上げの名前：日付えらびの、つぎの月に動くボタン"
   },
   "forms.previousMonth": {
-    "desc": "記録のフォーム：読み上げの名前（aria-label）（forms.js の shift）"
+    "desc": "読み上げの名前：日付えらびの、前の月に動くボタン"
   },
   "forms.tapTheMonthForA": {
-    "desc": "記録のフォーム：画面の文言（forms.js の shift）"
+    "desc": "日付えらびの下の説明（月の見出しを押すとカレンダーが出る）"
   },
   "forms.required": {
-    "desc": "記録のフォーム：画面の文言（forms.js の field）"
+    "desc": "フォーム：書かないと保存できない欄の名前の横の印"
   },
   "forms.tapToChooseFromYour": {
-    "desc": "記録のフォーム：画面の文言（forms.js の control）"
+    "desc": "フォーム：写真の枠が空のときの小さな説明（押すと端末の写真からえらべる）"
   },
   "forms.device": {
-    "desc": "記録のフォーム：画面の文言（forms.js の withSong）"
+    "desc": "フォーム：写真の候補の並びの、端末の写真からえらぶボタン"
   },
   "forms.option": {
-    "desc": "記録のフォーム：読み上げの名前（aria-label）（forms.js の paintStrip）",
+    "desc": "読み上げの名前：フォームの写真の候補（地図・Wikipedia などから見つけた写真）",
     "params": {
-      "num": "コードでは i + 1",
-      "title": "コードでは c.title"
+      "num": "何番目の候補か",
+      "title": "写真の題（場所の名前など）"
     }
   },
   "forms.addedAPhotoFromYou": {
-    "desc": "記録のフォーム：画面の文言（forms.js の creditOf）",
+    "desc": "フォーム：場所の名前から見つけた写真を仮に入れたときの説明",
     "params": {
-      "from": "コードでは c.from",
-      "title": "コードでは c.title"
+      "from": "写真の出どころ（Wikipedia など）",
+      "title": "写真の題（場所の名前など）"
     }
   },
   "forms.loadingPhoto": {
-    "desc": "記録のフォーム：画面の文言（forms.js の pick）"
+    "desc": "フォーム：えらんだ写真を読みこんでいるあいだの字"
   },
   "forms.noPhotoFound": {
-    "desc": "記録のフォーム：画面の文言（forms.js の pick）"
+    "desc": "フォーム：場所の名前から写真をさがしたが、見つからなかったときの字"
   },
   "forms.otherPhotosYouCanUse": {
-    "desc": "記録のフォーム：画面の文言（forms.js の refresh）"
+    "desc": "フォーム：自分の写真を入れたあとに、ほかの候補の写真も出ているときの説明"
   },
   "forms.lookingForAPhotoOf": {
-    "desc": "記録のフォーム：画面の文言（forms.js の refresh）"
+    "desc": "フォーム：えらんだ場所の写真をさがしているあいだの字"
   },
   "forms.lookingForPhotos": {
-    "desc": "記録のフォーム：画面の文言（forms.js の refresh）"
+    "desc": "フォーム：名前から写真をさがしているあいだの字"
   },
   "forms.couldntLoadThePhoto": {
-    "desc": "記録のフォーム：お知らせの見出し（forms.js の reedit）"
+    "desc": "フォーム：写真を編集しなおそうとして、写真を読めなかったときのお知らせ"
   },
   "forms.removePhoto": {
-    "desc": "記録のフォーム：読み上げの名前（aria-label）（forms.js の thumb）",
+    "desc": "読み上げの名前：ほかの写真の並びの、その写真を外す × ボタン",
     "params": {
-      "num": "コードでは i + 1"
+      "num": "何枚目か"
     }
   },
   "forms.pickUpToAtOnce": {
-    "desc": "記録のフォーム：画面の文言（forms.js の paint）",
+    "desc": "フォーム：ほかの写真がまだ1枚もないときの説明（まとめて何枚までえらべるか）",
     "params": {
-      "MAX_MORE": "コードでは MAX_MORE"
+      "max": "一度にえらべる枚数"
     }
   },
   "forms.discardWhatYouWrote": {
-    "desc": "記録のフォーム：確認の画面の質問（forms.js の openForm）"
+    "desc": "書きかけのフォームを閉じようとしたときの確認の質問"
   },
   "forms.ifYouCloseNowYour": {
-    "desc": "記録のフォーム：確認・お知らせの画面の説明文（forms.js の openForm）"
+    "desc": "書きかけのフォームを閉じようとしたときの確認の説明"
   },
   "forms.date": {
-    "desc": "記録のフォーム：画面の文言（forms.js の inlineForm）"
+    "desc": "フォーム：日付の欄の名前（ほかの名前を指定しないとき）"
   },
   "forms.note": {
-    "desc": "記録のフォーム：項目の名前（forms.js の inlineForm）"
+    "desc": "フォーム：メモの欄の名前（ほかの名前を指定しないとき）"
   },
   "forms.whatHappenedHowYouFelt": {
-    "desc": "記録のフォーム：画面の文言（forms.js の inlineForm）"
+    "desc": "フォーム：メモの欄の薄い字"
   },
   "forms.location": {
-    "desc": "記録のフォーム：項目の名前（forms.js の inlineForm）"
+    "desc": "フォーム：地図の場所の欄の名前"
   },
   "forms.addsAPinToThe": {
-    "desc": "記録のフォーム：項目の説明（forms.js の inlineForm）"
+    "desc": "フォーム：地図の場所の欄の説明（入れると地図にピンが立つ）"
   },
   "forms.photo": {
-    "desc": "記録のフォーム：項目の名前（forms.js の inlineForm）"
+    "desc": "フォーム：いちばん上に出す写真の欄の名前"
   },
   "forms.morePhotos": {
-    "desc": "記録のフォーム：項目の名前（forms.js の inlineForm）"
+    "desc": "フォーム：2枚目からの写真の欄の名前"
   },
   "keepsake.todayIsOurAnniversary": {
-    "desc": "日数の画像（SAVE）：画面の文言（keepsake.js の todaysTapes）",
+    "desc": "読み上げ：日数の画像のテープ（記念日の当日）",
     "params": {
-      "span": "コードでは spanLabel(nm.months)"
+      "span": "付き合ってからの長さ（「1年」「6か月」など）"
     }
   },
   "keepsake.daysToday": {
-    "desc": "日数の画像（SAVE）：画面の文言（keepsake.js の todaysTapes）",
+    "desc": "読み上げ：日数の画像のテープ（100日ごとの節目の当日）",
     "params": {
-      "days": "コードでは days"
+      "days": "付き合ってからの日数"
     }
   },
   "keepsake.today": {
-    "desc": "日数の画像（SAVE）：画面の文言（keepsake.js の todaysTapes）",
+    "desc": "読み上げ：日数の画像のテープ（自分で足した記念日の当日）",
     "params": {
-      "s": "コードでは s"
+      "s": "記念日の名前"
     }
   },
   "keepsake.daysImage": {
-    "desc": "日数の画像（SAVE）：画面の文言（keepsake.js の saveDays）",
+    "desc": "日数の画像の代わりの文（alt）",
     "params": {
-      "days": "コードでは days"
+      "days": "付き合ってからの日数"
     }
   },
   "keepsake.saveAsImage": {
-    "desc": "日数の画像（SAVE）：読み上げの名前（aria-label）（keepsake.js の share）"
+    "desc": "読み上げの名前：日数の画像を保存する画面"
   },
   "keepsake.saveItToYourPhotos": {
-    "desc": "日数の画像（SAVE）：説明の文（keepsake.js の share）"
+    "desc": "日数の画像を保存する画面の説明（写真アプリに保存・長押しでも保存）"
   },
   "moodChart.moodOverTime": {
-    "desc": "気分のグラフ：画面の文言（mood-chart.js の x）"
+    "desc": "読み上げの名前：MOOD の気分のグラフ全体"
   },
   "moodChart.noNote": {
-    "desc": "気分のグラフ：説明の文（mood-chart.js の fillPop）"
+    "desc": "気分のグラフ：点を押して出る吹き出しで、メモがない日の字"
   },
   "moodChart.entryFor": {
-    "desc": "気分のグラフ：画面の文言（mood-chart.js の fillPop）",
+    "desc": "読み上げの名前：気分のグラフの点を押して出る吹き出し",
     "params": {
-      "date": "コードでは md(m.date)"
+      "date": "その日の日付（月と日）"
     }
   },
   "moodChart.daysLogged": {
-    "desc": "気分のグラフ：画面の文言（mood-chart.js の stat）"
+    "desc": "気分のグラフの下の数字：記録した日数の見出し"
   },
   "moodChart.days": {
-    "desc": "気分のグラフ：画面の文言（mood-chart.js の stat）"
+    "desc": "気分のグラフの下の数字：記録した日数の単位"
   },
   "moodChart.latest": {
-    "desc": "気分のグラフ：画面の文言（mood-chart.js の stat）"
+    "desc": "気分のグラフの下の数字：いちばん最近の気分の見出し"
   },
   "moodChart.noneYet": {
-    "desc": "気分のグラフ：画面の文言（mood-chart.js の stat）"
+    "desc": "気分のグラフの下の数字：まだ1日も記録がないときの字"
   },
   "moodChart.n30DayAverage": {
-    "desc": "気分のグラフ：画面の文言（mood-chart.js の stat）"
+    "desc": "気分のグラフの下の数字：この30日の平均の見出し"
   },
   "moodChart.noEntries": {
-    "desc": "気分のグラフ：画面の文言（mood-chart.js の stat）"
+    "desc": "気分のグラフの下の数字：この30日に記録がないときの字"
   },
   "moodChart.noEntriesYet": {
-    "desc": "気分のグラフ：説明の文（mood-chart.js の stat）"
+    "desc": "気分のグラフ：記録がまだないときの説明（1行目）"
   },
   "moodChart.startWithAddMoodBelow": {
-    "desc": "気分のグラフ：画面の文言（mood-chart.js の stat）"
+    "desc": "気分のグラフ：記録がまだないときの説明（2行目。ADD MOOD はボタンの字のまま）"
   },
   "moodChart.showALongerPeriod": {
-    "desc": "気分のグラフ：読み上げの名前（aria-label）（mood-chart.js の stat）"
+    "desc": "読み上げの名前：気分のグラフの − ボタン（長い期間を見る）"
   },
   "moodChart.showAShorterPeriod": {
-    "desc": "気分のグラフ：読み上げの名前（aria-label）（mood-chart.js の stat）"
+    "desc": "読み上げの名前：気分のグラフの + ボタン（短い期間を見る）"
   },
   "anniv.anniversary": {
-    "desc": "DAYS（記念日）：題・ツールチップ（title）（pages/anniv.js の annivLines）",
+    "desc": "DAYS：つぎの記念日の行の題",
     "params": {
-      "span": "コードでは spanLabel(nm.months)"
+      "span": "付き合ってからの長さ（「1年」「6か月」など）"
     }
   },
   "anniv.countedEveryYearWithA": {
-    "desc": "DAYS（記念日）：フォームの上の説明（pages/anniv.js の addAnniv）"
+    "desc": "DAYS：記念日を足すフォームの説明（毎年数えて、当日の朝に通知）"
   },
   "anniv.todayIsOurAnniversary": {
-    "desc": "DAYS（記念日）：画面の文言（pages/anniv.js の block）",
+    "desc": "DAYS：記念日の当日に出る字",
     "params": {
-      "span": "コードでは spanLabel(nm.months)"
+      "span": "付き合ってからの長さ（「1年」「6か月」など）"
     }
   },
   "anniv.days": {
-    "desc": "DAYS（記念日）：画面の文言（pages/anniv.js の block）"
+    "desc": "DAYS：カードの大きな数字のあとの単位（あと何日）"
   },
   "anniv.theDayWeStartedDating": {
-    "desc": "DAYS（記念日）：画面の文言（pages/anniv.js の block）"
+    "desc": "DAYS：付き合いはじめた日のカードの題"
   },
   "anniv.whatDay": {
-    "desc": "DAYS（記念日）：画面の文言（pages/anniv.js の annivFields）"
+    "desc": "DAYS：記念日のフォームの、なんの日かを書く欄の名前"
   },
   "anniv.eGOurFirstTrip": {
-    "desc": "DAYS（記念日）：画面の文言（pages/anniv.js の annivFields）"
+    "desc": "DAYS：なんの日かの欄の薄い字（入力の例）"
   },
   "home.saveAsAnImage": {
-    "desc": "HOME（日数の画面）：読み上げの名前（aria-label）（pages/home.js の slot）"
+    "desc": "読み上げの名前：HOME の日数を画像で保存するボタン"
   },
   "home.demoModeEverythingIsSaved": {
-    "desc": "HOME（日数の画面）：説明の文（pages/home.js の slot）"
+    "desc": "HOME：お試しモードのときだけ出る説明（この端末にだけ保存）"
   },
   "home.gift": {
-    "desc": "HOME（日数の画面）：画面の文言（pages/home.js の timeline）"
+    "desc": "HOME の年表：贈りものの記録の種類"
   },
   "home.place": {
-    "desc": "HOME（日数の画面）：画面の文言（pages/home.js の timeline）"
+    "desc": "HOME の年表：行った場所の記録の種類"
   },
   "home.anniversary": {
-    "desc": "HOME（日数の画面）：画面の文言（pages/home.js の timeline）"
+    "desc": "HOME の年表：記念日の種類"
   },
   "home.theDayWeStartedDating": {
-    "desc": "HOME（日数の画面）：題・ツールチップ（title）（pages/home.js の timeline）"
+    "desc": "HOME の年表：付き合いはじめた日の題"
   },
   "home.addAMemoryFromAround": {
-    "desc": "HOME（日数の画面）：画面の文言（pages/home.js の addSlot）"
+    "desc": "HOME の年表：空いているところを押して、その頃の思い出を足す枠の字"
   },
   "home.whereToNext": {
-    "desc": "HOME（日数の画面）：画面の文言（pages/home.js の tag）"
+    "desc": "HOME：行きたい場所を1つ出す枠の小見出し"
   },
   "home.anniversary2": {
-    "desc": "HOME（日数の画面）：項目の名前（pages/home.js の tag）",
+    "desc": "HOME：つぎの記念日の名前（「あと何日」の枠に入る）",
     "params": {
-      "span": "コードでは spanLabel(nm.months)"
+      "span": "付き合ってからの長さ（「1年」「6か月」など）"
     }
   },
   "home.today": {
-    "desc": "HOME（日数の画面）：画面の文言（pages/home.js の tag）",
+    "desc": "HOME：つぎの記念日の枠、当日の字",
     "params": {
-      "label": "コードでは best.label"
+      "label": "記念日の名前（home.anniversary2 か、自分で足した記念日の名前）"
     }
   },
   "home.until": {
-    "desc": "HOME（日数の画面）：画面の文言（pages/home.js の tag）",
+    "desc": "HOME：つぎの記念日の枠、「あと何日」の下の字",
     "params": {
-      "label": "コードでは best.label"
+      "label": "記念日の名前（home.anniversary2 か、自分で足した記念日の名前）"
     }
   },
   "home.toBeContinued": {
-    "desc": "HOME（日数の画面）：画面の文言（pages/home.js の tag）"
+    "desc": "HOME の年表のいちばん下の字"
   },
   "home.lookingBack": {
-    "desc": "HOME（日数の画面）：画面の文言（pages/home.js の tag）"
+    "desc": "HOME：昔の写真を1枚出す枠の小見出し（ちょうど何年前の写真がないとき）"
   },
   "map.wantToGo": {
-    "desc": "PLACES（地図と場所の記録）：画面の文言（pages/map.js の show）"
+    "desc": "PLACES：地図の凡例と吹き出しの、行きたい場所の印"
   },
   "map.beenThere": {
-    "desc": "PLACES（地図と場所の記録）：画面の文言（pages/map.js の show）"
+    "desc": "PLACES：地図の凡例と吹き出しの、行った場所の印"
   },
   "map.noReasonWrittenYet": {
-    "desc": "PLACES（地図と場所の記録）：説明の文（pages/map.js の show）"
+    "desc": "PLACES：行きたい場所の吹き出しで、理由がまだないときの字"
   },
   "map.noNoteYet": {
-    "desc": "PLACES（地図と場所の記録）：画面の文言（pages/map.js の show）"
+    "desc": "PLACES：行った場所の吹き出しで、ひとことがまだないときの字"
   },
   "map.tapAPinToPeek": {
-    "desc": "PLACES（地図と場所の記録）：画面の文言（pages/map.js の topInset）"
+    "desc": "PLACES：地図の凡例の終わりの説明（ピンを押すとひとことが見える）"
   },
   "map.couldntLoadTheMap": {
-    "desc": "PLACES（地図と場所の記録）：画面の文言（pages/map.js の fitSize）"
+    "desc": "PLACES：地図を読めなかったときに地図の場所に出す字"
   },
   "map.photos": {
-    "desc": "PLACES（地図と場所の記録）：読み上げの名前（aria-label）（pages/map.js の thumbOf）",
+    "desc": "読み上げの名前：一覧の行の、重なった写真",
     "params": {
-      "allPhotos": "コードでは allPhotos(e).length"
+      "allPhotos": "写真の数"
     }
   },
   "map.noPin": {
-    "desc": "PLACES（地図と場所の記録）：画面の文言（pages/map.js の row）"
+    "desc": "PLACES の一覧：地図の場所がない記録の印"
   },
   "map.whatToAdd": {
-    "desc": "PLACES（地図と場所の記録）：読み上げの名前（aria-label）（pages/map.js の renderAdd）"
+    "desc": "読み上げの名前：PLACES で足す種類（行った・行きたい）をえらぶボタンの並び"
   },
   "map.nothingHereYetAddThe": {
-    "desc": "PLACES（地図と場所の記録）：説明の文（pages/map.js の renderAdd）"
+    "desc": "PLACES：一覧がまだ空のときの説明"
   },
   "map.addAPlace": {
-    "desc": "PLACES（地図と場所の記録）：説明の文（pages/map.js の renderAdd）"
+    "desc": "PLACES：足す欄の見出し（ADD）の下の字"
   },
   "mood.whatHappenedOptional": {
-    "desc": "MOOD（気分）：入力欄の薄い字（placeholder）（pages/mood.js の paint）"
+    "desc": "MOOD：メモの欄の薄い字"
   },
   "mood.deleteTheEntryForThis": {
-    "desc": "MOOD（気分）：確認の画面の質問（pages/mood.js の paint）"
+    "desc": "MOOD：その日の気分を消す確認の質問"
   },
   "mood.youLoggedYouCanUpdate": {
-    "desc": "MOOD（気分）：画面の文言（pages/mood.js の loadDay）",
+    "desc": "MOOD：えらんだ日に記録があるときの字",
     "params": {
-      "date": "コードでは md(d)"
+      "date": "えらんだ日（月と日）"
     }
   },
   "mood.howDidYouFeelOn": {
-    "desc": "MOOD（気分）：画面の文言（pages/mood.js の loadDay）",
+    "desc": "MOOD：えらんだ日に記録がないときの字",
     "params": {
-      "date": "コードでは md(d)"
+      "date": "えらんだ日（月と日）"
     }
   },
   "mood.pleaseChooseAMood": {
-    "desc": "MOOD（気分）：画面の文言（pages/mood.js の loadDay）"
+    "desc": "MOOD：気分をえらばずに保存しようとしたときの字"
   },
   "mood.logAMood": {
-    "desc": "MOOD（気分）：説明の文（pages/mood.js の editFromChart）"
+    "desc": "MOOD：足す欄の見出し（ADD）の下の字"
   },
   "mood.note": {
-    "desc": "MOOD（気分）：画面の文言（pages/mood.js の editFromChart）"
+    "desc": "MOOD：メモの欄の名前"
   },
   "mood.tapADotToSee": {
-    "desc": "MOOD（気分）：説明の文（pages/mood.js の editFromChart）"
+    "desc": "MOOD：グラフの下の説明（点を押す・2本指・自分だけに見える）"
   },
   "more.nothingHereYetTapAdd": {
-    "desc": "MORE（その他の一覧）：説明の文（pages/more.js の add）"
+    "desc": "MORE の各ページ：まだ何もないときの説明（+ ADD はボタンの字のまま）"
   },
   "more.widthTheScreen": {
-    "desc": "MORE（その他の一覧）：画面の文言（pages/more.js の wLabel）",
+    "desc": "MORE のボードの大きさ：横幅のつまみの字",
     "params": {
-      "v": "コードでは v"
+      "v": "画面の何倍か（1 や 1.5 など）"
     }
   },
   "more.heightAutoGrowsDownward": {
-    "desc": "MORE（その他の一覧）：画面の文言（pages/more.js の hLabel）"
+    "desc": "MORE のボードの大きさ：高さが自動のときの字"
   },
   "more.sizeOfThisBoard": {
-    "desc": "MORE（その他の一覧）：画面の文言（pages/more.js の apply）"
+    "desc": "MORE のボードの大きさをかえる欄の見出し"
   },
   "more.bothAnswered": {
-    "desc": "MORE（その他の一覧）：画面の文言（pages/more.js の board）"
+    "desc": "MORE のボード：VALUES のお題のカードの下（ふたりとも答えた）"
   },
   "more.oneAnswerSoFar": {
-    "desc": "MORE（その他の一覧）：画面の文言（pages/more.js の board）"
+    "desc": "MORE のボード：VALUES のお題のカードの下（まだ片方だけ）"
   },
   "more.onlyYou": {
-    "desc": "MORE（その他の一覧）：画面の文言（pages/more.js の board）"
+    "desc": "MORE のボード：自分だけの写真のカードの下（日付がないとき）"
   },
   "more.nothingHereYet": {
-    "desc": "MORE（その他の一覧）：説明の文（pages/more.js の morePage）"
+    "desc": "MORE の一覧：まだ何もないときの字"
   },
   "settings.couldntBundleThePhotosSo": {
-    "desc": "設定：お知らせの見出し（pages/settings.js の moreName）"
+    "desc": "設定：バックアップで写真をまとめられず、文章だけ保存したときのお知らせ"
   },
   "settings.couldntReadTheBackup": {
-    "desc": "設定：お知らせの見出し（pages/settings.js の restore）"
+    "desc": "設定：RESTORE でえらんだファイルを読めなかったときのお知らせ"
   },
   "settings.chooseAFileSavedWith": {
-    "desc": "設定：確認・お知らせの画面の説明文（pages/settings.js の restore）"
+    "desc": "設定：バックアップを読めなかったときの説明（SAVE BACKUP はボタンの字のまま）"
   },
   "settings.nothingToRestore": {
-    "desc": "設定：お知らせの見出し（pages/settings.js の has）"
+    "desc": "設定：RESTORE で戻すものがなかったときのお知らせ"
   },
   "settings.everythingInThisBackupIs": {
-    "desc": "設定：画面の文言（pages/settings.js の has）"
+    "desc": "設定：戻すものがなかったときの説明"
   },
   "settings.name": {
-    "desc": "設定：読み上げの名前（aria-label）（pages/settings.js の settingsPage）"
+    "desc": "設定：自分の名前の欄の名前（読み上げの名前にも使う）"
   },
   "settings.seenByBothOfYou": {
-    "desc": "設定：画面の文言（pages/settings.js の settingsPage）"
+    "desc": "設定：ふたりで共有する設定のまとまりの小さな説明"
   },
   "settings.changesHereDontAffectYour": {
-    "desc": "設定：説明の文（pages/settings.js の settingsPage）"
+    "desc": "設定：この端末だけの設定のまとまりの説明"
   },
   "settings.loginBackup": {
-    "desc": "設定：画面の文言（pages/settings.js の settingsPage）"
+    "desc": "設定：アカウントのまとまりの小さな説明"
   },
   "settings.changePassword": {
-    "desc": "設定：画面の文言（pages/settings.js の settingsPage）"
+    "desc": "設定：パスワードを変える欄（押すとひらく）の題"
   },
   "settings.backupRestore": {
-    "desc": "設定：画面の文言（pages/settings.js の settingsPage）"
+    "desc": "設定：バックアップと復元の欄（押すとひらく）の題"
   },
   "settings.savesEverythingYouWroteAnd": {
-    "desc": "設定：説明の文（pages/settings.js の settingsPage）"
+    "desc": "設定：バックアップと復元の説明（RESTORE はボタンの字のまま）"
   },
   "settings.demoMode": {
-    "desc": "設定：画面の文言（pages/settings.js の settingsPage）"
+    "desc": "設定：お試しモードの欄の題"
   },
   "settings.youreViewingAs": {
-    "desc": "設定：説明の文（pages/settings.js の settingsPage）",
+    "desc": "設定：お試しモードで、いまだれとして見ているか",
     "params": {
-      "name": "コードでは nameOf(me())"
+      "name": "いま見ている人の名前"
     }
   },
   "settings.deleteEverythingWrittenInDemo": {
-    "desc": "設定：確認の画面の質問（pages/settings.js の settingsPage）"
+    "desc": "設定：お試しの内容をぜんぶ消す確認の質問"
   },
   "settings.enterYourCurrentAndNew": {
-    "desc": "設定：画面の文言（pages/settings.js の fail）"
+    "desc": "設定：パスワードの欄が空のまま変えようとしたときの字"
   },
   "settings.useAtLeast8Characters": {
-    "desc": "設定：画面の文言（pages/settings.js の fail）"
+    "desc": "設定：新しいパスワードが8文字より短いときの字"
   },
   "settings.theTwoNewPasswordsDont": {
-    "desc": "設定：画面の文言（pages/settings.js の fail）"
+    "desc": "設定：新しいパスワードと確認用がちがうときの字"
   },
   "settings.passwordChangedUseTheNew": {
-    "desc": "設定：画面の文言（pages/settings.js の fail）"
+    "desc": "設定：パスワードを変えられたときの字"
   },
   "settings.currentPassword": {
-    "desc": "設定：画面の文言（pages/settings.js の fail）"
+    "desc": "設定：いまのパスワードの欄の名前"
   },
   "settings.newPassword8Characters": {
-    "desc": "設定：画面の文言（pages/settings.js の fail）"
+    "desc": "設定：新しいパスワードの欄の名前"
   },
   "settings.newPasswordAgain": {
-    "desc": "設定：画面の文言（pages/settings.js の fail）"
+    "desc": "設定：新しいパスワード（確認用）の欄の名前"
   },
   "settings.hue": {
-    "desc": "設定：読み上げの名前（aria-label）（pages/settings.js の swatch）"
+    "desc": "設定：色のテーマの色相のつまみの名前（読み上げの名前にも使う）"
   },
   "settings.colorTheme": {
-    "desc": "設定：画面の文言（pages/settings.js の set）"
+    "desc": "設定：色のテーマの欄の題"
   },
   "settings.shiftTheNavyTextColor": {
-    "desc": "設定：画面の文言（pages/settings.js の set）"
+    "desc": "設定：色のテーマで、文字の色もかえるかのチェック"
   },
   "settings.photosFlowersAndBoardsKeep": {
-    "desc": "設定：説明の文（pages/settings.js の set）"
+    "desc": "設定：色のテーマの説明（写真などの色はかわらない）"
   },
   "settings.boards": {
-    "desc": "設定：画面の文言（pages/settings.js の boardItem）"
+    "desc": "設定：MORE のボードの見た目の欄の題"
   },
   "settings.corkPins": {
-    "desc": "設定：画面の文言（pages/settings.js の opt）"
+    "desc": "設定：ボードの見た目の選択肢（コルクと画鋲）"
   },
   "settings.whiteboardMagnets": {
-    "desc": "設定：画面の文言（pages/settings.js の opt）"
+    "desc": "設定：ボードの見た目の選択肢（ホワイトボードと磁石）"
   },
   "settings.changeEachBoardsSizeWith": {
-    "desc": "設定：説明の文（pages/settings.js の opt）"
+    "desc": "設定：ボードの見た目の説明（SIZE・MORE はボタンとタブの字のまま）"
   },
   "settings.language": {
-    "desc": "設定：画面の文言（pages/settings.js の opt）"
+    "desc": "設定：表示の言語の欄の題"
   },
   "settings.jpEnJapaneseTextEnglish": {
-    "desc": "設定：説明の文（pages/settings.js の opt）"
+    "desc": "設定：表示の言語の説明（JP + EN のときの見え方）"
   },
   "values.whatYouThinkAboutThis": {
-    "desc": "VALUES（価値観）：画面の文言（pages/values.js の writeValue）"
+    "desc": "VALUES：決まったお題に答えるフォームの説明"
   },
   "values.aTopicForBothOf": {
-    "desc": "VALUES（価値観）：画面の文言（pages/values.js の writeValue）"
+    "desc": "VALUES：新しいお題を足すフォームの説明"
   },
   "values.topic": {
-    "desc": "VALUES（価値観）：画面の文言（pages/values.js の writeValue）"
+    "desc": "VALUES：お題の欄の名前"
   },
   "values.eGOurIdealDay": {
-    "desc": "VALUES（価値観）：画面の文言（pages/values.js の writeValue）"
+    "desc": "VALUES：お題の欄の薄い字（入力の例）"
   },
   "values.yourAnswer": {
-    "desc": "VALUES（価値観）：項目の名前（pages/values.js の writeValue）"
+    "desc": "VALUES：自分の答えの欄の名前"
   },
   "values.justSayWhatYouThink": {
-    "desc": "VALUES（価値観）：画面の文言（pages/values.js の writeValue）"
+    "desc": "VALUES：自分の答えの欄の薄い字"
   },
   "values.cantChangeThisWhileOffline": {
-    "desc": "VALUES（価値観）：エラーの文（pages/values.js の needOnline）"
+    "desc": "VALUES：オフラインでお題をなおす・消すときのエラー"
   },
   "values.renameThisTopicBothAnswers": {
-    "desc": "VALUES（価値観）：フォームの上の説明（pages/values.js の renameTopic）"
+    "desc": "VALUES：お題の名前をなおすフォームの説明"
   },
   "values.thatTopicAlreadyExistsPlease": {
-    "desc": "VALUES（価値観）：エラーの文（pages/values.js の renameTopic）"
+    "desc": "VALUES：なおした名前のお題がもうあるときのエラー"
   },
   "values.deleteThisTopic": {
-    "desc": "VALUES（価値観）：確認の画面の質問（pages/values.js の deleteTopic）"
+    "desc": "VALUES：お題を消す確認の質問"
   },
   "values.bothOfYourAnswersWill": {
-    "desc": "VALUES（価値観）：画面の文言（pages/values.js の deleteTopic）"
+    "desc": "VALUES：お題を消す確認の説明（ふたりとも答えているとき）"
   },
   "values.thisCantBeUndone": {
-    "desc": "VALUES（価値観）：画面の文言（pages/values.js の deleteTopic）"
+    "desc": "VALUES：お題を消す確認の説明（自分だけが答えているとき）"
   },
   "values.notWrittenYet": {
-    "desc": "VALUES（価値観）：説明の文（pages/values.js の side）"
+    "desc": "VALUES：自分の答えがまだないときの字"
   },
   "values.noAnswerYet": {
-    "desc": "VALUES（価値観）：画面の文言（pages/values.js の side）"
+    "desc": "VALUES：相手の答えがまだないときの字"
   },
   "values.partner": {
-    "desc": "VALUES（価値観）：画面の文言（pages/values.js の side）"
+    "desc": "VALUES：相手がまだいないときに、名前のかわりに出す字"
   },
   "values.addATopicAndLine": {
-    "desc": "VALUES（価値観）：説明の文（pages/values.js の side）"
+    "desc": "VALUES：お題がまだないときの説明"
   },
   "photoEditor.couldntOpenThisPhoto": {
-    "desc": "写真の編集：お知らせの見出し（photo-editor.js の tr）"
+    "desc": "写真の編集：写真をひらけなかったときのお知らせ"
   },
   "photoEditor.photoBeingEdited": {
-    "desc": "写真の編集：読み上げの名前（aria-label）（photo-editor.js の fresh）"
+    "desc": "読み上げの名前：写真の編集の、編集中の写真"
   },
   "photoEditor.dragThePhotoToPosition": {
-    "desc": "写真の編集：画面の文言（photo-editor.js の cropPanel）"
+    "desc": "写真の編集：切り取りのタブの説明"
   },
   "photoEditor.us": {
-    "desc": "写真の編集：画面の文言（photo-editor.js の addItem）"
+    "desc": "写真の編集：文字のスタンプを足したときに最初に入っている字"
   },
   "photoEditor.selected": {
-    "desc": "写真の編集：画面の文言（photo-editor.js の decoPanel）"
+    "desc": "写真の編集：えらんだ飾りの設定の見出し"
   },
   "photoEditor.dragAStickerToMove": {
-    "desc": "写真の編集：画面の文言（photo-editor.js の decoPanel）"
+    "desc": "写真の編集：飾りのタブの説明"
   },
   "photoEditor.discardYourEdits": {
-    "desc": "写真の編集：確認の画面の質問（photo-editor.js の cancel）"
+    "desc": "写真の編集：編集をやめる確認の質問"
   },
   "photoEditor.yourEditsSoFarWill": {
-    "desc": "写真の編集：確認・お知らせの画面の説明文（photo-editor.js の cancel）"
+    "desc": "写真の編集：編集をやめる確認の説明"
   },
   "photoEditor.couldntCreateThePhoto": {
-    "desc": "写真の編集：お知らせの見出し（photo-editor.js の save）"
+    "desc": "写真の編集：できあがりの写真を作れなかったときのお知らせ"
   },
   "places.couldntLoadTheMap": {
-    "desc": "場所さがしと地図の部品：エラーの文（places.js の leaflet）"
+    "desc": "場所えらび：地図の部品を読めなかったときのエラー"
   },
   "places.gsiJapan": {
-    "desc": "場所さがしと地図の部品：画面の文言（places.js の geoSearch）"
+    "desc": "場所えらび：検索の候補の出どころ（国土地理院）。日本以外では使わない"
   },
   "places.locationSet": {
-    "desc": "場所さがしと地図の部品：画面の文言（places.js の picked）"
+    "desc": "場所えらび：場所がえらんであるときの字"
   },
   "places.searchByPlaceName": {
-    "desc": "場所さがしと地図の部品：入力欄の薄い字（placeholder）（places.js の put）"
+    "desc": "場所えらび：検索の欄の薄い字"
   },
   "places.searching": {
-    "desc": "場所さがしと地図の部品：画面の文言（places.js の search）"
+    "desc": "場所えらび：検索しているあいだの字"
   },
   "places.notFoundTryAShorter": {
-    "desc": "場所さがしと地図の部品：画面の文言（places.js の search）"
+    "desc": "場所えらび：見つからなかったときの字"
   },
   "places.notRightPickAnotherBelow": {
-    "desc": "場所さがしと地図の部品：画面の文言（places.js の search）"
+    "desc": "場所えらび：候補が2つ以上あるときの字"
   },
   "places.youCanAlsoTapThe": {
-    "desc": "場所さがしと地図の部品：説明の文（places.js の search）"
+    "desc": "場所えらび：地図の下の説明"
   },
   "scope.onlyYou": {
-    "desc": "見える範囲の印：画面の文言（scope.js）"
+    "desc": "見える範囲の印：自分だけに見えるもの"
   },
   "scope.thisDevice": {
-    "desc": "見える範囲の印：画面の文言（scope.js）"
+    "desc": "見える範囲の印：この端末だけの設定"
   },
   "shell.somethingWentWrong": {
-    "desc": "全体（ナビ・ログイン・同期・読みこみ）：お知らせの見出し（shell.js の act）"
+    "desc": "どの画面でも：操作に失敗したときのお知らせの見出し（説明にエラーの文が入る）"
   },
   "shell.justForTheTwoOf": {
-    "desc": "全体（ナビ・ログイン・同期・読みこみ）：説明の文（shell.js の toEmail）"
+    "desc": "ログインの画面：見出しの下の字"
   },
   "shell.couldntLogInCheckYour": {
-    "desc": "全体（ナビ・ログイン・同期・読みこみ）：画面の文言（shell.js の toEmail）"
+    "desc": "ログインの画面：ログインできなかったときの字"
   },
   "shell.nameLettersAndNumbers": {
-    "desc": "全体（ナビ・ログイン・同期・読みこみ）：画面の文言（shell.js の toEmail）"
+    "desc": "ログインの画面：名前の欄の名前"
   },
   "shell.password": {
-    "desc": "全体（ナビ・ログイン・同期・読みこみ）：画面の文言（shell.js の toEmail）"
+    "desc": "ログインの画面：パスワードの欄の名前"
   },
   "shell.offlineToSendLater": {
-    "desc": "全体（ナビ・ログイン・同期・読みこみ）：画面の文言（shell.js の showSync）",
+    "desc": "画面の上の同期の帯：オフラインで、送れていない記録があるとき",
     "params": {
-      "n": "コードでは n"
+      "n": "送れていない記録の数"
     }
   },
   "shell.offlineNewEntriesWillBe": {
-    "desc": "全体（ナビ・ログイン・同期・読みこみ）：画面の文言（shell.js の showSync）"
+    "desc": "画面の上の同期の帯：オフラインで、送れていない記録がないとき"
   },
   "shell.sending": {
-    "desc": "全体（ナビ・ログイン・同期・読みこみ）：画面の文言（shell.js の showSync）",
+    "desc": "画面の上の同期の帯：記録を送っているあいだ",
     "params": {
-      "n": "コードでは n"
+      "n": "送っている記録の数"
     }
   },
   "shell.someEntriesCouldntBeSent": {
-    "desc": "全体（ナビ・ログイン・同期・読みこみ）：お知らせの見出し（shell.js の setupSync）"
+    "desc": "同期：送れなかった記録があったときのお知らせ"
   },
   "songs.play": {
-    "desc": "曲：読み上げの名前（aria-label）（songs.js の songBadge）",
+    "desc": "読み上げの名前：好きな曲のカードの再生ボタン",
     "params": {
-      "title": "コードでは e.title"
+      "title": "曲の名前"
     }
   },
   "songs.noPreviewFound": {
-    "desc": "曲：お知らせの見出し（songs.js の go）"
+    "desc": "曲：試聴できる曲が見つからなかったときのお知らせ"
   },
   "songs.tryTitleArtistAsThe": {
-    "desc": "曲：確認・お知らせの画面の説明文（songs.js の go）"
+    "desc": "曲：見つからなかったときの説明"
   },
   "songs.couldntLookUpTheSong": {
-    "desc": "曲：お知らせの見出し（songs.js の go）"
+    "desc": "曲：曲をさがせなかったときのお知らせ"
   },
   "songs.fullSong": {
-    "desc": "曲：画面の文言（songs.js の musicLinks）"
+    "desc": "曲：全曲を聴けるサービスへのリンクの前の字"
   },
   "songs.lookingUpTheSong": {
-    "desc": "曲：説明の文（songs.js の songPlayer）"
+    "desc": "曲：試聴の曲をさがしているあいだの字"
   },
   "songs.noPreviewFoundTryTitle": {
-    "desc": "曲：説明の文（songs.js の render）"
+    "desc": "曲：記録の詳細で、試聴できる曲が見つからなかったときの字"
   },
   "songs.preview": {
-    "desc": "曲：読み上げの名前（aria-label）（songs.js の render）"
+    "desc": "読み上げの名前：記録の詳細の試聴ボタン"
   },
   "songs.n30SecondPreview": {
-    "desc": "曲：画面の文言（songs.js の paint）",
+    "desc": "曲：試聴の下の小さな字",
     "params": {
-      "from": "コードでは t.from"
+      "from": "試聴の出どころ（Apple Music・Deezer）"
     }
   },
   "songs.notThisOne": {
-    "desc": "曲：画面の文言（songs.js の paint）"
+    "desc": "曲：ほかの候補の曲にかえるボタン"
   },
   "songs.couldntLookUpTheSong2": {
-    "desc": "曲：説明の文（songs.js の paint）"
+    "desc": "曲：記録の詳細で、通信できず曲をさがせなかったときの字"
   },
   "songs.searchByTitleOrArtist": {
-    "desc": "曲：入力欄の薄い字（placeholder）（songs.js の songPicker）"
+    "desc": "曲えらび：検索の欄の薄い字"
   },
   "songs.searchForTheSong": {
-    "desc": "曲：読み上げの名前（aria-label）（songs.js の songPicker）"
+    "desc": "読み上げの名前：曲えらびの検索の欄"
   },
   "songs.preview2": {
-    "desc": "曲：読み上げの名前（aria-label）（songs.js の art）",
+    "desc": "読み上げの名前：曲えらびの候補の試聴ボタン",
     "params": {
-      "name": "コードでは t.name"
+      "name": "曲の名前"
     }
   },
   "songs.searching": {
-    "desc": "曲：画面の文言（songs.js の find）"
+    "desc": "曲えらび：検索しているあいだの字"
   },
   "songs.couldntSearchCheckYourConnection": {
-    "desc": "曲：画面の文言（songs.js の find）"
+    "desc": "曲えらび：通信できず検索できなかったときの字"
   },
   "songs.nothingFoundTryAddingThe": {
-    "desc": "曲：画面の文言（songs.js の find）"
+    "desc": "曲えらび：見つからなかったときの字"
   },
   "songs.couldntReachAppleMusicSo": {
-    "desc": "曲：画面の文言（songs.js の find）"
+    "desc": "曲えらび：Apple Music につながらず、予備の Deezer の結果を出したときの字"
   },
   "songs.toPreviewPickToChoose": {
-    "desc": "曲：画面の文言（songs.js の find）"
+    "desc": "曲えらび：候補が出たときの説明（PICK はボタンの字のまま）"
   },
   "state.noName": {
-    "desc": "共有の状態：画面の文言（state.js の nameOf）"
+    "desc": "名前がまだない人の名前のかわり"
   },
   "store.thisDeviceIsOutOf": {
-    "desc": "保存（オフライン・同期）：エラーの文（store.js の save）"
+    "desc": "保存：お試しモードで端末の容量がいっぱいのときのエラー"
   },
   "store.couldntLoadThePhoto": {
-    "desc": "保存（オフライン・同期）：画面の文言（store.js の signUrls）"
+    "desc": "保存：写真を読めなかったときのエラー"
   },
   "store.thisDeviceIsOutOf2": {
-    "desc": "保存（オフライン・同期）：エラーの文（store.js の saveOutbox）"
+    "desc": "保存：オフラインの記録をあずかれなかったときのエラー"
   },
   "store.photoNotFound": {
-    "desc": "保存（オフライン・同期）：エラーの文（store.js の localPhoto）"
+    "desc": "保存：端末の中の写真が見つからないときのエラー"
   },
   "store.couldntChangeThisEntryOnly": {
-    "desc": "保存（オフライン・同期）：エラーの文（store.js の send）"
+    "desc": "保存：ほかの人の記録をなおそうとしたときのエラー"
   },
   "store.cantChangeThisWhileOffline": {
-    "desc": "保存（オフライン・同期）：エラーの文（store.js の needNet）"
+    "desc": "保存：オフラインでできない操作をしたときのエラー"
   },
   "store.pleaseLogInAgainAnd": {
-    "desc": "保存（オフライン・同期）：エラーの文（store.js の stop）"
+    "desc": "パスワードの変更：ログインし直しが必要なときのエラー"
   },
   "store.yourCurrentPasswordIsWrong": {
-    "desc": "保存（オフライン・同期）：エラーの文（store.js の stop）"
+    "desc": "パスワードの変更：いまのパスワードがちがうときのエラー"
   },
   "store.thatPasswordIsTooShort": {
-    "desc": "保存（オフライン・同期）：エラーの文（store.js の stop）"
+    "desc": "パスワードの変更：新しいパスワードが短すぎるときのエラー"
   },
   "store.theNewPasswordMustBe": {
-    "desc": "保存（オフライン・同期）：エラーの文（store.js の stop）"
+    "desc": "パスワードの変更：新しいパスワードがいまと同じときのエラー"
   },
   "store.thatPasswordIsTooEasy": {
-    "desc": "保存（オフライン・同期）：エラーの文（store.js の stop）"
+    "desc": "パスワードの変更：新しいパスワードがかんたんすぎるときのエラー"
   },
   "unit.days": {
     "desc": "日数（「あと◯日」などの文に入れる）",
