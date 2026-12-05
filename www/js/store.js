@@ -304,7 +304,7 @@ async function supaStore() {
           throw Object.assign(err, { later: true });
         }
         forgetPhoto(op.path);
-        throw err;
+        throw Object.assign(err, { gaveUp: true });   // 写真はもう消した。送りなおしにせず、知らせて外す
       }
       if (blob) {
         const [bucket, name] = where(op.path);
@@ -366,7 +366,7 @@ async function supaStore() {
       try { await send(op); sent++; }
       catch (e) {
         op.sending = false;
-        if (retryable(e) || e?.later) break;   // あとで送れば通る（今は止めて、うしろもそのまま待つ）
+        if (e?.later || (!e?.gaveUp && retryable(e))) break;   // あとで送れば通る（今は止めて、うしろもそのまま待つ）
         console.warn(`send ${op.kind}:`, e?.message || e);
         failed.push({ op, error: e });
       }

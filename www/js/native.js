@@ -106,7 +106,7 @@ export function blobBox(name) {
       put: (k, blob) => writeBlob(at(k).path, blob, 'LIBRARY'),
       get: async (k) => {
         let res;
-        try { res = await within(P.Filesystem.readFile(at(k)), 15000, `read ${k}`); }
+        try { res = await within(P.Filesystem.readFile(at(k)), 15000, 'read photo'); }   // 名前（ふたりと自分の ID）はログに出さない
         catch (e) { if (e?.code === FILE_NOT_FOUND) return undefined; throw e; }
         return base64ToBlob(res.data, 'image/jpeg');
       },
