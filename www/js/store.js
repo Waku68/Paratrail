@@ -357,7 +357,7 @@ async function supaStore() {
       saveOutbox();
       api.onChange?.();
     }
-    if (background && (sent || failed.length)) api.onSync?.({ sent, failed });
+    if (background && (sent || failed.length)) { failed.forEach((x) => { x.told = true; }); api.onSync?.({ sent, failed }); }
     return { sent, failed };
   }
   // 同時に二重で送らないように、送っている最中ならその終わりを待つ
@@ -371,6 +371,9 @@ async function supaStore() {
     if (!qid) return;
     const { failed } = await flush();
     const f = failed.find((x) => x.op.qid === qid);
+    // いっしょに送った、前からの分が送れなかったとき（前のふたりの分を捨てたときなど）も、だまって消さずに知らせる
+    const others = failed.filter((x) => x !== f && !x.told);
+    if (others.length) { others.forEach((x) => { x.told = true; }); api.onSync?.({ sent: 0, failed: others }); }
     if (f) throw f.error;
   }
   const needNet = () => {

@@ -33,6 +33,24 @@ const C1 = 'c0c0c0c0-0000-4000-8000-000000000001';
 const COUPLE = { id: C1, start_date: '2024-06-28', start_date_prev: null, start_date_changed_at: null, start_date_changed_by: null, created_at: '2026-01-01T00:00:00.000Z', closing_at: null, purge_after: null };
 // 代役の記録・ひとこと・気分には、どれもふたり（C1）を付ける（本物のデータベースと同じ）
 const inCouple = (d) => Object.fromEntries(Object.entries(d).map(([k, rows]) => [k, rows.map((r) => ({ ...r, couple_id: C1 }))]));
+// 本物の表の欄（supabase/migrations の create table と add column から読む）。代役は、ない欄と、空にできない欄を空で送ると止める
+// 欄 → { notNull, hasDefault }
+function schemaFromMigrations() {
+  const dir = path.join(here, '../supabase/migrations');
+  const sql = fs.readdirSync(dir).filter((n) => n.endsWith('.sql')).sort().map((n) => fs.readFileSync(path.join(dir, n), 'utf8').replace(/--[^\n]*/g, '')).join('\n');
+  const col = (line) => ({ notNull: /\bnot null\b|\bprimary key\b/i.test(line), hasDefault: /\bdefault\b/i.test(line) });
+  const tables = {};
+  for (const [, name, body] of sql.matchAll(/create table public\.(\w+)\s*\(([\s\S]*?)\n\);/g)) {
+    tables[name] = {};
+    for (const line of body.split('\n').map((l) => l.trim().replace(/,$/, '')).filter(Boolean)) {
+      if (/^(primary key|unique|check|constraint|foreign key)\b/i.test(line)) continue;
+      tables[name][line.split(/\s+/)[0]] = col(line);
+    }
+  }
+  for (const [, name, c, rest] of sql.matchAll(/alter table public\.(\w+)\s+add column\s+(\w+)\s+([^;]+);/g)) tables[name][c] = col(rest);
+  return tables;
+}
+const SCHEMA = schemaFromMigrations();
 function seed(a, b, photo) {
   let n = 0; const id = () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`;
   const E = (section, author, o) => ({ id: id(), section, author, created_at: `2026-10-${String(10 + n).padStart(2, '0')}T03:00:00.000Z`, category: null, title: '', body: '', date: null, lat: null, lng: null, photo: null, ...o });
@@ -84,7 +102,8 @@ async function newPage(browser, mode, lang) {
   const live = { profiles: [{ id: U1, display_name: 'ao', notify: false }, { id: U2, display_name: 'haru', notify: false }],
     couples: [COUPLE], couple_members: [U1, U2].map((user_id) => ({ couple_id: C1, user_id, joined_at: COUPLE.created_at, left_at: null })),
     ...inCouple(seed(U1, U2, `${C1}/${U1}/p.jpg`)) };
-  await page.addInitScript(({ mode, lang, demo, live }) => {
+  await page.addInitScript(({ mode, lang, demo, live, schema }) => {
+    window.__schema = schema;
     let n = 0; crypto.randomUUID = () => `99999999-0000-4000-8000-${String(++n).padStart(12, '0')}`;
     let s = 42; Math.random = () => { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296; };
     if (!sessionStorage.getItem('seeded')) {
@@ -93,7 +112,7 @@ async function newPage(browser, mode, lang) {
       if (mode === 'demo') localStorage.setItem('paratrail-demo', JSON.stringify(demo));
     }
     window.__seed = live;
-  }, { mode, lang, demo, live });
+  }, { mode, lang, demo, live, schema: SCHEMA });
   page.on('pageerror', (e) => errors.push(`[${mode}/${lang}] pageerror: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text())) errors.push(`[${mode}/${lang}] console: ${m.text()}`); });
   await ctx.route('**/*', async (route) => {
@@ -587,6 +606,15 @@ async function coupleFlow(browser) {
   const fake = (fn, arg) => page.evaluate(fn, arg);
   await page.goto(BASE); await page.waitForTimeout(600);
   await page.locator('input[type=text]').fill('ao'); await page.locator('input[type=password]').fill('password1'); await page.locator('button[type=submit]').click(); await page.waitForTimeout(1200);
+  // 代役が本物の表の欄で止めていること（ない欄・空にできない欄を空で）。これが効いていないと、ほかの確かめが甘くなる
+  const strict = await page.evaluate(async (C1) => {
+    const { createClient } = await import('/vendor/supabase.js');
+    const t = createClient().from('entries');
+    const a = await createClient().from('entries').insert({ id: 'x1', couple_id: C1, section: 'like', nope: 1 });
+    const b = await t.insert({ id: 'x2', couple_id: C1, section: 'like', title: null });
+    return `${a.error?.code}/${b.error?.code}`;
+  }, C1);
+  check(strict === 'PGRST204/23502', `代役が表の欄を確かめていない（${strict}）`);
   // ひとことも、今のふたりに入る
   await page.evaluate(async () => { const { store } = await import('/js/state.js'); await store.addComment('00000000-0000-4000-8000-000000000001', 'ふたりのひとこと'); });
   check(await fake((C1) => window.__fake.tables.comments.find((c) => c.body === 'ふたりのひとこと')?.couple_id === C1, C1), 'ひとことに今のふたりが付いていない');
@@ -609,6 +637,19 @@ async function coupleFlow(browser) {
   check(await page.evaluate(() => !document.body.textContent.includes('江ノ島')), '新しいふたりの画面に、前のふたりの記録が出ている');
   const chans = await fake(() => window.__fake.channels.filter((c) => c.joined).map((c) => c.name));
   check(chans.length === 1 && chans[0] === `couple:${C2}`, `知らせのチャンネルが新しいふたりに入れかわっていない（${chans.join(', ')}）`);
+  // もう一度：オフラインで書いたあと別のふたりに移り、つながったのは「前に出た」だけ（送りなおさない）→ 新しいふたりで書く。
+  // そのとき、いっしょに送ろうとした前のふたりの分も、だまって消さずに知らせる
+  await fake(() => { window.__fake.offline = true; });
+  await go(page, '#/more/dislike'); await page.waitForTimeout(300);
+  await page.locator('.head .btn').click(); await fillForm(page, { title: 'まえのふたりで書いた2' }); await submit(page); await page.waitForTimeout(600);
+  const C3 = await fake((U1) => window.__fake.moveToNewCouple(U1, 'c0c0c0c0-0000-4000-8000-0000000000fe'), U1);
+  await fake(() => { window.__fake.offline = false; window.dispatchEvent(new Event('focus')); }); await page.waitForTimeout(1200);
+  await page.locator('.head .btn').click(); await fillForm(page, { title: 'あたらしいふたりで書いた' }); await submit(page); await page.waitForTimeout(1200);
+  const told2 = (await page.locator('dialog.ask[open]').textContent().catch(() => '')) || '';
+  check(told2.includes('ペアを解除する前に書いて'), `新しく書いたときに捨てた前のふたりの分を、知らせていない（${told2.slice(0, 80)}）`);
+  await page.locator('dialog.ask[open] .btn').first().click().catch(() => {}); await page.waitForTimeout(400);
+  const rows2 = await fake(() => window.__fake.tables.entries.filter((e) => e.title.includes('ふたりで書いた')).map((e) => `${e.title}@${e.couple_id}`));
+  check(JSON.stringify(rows2) === JSON.stringify([`あたらしいふたりで書いた@${C3}`]), `新しいふたりで書いた分だけが入っていない（${rows2.join(', ')}）`);
   // バックアップから戻す：中のふたり（よそのふたり）でなく、今のふたりに入る
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pt-couple-'));
   const foreign = 'ffffffff-0000-4000-8000-000000000001', eid = 'eeeeeeee-0000-4000-8000-000000000001';
@@ -622,10 +663,10 @@ async function coupleFlow(browser) {
   await page.locator('button', { hasText: 'RESTORE' }).click(); await (await fc).setFiles(backup); await page.waitForTimeout(600);
   await page.locator('dialog.ask[open] .btn').first().click(); await page.waitForTimeout(1200);
   const back = await fake(() => ['entries', 'moods', 'comments'].map((t) => window.__fake.tables[t].filter((r) => r.id.startsWith('eeeeeeee')).map((r) => r.couple_id)).flat());
-  check(back.length === 3 && back.every((c) => c === C2), `バックアップから戻した分が今のふたりに入っていない（${JSON.stringify(back)}）`);
+  check(back.length === 3 && back.every((c) => c === C3), `バックアップから戻した分が今のふたりに入っていない（${JSON.stringify(back)}）`);
   fs.rmSync(tmp, { recursive: true, force: true });
   // どのふたりにもいなくなった → 仮の画面。書こうとしても止まる。チャンネルからも出る
-  await fake(([U1, C2]) => { const m = window.__fake.tables.couple_members.find((x) => x.user_id === U1 && x.couple_id === C2); m.left_at = new Date().toISOString(); }, [U1, C2]);
+  await fake(([U1, C3]) => { const m = window.__fake.tables.couple_members.find((x) => x.user_id === U1 && x.couple_id === C3); m.left_at = new Date().toISOString(); }, [U1, C3]);
   await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await page.waitForTimeout(1200);
   await snap('no-couple', 300);
   check(await page.evaluate(() => document.body.textContent.includes('まだふたりの場所がありません')), 'どのふたりにもいないのに、仮の画面にならない');

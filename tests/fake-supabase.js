@@ -60,6 +60,17 @@ function visible(table, r) {
   if (table === 'moods') return r.couple_id === c && (r.user_id === me() || r.shared);
   return true;
 }
+// 本物の表の欄（run.mjs がマイグレーションから読んで渡す）。ない欄・空にできない欄を空で送ると、本物と同じように止まる
+const SCHEMA = window.__schema || null;
+function badColumns(table, row, inserting) {
+  const cols = SCHEMA?.[table];
+  if (!cols) return null;
+  const unknown = Object.keys(row).find((k) => !(k in cols));
+  if (unknown) return { data: null, error: { code: 'PGRST204', message: `Could not find the '${unknown}' column of '${table}' in the schema cache` }, status: 400 };
+  const empty = Object.entries(cols).find(([k, c]) => c.notNull && (row[k] === null || (inserting && !(k in row) && !c.hasDefault)));
+  if (empty) return { data: null, error: { code: '23502', message: `null value in column "${empty[0]}" of relation "${table}" violates not-null constraint` }, status: 400 };
+  return null;
+}
 // 足せるか（本物の insert の決まり）
 function insertable(table, row) {
   if (table === 'profiles') return row.id === me();
@@ -76,6 +87,8 @@ function query(table) {
     const match = (r) => visible(table, r) && q.filters.every(([k, v]) => r[k] === v);
     if (q.op === 'select') return { data: rows.filter(match).map((r) => ({ ...r })), error: null, status: 200 };
     if (q.op === 'insert') {
+      const bad = badColumns(table, q.row, true);
+      if (bad) return bad;
       if (rows.some((r) => r.id === q.row.id)) return { data: null, error: { message: 'duplicate', code: '23505' }, status: 409 };
       if (!insertable(table, q.row)) return rls(table);
       rows.push({ ...q.row }); db.emit(table, q.row);
@@ -84,10 +97,13 @@ function query(table) {
     if (q.op === 'upsert') {
       const key = q.conflict || 'id';
       const hit = rows.find((r) => r[key] === q.row[key]);
+      const bad = badColumns(table, q.row, !hit);
+      if (bad) return bad;
       if (!hit && !insertable(table, q.row)) return rls(table);
       if (hit) Object.assign(hit, q.row); else rows.push({ id: crypto.randomUUID(), ...q.row });
       return { data: null, error: null, status: 200 };
     }
+    if (q.op === 'update') { const bad = badColumns(table, q.patch, false); if (bad) return bad; }
     const hits = rows.filter(match);
     if (q.op === 'update') hits.forEach((r) => { Object.assign(r, q.patch); db.emit(table, r, 'update'); });
     if (q.op === 'delete') { db.tables[table] = rows.filter((r) => !hits.includes(r)); hits.forEach((r) => db.emit(table, r, 'delete')); }

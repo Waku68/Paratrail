@@ -36,6 +36,10 @@
 | 端末 | device | |
 | 試聴 | preview | |
 | ボード | board | MORE の一覧 |
+| ふたりの場所 | shared space | 「your shared space」。ペアで記録を持つ単位（コードの中では couple） |
+| ペア・ペアを解除する | pair・unpair | 名詞の pair はまだ英語の文に出ていない。解除の途中・前は unpairing |
+| 招待コード | invite code | |
+| つながる・つながってから | connected | 「Try again once you're connected.」。online とは書かない（Offline はそのまま） |
 
 ## ボタンの字
 
