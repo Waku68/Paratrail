@@ -1,7 +1,7 @@
 // データ層。Supabase が設定されていればそちら、なければこの端末だけに保存するお試しモード。
 import { CONFIG } from './config.js';
 import { T } from './i18n.js';
-import { fileMirror, blobBox, authStorage, onAppState, photoCache } from './native.js';
+import { fileMirror, blobBox, authStorage, onAppState, photoCache, appleSignIn } from './native.js';
 import { callRpc, readCouple, photoPath, bucketOf, inMyFolder, coupleChannel } from './server.js';
 
 // この端末に覚えておくデータの名前。SITE_ID があるときだけうしろに付けて、同じドメインの別のサイトと混ざらないようにする
@@ -11,6 +11,11 @@ const uuid = () => crypto.randomUUID();
 // 自分だけの写真（Secret）は、ふたりの photos とは別の置き場 secret に入れる（置き場所の形は server.js）
 const where = bucketOf;
 const nowIso = () => new Date().toISOString();
+// Apple でサインインでもらうもの。メールはもらわない（設計書 §5.2）。メールなしのトークンを Supabase が受けつけるかは、本物で確かめる（phase2.md の 15）
+const APPLE_SCOPES = ['fullName'];
+const hex = (bytes) => [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+const randomHex = (n) => hex(crypto.getRandomValues(new Uint8Array(n)));
+const sha256Hex = async (s) => hex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))));
 
 export async function createStore() {
   if (CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY) return supaStore();
@@ -427,27 +432,25 @@ async function supaStore() {
     async couple() { await refreshCouple(); return couple; },
     // データベースの関数（名前と引数は server.js の一覧のものだけ）
     rpc: (name, args) => callRpc(sb, name, args),
-    user: () => (session ? { id: session.user.id, email: session.user.email } : null),
-    async signIn(email, password) {
-      session = ok(await sb.auth.signInWithPassword({ email, password })).session;
+    user: () => (session ? { id: session.user.id } : null),
+    // Apple でサインイン（設計書 §5.2）。やめたときは false。
+    // nonce は毎回作る。Apple にはそのハッシュ（SHA-256 の16進）、Supabase にはそのままの値を渡す
+    // （Supabase がハッシュにして、ID トークンの中の nonce とくらべる。phase2.md の（11））
+    async signIn() {
+      if (!appleSignIn) throw new Error('Sign in with Apple: not available here');
+      const nonce = randomHex(32);
+      const cred = await appleSignIn({ nonce: await sha256Hex(nonce), scopes: APPLE_SCOPES });
+      if (!cred) return false;
+      session = ok(await sb.auth.signInWithIdToken({ provider: 'apple', token: cred.idToken, nonce })).session;
       couple = snap.uid === uid() ? snap.couple : undefined;
-    },
-    // パスワードを変える。いまのパスワードで入り直せることを確かめてから変える
-    async changePassword(current, next) {
-      needNet();
-      const email = session?.user?.email;
-      if (!email) throw new Error(T('store.pleaseLogInAgainAnd'));
-      const check = await sb.auth.signInWithPassword({ email, password: current });
-      if (check.error) throw new Error(T('store.yourCurrentPasswordIsWrong'));
-      session = check.data.session;
-      const { error } = await sb.auth.updateUser({ password: next });
-      if (error) {
-        const m = error.message || '';
-        if (/at least|characters|short/i.test(m)) throw new Error(T('store.thatPasswordIsTooShort'));
-        if (/different|same/i.test(m)) throw new Error(T('store.theNewPasswordMustBe'));
-        if (/weak|pwned|guess/i.test(m)) throw new Error(T('store.thatPasswordIsTooEasy'));
-        throw new Error(m);
+      // Apple は名前を最初の1回だけ渡す。プロフィールの名前がまだ空のときだけ入れる（あとで自分でなおした名前は変えない）。
+      // データベースのトリガー（handle_new_user）は、この流れでは名前を受けとれない。入れられなくてもサインインは止めない。名前はログに出さない
+      const name = (cred.fullName || [cred.givenName, cred.familyName].filter(Boolean).join(' ')).trim();
+      if (name) {
+        const { error } = await sb.from('profiles').update({ display_name: name }).eq('id', uid()).eq('display_name', '');
+        if (error) console.warn('sign-in: name not saved:', error.message);
       }
+      return true;
     },
     async signOut() {
       stopCh();

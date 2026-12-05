@@ -19,6 +19,13 @@ body {
 }
 #app { max-width: 480px; margin: 0 auto; padding: 16px 24px calc(110px + env(safe-area-inset-bottom)); min-height: 100vh; overflow-x: clip; }
 .loading { text-align: center; padding-top: 40vh; }
+.login-box { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
+.login-box > p { margin: 0; }
+.login-box > .err:empty { display: none; }
+/* Apple でサインインのボタン（Apple の決まり：黒地に白い字、システムの字、字の大きさは高さの約 43%、幅 140 以上・高さ 30 以上） */
+.apple-btn { width: 100%; min-height: 44px; padding: 0 16px; border: 0; border-radius: 6px; background: #000; color: #fff;
+  font: 600 19px/1 -apple-system, system-ui, 'Helvetica Neue', sans-serif; letter-spacing: 0; }
+.apple-btn:disabled { opacity: .45; cursor: default; }
 .login-foot { margin-top: 28px; border-top: var(--line); padding-top: 4px; }
 /* 画面が出ないまま止まったとき（index.html の読みこみ前のスクリプト）：開くときのエラーと check.html へのリンク */
 .boot-help { margin-top: 18px; text-align: center; }
@@ -813,9 +820,6 @@ dialog.ask.closing::backdrop { animation: fade .15s ease reverse forwards; }
 @media (prefers-reduced-motion: reduce) { .song-play.busy { animation: none; } }
 
 /* パスワードの変更 */
-.pwform { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
-.pwform input { min-height: 44px; }
-.pwform .err { margin: 0; }
 
 /* 色のテーマ */
 .theme-chips .chip { display: inline-flex; align-items: center; gap: 6px; padding-left: 6px; }

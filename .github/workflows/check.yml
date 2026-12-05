@@ -182,6 +182,10 @@ jobs:
             same "$(xcodebuild -project $PROJ -target App -configuration Release -showBuildSettings 2>/dev/null | awk -F' = ' '/ CODE_SIGN_ENTITLEMENTS = /{print $2}')" \
               "App/App.Release.entitlements" "Release の entitlements"
             same "$(pb aps-environment ios/App/App/App.Release.entitlements)" "production" "Release の aps-environment"
+            # Apple でサインイン（Phase 2 の 11）。Debug 用と Release 用の両方に。署名なしでは中身を見ないので、ここで見る
+            for f in App.entitlements App.Release.entitlements; do
+              same "$(pb com.apple.developer.applesignin:0 ios/App/App/$f)" "Default" "$f の Apple でサインイン"
+            done
             AR="$RUNNER_TEMP/App.xcarchive"
             xcodebuild -project $PROJ -scheme App -configuration Release \
               -destination 'generic/platform=iOS' -archivePath "$AR" \

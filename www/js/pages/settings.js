@@ -127,7 +127,6 @@ function settingsPage() {
       themeItem(),
       boardItem()),
     group(T('settings.groupAccount'), h('span', { class: 'sg-sub' }, T('settings.loginBackup')),
-      store.mode === 'supabase' && fold('password', T('settings.changePassword'), 'sitem sfold', passwordForm()),
       fold('backup', T('settings.backupRestore'), 'sitem sfold',
         h('p', { class: 'muted' }, T('settings.savesEverythingYouWroteAnd')),
         h('div', { class: 'row' }, backupBtn, restoreBtn)),
@@ -140,33 +139,6 @@ function settingsPage() {
         : item(null, h('button', { class: 'btn ghost', onclick: async () => { await store.signOut(); location.hash = '#/'; start(); } }, T('settings.logOut')))),
     // 困ったときに見る画面（エラーと記録）。ふだんは使わないので、いちばん下に小さく
     h('div', { class: 'sfoot' }, h('a', { class: 'link', href: '#/more/settings/log' }, T('settings.openLog'))));
-}
-function passwordForm() {
-  const login = (store.user()?.email || '').split('@')[0];
-  const input = (ac) => h('input', { type: 'password', autocomplete: ac, required: true });
-  const cur = input('current-password'), next = input('new-password'), again = input('new-password');
-  const msg = h('p', { class: 'muted', role: 'status' });
-  const btn = h('button', { class: 'btn', type: 'submit' }, T('settings.changePasswordButton'));
-  const form = h('form', { class: 'pwform', onsubmit: async (ev) => {
-    ev.preventDefault(); msg.classList.remove('err'); msg.textContent = '';
-    const fail = (t) => { msg.classList.add('err'); msg.textContent = t; };
-    if (!cur.value || !next.value) return fail(T('settings.enterYourCurrentAndNew'));
-    if (next.value.length < 8) return fail(T('settings.useAtLeast8Characters'));
-    if (next.value !== again.value) return fail(T('settings.theTwoNewPasswordsDont'));
-    btn.disabled = true;
-    try {
-      await store.changePassword(cur.value, next.value);
-      cur.value = next.value = again.value = '';
-      msg.textContent = T('settings.passwordChangedUseTheNew');
-    } catch (e) { fail(e.message || String(e)); } finally { btn.disabled = false; }
-  } },
-  // パスワード管理アプリが「どのアカウントのパスワードか」わかるように、ログイン名も入れておく（見えない）
-  h('input', { type: 'text', autocomplete: 'username', value: login, hidden: true, readonly: true, 'aria-hidden': 'true', tabindex: '-1' }),
-  h('label', {}, T('settings.currentPassword'), cur),
-  h('label', {}, T('settings.newPassword8Characters'), next),
-  h('label', {}, T('settings.newPasswordAgain'), again),
-  msg, h('div', { class: 'row' }, btn));
-  return form;
 }
 function themeItem() {
   let cur = theme.load();

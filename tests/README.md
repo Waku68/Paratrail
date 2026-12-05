@@ -1,6 +1,6 @@
 # 動作確認
 
-ヘッドレス Chrome でサイトを開き、全画面と主な操作（追加・編集・削除・写真の編集・地図・気分・設定・バックアップと復元・ログイン・NEW!・ログの画面）を順に流します。本物の Supabase には一切つながりません（お試しモードと、`fake-supabase.js` の代役で動かします）。
+ヘッドレス Chrome でサイトを開き、全画面と主な操作（追加・編集・削除・写真の編集・地図・気分・設定・バックアップと復元・Apple でサインイン（代役）・NEW!・ログの画面）を順に流します。本物の Supabase には一切つながりません（お試しモードと、`fake-supabase.js` の代役で動かします）。
 
 GitHub Actions の Check（`.github/workflows/check.yml` の `screens`）でも、push のたびに `EXTRA=1` で流れる（Linux の Chrome。エラーがあれば落ちて、書き出しが Actions の画面に7日残る）。前後のくらべ（下）は手元でする。
 
@@ -24,7 +24,8 @@ node run.mjs ../www out-new            # 変更後
 ./cmp.sh out-base out-new              # ちがう画面だけが出る。何も出なければ同じ
 ```
 
-- live（ログインありの画面）は、テストの中で `js/config.js` を差しかえて代役につなぐ（リポジトリの config.js の Supabase 欄は空のまま）。代役は本物と同じところで止まる（今のふたりの分だけ見える・`couple_id` がないと足せない・写真は今のふたりの自分のフォルダだけ・知らせは今のふたりの非公開チャンネルだけ・`www/js/server.js` の一覧にない関数は止まる・表にない欄や、空にできない欄を空で送ると止まる。欄は `run.mjs` が `supabase/migrations` から読む）。ふたりが変わったとき（解除・別のふたり・どこにもいない）は `live-couple-*`。ログインしていないときの LOG（ログインの画面の `LOG →`・`check.html` から戻る・ログインできなかった理由）と、LOG の枠の送り（描きなおしても読んでいた場所のまま）は `liveLogFlow`（書き出しは `live-log-*`）。
+- live（ログインありの画面）は、テストの中で `js/config.js` を差しかえて代役につなぐ（リポジトリの config.js の Supabase 欄は空のまま）。代役は本物と同じところで止まる（今のふたりの分だけ見える・`couple_id` がないと足せない・写真は今のふたりの自分のフォルダだけ・知らせは今のふたりの非公開チャンネルだけ・`www/js/server.js` の一覧にない関数は止まる・表にない欄や、空にできない欄を空で送ると止まる。欄は `run.mjs` が `supabase/migrations` から読む）。ふたりが変わったとき（解除・別のふたり・どこにもいない）は `live-couple-*`。ログインしていないときの LOG（ログインの画面の `LOG →`・`check.html` から戻る・サインインできなかった理由・受けとったトークンや名前がログに出ないこと）と、LOG の枠の送り（描きなおしても読んでいた場所のまま）は `liveLogFlow`（書き出しは `live-log-*`）。
+- ログインは Apple でサインインだけ。live では、Apple の代役（`run.mjs` の `appleStandIn`）を `window.Capacitor.Plugins.AppleSignIn` に入れて、ログインの画面のボタンを押す（`signIn(page, だれ, ok／cancel／fail／swap, 名前)`）。代役は本物の Apple と同じく、渡された nonce をそのまま ID トークンに入れる。Supabase の代役の `signInWithIdToken` は、本物と同じく nonce をハッシュにしてくらべる。アプリの外（代役なし）・はじめての人の名前・2回目に名前を変えないことは `appleFlow`（`live-apple-*`）。
 - 画面が出ないまま止まったとき（`index.html` の読みこみ前のスクリプト）は `bootFlow`（`boot-*`）：ふつうに開いたら何も出ない、文法のまちがい・読めないファイルで止まったらエラーと `CHECK PAGE →`、遅れて画面が出たら消える。8 秒待つのを何回かするので 40 秒ほどかかる。
 
 - フォントをアプリに入れる前の版（Phase 1 の 5 より前）とくらべるときは `NOFONTS=1` をつける（前はテストでフォントが読めず、文字の幅がちがうため）。

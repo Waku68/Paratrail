@@ -487,9 +487,6 @@
   "settings.loginBackup": {
     "desc": "設定：アカウントのまとまりの小さな説明"
   },
-  "settings.changePassword": {
-    "desc": "設定：パスワードを変える欄（押すとひらく）の題"
-  },
   "settings.backupRestore": {
     "desc": "設定：バックアップと復元の欄（押すとひらく）の題"
   },
@@ -507,27 +504,6 @@
   },
   "settings.deleteEverythingWrittenInDemo": {
     "desc": "設定：お試しの内容をぜんぶ消す確認の質問"
-  },
-  "settings.enterYourCurrentAndNew": {
-    "desc": "設定：パスワードの欄が空のまま変えようとしたときの字"
-  },
-  "settings.useAtLeast8Characters": {
-    "desc": "設定：新しいパスワードが8文字より短いときの字"
-  },
-  "settings.theTwoNewPasswordsDont": {
-    "desc": "設定：新しいパスワードと確認用がちがうときの字"
-  },
-  "settings.passwordChangedUseTheNew": {
-    "desc": "設定：パスワードを変えられたときの字"
-  },
-  "settings.currentPassword": {
-    "desc": "設定：いまのパスワードの欄の名前"
-  },
-  "settings.newPassword8Characters": {
-    "desc": "設定：新しいパスワードの欄の名前"
-  },
-  "settings.newPasswordAgain": {
-    "desc": "設定：新しいパスワード（確認用）の欄の名前"
   },
   "settings.hue": {
     "desc": "設定：色のテーマの色相のつまみの名前（読み上げの名前にも使う）"
@@ -670,21 +646,18 @@
   "shell.justForTheTwoOf": {
     "desc": "ログインの画面：見出しの下の字"
   },
+  "shell.couldntSignIn": {
+    "desc": "ログインの画面：Apple でサインインできなかったとき（やめたときは出さない）の字"
+  },
+  "shell.appleSignInOnlyInApp": {
+    "desc": "ログインの画面：iPhone のアプリの外（ブラウザ）で開いたときに、ボタンの下に出す字"
+  },
   "shell.noCoupleTitle": {
     "desc": "ログインしたけれど、まだどのふたりにも入っていないときの仮の画面の大きな見出し",
     "english": true
   },
   "shell.noCoupleText": {
     "desc": "その仮の画面の説明（ふたりを作る・招待コードで入る画面はあとの版で入る）"
-  },
-  "shell.couldntLogInCheckYour": {
-    "desc": "ログインの画面：ログインできなかったときの字"
-  },
-  "shell.nameLettersAndNumbers": {
-    "desc": "ログインの画面：名前の欄の名前"
-  },
-  "shell.password": {
-    "desc": "ログインの画面：パスワードの欄の名前"
   },
   "shell.offlineToSendLater": {
     "desc": "画面の上の同期の帯：オフラインで、送れていない記録があるとき",
@@ -802,21 +775,6 @@
   },
   "store.cantChangeThisWhileOffline": {
     "desc": "保存：オフラインでできない操作をしたときのエラー"
-  },
-  "store.pleaseLogInAgainAnd": {
-    "desc": "パスワードの変更：ログインし直しが必要なときのエラー"
-  },
-  "store.yourCurrentPasswordIsWrong": {
-    "desc": "パスワードの変更：いまのパスワードがちがうときのエラー"
-  },
-  "store.thatPasswordIsTooShort": {
-    "desc": "パスワードの変更：新しいパスワードが短すぎるときのエラー"
-  },
-  "store.theNewPasswordMustBe": {
-    "desc": "パスワードの変更：新しいパスワードがいまと同じときのエラー"
-  },
-  "store.thatPasswordIsTooEasy": {
-    "desc": "パスワードの変更：新しいパスワードがかんたんすぎるときのエラー"
   },
   "unit.days": {
     "desc": "日数（「あと◯日」などの文に入れる）",
@@ -1695,10 +1653,6 @@
     "desc": "設定：ログアウトするボタン",
     "english": true
   },
-  "settings.changePasswordButton": {
-    "desc": "設定：パスワードを変えるボタン",
-    "english": true
-  },
   "settings.fineTune": {
     "desc": "設定：色のテーマを細かく調整する欄をひらく見出し",
     "english": true
@@ -1932,10 +1886,6 @@
     "desc": "ログインの画面の大きな見出し",
     "english": true
   },
-  "shell.logIn": {
-    "desc": "ログインの画面：ログインするボタン",
-    "english": true
-  },
   "dates.month1": {
     "desc": "月の短い名前（1月）。日付えらびの見出しと、気分のグラフの目盛り",
     "english": true
@@ -2078,6 +2028,10 @@
   },
   "shell.backToLogin": {
     "desc": "上のナビ：ログインの画面にもどるリンク（ログインしていないときに開いた LOG の画面）",
+    "english": true
+  },
+  "shell.signInWithApple": {
+    "desc": "ログインの画面：Apple でサインインするボタン（Apple の決まりの文言のどれか）",
     "english": true
   },
   "log.copy": {

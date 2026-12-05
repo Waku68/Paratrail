@@ -7,6 +7,8 @@
 //    一覧にあって、ここにまだ中身を書いていないものは、呼ぶとエラー（中身は、呼ぶ画面を作るとき＝Phase 2 の 12・13 に書く）
 const { RPC, FUNCTIONS, checkCall } = await import('/js/server.js').catch(() => ({}));
 const U1 = '11111111-1111-4111-8111-111111111111', U2 = '22222222-2222-4222-8222-222222222222';
+// Apple でサインインの代役（run.mjs の appleStandIn）が入れる sub → 今いる人
+const APPLE_USERS = { 'zqx-apple-ao': U1, 'zqx-apple-haru': U2 };
 const PNG = 'https://fake.supabase.co/storage/v1/object/sign/';
 const seed = JSON.parse(JSON.stringify(window.__seed));
 const db = window.__fake = {
@@ -104,7 +106,8 @@ function query(table) {
       return { data: null, error: null, status: 200 };
     }
     if (q.op === 'update') { const bad = badColumns(table, q.patch, false); if (bad) return bad; }
-    const hits = rows.filter(match);
+    // プロフィールを書きかえられるのは自分の分だけ（本物の profiles update own）
+    const hits = rows.filter((r) => match(r) && (table !== 'profiles' || r.id === me()));
     if (q.op === 'update') hits.forEach((r) => { Object.assign(r, q.patch); db.emit(table, r, 'update'); });
     if (q.op === 'delete') { db.tables[table] = rows.filter((r) => !hits.includes(r)); hits.forEach((r) => db.emit(table, r, 'delete')); }
     return { data: hits.map((r) => ({ id: r.id })), error: null, status: 200 };
@@ -142,13 +145,32 @@ export function createClient(url, key, opts) {
     auth: {
       async getSession() { return { data: { session: db.session } }; },
       onAuthStateChange(cb) { authCbs.push(cb); },
-      async signInWithPassword({ email, password }) {
-        if (password !== 'password1') return { data: {}, error: { message: 'Invalid login credentials' } };
-        db.session = { user: { id: email.startsWith('haru') ? U2 : U1, email } };
+      // Apple でサインイン（ID トークン）。本物（supabase/auth の token_oidc.go）と同じところで止める：
+      //  nonce は、渡されたものを SHA-256 の16進にして ID トークンの nonce とくらべる。片方にだけあるのもだめ。
+      //  はじめての人はアカウントを作り、プロフィールを名前の空のまま作る（handle_new_user と同じ。この流れでは名前はトリガーに届かない）
+      async signInWithIdToken({ provider, token, nonce }) {
+        try { fail(); } catch (e) { return { data: {}, error: { message: e.message } }; }
+        const no = (message) => ({ data: { user: null, session: null }, error: { message } });
+        let claims;
+        try { claims = JSON.parse(atob(String(token).split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); } catch { return no('Bad ID token'); }
+        if (provider !== 'apple' || claims.iss !== 'https://appleid.apple.com') return no('Provider (issuer "https://appleid.apple.com") is not enabled');
+        if (claims.aud !== 'com.waku68.paratrail') return no('Unacceptable audience in id_token');
+        if (!!claims.nonce !== !!nonce) return no('Passed nonce and nonce in id_token should either both exist or not.');
+        if (nonce) {
+          const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(nonce)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+          if (hash !== claims.nonce) return no('Nonces mismatch');
+        }
+        db.signIns = (db.signIns || 0) + 1;
+        let id = APPLE_USERS[claims.sub] || db.appleUsers?.[claims.sub];
+        if (!id) {
+          id = `33333333-3333-4333-8333-${String(Object.keys(db.appleUsers ||= {}).length + 1).padStart(12, '0')}`;
+          db.appleUsers[claims.sub] = id;
+          db.tables.profiles.push({ id, display_name: '' });
+        }
+        db.session = { user: { id } };
         authCbs.forEach((f) => f('SIGNED_IN', db.session));
-        return { data: { session: db.session }, error: null };
+        return { data: { session: db.session, user: db.session.user }, error: null };
       },
-      async updateUser() { return { error: null }; },
       async signOut() { db.session = null; authCbs.forEach((f) => f('SIGNED_OUT', null)); return { error: null }; },
     },
     from: (table) => query(table),

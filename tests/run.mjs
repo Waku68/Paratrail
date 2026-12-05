@@ -92,9 +92,41 @@ const NOMINATIM = [
   { lat: '35.6600', lon: '139.7300', name: '東京タワー前', display_name: '東京タワー前, 港区, 東京都, 日本', extratags: {} }];
 
 const errors = [];
-// 設定のたたんである所（パスワード・バックアップ・色のこまかい調整）を開いておく
+// 設定のたたんである所（バックアップ・色のこまかい調整）を開いておく
 const openFolds = (page) => page.evaluate(() => document.querySelectorAll('details.sfold').forEach((d) => { d.open = true; }));
-async function newPage(browser, mode, lang) {
+
+// Apple でサインインの代役（ios/App/App/AppleSignInPlugin.swift のかわり。ページの中で動く）。
+// window.Capacitor.Plugins.AppleSignIn に入れる（isNativePlatform は入れないので、ほかはブラウザのまま。アプリの代役 fakeCapacitor は、これを引きつぐ）。
+// 本物の Apple と同じく、渡された nonce をそのまま ID トークンの nonce に入れる（ハッシュにするのはアプリの側）。
+// window.__apple の who（だれ）・mode（ok・cancel・fail・swap＝nonce をすりかえたトークン）・name（最初の1回だけ来る名前）で答えを変える。
+// トークン・コード・名前には zqx を入れておき、ログに出ていないかを探す
+function appleStandIn() {
+  const A = window.__apple = { who: 'ao', mode: 'ok', name: null, calls: [], issued: [] };
+  const b64u = (o) => btoa(JSON.stringify(o)).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
+  const AppleSignIn = {
+    async authorize({ nonce, scopes } = {}) {
+      A.calls.push({ nonce, scopes });
+      await new Promise((ok) => setTimeout(ok, 5));
+      if (A.mode === 'cancel') throw Object.assign(new Error('com.apple.AuthenticationServices.AuthorizationError 1001'), { code: 'CANCELED' });
+      if (A.mode === 'fail') throw Object.assign(new Error('com.apple.AuthenticationServices.AuthorizationError 1000'), { code: 'FAILED' });
+      const claims = { iss: 'https://appleid.apple.com', aud: 'com.waku68.paratrail', sub: `zqx-apple-${A.who}`, nonce: A.mode === 'swap' ? 'f'.repeat(64) : nonce };
+      const out = { idToken: `${b64u({ alg: 'RS256', kid: 'zqxkid' })}.${b64u(claims)}.zqxsignature`, authorizationCode: `zqxcode-${A.calls.length}` };
+      if (A.name) Object.assign(out, A.name);
+      A.issued.push(out);
+      return out;
+    },
+  };
+  window.Capacitor = { ...window.Capacitor, Plugins: { ...window.Capacitor?.Plugins, AppleSignIn } };
+}
+// ログインの画面で Apple でサインインを押す（代役の答えを決めてから）
+async function signIn(page, who = 'ao', mode = 'ok', name = null) {
+  await page.evaluate(([who, mode, name]) => Object.assign(window.__apple, { who, mode, name }), [who, mode, name]);
+  await page.locator('.apple-btn').click();
+}
+const APPLE_NAME = { givenName: 'Zqxgiven', familyName: 'Zqxfamily', fullName: 'Zqxgiven Zqxfamily' };
+const loginErr = (page) => page.locator('.login-box .err').textContent().catch(() => '');
+
+async function newPage(browser, mode, lang, { apple = true } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, timezoneId: 'Asia/Tokyo', locale: 'ja-JP', serviceWorkers: 'block' });
   const page = await ctx.newPage();
   await page.clock.setFixedTime(new Date('2026-11-28T10:00:00+09:00'));
@@ -113,6 +145,7 @@ async function newPage(browser, mode, lang) {
     }
     window.__seed = live;
   }, { mode, lang, demo, live, schema: SCHEMA });
+  if (mode === 'live' && apple) await page.addInitScript(appleStandIn);
   page.on('pageerror', (e) => errors.push(`[${mode}/${lang}] pageerror: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text())) errors.push(`[${mode}/${lang}] console: ${m.text()}`); });
   await ctx.route('**/*', async (route) => {
@@ -123,8 +156,7 @@ async function newPage(browser, mode, lang) {
         // リポジトリの config.js は Supabase が空（お試しモード）。live のときだけ、代役（fake-supabase.js）につなぐ値を入れる
         const src = fs.readFileSync(path.join(root, 'js/config.js'), 'utf8')
           .replace(/SUPABASE_URL: '[^']*'/, mode === 'live' ? "SUPABASE_URL: 'https://fake.supabase.co'" : "SUPABASE_URL: ''")
-          .replace(/SUPABASE_ANON_KEY: '[^']*'/, mode === 'live' ? "SUPABASE_ANON_KEY: 'sb_fake'" : "SUPABASE_ANON_KEY: ''")
-          .replace(/LOGIN_DOMAIN: '[^']*'/, "LOGIN_DOMAIN: 'example.com'");
+          .replace(/SUPABASE_ANON_KEY: '[^']*'/, mode === 'live' ? "SUPABASE_ANON_KEY: 'sb_fake'" : "SUPABASE_ANON_KEY: ''");
         return route.fulfill({ status: 200, contentType: 'text/javascript', body: src });
       }
       // アプリに入れた supabase-js（www/vendor/）も、代役に差しかえる
@@ -531,8 +563,19 @@ async function liveFlow(browser) {
   const snap = snapper(page, 'live');
   const check = (ok, msg) => { if (!ok) errors.push(`[live] ${msg}`); };
   await page.goto(BASE); await snap('login', 900);
-  await page.locator('input[type=text]').fill('ao'); await page.locator('input[type=password]').fill('wrong'); await page.locator('button[type=submit]').click(); await snap('login-error');
-  await page.locator('input[type=password]').fill('password1'); await page.locator('button[type=submit]').click(); await snap('home', 1200);
+  // Apple でサインイン：やめた → 何も出さない。うまくいかない → そう出す。nonce をすりかえたトークン → Supabase が断る
+  await signIn(page, 'ao', 'cancel'); await page.waitForTimeout(300);
+  check(!(await loginErr(page)) && await page.locator('.apple-btn:enabled').count() === 1, 'サインインをやめたのに、エラーが出た・ボタンが押せないまま');
+  await signIn(page, 'ao', 'fail'); await snap('login-error');
+  check(!!(await loginErr(page)) && await page.locator('.apple-btn:enabled').count() === 1, 'サインインできないのに、そう出ない・ボタンが押せないまま');
+  await signIn(page, 'ao', 'swap'); await page.waitForTimeout(400);
+  check(!!(await loginErr(page)) && !(await page.evaluate(() => window.__fake.signIns)), 'nonce をすりかえたトークンでサインインできた');
+  await signIn(page); await snap('home', 1200);
+  check(await page.evaluate(() => window.__fake.signIns) === 1 && await page.locator('.tabbar').count() === 1, 'Apple でサインインして HOME にならない');
+  // Apple に渡したもの：名前だけ（メールはもらわない）・nonce は毎回ちがう 64 けたの16進（ハッシュ）。そのもとの値が Supabase に届いたことは、代役が確かめている
+  const calls = await page.evaluate(() => window.__apple.calls);
+  check(calls.length === 4 && calls.every((c) => JSON.stringify(c.scopes) === '["fullName"]' && /^[0-9a-f]{64}$/.test(c.nonce)) && new Set(calls.map((c) => c.nonce)).size === 4,
+    `Apple に渡すものがちがう（${JSON.stringify(calls)}）`);
   await routesTour(page, snap);
   // 相手が足す → NEW! が付く → 見たら消える
   await go(page, '#/'); await page.waitForTimeout(400);
@@ -564,7 +607,7 @@ async function liveFlow(browser) {
   await page.locator('.head .btn').click(); await fillForm(page, { title: 'オフラインで書いた' }); await submit(page); await snap('offline-added', 900);
   await page.evaluate(() => { window.__fake.offline = false; window.dispatchEvent(new Event('online')); }); await snap('online-sent', 1300);
   await page.evaluate(() => JSON.stringify(window.__fake.tables.entries.map((e) => [e.section, e.title, e.author.slice(0, 2)]))).then((s) => fs.writeFileSync(path.join(out, 'live-db-entries.json'), s));
-  // MOOD と設定、パスワード、ログアウト
+  // MOOD と設定、ログアウト
   await go(page, '#/mood'); await page.waitForTimeout(400);
   await page.locator('#mood-add .levels button').nth(4).click(); await page.locator('#mood-add button[type=submit]').click(); await snap('mood-saved');
   // 足した行は、どれも今のふたり（C1）に入っている（データベースは自動では入れない）
@@ -572,16 +615,15 @@ async function liveFlow(browser) {
   check(!loose.length, `ふたりの付いていない行がある（${loose.join(', ')}）`);
   check(await page.evaluate((C1) => window.__fake.channels.some((c) => c.joined && c.name === `couple:${C1}` && c.opts?.config?.private), C1), '相手の更新の知らせ（今のふたりの非公開チャンネル）に入っていない');
   await go(page, '#/more/settings'); await page.waitForTimeout(300); await openFolds(page);
-  const pw = page.locator('.pwform input[type=password]');
-  await pw.nth(0).fill('password1'); await pw.nth(1).fill('short'); await pw.nth(2).fill('short'); await page.locator('.pwform button[type=submit]').click(); await snap('pw-short', 200);
-  await pw.nth(1).fill('password2'); await pw.nth(2).fill('password2'); await page.locator('.pwform button[type=submit]').click(); await snap('pw-changed');
+  await snap('settings-open');
+  check(!(await page.locator('input[type=password], .pwform').count()), '設定にパスワードの欄が残っている（Apple でサインインだけになった）');
   await page.locator('button', { hasText: 'LOG OUT' }).click(); await snap('logged-out', 700);
   await page.evaluate(() => JSON.stringify(Object.keys(localStorage).sort())).then((s) => fs.writeFileSync(path.join(out, 'live-localstorage-keys.json'), s));
   // 場所の写真を何枚も（本番の保存先）：前からの1枚だけの記録にほかの写真を足す
   const rowOf = (title) => page.evaluate((t) => window.__fake.tables.entries.find((e) => e.title === t), title);
   // ほかの写真を足していない保存では more_photos を送らない（photos.sql を流す前のデータベースでも保存できるように）
   check(!('more_photos' in (await rowOf('富士急ハイランド'))), 'ほかの写真のない保存で more_photos を送っている');
-  await page.locator('input[type=text]').fill('ao'); await page.locator('input[type=password]').fill('password1'); await page.locator('button[type=submit]').click(); await page.waitForTimeout(1200);
+  await signIn(page); await page.waitForTimeout(1200);
   await go(page, '#/map'); await page.waitForTimeout(1200);
   await openRow(page, '江ノ島'); await snap('places-old-photo', 600);
   check(await page.locator('dialog[open] img.dphoto').count() === 1 && await page.locator('dialog[open] .dgallery').count() === 0, '前からの1枚だけの記録の見た目が変わった');
@@ -643,7 +685,7 @@ async function bootFlow(browser) {
 }
 
 // LOG（ログインあり・なし）：
-//  ログインできないときは理由だけがログに残り（打った名前とパスワードは出さない）、ログインの画面から LOG に行ける（戻るとログインの画面）。
+//  サインインできないときは理由だけがログに残り（トークン・コード・名前は出さない）、ログインの画面から LOG に行ける（戻るとログインの画面）。
 //  check.html の「← アプリにもどる」も、ログインしていなければそこへ。
 //  枠の送り：開いたらいちばん下。上のほうを読んでいる途中なら、相手の更新で描きなおしても、書き足しがあっても、その場所のまま
 async function liveLogFlow(browser) {
@@ -653,13 +695,13 @@ async function liveLogFlow(browser) {
   const logView = async () => ({ h1: await page.locator('.head h1').textContent(), back: await page.locator('.nav a.link').textContent(),
     tabs: await page.locator('.tabbar').count(), text: (await page.locator('.logbox').textContent()) || '' });
   await page.goto(BASE); await page.waitForTimeout(600);
-  await page.locator('input[type=text]').fill('zqxname'); await page.locator('input[type=password]').fill('zqxpass99'); await page.locator('button[type=submit]').click(); await page.waitForTimeout(800);
-  check(!!(await page.locator('form .err').textContent()), 'ログインできないのに、そう出ない');
+  await signIn(page, 'ao', 'fail'); await page.waitForTimeout(800);
+  check(!!(await loginErr(page)), 'サインインできないのに、そう出ない');
   await snap('login-failed', 200);
   await page.locator('.login-foot a', { hasText: 'LOG →' }).click(); await page.waitForTimeout(400);
   let lv = await logView();
   check(page.url().endsWith('#/more/settings/log') && lv.h1 === 'Log' && lv.back === '← LOG IN' && !lv.tabs, `ログインの画面から LOG に行けない（${page.url()} ${JSON.stringify({ ...lv, text: '' })}）`);
-  check(/ WARN login: Invalid login credentials/.test(lv.text) && !lv.text.includes('zqxname') && !lv.text.includes('zqxpass99'), `ログインできなかった理由がログにない・打った値が出ている（${lv.text.slice(-200)}）`);
+  check(/ WARN login: FAILED com\.apple\.AuthenticationServices\.AuthorizationError 1000/.test(lv.text), `サインインできなかった理由がログにない（${lv.text.slice(-200)}）`);
   // check.html の「← アプリにもどる」も、ログインしていなければ、ここ（ログインしていないときの LOG）へ
   await page.goto(`${BASE}check.html`); await page.waitForTimeout(600);
   await page.locator('a[href="index.html#/more/settings/log"]').click(); await page.waitForTimeout(900);
@@ -667,9 +709,18 @@ async function liveLogFlow(browser) {
   check(lv.h1 === 'Log' && lv.back === '← LOG IN', `check.html から戻ると、ログインしていないときの LOG にならない（${JSON.stringify({ ...lv, text: '' })}）`);
   // ← LOG IN → ログインの画面 → ログインすると HOME
   await page.locator('.nav a.link').click(); await page.waitForTimeout(400);
-  check(await page.locator('input[type=password]').count() === 1 && page.url().endsWith('#/'), `← LOG IN でログインの画面にもどらない（${page.url()}）`);
-  await page.locator('input[type=text]').fill('ao'); await page.locator('input[type=password]').fill('password1'); await page.locator('button[type=submit]').click(); await page.waitForTimeout(1200);
-  check(await page.locator('.tabbar a.on').getAttribute('href').catch(() => '') === '#/' && !(await page.locator('input[type=password]').count()), 'ログインしたら HOME にならない');
+  check(await page.locator('.apple-btn').count() === 1 && page.url().endsWith('#/'), `← LOG IN でログインの画面にもどらない（${page.url()}）`);
+  // Apple が名前もくれた（最初の1回）。前から名前のある人なので、名前は変えない
+  await signIn(page, 'ao', 'ok', APPLE_NAME); await page.waitForTimeout(1200);
+  check(await page.locator('.tabbar a.on').getAttribute('href').catch(() => '') === '#/' && !(await page.locator('.apple-btn').count()), 'ログインしたら HOME にならない');
+  check(await page.evaluate((U1) => window.__fake.tables.profiles.find((p) => p.id === U1)?.display_name, U1) === 'ao', '前からある名前を、Apple の名前で上書きした');
+  // ログには、サインインで受けとったもの（トークン・コード・nonce・名前）を出さない（ログアウトしていても LOG は開ける）
+  const leaked = await page.evaluate(() => {
+    const log = localStorage.getItem('paratrail-log') || '';
+    const secrets = ['zqx', 'Zqx', ...window.__apple.calls.map((c) => c.nonce), ...window.__apple.issued.map((o) => o.idToken.split('.')[1])];
+    return secrets.filter((s) => s && log.includes(s.slice(0, 24)));
+  });
+  check(!leaked.length, `サインインで受けとったものがログに出ている（${leaked.map((s) => s.slice(0, 8)).join(', ')}）`);
   await page.evaluate(() => { for (let i = 0; i < 200; i++) console.log(`line ${i}`); });
   await go(page, '#/more/settings/log'); await page.waitForTimeout(400);
   const box = () => page.evaluate(() => { const b = document.querySelector('.logbox'); return { top: Math.round(b.scrollTop), max: b.scrollHeight - b.clientHeight, old: b.dataset.old === '1' }; });
@@ -702,6 +753,39 @@ async function liveLogFlow(browser) {
   await ctx.close();
 }
 
+// Apple でサインイン（代役の Apple と Supabase）：
+//  アプリの外（プラグインのないブラウザ）では押せず、そう出る。
+//  はじめての人：Apple がくれた名前がプロフィールに入る（どのふたりにもいないので、仮の画面）。名前はログに出さない。
+//  2回目（Apple は名前をくれない）・名前を自分でなおしたあと（Apple がまた名前をくれても）は、名前を変えない
+async function appleFlow(browser) {
+  const check = (ok, msg) => { if (!ok) errors.push(`[live-apple] ${msg}`); };
+  {
+    const { ctx, page } = await newPage(browser, 'live', 'ja', { apple: false });
+    const snap = snapper(page, 'live-apple-browser');
+    await page.goto(BASE); await snap('no-plugin', 900);
+    check(await page.locator('.apple-btn:disabled').count() === 1 && /iPhone のアプリ/.test(await page.locator('.login-box').textContent()), 'アプリの外なのに Apple でサインインが押せる・そう出ない');
+    await ctx.close();
+  }
+  const { ctx, page } = await newPage(browser, 'live', 'ja');
+  const snap = snapper(page, 'live-apple');
+  const nameOf = () => page.evaluate(() => window.__fake.tables.profiles.find((p) => p.id === window.__fake.session?.user.id)?.display_name);
+  const logOut = async () => { await page.locator('button', { hasText: 'LOG OUT' }).click(); await page.waitForTimeout(700); };
+  await page.goto(BASE); await page.waitForTimeout(600);
+  await signIn(page, 'new', 'ok', APPLE_NAME); await page.waitForTimeout(1200);
+  await snap('new-user');
+  check(await nameOf() === 'Zqxgiven Zqxfamily' && await page.locator('.apple-btn').count() === 0, `はじめての人に、Apple がくれた名前が入らない（${await nameOf()}）`);
+  check(!(await page.evaluate(() => /zqx/i.test(localStorage.getItem('paratrail-log') || ''))), 'サインインで受けとったもの（名前など）がログに出ている');
+  await logOut();
+  await signIn(page, 'new'); await page.waitForTimeout(1200);
+  check(await nameOf() === 'Zqxgiven Zqxfamily', `2回目のサインインで名前が変わった（${await nameOf()}）`);
+  await page.evaluate(() => { window.__fake.tables.profiles.find((p) => p.id === window.__fake.session.user.id).display_name = 'よびな'; });
+  await logOut();
+  await signIn(page, 'new', 'ok', APPLE_NAME); await page.waitForTimeout(1200);
+  check(await nameOf() === 'よびな', `自分でなおした名前を、Apple の名前で上書きした（${await nameOf()}）`);
+  check(await page.evaluate(() => Object.keys(window.__fake.appleUsers || {}).length) === 1, '同じ Apple の人なのに、アカウントが増えた');
+  await ctx.close();
+}
+
 // ふたりが変わったとき（ログインあり・代役の Supabase）：
 //  前のふたりで書いて送れていなかった分は、新しいふたりに入れずに知らせる → 新しいふたりの画面になる → チャンネルも入れかわる →
 //  バックアップから戻すと、バックアップの中のふたりでなく今のふたりに入る → どのふたりにもいなくなったら仮の画面で、書けない
@@ -711,7 +795,7 @@ async function coupleFlow(browser) {
   const check = (ok, msg) => { if (!ok) errors.push(`[live-couple] ${msg}`); };
   const fake = (fn, arg) => page.evaluate(fn, arg);
   await page.goto(BASE); await page.waitForTimeout(600);
-  await page.locator('input[type=text]').fill('ao'); await page.locator('input[type=password]').fill('password1'); await page.locator('button[type=submit]').click(); await page.waitForTimeout(1200);
+  await signIn(page); await page.waitForTimeout(1200);
   // 代役が本物の表の欄で止めていること（ない欄・空にできない欄を空で）。これが効いていないと、ほかの確かめが甘くなる
   const strict = await page.evaluate(async (C1) => {
     const { createClient } = await import('/vendor/supabase.js');
@@ -782,10 +866,11 @@ async function coupleFlow(browser) {
   await ctx.close();
 }
 
-// アプリの代役：window.Capacitor と、画面が使うプラグイン（Preferences・Filesystem・Share・App）をページの中だけで動かす（ページの中で動く）。
+// アプリの代役：window.Capacitor と、画面が使うプラグイン（Preferences・Filesystem・Share・App。Apple でサインインは、先に入れた appleStandIn を引きつぐ）をページの中だけで動かす（ページの中で動く）。
 // Preferences と Library と Cache は sessionStorage に置いて、読みこみなおしても残す（iOS の保存場所のかわり）。共有に出したファイル（Cache の share/）は大きいので残さない。
 // convertFileSrc は、Cache などのファイルの中身を data: の URL にして返す（アプリでは capacitor://localhost/_capacitor_file_/… の URL）
 function fakeCapacitor() {
+  const apple = window.Capacitor?.Plugins?.AppleSignIn;
   const load = (k) => JSON.parse(sessionStorage.getItem(k) || '{}');
   const prefs = load('__prefs'), LIBRARY = load('__library'), CACHE = load('__cache');
   const dirs = { LIBRARY, CACHE };
@@ -844,6 +929,7 @@ function fakeCapacitor() {
         addListener: (name, cb) => { (N.listeners[name] ||= []).push(cb); return later({ remove() {} }); },
         getInfo: () => later({ name: 'Paratrail', id: 'app.paratrail.test', version: '0.0.1', build: '7' }),
       },
+      ...(apple && { AppleSignIn: apple }),
     },
   };
 }
@@ -969,10 +1055,7 @@ async function nativeFlow(browser) {
     const { ctx, page } = await newPage(browser, 'live', 'ja');
     await page.addInitScript(fakeCapacitor);
     const snap = snapper(page, 'native-live');
-    const login = async () => {
-      await page.locator('input[type=text]').fill('ao'); await page.locator('input[type=password]').fill('password1');
-      await page.locator('button[type=submit]').click(); await page.waitForTimeout(1200);
-    };
+    const login = async () => { await signIn(page); await page.waitForTimeout(1200); };
     const lib = () => page.evaluate(() => Object.fromEntries(Object.entries(window.__native.dirs.LIBRARY)
       .map(([k, v]) => [k, v.encoding === 'utf8' ? JSON.parse(v.data) : v.data.length])));
     await page.goto(BASE); await page.waitForTimeout(900); await login(); await snap('home', 300);
@@ -1118,7 +1201,7 @@ async function nativeFlow(browser) {
 const browser = await chromium.launch({ executablePath: CHROME, headless: true });
 try {
   const only = process.env.ONLY || 'ja,en,live,native,boot';
-  for (const f of [only.includes('ja') && (() => demoFlow(browser, 'ja')), only.includes('en') && (() => demoFlow(browser, 'en')), only.includes('live') && (() => liveFlow(browser)), only.includes('live') && (() => coupleFlow(browser)), only.includes('live') && (() => liveLogFlow(browser)), only.includes('boot') && (() => bootFlow(browser)),
+  for (const f of [only.includes('ja') && (() => demoFlow(browser, 'ja')), only.includes('en') && (() => demoFlow(browser, 'en')), only.includes('live') && (() => liveFlow(browser)), only.includes('live') && (() => coupleFlow(browser)), only.includes('live') && (() => liveLogFlow(browser)), only.includes('live') && (() => appleFlow(browser)), only.includes('boot') && (() => bootFlow(browser)),
     only.includes('native') && (() => nativeFlow(browser))].filter(Boolean)) {
     try { await f(); } catch (e) { errors.push(`FLOW FAILED: ${e.message.split('\n')[0]}`); }
   }

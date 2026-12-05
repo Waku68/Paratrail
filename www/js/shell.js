@@ -1,5 +1,4 @@
 // アプリの骨組み：読みこみ、画面の切りかえ（タブ）、相手の更新の取りこみ、オフラインの送信待ち、ログイン、起動。
-import { CONFIG } from './config.js';
 import { createStore } from './store.js';
 import { notice } from './ask.js';
 import { h, reduceMotion } from './dom.js';
@@ -7,7 +6,7 @@ import { T } from './i18n.js';
 import { store, data, setStore, setData } from './state.js';
 import { selfEdited, commitSeen, sectionNew, moodsNew, dropSeenObserver } from './seen.js';
 import { leaflet } from './places.js';
-import { onAppState } from './native.js';
+import { onAppState, appleSignIn } from './native.js';
 
 const app = document.getElementById('app');
 
@@ -36,7 +35,7 @@ function isEditing() {
   const a = document.activeElement;
   if (a && app.contains(a) && a.matches('input, textarea, select, [contenteditable]')) return true;
   if ([...app.querySelectorAll('form')].some((f) => f.isDirty?.())) return true;
-  // 見えない欄・書きかえられない欄（パスワードの画面の、パスワード管理アプリ向けのログイン名など）は数えない
+  // 見えない欄・書きかえられない欄は数えない
   return [...app.querySelectorAll('form input[type=text], form textarea')].some((el) => !el.hidden && !el.readOnly && el.value.trim());
 }
 async function liveRefresh() {
@@ -139,23 +138,25 @@ function fadeIn(root) {
 }
 
 /* ---------- ログイン ---------- */
+// Apple でサインインだけ（設計書 §5.1）。ボタンは Apple の決まり（HIG）の形：黒・白い字・システムの字・高さ 44。
+// Apple のロゴは Apple が配る画像しか使えないので、まだ入れていない（phase2.md の（11））
 function loginPage() {
-  const email = h('input', { type: 'text', required: true, autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false' });
-  const toEmail = (v) => (v.includes('@') ? v.trim() : `${v.trim().toLowerCase()}@${CONFIG.LOGIN_DOMAIN}`);
-  const pw = h('input', { type: 'password', required: true, autocomplete: 'current-password' });
-  const err = h('p', { class: 'err' });
+  const err = h('p', { class: 'err', role: 'status' });
+  const btn = h('button', { class: 'apple-btn', type: 'button', disabled: !appleSignIn, onclick: async () => {
+    err.textContent = ''; btn.disabled = true;
+    try {
+      if (await store.signIn()) { await start(); return; }
+      console.log('login: canceled');
+    } catch (e) {
+      console.warn('login:', e?.code || '', e?.message || e);   // 理由だけ（トークン・名前は出さない）
+      err.textContent = T('shell.couldntSignIn');
+    }
+    btn.disabled = false;
+  } }, T('shell.signInWithApple'));
   return h('div', {}, h('div', { class: 'nav' }, h('span'), h('span', { class: 'word' }, 'Paratrail'), h('span')),
     h('div', { class: 'head' }, h('h1', {}, T('shell.loginTitle')), h('p', { class: 'jp' }, T('shell.justForTheTwoOf'))),
-    h('form', { style: 'display: flex; flex-direction: column; gap: 14px', onsubmit: async (ev) => {
-      ev.preventDefault(); err.textContent = '';
-      try { await store.signIn(toEmail(email.value), pw.value); await start(); }
-      catch (e) {
-        console.warn('login:', e?.message || e);   // 理由だけ（打った名前とパスワードは出さない）
-        err.textContent = T('shell.couldntLogInCheckYour');
-      }
-    } },
-      h('label', {}, T('shell.nameLettersAndNumbers'), email), h('label', {}, T('shell.password'), pw), err,
-      h('button', { class: 'btn', type: 'submit' }, T('shell.logIn'))),
+    h('div', { class: 'login-box' }, btn,
+      !appleSignIn && h('p', { class: 'muted' }, T('shell.appleSignInOnlyInApp')), err),
     // ログインできないときも、この端末のログを見て問い合わせに添えられるように
     h('div', { class: 'login-foot' }, h('a', { class: 'link', href: LOG_HASH }, T('shell.loginOpenLog'))));
 }

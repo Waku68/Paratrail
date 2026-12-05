@@ -163,6 +163,19 @@ export const authStorage = isApp ? {
   removeItem: (key) => P.Preferences.remove({ key }),
 } : null;
 
+/* ---------- Apple でサインイン（設計書 §5.2。phase2.md の 11） ----------
+   アプリでは自作のプラグイン（ios/App/App/AppleSignInPlugin.swift）。ネイティブ側が入れる Plugins.AppleSignIn か、なければ nativePromise で呼ぶ（phase0.md #8）。
+   ブラウザにはない（null）。画面のテストだけは、代役の window.Capacitor.Plugins.AppleSignIn を入れて使う（isNativePlatform はないので、ほかはブラウザのまま）。
+   nonce は Apple にそのまま渡す値（store.js がハッシュにしたもの）。答えは { idToken, authorizationCode?, givenName?, familyName?, fullName? }、やめたときは null。
+   シートを開いたまま考えている（パスワードを打っている）こともあるので、すぐには見切らない */
+const appleAuth = isApp
+  ? (P.AppleSignIn ?? { authorize: (o) => Cap.nativePromise('AppleSignIn', 'authorize', o) })
+  : (Cap?.Plugins?.AppleSignIn ?? null);
+export const appleSignIn = appleAuth && (async ({ nonce, scopes }) => {
+  try { return await within(appleAuth.authorize({ nonce, scopes }), 5 * 60000, 'apple sign-in'); }
+  catch (e) { if (e?.code === 'CANCELED') return null; throw e; }
+});
+
 /* ---------- ファイルを外に出す（バックアップ・日数の画像） ----------
    アプリでは Cache に書いて共有シートを出す（「ファイルに保存」「画像を保存」などをえらべる）。前に出したファイルは、次に出すときに消す。
    ブラウザでは、webShare のときは共有シート（iPhone の Safari。タップしてすぐに呼ぶこと）、できなければダウンロード。
