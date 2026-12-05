@@ -85,7 +85,7 @@ jobs:
         with:
           node-version: 24
       # CLI の版は固定する（上げるときはここと supabase/README.md を変える）
-      - uses: supabase/setup-cli@v1
+      - uses: supabase/setup-cli@v3
         with:
           version: 3.5.0
       # どの手順も出力を db.log にためる（失敗したら、最後の手順で注釈にする）。
@@ -105,7 +105,8 @@ jobs:
         if: success()
         run: |
           n=$(grep -cE '^✔ ' "$RUNNER_TEMP/db.log" || true)
-          echo "::notice title=データベースのテスト::$(supabase --version | head -n 1 | sed 's/^/Supabase CLI /')／通ったテスト ${n}"
+          echo "::notice title=データベースのテスト::$(supabase --version | head -n 1 | sed 's/^/Supabase CLI /')／通ったテスト ${n}／status の名前：$(cut -d= -f1 "$RUNNER_TEMP/sb.env" | tr '
+' ' ')"
       - name: 失敗したら、エラーを注釈に出す
         if: failure()
         run: |
