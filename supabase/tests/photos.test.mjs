@@ -2,45 +2,12 @@
 // photos：今のふたりの人だけ読める・自分のフォルダにだけ置ける・消せる。secret：本人だけ。JPEG だけ・10MB まで。
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { sb } from './env.mjs';
 import { person, removePerson, couple, admin } from './people.mjs';
+import { JPEG, rand, at, put, get, sign, list, remove } from './files.mjs';
 
 let A1, A2, B1, B2, C1, L;
 let coupleA, coupleB, coupleC;
 const placed = [];   // 置いた写真（後かたづけ用）
-
-// 小さな JPEG（中身は見ない。置き場は Content-Type で種類を見る）
-const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1, 0xff, 0xd9]);
-const rand = () => Math.random().toString(36).slice(2, 10);
-const at = (c, p) => `${c}/${p.id}/${rand()}.jpg`;
-
-// Storage API を、その人として（p が null ならログインしていない人）
-async function storage(p, path, { method = 'GET', body, type, headers = {} } = {}) {
-  const key = sb.anon;
-  const r = await fetch(`${sb.url}/storage/v1/${path}`, {
-    method,
-    headers: {
-      apikey: key,
-      ...(p ? { Authorization: `Bearer ${p.token}` } : key.startsWith('eyJ') ? { Authorization: `Bearer ${key}` } : {}),
-      ...(type ? { 'Content-Type': type } : {}),
-      ...headers,
-    },
-    body,
-  });
-  const text = await r.text();
-  let json = null;
-  try { json = text ? JSON.parse(text) : null; } catch { json = text; }
-  return { status: r.status, json };
-}
-const put = (p, bucket, path, { bytes = JPEG, type = 'image/jpeg', upsert = false } = {}) =>
-  storage(p, `object/${bucket}/${path}`, { method: 'POST', body: bytes, type, headers: upsert ? { 'x-upsert': 'true' } : {} });
-const get = (p, bucket, path) => storage(p, `object/authenticated/${bucket}/${path}`);
-const sign = (p, bucket, path) => storage(p, `object/sign/${bucket}/${path}`, { method: 'POST', body: JSON.stringify({ expiresIn: 60 }), type: 'application/json' });
-const list = async (p, bucket, prefix) => {
-  const r = await storage(p, `object/list/${bucket}`, { method: 'POST', body: JSON.stringify({ prefix, limit: 100 }), type: 'application/json' });
-  return r;
-};
-const remove = (p, bucket, path) => storage(p, `object/${bucket}`, { method: 'DELETE', body: JSON.stringify({ prefixes: [path] }), type: 'application/json' });
 
 const show = (r) => `${r.status} ${JSON.stringify(r.json)}`;
 const ok = (r, what) => { assert.ok(r.status >= 200 && r.status < 300, `${what}：できるはずが ${show(r)}`); return r.json; };
