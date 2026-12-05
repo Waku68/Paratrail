@@ -596,6 +596,44 @@ async function liveFlow(browser) {
   await ctx.close();
 }
 
+// LOG の枠の送り（ログインあり）：開いたらいちばん下。上のほうを読んでいる途中なら、相手の更新で描きなおしても、書き足しがあっても、その場所のまま
+async function logScrollFlow(browser) {
+  const { ctx, page } = await newPage(browser, 'live', 'ja');
+  const check = (ok, msg) => { if (!ok) errors.push(`[live-log] ${msg}`); };
+  await page.goto(BASE); await page.waitForTimeout(600);
+  await page.locator('input[type=text]').fill('ao'); await page.locator('input[type=password]').fill('password1'); await page.locator('button[type=submit]').click(); await page.waitForTimeout(1200);
+  await page.evaluate(() => { for (let i = 0; i < 200; i++) console.log(`line ${i}`); });
+  await go(page, '#/more/settings/log'); await page.waitForTimeout(400);
+  const box = () => page.evaluate(() => { const b = document.querySelector('.logbox'); return { top: Math.round(b.scrollTop), max: b.scrollHeight - b.clientHeight, old: b.dataset.old === '1' }; });
+  const scrollTo = (y) => page.evaluate((y) => { const b = document.querySelector('.logbox'); b.scrollTop = y ?? b.scrollHeight; b.dataset.old = '1'; }, y);
+  let b = await box();
+  check(b.max > 300 && b.top >= b.max - 8, `開いたときに、いちばん下になっていない（${JSON.stringify(b)}）`);
+  // 上のほうを読んでいる → 相手が書いた（LOG の画面を描きなおす。前の枠には印をつけておき、入れかわったことを確かめる）
+  await scrollTo(120);
+  await page.evaluate(([U2, C1]) => window.__fake.partnerInsert('entries', { id: 'bbbbbbbb-0000-4000-8000-0000000000aa', section: 'like', category: '食べ物', title: 'LOG を見ているあいだに',
+    body: '', date: null, lat: null, lng: null, photo: null, author: U2, created_at: '2026-11-28T00:50:00.000Z', couple_id: C1 }), [U2, C1]);
+  await page.waitForTimeout(1500);
+  b = await box();
+  check(!b.old, 'LOG の画面が描きなおされていない（確かめにならない）');
+  check(b.top === 120, `描きなおしたら、読んでいた場所から動いた（${JSON.stringify(b)}）`);
+  // 書き足し：上のほうを読んでいるなら動かない。いちばん下にいれば、ついていく
+  await page.evaluate(() => console.log('one more line'));
+  b = await box(); check(b.top === 120, `書き足しで、読んでいた場所から動いた（${JSON.stringify(b)}）`);
+  await scrollTo(null);
+  await page.evaluate(() => { for (let i = 0; i < 5; i++) console.log(`more ${i}`); });
+  b = await box(); check(b.top >= b.max - 8, `いちばん下にいたのに、書き足しについていかない（${JSON.stringify(b)}）`);
+  // いちばん下で描きなおし → いちばん下のまま
+  await page.evaluate(([U2, C1]) => window.__fake.partnerInsert('entries', { id: 'bbbbbbbb-0000-4000-8000-0000000000ab', section: 'like', category: '食べ物', title: 'LOG を見ているあいだに2',
+    body: '', date: null, lat: null, lng: null, photo: null, author: U2, created_at: '2026-11-28T00:51:00.000Z', couple_id: C1 }), [U2, C1]);
+  await page.waitForTimeout(1500);
+  b = await box(); check(!b.old && b.top >= b.max - 8, `いちばん下で描きなおしたら、いちばん下でなくなった（${JSON.stringify(b)}）`);
+  // 開きなおしたら、いちばん下から
+  await scrollTo(50);
+  await go(page, '#/more/settings'); await page.waitForTimeout(300); await go(page, '#/more/settings/log'); await page.waitForTimeout(400);
+  b = await box(); check(b.top >= b.max - 8, `開きなおしたときに、いちばん下になっていない（${JSON.stringify(b)}）`);
+  await ctx.close();
+}
+
 // ふたりが変わったとき（ログインあり・代役の Supabase）：
 //  前のふたりで書いて送れていなかった分は、新しいふたりに入れずに知らせる → 新しいふたりの画面になる → チャンネルも入れかわる →
 //  バックアップから戻すと、バックアップの中のふたりでなく今のふたりに入る → どのふたりにもいなくなったら仮の画面で、書けない
@@ -691,6 +729,9 @@ function fakeCapacitor() {
   N.fire = (name) => (N.listeners[name] || []).forEach((f) => f());
   const later = (v) => new Promise((ok) => setTimeout(() => ok(v), 1));
   const fail = (m) => new Promise((_, no) => setTimeout(() => no(new Error(m)), 1));
+  // 本物の Filesystem プラグインのエラーは番号（code）つき。0008＝ファイルがない、0013＝読み書きに失敗した
+  const failCode = (code, m) => new Promise((_, no) => setTimeout(() => no(Object.assign(new Error(m), { code })), 1));
+  const notFound = (method, path) => failCode('OS-PLUG-FILE-0008', `'${method}' failed because file at '${path}' does not exist.`);
   const count = (name, fn) => (...a) => { N.calls[name] = (N.calls[name] || 0) + 1; return fn(...a); };
   const dir = (d) => { if (!dirs[d]) throw new Error(`directory ${d}`); return dirs[d]; };
   const enc = (e) => e || 'base64';
@@ -715,12 +756,15 @@ function fakeCapacitor() {
           if (!f || f.encoding !== enc(encoding)) return fail('append: no such file');
           f.data += data; keep(); return later();
         }),
-        readFile: ({ path, directory, encoding }) => { const f = dir(directory)[path]; return f && f.encoding === enc(encoding) ? later({ data: f.data }) : fail('File does not exist'); },
+        readFile: ({ path, directory, encoding }) => {
+          if (N.failRead?.(path)) return failCode('OS-PLUG-FILE-0013', `'readFile' failed with: The file couldn't be opened. (test)`);   // テストで読めなくする
+          const f = dir(directory)[path]; return f && f.encoding === enc(encoding) ? later({ data: f.data }) : notFound('readFile', path);
+        },
         stat: count('stat', ({ path, directory }) => {
           const f = dir(directory)[path];
-          return f ? later({ type: 'file', size: f.encoding === 'utf8' ? f.data.length : atob(f.data).length, uri: `file:///${directory}/${path}`, ctime: 0, mtime: 0 }) : fail('File does not exist');
+          return f ? later({ type: 'file', size: f.encoding === 'utf8' ? f.data.length : atob(f.data).length, uri: `file:///${directory}/${path}`, ctime: 0, mtime: 0 }) : notFound('stat', path);
         }),
-        deleteFile: ({ path, directory }) => { const d = dir(directory); if (!(path in d)) return fail('File does not exist'); delete d[path]; keep(); return later(); },
+        deleteFile: ({ path, directory }) => { const d = dir(directory); if (!(path in d)) return notFound('deleteFile', path); delete d[path]; keep(); return later(); },
         rmdir: ({ path, directory }) => {
           const d = dir(directory), ks = Object.keys(d).filter((k) => k.startsWith(`${path}/`));
           if (!ks.length) return fail('Folder does not exist');
@@ -959,6 +1003,40 @@ async function nativeFlow(browser) {
       } finally { window.fetch = f; }
     }, [U2, C1]);
     check(many.most > 1 && many.most <= 4 && many.all, `写真の控えを作るのが、いちどに4枚までになっていない（${JSON.stringify(many)}）`);
+    // まだ送っていない写真を読めなかった → 写真を消さずに残し、うしろの記録も待つ。読めるようになったら送る。
+    // 読めないままなら何回かで見切って知らせ、うしろの記録は送る。ファイルがない（番号 0008）なら、だまって片づける
+    const queue = (title) => page.evaluate(async (title) => {
+      const { store } = await import('/js/state.js');
+      window.__fake.offline = true;
+      const path = await store.uploadPhoto(new Blob([new Uint8Array(500).fill(7)], { type: 'image/jpeg' }));
+      await store.saveEntry({ section: 'like', category: '食べ物', title, body: '', date: null, lat: null, lng: null, photo: path });
+      return path;
+    }, title);
+    const flushNow = () => page.evaluate(async () => { const { store } = await import('/js/state.js'); await store.flush(); await new Promise((ok) => setTimeout(ok, 100)); });
+    const sendState = (p) => page.evaluate((p) => {
+      const ob = JSON.parse(localStorage.getItem('paratrail-outbox') || '[]');
+      return { file: `paratrail/${p}` in window.__native.dirs.LIBRARY, up: window.__fake.uploads.includes(p), rows: window.__fake.tables.entries.filter((e) => e.photo === p).length,
+        ob: ob.map((o) => o.kind).join(), tries: ob.find((o) => o.path === p)?.tries || 0, told: document.querySelector('dialog.ask[open]')?.textContent || '' };
+    }, p);
+    const p1 = await queue('読めない写真のあと');
+    await page.evaluate((p) => { window.__native.failRead = (x) => x.includes(p); window.__fake.offline = false; }, p1);
+    await flushNow();
+    let ss = await sendState(p1);
+    check(ss.file && !ss.up && !ss.rows && ss.ob === 'upload,insert' && ss.tries >= 1 && !ss.told, `読めなかった写真を捨てた・うしろの記録を先に送った（${JSON.stringify(ss)}）`);
+    await page.evaluate(() => { window.__native.failRead = null; }); await flushNow();
+    ss = await sendState(p1);
+    check(!ss.file && ss.up && ss.rows === 1 && !ss.ob && !ss.told, `読めるようになった写真が送られない（${JSON.stringify(ss)}）`);
+    const p2 = await queue('読めないままの写真のあと');
+    await page.evaluate((p) => { window.__native.failRead = (x) => x.includes(p); window.__fake.offline = false; }, p2);
+    for (let i = 0; i < 8 && (await sendState(p2)).ob; i++) await flushNow();
+    ss = await sendState(p2);
+    check(!ss.file && !ss.up && ss.rows === 1 && !ss.ob && ss.told.includes('写真を読めなかった'), `読めないままの写真を見切っていない・知らせていない（${JSON.stringify(ss)}）`);
+    await page.locator('dialog.ask[open] .btn').first().click().catch(() => {}); await page.waitForTimeout(300);
+    const p3 = await queue('なくなった写真のあと');
+    await page.evaluate((p) => { delete window.__native.dirs.LIBRARY[`paratrail/${p}`]; window.__native.failRead = null; window.__fake.offline = false; }, p3);
+    await flushNow();
+    ss = await sendState(p3);
+    check(!ss.up && ss.rows === 1 && !ss.ob && !ss.told, `なくなった写真の片づけがちがう（${JSON.stringify(ss)}）`);
     // ログアウトしたら、最後に取れた内容は Library からも、見た写真の控えも消す
     await go(page, '#/more/settings'); await page.waitForTimeout(300);
     await page.locator('button', { hasText: 'LOG OUT' }).click(); await page.waitForTimeout(700);
@@ -972,7 +1050,7 @@ async function nativeFlow(browser) {
 const browser = await chromium.launch({ executablePath: CHROME, headless: true });
 try {
   const only = process.env.ONLY || 'ja,en,live,native';
-  for (const f of [only.includes('ja') && (() => demoFlow(browser, 'ja')), only.includes('en') && (() => demoFlow(browser, 'en')), only.includes('live') && (() => liveFlow(browser)), only.includes('live') && (() => coupleFlow(browser)),
+  for (const f of [only.includes('ja') && (() => demoFlow(browser, 'ja')), only.includes('en') && (() => demoFlow(browser, 'en')), only.includes('live') && (() => liveFlow(browser)), only.includes('live') && (() => coupleFlow(browser)), only.includes('live') && (() => logScrollFlow(browser)),
     only.includes('native') && (() => nativeFlow(browser))].filter(Boolean)) {
     try { await f(); } catch (e) { errors.push(`FLOW FAILED: ${e.message.split('\n')[0]}`); }
   }

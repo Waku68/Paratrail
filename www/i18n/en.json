@@ -235,6 +235,7 @@
   "store.noCoupleYet": "You don't have a shared space yet.",
   "store.coupleNotLoaded": "Couldn't load your shared space. Try again once you're connected.",
   "store.notSentAfterUnpair": "Some entries you wrote before unpairing hadn't been sent yet, so they couldn't be saved.",
+  "store.photoUnreadable": "A photo saved on this device couldn't be read, so it wasn't sent. Please add it again.",
   "store.couldntChangeThisEntryOnly": "Couldn't change this entry. Only the person who wrote it can edit or delete it.",
   "store.cantChangeThisWhileOffline": "Can't change this while offline. Try again once you're connected.",
   "store.pleaseLogInAgainAnd": "Please log in again and retry.",

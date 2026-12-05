@@ -234,6 +234,7 @@
   "store.noCoupleYet": "まだふたりの場所がありません。",
   "store.coupleNotLoaded": "ふたりの場所を読みこめていません。つながってから、もう一度ためしてください。",
   "store.notSentAfterUnpair": "ペアを解除する前に書いて、まだ送れていなかった分は、保存できませんでした。",
+  "store.photoUnreadable": "この端末にあずけていた写真を読めなかったので、送れませんでした。もう一度つけなおしてください。",
   "store.couldntChangeThisEntryOnly": "この記録は変えられませんでした。なおす・消すのは、書いた本人だけができます。",
   "store.cantChangeThisWhileOffline": "オフライン中は変えられません。つながってからもう一度ためしてください。",
   "store.pleaseLogInAgainAnd": "ログインし直してから、もう一度ためしてください。",

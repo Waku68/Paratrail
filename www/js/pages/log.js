@@ -17,13 +17,20 @@ const withHead = () => `Paratrail ${version() || 'web'} · ${navigator.userAgent
 
 // 画面は相手の更新などで描きなおされるので、書き足しを見る口と、コピーしたなどのお知らせは、ここに1つだけ持つ
 let view = null, status = '', statusTimer = 0;
+// 枠の送り：開いたときはいちばん下（新しい行）。いちばん下にいれば、書き足しについていく。
+// 上のほうを読んでいる途中なら、書き足しでも描きなおしでも、その場所のまま
+const atEnd = (box) => box.scrollTop + box.clientHeight >= box.scrollHeight - 8;
+let carry = null;   // 描きなおす前の枠の位置（新しい枠に引きつぐ）
 const paint = () => {
   if (!view?.box.isConnected) return;
+  const box = view.box;
+  const pos = carry ?? (box.firstChild ? { top: box.scrollTop, end: atEnd(box) } : { end: true });
+  carry = null;
   const text = logText();
-  view.box.replaceChildren(text
+  box.replaceChildren(text
     ? h('pre', { class: 'logview' }, text)
     : h('p', { class: 'empty' }, T('log.empty')));
-  view.box.scrollTop = view.box.scrollHeight;
+  box.scrollTop = pos.end ? box.scrollHeight : pos.top;
 };
 onLog(paint);
 const say = (t) => {
@@ -52,6 +59,9 @@ function logPage() {
   const ver = h('p', { class: 'muted log-ver', hidden: !version() }, version() && `Paratrail ${version()}`);
   if (!info) infoReady.then(() => { if (info) { ver.textContent = `Paratrail ${version()}`; ver.hidden = false; } });
   const shareBtn = h('button', { class: 'btn ghost', onclick: () => share(shareBtn) }, T('log.share'));
+  // LOG を開いたまま描きなおすとき（相手の更新など）は、今の枠がまだ画面にある。その位置を覚えておく
+  const old = view?.box;
+  carry = old?.isConnected && old.firstChild ? { top: old.scrollTop, end: atEnd(old) } : null;
   view = { box: h('div', { class: 'logbox' }), status: h('p', { class: 'muted log-status', role: 'status' }, status) };
   const page = h('div', {}, pageNav({ href: '#/more/settings', label: T('shell.backToSettings') }), pageHead(T('name.log')),
     h('p', { class: 'sg-lead' }, T('log.lead')),
@@ -65,7 +75,7 @@ function logPage() {
     h('div', { class: 'log-foot' },
       h('a', { class: 'link', href: 'check.html' }, T('log.checkPage')),
       h('p', { class: 'muted' }, T('log.checkPageNote'))));
-  queueMicrotask(paint);   // 画面に入ってから（いちばん下まで送るため）
+  queueMicrotask(paint);   // 画面に入ってから（枠を送るため）
   return page;
 }
 

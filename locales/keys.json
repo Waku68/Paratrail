@@ -794,6 +794,9 @@
   "store.notSentAfterUnpair": {
     "desc": "保存：ペアを解除した（または別のふたりに入った）ので、その前に書いてまだ送れていなかったものを捨てたときのお知らせ"
   },
+  "store.photoUnreadable": {
+    "desc": "保存：まだ送っていない写真を、何回かためしても端末から読めず、送るのをあきらめたときのお知らせ（記録は写真なしで送られる）"
+  },
   "store.couldntChangeThisEntryOnly": {
     "desc": "保存：ほかの人の記録をなおそうとしたときのエラー"
   },

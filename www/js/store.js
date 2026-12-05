@@ -226,10 +226,13 @@ async function supaStore() {
     if (!writeLS(OUTBOX_KEY, outbox)) throw new Error(T('store.thisDeviceIsOutOf2'));
   };
   const pendingPhotos = new Set(outbox.filter((o) => o.kind === 'upload').map((o) => o.path));
+  const forgetPhoto = (path) => { pendingPhotos.delete(path); box.del(path).catch(() => {}); };
   const localUrls = new Map();
   const localPhoto = (path) => {
     if (!localUrls.has(path)) {
-      localUrls.set(path, box.get(path).then((b) => (b ? URL.createObjectURL(b) : Promise.reject(new Error(T('store.photoNotFound'))))));
+      const p = box.get(path).then((b) => (b ? URL.createObjectURL(b) : Promise.reject(new Error(T('store.photoNotFound')))));
+      p.catch(() => { if (localUrls.get(path) === p) localUrls.delete(path); });   // 読めなかったら覚えておかない（次に描くときに、もう一度読む）
+      localUrls.set(path, p);
     }
     return localUrls.get(path);
   };
@@ -285,17 +288,31 @@ async function supaStore() {
   const retryable = (e) => !navigator.onLine || e?.status === 0 || e?.status >= 500 || e?.name === 'AuthRetryableFetchError'
     || /fetch|load failed|network|abort|timed? ?out|jwt/i.test(String(e?.message || e));
 
+  // まだ送っていない写真を端末から読めなかったとき、何回まで「あとでもう一度」にするか（送るのは書いたとき・前に出たとき・つながったとき・30 秒ごと）
+  const READ_TRIES = 5;
   async function send(op) {
     if (op.kind === 'upload') {
-      const blob = await box.get(op.path).catch(() => null);
+      let blob;
+      try { blob = await box.get(op.path); }
+      catch (e) {
+        // 読めなかった（ファイルはあるかもしれない）：消さずに、あとでもう一度。続いたら見切る（うしろの書きこみが止まったままにならないように）
+        op.tries = (op.tries || 0) + 1;
+        console.warn(`read photo ${op.tries}/${READ_TRIES}:`, e?.code || '', e?.message || e);
+        const err = new Error(T('store.photoUnreadable'));
+        if (op.tries < READ_TRIES) {
+          try { saveOutbox(); } catch { /* 数えた回数が残らなくても、次にまた数える */ }
+          throw Object.assign(err, { later: true });
+        }
+        forgetPhoto(op.path);
+        throw err;
+      }
       if (blob) {
         const [bucket, name] = where(op.path);
         const { error } = await sb.storage.from(bucket).upload(name, blob, { contentType: 'image/jpeg' });
         if (error && !/exist|duplicate/i.test(error.message)) throw error;
         photoCache?.put(op.path, blob).catch(() => {});   // 送った写真は、そのまま控えにも（取りなおさなくていいように）
-      }
-      pendingPhotos.delete(op.path);
-      box.del(op.path).catch(() => {});
+      } else console.warn('send upload: photo not found');   // 端末にない（送れるものがない。前に送って消したあとのこともある）
+      forgetPhoto(op.path);
       return;
     }
     if (op.kind === 'removePhoto') {
@@ -326,7 +343,7 @@ async function supaStore() {
   // なおす・消すは「0 件」で返ってくるので、送る前に比べて、送らずに捨てる（写真も端末から消す）
   const leftBehind = () => Object.assign(new Error(T('store.notSentAfterUnpair')), { status: 409 });
   function dropOld(op) {
-    if (op.kind === 'upload') { pendingPhotos.delete(op.path); box.del(op.path).catch(() => {}); }
+    if (op.kind === 'upload') forgetPhoto(op.path);
     outbox = outbox.filter((o) => o !== op);
     saveOutbox();
   }
@@ -349,7 +366,7 @@ async function supaStore() {
       try { await send(op); sent++; }
       catch (e) {
         op.sending = false;
-        if (retryable(e)) break;
+        if (retryable(e) || e?.later) break;   // あとで送れば通る（今は止めて、うしろもそのまま待つ）
         console.warn(`send ${op.kind}:`, e?.message || e);
         failed.push({ op, error: e });
       }
@@ -492,7 +509,7 @@ async function supaStore() {
       const up = outbox.find((o) => o.kind === 'upload' && o.path === path && !o.sending);
       if (up) {
         outbox = outbox.filter((o) => o !== up); saveOutbox();
-        pendingPhotos.delete(path); box.del(path).catch(() => {});
+        forgetPhoto(path);
         api.onChange?.();
         return;
       }

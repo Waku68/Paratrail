@@ -4,7 +4,7 @@
 
 GitHub Actions の Check（`.github/workflows/check.yml` の `screens`）でも、push のたびに `EXTRA=1` で流れる（Linux の Chrome。エラーがあれば落ちて、書き出しが Actions の画面に7日残る）。前後のくらべ（下）は手元でする。
 
-最後に、アプリの代役（`run.mjs` の `fakeCapacitor`。`window.Capacitor` と Preferences・Filesystem・Share・App をページの中だけで動かす）で、アプリの中でしか通らない道（`js/native.js`：消えない保存場所・共有・前に出た／裏に回った・見た写真の控え）も流します（書き出しは `native-*`）。本物の iPhone での動きは TestFlight で見ます。
+最後に、アプリの代役（`run.mjs` の `fakeCapacitor`。`window.Capacitor` と Preferences・Filesystem・Share・App をページの中だけで動かす）で、アプリの中でしか通らない道（`js/native.js`：消えない保存場所・共有・前に出た／裏に回った・見た写真の控え・まだ送っていない写真を読めなかったとき）も流します（書き出しは `native-*`）。代役の Filesystem のエラーは、本物と同じ番号つき（ない＝`OS-PLUG-FILE-0008`、読み書きの失敗＝`0013`。`window.__native.failRead` で、ある写真だけ読めなくできる）。本物の iPhone での動きは TestFlight で見ます。
 
 ```sh
 cd tests
@@ -24,7 +24,7 @@ node run.mjs ../www out-new            # 変更後
 ./cmp.sh out-base out-new              # ちがう画面だけが出る。何も出なければ同じ
 ```
 
-- live（ログインありの画面）は、テストの中で `js/config.js` を差しかえて代役につなぐ（リポジトリの config.js の Supabase 欄は空のまま）。代役は本物と同じところで止まる（今のふたりの分だけ見える・`couple_id` がないと足せない・写真は今のふたりの自分のフォルダだけ・知らせは今のふたりの非公開チャンネルだけ・`www/js/server.js` の一覧にない関数は止まる・表にない欄や、空にできない欄を空で送ると止まる。欄は `run.mjs` が `supabase/migrations` から読む）。ふたりが変わったとき（解除・別のふたり・どこにもいない）は `live-couple-*`。
+- live（ログインありの画面）は、テストの中で `js/config.js` を差しかえて代役につなぐ（リポジトリの config.js の Supabase 欄は空のまま）。代役は本物と同じところで止まる（今のふたりの分だけ見える・`couple_id` がないと足せない・写真は今のふたりの自分のフォルダだけ・知らせは今のふたりの非公開チャンネルだけ・`www/js/server.js` の一覧にない関数は止まる・表にない欄や、空にできない欄を空で送ると止まる。欄は `run.mjs` が `supabase/migrations` から読む）。ふたりが変わったとき（解除・別のふたり・どこにもいない）は `live-couple-*`。LOG の枠の送り（描きなおしても読んでいた場所のまま）は `logScrollFlow`（書き出しなし。エラーは `[live-log]`）。
 
 - フォントをアプリに入れる前の版（Phase 1 の 5 より前）とくらべるときは `NOFONTS=1` をつける（前はテストでフォントが読めず、文字の幅がちがうため）。
 - `EXTRA=1` をつけると、復元と HOME の写真の入れかえも流す（結果はログに出る。前後をくらべるときは、どちらも同じつけ方で流す）。`SHOTS=1` で画像も残す。`ONLY=ja`（`en` / `live` / `native`）で一部だけ。

@@ -96,14 +96,19 @@ export function fileMirror(key) {
 
 /* ---------- まだ送っていない写真 ----------
    アプリでは Filesystem の Library（<name>/ の下）、ブラウザでは IndexedDB（名前は name）。
-   put(k, blob)・get(k)（なければ undefined）・del(k) */
+   put(k, blob)・get(k)・del(k)。get は、ないときだけ undefined。読めなかったとき（ファイルはあるかもしれない）は投げる
+   （まだ送っていない写真を「ない」とみなして捨てないように。送るほうが、あとでもう一度ためす）。 */
+const FILE_NOT_FOUND = 'OS-PLUG-FILE-0008';   // Filesystem プラグインの「ファイルがない」（文は端末の言語で変わることがあるので、番号で見る）
 export function blobBox(name) {
   if (isApp) {
     const at = (k) => ({ path: `${name}/${k}`, directory: 'LIBRARY' });
     return {
       put: (k, blob) => writeBlob(at(k).path, blob, 'LIBRARY'),
       get: async (k) => {
-        try { return base64ToBlob((await P.Filesystem.readFile(at(k))).data, 'image/jpeg'); } catch { return undefined; }
+        let res;
+        try { res = await within(P.Filesystem.readFile(at(k)), 15000, `read ${k}`); }
+        catch (e) { if (e?.code === FILE_NOT_FOUND) return undefined; throw e; }
+        return base64ToBlob(res.data, 'image/jpeg');
       },
       del: (k) => P.Filesystem.deleteFile(at(k)).catch(() => {}),
     };
