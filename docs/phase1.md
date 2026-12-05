@@ -87,6 +87,7 @@
 - （13）リポジトリの `ios/App/CapApp-SPM/Package.swift`（`.iOS(.v16)`、プラグインなし）は Phase 0 のひな形のまま。CI の `npx cap sync ios` が、XcodeGen が作った `project.pbxproj` の `IPHONEOS_DEPLOYMENT_TARGET` を読んで、プラグイン入りで書きなおす（`@capacitor/cli` の `getMajoriOSVersion`）。手で直さない決まり（CLAUDE.md）なので、そのままにして、Check で書きなおしたあとの中身を見る。
 - （13）iOS 17 で使えなくなる iPhone は 8・8 Plus・X（設計の A4）。TestFlight でも iOS 16 の端末には入らなくなる。
 - （10 のあと、TestFlight）Likes の曲で、試聴が出てこない曲があった（「明日も」SHISHAMO・「感電」米津玄師）。どちらも Apple Music にあり、試聴もある（2026-12-04 に PC から iTunes の検索で確認）。原因は iPhone だと、iTunes の検索が `musics://` への 301 を返して読めないこと（iPhone の User-Agent のときだけ。PC では 200）。Our Odyssey では Supabase の関数 `songs` が代わりにさがしているが、お試しモードの Paratrail にはそれがないので Deezer だけになり、Deezer は日本語の曲名だと 0 件になる。Phase 3 で Apple Music API（Edge Function `music`）にすれば直る。それまではこのまま。
+- （14 のあと、TestFlight）HOME 以外の画面のいちばん上の行（`← MORE`・`← SETTINGS` と `PARATRAIL`）が、iPhone の時刻の帯にかぶって押しづらかった。`#app` の上の余白が 16px だけで、時刻の帯（`env(safe-area-inset-top)`）を足していたのは HOME の消印だけだった。`.nav` をその分だけ下げた（ブラウザでは 0 なので、画面のテストは前と同じ）。iPhone ではまだ確かめていない。LOG の画面（開く・版・COPY・SHARE・CHECK PAGE ↔ 戻る）・曲のボタンで外で開く・iOS 17 で入る、はユーザーが確かめた（2026-12-05）。
 - （3）テストの live（ログインありの画面）は、リポジトリの config.js の Supabase 欄が空なので、テストの中で config.js を差しかえて代役（`fake-supabase.js`、`https://fake.supabase.co`）につなぐようにした。ログイン名のドメインも `example.com` を入れる。
 - （3）くらべる元は、9603fae をリポジトリの外に書き出して、同じ手直し（ふたりの値を外す）をしたもの。手直しの道具は元の値が入っているので、リポジトリには入れていない。
 - （3）Windows で流すときは `CHROME` に Chrome の場所を入れる。`cmp.sh` には `/tmp/...` の形（`cygpath -u`）で渡す（`C:\...` の形だと、ファイルが見つからないと出る）。
