@@ -74,15 +74,19 @@ test('プロフィールの名前はメールから作らない（§2.3 の 11�
 });
 
 test('記録：となりの組のものは読めない・足せない・なおせない・消せない（§2.3 の 2）', async () => {
-  const [e] = ok(await as(A1, '/rest/v1/entries', { method: 'POST', body: { section: 'place', title: 'A の場所' } }), 'A1 が記録を足す');
+  const [e] = ok(await as(A1, '/rest/v1/entries', { method: 'POST', body: { section: 'place', title: 'A の場所', couple_id: coupleA } }), 'A1 が記録を足す');
   made.place = e.id;
-  assert.equal(e.couple_id, coupleA, 'couple_id は書かなくても今のふたりが入る');
+  assert.equal(e.couple_id, coupleA);
+  // couple_id は自動では入らない（解除して別のふたりに入ったあとに、前のふたりで書いたものが新しいふたりに入らないように）
+  denied(await as(A1, '/rest/v1/entries', { method: 'POST', body: { section: 'place' } }), 'どのふたりかを書かずに記録を足す', /row-level security|null value/);
+  denied(await as(A1, '/rest/v1/moods', { method: 'POST', body: { date: '2026-11-28', level: 3 } }), 'どのふたりかを書かずに気分を足す', /row-level security|null value/);
+  denied(await as(A2, '/rest/v1/comments', { method: 'POST', body: { entry_id: e.id, body: 'x' } }), 'どのふたりかを書かずにひとこと', /row-level security|null value/);
   assert.equal(e.author, A1.id);
   assert.ok(ids(await as(A2, '/rest/v1/entries?select=id')).includes(e.id), '相手は読める');
   for (const p of [B1, B2, L]) assert.ok(!ids(await as(p, '/rest/v1/entries?select=id')).includes(e.id), `${p.tag} に見えてしまう`);
   denied(await as(B1, '/rest/v1/entries', { method: 'POST', body: { section: 'place', couple_id: coupleA } }), 'となりの組に記録を足す', RLS);
-  denied(await as(B1, '/rest/v1/entries', { method: 'POST', body: { section: 'place', author: B2.id } }), '相手の名前で記録を足す', RLS);
-  denied(await as(L, '/rest/v1/entries', { method: 'POST', body: { section: 'place' } }), 'どこにも入っていない人が記録を足す', /row-level security|null value/);
+  denied(await as(B1, '/rest/v1/entries', { method: 'POST', body: { section: 'place', author: B2.id, couple_id: coupleB } }), '相手の名前で記録を足す', RLS);
+  denied(await as(L, '/rest/v1/entries', { method: 'POST', body: { section: 'place', couple_id: coupleA } }), 'どこにも入っていない人が記録を足す', RLS);
   nothing(await as(B1, `/rest/v1/entries?id=eq.${e.id}`, { method: 'PATCH', body: { title: 'のっとり' } }), 'となりの組の記録をなおす');
   nothing(await as(B1, `/rest/v1/entries?id=eq.${e.id}`, { method: 'DELETE' }), 'となりの組の記録を消す');
   nothing(await as(A2, `/rest/v1/entries?id=eq.${e.id}`, { method: 'PATCH', body: { title: '相手が変えた' } }), '相手の「過ごした場所」をなおす');
@@ -91,20 +95,20 @@ test('記録：となりの組のものは読めない・足せない・なお�
 });
 
 test('自分だけの記録（secret）は、相手にも見えない・ひとことをつけられない', async () => {
-  const [s] = ok(await as(A1, '/rest/v1/entries', { method: 'POST', body: { section: 'secret', title: '自分だけ' } }), 'secret を足す');
+  const [s] = ok(await as(A1, '/rest/v1/entries', { method: 'POST', body: { section: 'secret', title: '自分だけ', couple_id: coupleA } }), 'secret を足す');
   made.secret = s.id;
   assert.ok(ids(await as(A1, '/rest/v1/entries?select=id')).includes(s.id), '本人は読める');
   assert.ok(!ids(await as(A2, '/rest/v1/entries?select=id')).includes(s.id), '相手に見えてしまう');
-  denied(await as(A2, '/rest/v1/comments', { method: 'POST', body: { entry_id: s.id, body: 'みえた' } }), '相手の secret にひとこと', RLS);
+  denied(await as(A2, '/rest/v1/comments', { method: 'POST', body: { entry_id: s.id, body: 'みえた', couple_id: coupleA } }), '相手の secret にひとこと', RLS);
 });
 
 test('ひとこと：自分のふたりの、読める記録にだけ（§2.3 の 3）', async () => {
-  const [c] = ok(await as(A2, '/rest/v1/comments', { method: 'POST', body: { entry_id: made.place, body: 'いいね' } }), '相手の記録にひとこと');
+  const [c] = ok(await as(A2, '/rest/v1/comments', { method: 'POST', body: { entry_id: made.place, body: 'いいね', couple_id: coupleA } }), '相手の記録にひとこと');
   made.comment = c.id;
   assert.equal(c.couple_id, coupleA);
-  denied(await as(B1, '/rest/v1/comments', { method: 'POST', body: { entry_id: made.place, body: 'となりから' } }), 'となりの組の記録にひとこと', RLS);
+  denied(await as(B1, '/rest/v1/comments', { method: 'POST', body: { entry_id: made.place, body: 'となりから', couple_id: coupleB } }), 'となりの組の記録にひとこと', RLS);
   denied(await as(B1, '/rest/v1/comments', { method: 'POST', body: { entry_id: made.place, body: 'となりから', couple_id: coupleA } }), 'となりの組の id でひとこと', RLS);
-  denied(await as(A1, '/rest/v1/comments', { method: 'POST', body: { entry_id: made.place, body: 'なりすまし', author: A2.id } }), '相手の名前でひとこと', RLS);
+  denied(await as(A1, '/rest/v1/comments', { method: 'POST', body: { entry_id: made.place, body: 'なりすまし', author: A2.id, couple_id: coupleA } }), '相手の名前でひとこと', RLS);
   assert.deepEqual(ids(await as(B1, '/rest/v1/comments?select=id')), [], 'となりの組のひとことが見える');
   assert.ok(ids(await as(A1, '/rest/v1/comments?select=id')).includes(c.id), '記録を書いた人は読める');
   nothing(await as(A1, `/rest/v1/comments?id=eq.${c.id}`, { method: 'DELETE' }), '相手のひとことを消す');
@@ -112,8 +116,8 @@ test('ひとこと：自分のふたりの、読める記録にだけ（§2.3 �
 });
 
 test('気分：自分の分と、相手が共有した分だけ（§2.3 の 4）', async () => {
-  const [shared] = ok(await as(A1, '/rest/v1/moods', { method: 'POST', body: { date: '2026-11-27', level: 4, shared: true } }), '共有する気分');
-  const [own] = ok(await as(A1, '/rest/v1/moods', { method: 'POST', body: { date: '2026-11-28', level: 2 } }), '共有しない気分');
+  const [shared] = ok(await as(A1, '/rest/v1/moods', { method: 'POST', body: { date: '2026-11-27', level: 4, shared: true, couple_id: coupleA } }), '共有する気分');
+  const [own] = ok(await as(A1, '/rest/v1/moods', { method: 'POST', body: { date: '2026-11-28', level: 2, couple_id: coupleA } }), '共有しない気分');
   made.mood = own.id;
   assert.equal(shared.couple_id, coupleA);
   assert.deepEqual(ids(await as(A1, '/rest/v1/moods?select=id')), sorted(shared.id, own.id));
@@ -125,7 +129,7 @@ test('気分：自分の分と、相手が共有した分だけ（§2.3 の 4）
 });
 
 test('行きたいところ → 行った！：相手は種類・日付・本文・写真だけ変えられる（§2.3 の 5）', async () => {
-  const [w] = ok(await as(A1, '/rest/v1/entries', { method: 'POST', body: { section: 'wish', title: '行きたい', body: 'メモ', lat: 35, lng: 139 } }), 'A1 が行きたいところを足す');
+  const [w] = ok(await as(A1, '/rest/v1/entries', { method: 'POST', body: { section: 'wish', title: '行きたい', body: 'メモ', lat: 35, lng: 139, couple_id: coupleA } }), 'A1 が行きたいところを足す');
   nothing(await as(B1, `/rest/v1/entries?id=eq.${w.id}`, { method: 'PATCH', body: { section: 'place' } }), 'となりの組が「行った！」にする');
   const [went] = ok(await as(A2, `/rest/v1/entries?id=eq.${w.id}`, {
     method: 'PATCH', body: { section: 'place', date: '2026-11-01', body: '行った', photo: 'p.jpg', title: '名前も変える', lat: 0 },
@@ -138,7 +142,7 @@ test('行きたいところ → 行った！：相手は種類・日付・本文
   assert.equal(went.lat, 35, '位置は元のまま');
   assert.equal(went.author, A1.id, '書いた人は元のまま');
 
-  const [w2] = ok(await as(A1, '/rest/v1/entries', { method: 'POST', body: { section: 'wish', title: 'もうひとつ' } }), 'もうひとつ');
+  const [w2] = ok(await as(A1, '/rest/v1/entries', { method: 'POST', body: { section: 'wish', title: 'もうひとつ', couple_id: coupleA } }), 'もうひとつ');
   denied(await as(A2, `/rest/v1/entries?id=eq.${w2.id}`, { method: 'PATCH', body: { section: 'value' } }), '相手の行きたいところをお題に変える（今の作りの小さな穴）', GUARD);
   denied(await as(A2, `/rest/v1/entries?id=eq.${w2.id}`, { method: 'PATCH', body: { section: 'secret' } }), '相手の行きたいところを secret に変える', GUARD);
   denied(await as(A2, `/rest/v1/entries?id=eq.${w2.id}`, { method: 'PATCH', body: { title: '名前だけ' } }), '相手の行きたいところの名前だけ変える', GUARD);
@@ -146,7 +150,7 @@ test('行きたいところ → 行った！：相手は種類・日付・本文
 });
 
 test('Values のお題：相手は名前だけ変えられて、お題ごと消せる（§2.3 の 5）', async () => {
-  const [v] = ok(await as(A1, '/rest/v1/entries', { method: 'POST', body: { section: 'value', title: 'お題', body: 'A の答え' } }), 'お題に答える');
+  const [v] = ok(await as(A1, '/rest/v1/entries', { method: 'POST', body: { section: 'value', title: 'お題', body: 'A の答え', couple_id: coupleA } }), 'お題に答える');
   nothing(await as(B1, `/rest/v1/entries?id=eq.${v.id}`, { method: 'PATCH', body: { title: 'となりから' } }), 'となりの組がお題の名前を変える');
   nothing(await as(B1, `/rest/v1/entries?id=eq.${v.id}`, { method: 'DELETE' }), 'となりの組がお題を消す');
   const [renamed] = ok(await as(A2, `/rest/v1/entries?id=eq.${v.id}`, { method: 'PATCH', body: { title: '新しいお題', body: '書きかえ' } }), '相手がお題の名前を変える');
@@ -189,11 +193,11 @@ test('ふたり・メンバー・招待コード：自分のふたりの分だ�
 });
 
 test('アカウントを消すと、書いたものも消える（§2.3 の 8。退会の最後の安全網）', async () => {
-  const [e1] = ok(await as(C1, '/rest/v1/entries', { method: 'POST', body: { section: 'place', title: 'C1 の場所' } }), 'C1 の記録');
-  const [e2] = ok(await as(C2, '/rest/v1/entries', { method: 'POST', body: { section: 'place', title: 'C2 の場所' } }), 'C2 の記録');
-  const [m2] = ok(await as(C2, '/rest/v1/moods', { method: 'POST', body: { date: '2026-11-28', level: 3, shared: true } }), 'C2 の気分');
-  const [c2] = ok(await as(C2, '/rest/v1/comments', { method: 'POST', body: { entry_id: e1.id, body: 'C2 から' } }), 'C2 のひとこと');
-  const [c1] = ok(await as(C1, '/rest/v1/comments', { method: 'POST', body: { entry_id: e2.id, body: 'C1 から' } }), 'C2 の記録への C1 のひとこと');
+  const [e1] = ok(await as(C1, '/rest/v1/entries', { method: 'POST', body: { section: 'place', title: 'C1 の場所', couple_id: coupleC } }), 'C1 の記録');
+  const [e2] = ok(await as(C2, '/rest/v1/entries', { method: 'POST', body: { section: 'place', title: 'C2 の場所', couple_id: coupleC } }), 'C2 の記録');
+  const [m2] = ok(await as(C2, '/rest/v1/moods', { method: 'POST', body: { date: '2026-11-28', level: 3, shared: true, couple_id: coupleC } }), 'C2 の気分');
+  const [c2] = ok(await as(C2, '/rest/v1/comments', { method: 'POST', body: { entry_id: e1.id, body: 'C2 から', couple_id: coupleC } }), 'C2 のひとこと');
+  const [c1] = ok(await as(C1, '/rest/v1/comments', { method: 'POST', body: { entry_id: e2.id, body: 'C1 から', couple_id: coupleC } }), 'C2 の記録への C1 のひとこと');
   await removePerson(C2);
   assert.equal(await row('entries', e2.id), undefined, 'C2 の記録が残っている');
   assert.equal(await row('moods', m2.id), undefined, 'C2 の気分が残っている');
@@ -211,6 +215,6 @@ test('解除中のふたりは、メンバーにも見えない', async () => {
   assert.deepEqual(ids(await as(C1, '/rest/v1/entries?select=id')), [], '解除中の記録が見える');
   assert.deepEqual(ids(await as(C1, '/rest/v1/couples?select=id')), []);
   assert.deepEqual(ids(await as(C1, '/rest/v1/profiles?select=id')), [C1.id]);
-  denied(await as(C1, '/rest/v1/entries', { method: 'POST', body: { section: 'place' } }), '解除中のふたりに記録を足す', RLS);
+  denied(await as(C1, '/rest/v1/entries', { method: 'POST', body: { section: 'place', couple_id: coupleC } }), '解除中のふたりに記録を足す', RLS);
   nothing(await as(C1, `/rest/v1/entries?id=eq.${made.c1entry}`, { method: 'DELETE' }), '解除中のふたりの記録を消す');
 });

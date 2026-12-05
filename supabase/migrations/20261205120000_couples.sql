@@ -73,12 +73,14 @@ create trigger on_auth_user_created after insert on auth.users
   for each row execute function public.handle_new_user();
 
 -- 3) 記録・ひとこと・気分 ------------------------------------------------------
--- couple_id は書かなくてよい（今いるふたりが入る）。書くなら今いるふたりでないと決まりで止まる。
+-- couple_id はアプリが必ず書く（書かないと止まる）。今いるふたりでないと決まりで止まる。
+-- 自動で入れないのは、解除して別のふたりに入ったあとに、前のふたりで書いてまだ送れていなかったもの（outbox）や、
+-- バックアップから戻すものが、新しいふたりのほうに入ってしまわないようにするため
 -- 書いた人（author・user_id）は auth.users が消えたら消える（退会の作業の最後の安全網。§2.3 の 8）
 
 create table public.entries (
   id uuid primary key default gen_random_uuid(),
-  couple_id uuid not null default public.my_couple() references public.couples on delete cascade,
+  couple_id uuid not null references public.couples on delete cascade,
   section text not null check (section in ('place','like','wish','gift','dislike','value','anniversary','hero','secret')),
   category text,
   title text not null default '',
@@ -98,7 +100,7 @@ create index entries_couple on public.entries (couple_id, created_at);
 
 create table public.comments (
   id uuid primary key default gen_random_uuid(),
-  couple_id uuid not null default public.my_couple() references public.couples on delete cascade,
+  couple_id uuid not null references public.couples on delete cascade,
   entry_id uuid not null references public.entries on delete cascade,
   body text not null,
   author uuid not null default auth.uid() references auth.users on delete cascade,
@@ -109,7 +111,7 @@ create index comments_entry on public.comments (entry_id);
 
 create table public.moods (
   id uuid primary key default gen_random_uuid(),
-  couple_id uuid not null default public.my_couple() references public.couples on delete cascade,
+  couple_id uuid not null references public.couples on delete cascade,
   user_id uuid not null default auth.uid() references auth.users on delete cascade,
   date date not null,
   level int not null check (level between 1 and 5),
