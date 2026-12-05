@@ -109,7 +109,10 @@ function draw() {
   app.replaceChildren(view, tabBar(r.tab));
   if (dir && !reduceMotion()) view.classList.add(dir > 0 ? 'in-r' : 'in-l');
 }
-window.addEventListener('hashchange', () => { if (store?.user()) { draw(); window.scrollTo(0, 0); } });
+window.addEventListener('hashchange', () => {
+  if (store?.user()) draw(); else if (store) loggedOut(); else return;
+  window.scrollTo(0, 0);
+});
 
 const TAB_NEW = [() => sectionNew(['place', 'gift', 'anniversary', 'hero']), () => sectionNew(['place', 'wish']), moodsNew,
   () => sectionNew(['like', 'gift', 'value', 'dislike', 'anniversary'])];
@@ -146,10 +149,23 @@ function loginPage() {
     h('form', { style: 'display: flex; flex-direction: column; gap: 14px', onsubmit: async (ev) => {
       ev.preventDefault(); err.textContent = '';
       try { await store.signIn(toEmail(email.value), pw.value); await start(); }
-      catch { err.textContent = T('shell.couldntLogInCheckYour'); }
+      catch (e) {
+        console.warn('login:', e?.message || e);   // 理由だけ（打った名前とパスワードは出さない）
+        err.textContent = T('shell.couldntLogInCheckYour');
+      }
     } },
       h('label', {}, T('shell.nameLettersAndNumbers'), email), h('label', {}, T('shell.password'), pw), err,
-      h('button', { class: 'btn', type: 'submit' }, T('shell.logIn'))));
+      h('button', { class: 'btn', type: 'submit' }, T('shell.logIn'))),
+    // ログインできないときも、この端末のログを見て問い合わせに添えられるように
+    h('div', { class: 'login-foot' }, h('a', { class: 'link', href: LOG_HASH }, T('shell.loginOpenLog'))));
+}
+// ログインしていないとき：ふだんはログインの画面。LOG の場所（#/more/settings/log）なら、ログの画面（戻るとログインの画面）
+const LOG_HASH = '#/more/settings/log';
+function loggedOut() {
+  shown = null;
+  app.replaceChildren(location.hash === LOG_HASH && pages.deep?.['settings/log']
+    ? pages.deep['settings/log']({ href: '#/', label: T('shell.backToLogin') })
+    : loginPage());
 }
 
 // ログインしたけれど、どのふたりにも入っていない（ふたりを作る・招待コードで入る画面は Phase 2 の 12 で作る。それまでの仮の画面）
@@ -192,7 +208,7 @@ function setupSync() {
 async function start() {
   try {
     if (!store) setStore(await createStore());
-    if (!store.user()) { app.replaceChildren(loginPage()); return; }
+    if (!store.user()) { loggedOut(); return; }
     await refresh();
     setupSync();
     setupLive();

@@ -11,6 +11,31 @@
 <script>/* 選んだ色のテーマを、画面が出る前に当てておく（ちらつかないように） */
 try { var t = localStorage.getItem('paratrail-theme-css'); if (t) t.split(';').forEach(function (kv) { var i = kv.indexOf(':'); if (i > 0) document.documentElement.style.setProperty(kv.slice(0, i), kv.slice(i + 1)); }); } catch (e) {}
 </script>
+<script>/* 画面が出ないまま止まったときの逃げ道（モジュールを読めない・文法のまちがいなど。このときは log.js も動かない）。
+   開くときのエラー（読めなかったファイル・文法のまちがい）を覚えておき、しばらくしても「Loading…」のままなら、
+   そのエラーと、確かめ用の画面（check.html。ログが見られる）へのリンクを出す。画面が出れば #app ごと入れかわって消える。
+   こわれていても動くように、ほかのファイルは使わない。 */
+(function () {
+  var errs = [], at = function (u) { return String(u || '').replace(location.origin, ''); };
+  window.addEventListener('error', function (e) {
+    var t = e.target;
+    if (errs.length >= 5) return;
+    if (t && t.tagName) { if (t.tagName === 'SCRIPT' || t.tagName === 'LINK') errs.push('load failed: ' + at(t.src || t.href)); return; }
+    errs.push((e.message || 'error') + (e.filename ? ' (' + at(e.filename) + ':' + (e.lineno || 0) + ')' : ''));
+  }, true);
+  setTimeout(function () {
+    try {
+      var l = document.querySelector('#app > .loading');
+      if (!l) return;
+      var box = document.createElement('div'), a = document.createElement('a'), p = document.createElement('p');
+      box.className = 'boot-help';
+      errs.forEach(function (m) { var q = document.createElement('p'); q.className = 'boot-err'; q.textContent = m; box.appendChild(q); });
+      a.className = 'link'; a.href = 'check.html'; a.textContent = 'CHECK PAGE →';
+      p.appendChild(a); box.appendChild(p); l.parentNode.appendChild(box);
+    } catch (e) { /* 逃げ道がこわれても、ほかは止めない */ }
+  }, 8000);
+})();
+</script>
 </head>
 <body>
 <div id="app"><p class="loading">Loading…</p></div>

@@ -596,12 +596,79 @@ async function liveFlow(browser) {
   await ctx.close();
 }
 
-// LOG の枠の送り（ログインあり）：開いたらいちばん下。上のほうを読んでいる途中なら、相手の更新で描きなおしても、書き足しがあっても、その場所のまま
-async function logScrollFlow(browser) {
+// 画面が出ないまま止まったとき（index.html の読みこみ前のスクリプト）：8 秒しても「Loading…」のままなら、開くときのエラーと check.html へのリンクを出す。
+// ふつうに開いたときは出さない。遅れて画面が出たら消える
+async function bootFlow(browser) {
+  const { ctx, page } = await newPage(browser, 'demo', 'ja');
+  const snap = snapper(page, 'boot');
+  const check = (ok, msg) => { if (!ok) errors.push(`[boot] ${msg}`); };
+  const help = () => page.evaluate(() => {
+    const b = document.querySelector('#app .boot-help');
+    return b && { errs: [...b.querySelectorAll('.boot-err')].map((p) => p.textContent), link: b.querySelector('a')?.getAttribute('href') || '' };
+  });
+  const WAIT = 8700;
+  // ふつうに開いた → 8 秒たっても出ない
+  await page.goto(BASE); await page.waitForTimeout(WAIT);
+  check(!(await help()) && !(await page.locator('.loading').count()) && await page.locator('.tabbar').count() === 1, 'ふつうに開いたのに、画面が出ないときのリンクが出た');
+  const before = errors.length;
+  // 文法のまちがい（モジュールが1つも動かない。log.js も動かない）→ エラーとリンクが出る。リンクから check.html へ行ける（check.html はこわれたファイルを使わない）
+  await page.route('**/js/dom.js', async (route) => { const r = await route.fetch(); await route.fulfill({ response: r, body: `${await r.text()}\nexport const = ;` }); });
+  await page.reload(); await page.waitForTimeout(WAIT);
+  let hp = await help();
+  check(hp?.link === 'check.html' && hp.errs.some((m) => /SyntaxError|Unexpected/.test(m) && m.includes('/js/dom.js')), `文法のまちがいで止まったとき、エラーとリンクが出ない（${JSON.stringify(hp)}）`);
+  await snap('syntax-error', 0);
+  if (hp) {
+    await page.locator('#app .boot-help a').click(); await page.waitForTimeout(900);
+    check(page.url().endsWith('/check.html') && await page.locator('.log-view').count() === 1, `リンクから check.html に行けない（${page.url()}）`);
+  }
+  await page.unroute('**/js/dom.js');
+  // ファイルを読めない → 読めなかったファイル（入口の app.js として出る）とリンク
+  await page.route('**/js/dom.js', (route) => route.fulfill({ status: 404, body: 'not found' }));
+  await page.goto(BASE); await page.waitForTimeout(WAIT);
+  hp = await help();
+  check(hp?.link === 'check.html' && hp.errs.some((m) => m.startsWith('load failed: /js/app.js')), `ファイルを読めずに止まったとき、エラーとリンクが出ない（${JSON.stringify(hp)}）`);
+  await page.unroute('**/js/dom.js');
+  errors.splice(before, errors.length - before, ...errors.slice(before).filter((e) => !/SyntaxError|Unexpected|dom\.js/.test(e)));   // わざと出したエラー
+  // 遅れて画面が出た → いったんリンクが出て、画面が出たら消える
+  let release; const held = new Promise((ok) => { release = ok; });
+  await page.route('**/js/shell.js', async (route) => { await held; await route.continue(); });
+  await page.goto(BASE, { waitUntil: 'commit' }); await page.waitForTimeout(WAIT);
+  hp = await help();
+  check(hp?.link === 'check.html' && !hp.errs.length, `遅いときにリンクが出ない（${JSON.stringify(hp)}）`);
+  release(); await page.waitForTimeout(2000);
+  check(!(await help()) && await page.locator('.tabbar').count() === 1, '遅れて画面が出たのに、リンクが残っている・画面が出ない');
+  await page.unroute('**/js/shell.js');
+  await ctx.close();
+}
+
+// LOG（ログインあり・なし）：
+//  ログインできないときは理由だけがログに残り（打った名前とパスワードは出さない）、ログインの画面から LOG に行ける（戻るとログインの画面）。
+//  check.html の「← アプリにもどる」も、ログインしていなければそこへ。
+//  枠の送り：開いたらいちばん下。上のほうを読んでいる途中なら、相手の更新で描きなおしても、書き足しがあっても、その場所のまま
+async function liveLogFlow(browser) {
   const { ctx, page } = await newPage(browser, 'live', 'ja');
+  const snap = snapper(page, 'live-log');
   const check = (ok, msg) => { if (!ok) errors.push(`[live-log] ${msg}`); };
+  const logView = async () => ({ h1: await page.locator('.head h1').textContent(), back: await page.locator('.nav a.link').textContent(),
+    tabs: await page.locator('.tabbar').count(), text: (await page.locator('.logbox').textContent()) || '' });
   await page.goto(BASE); await page.waitForTimeout(600);
+  await page.locator('input[type=text]').fill('zqxname'); await page.locator('input[type=password]').fill('zqxpass99'); await page.locator('button[type=submit]').click(); await page.waitForTimeout(800);
+  check(!!(await page.locator('form .err').textContent()), 'ログインできないのに、そう出ない');
+  await snap('login-failed', 200);
+  await page.locator('.login-foot a', { hasText: 'LOG →' }).click(); await page.waitForTimeout(400);
+  let lv = await logView();
+  check(page.url().endsWith('#/more/settings/log') && lv.h1 === 'Log' && lv.back === '← LOG IN' && !lv.tabs, `ログインの画面から LOG に行けない（${page.url()} ${JSON.stringify({ ...lv, text: '' })}）`);
+  check(/ WARN login: Invalid login credentials/.test(lv.text) && !lv.text.includes('zqxname') && !lv.text.includes('zqxpass99'), `ログインできなかった理由がログにない・打った値が出ている（${lv.text.slice(-200)}）`);
+  // check.html の「← アプリにもどる」も、ログインしていなければ、ここ（ログインしていないときの LOG）へ
+  await page.goto(`${BASE}check.html`); await page.waitForTimeout(600);
+  await page.locator('a[href="index.html#/more/settings/log"]').click(); await page.waitForTimeout(900);
+  lv = await logView();
+  check(lv.h1 === 'Log' && lv.back === '← LOG IN', `check.html から戻ると、ログインしていないときの LOG にならない（${JSON.stringify({ ...lv, text: '' })}）`);
+  // ← LOG IN → ログインの画面 → ログインすると HOME
+  await page.locator('.nav a.link').click(); await page.waitForTimeout(400);
+  check(await page.locator('input[type=password]').count() === 1 && page.url().endsWith('#/'), `← LOG IN でログインの画面にもどらない（${page.url()}）`);
   await page.locator('input[type=text]').fill('ao'); await page.locator('input[type=password]').fill('password1'); await page.locator('button[type=submit]').click(); await page.waitForTimeout(1200);
+  check(await page.locator('.tabbar a.on').getAttribute('href').catch(() => '') === '#/' && !(await page.locator('input[type=password]').count()), 'ログインしたら HOME にならない');
   await page.evaluate(() => { for (let i = 0; i < 200; i++) console.log(`line ${i}`); });
   await go(page, '#/more/settings/log'); await page.waitForTimeout(400);
   const box = () => page.evaluate(() => { const b = document.querySelector('.logbox'); return { top: Math.round(b.scrollTop), max: b.scrollHeight - b.clientHeight, old: b.dataset.old === '1' }; });
@@ -1049,8 +1116,8 @@ async function nativeFlow(browser) {
 
 const browser = await chromium.launch({ executablePath: CHROME, headless: true });
 try {
-  const only = process.env.ONLY || 'ja,en,live,native';
-  for (const f of [only.includes('ja') && (() => demoFlow(browser, 'ja')), only.includes('en') && (() => demoFlow(browser, 'en')), only.includes('live') && (() => liveFlow(browser)), only.includes('live') && (() => coupleFlow(browser)), only.includes('live') && (() => logScrollFlow(browser)),
+  const only = process.env.ONLY || 'ja,en,live,native,boot';
+  for (const f of [only.includes('ja') && (() => demoFlow(browser, 'ja')), only.includes('en') && (() => demoFlow(browser, 'en')), only.includes('live') && (() => liveFlow(browser)), only.includes('live') && (() => coupleFlow(browser)), only.includes('live') && (() => liveLogFlow(browser)), only.includes('boot') && (() => bootFlow(browser)),
     only.includes('native') && (() => nativeFlow(browser))].filter(Boolean)) {
     try { await f(); } catch (e) { errors.push(`FLOW FAILED: ${e.message.split('\n')[0]}`); }
   }

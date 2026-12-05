@@ -2072,6 +2072,14 @@
     "desc": "設定のいちばん下：LOG の画面（この端末のエラーと記録）へ行くリンク",
     "english": true
   },
+  "shell.loginOpenLog": {
+    "desc": "ログインの画面のいちばん下：LOG の画面（この端末のエラーと記録）へ行くリンク。ログインできないときに、ログを問い合わせに添えるため",
+    "english": true
+  },
+  "shell.backToLogin": {
+    "desc": "上のナビ：ログインの画面にもどるリンク（ログインしていないときに開いた LOG の画面）",
+    "english": true
+  },
   "log.copy": {
     "desc": "LOG：ログをコピーするボタン",
     "english": true

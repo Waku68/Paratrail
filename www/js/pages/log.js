@@ -54,7 +54,8 @@ async function clear() {
   clearLog(); say('');
 }
 
-function logPage() {
+// back：戻るリンク（ふだんは設定へ。ログインしていないときは、ログインの画面へ）
+function logPage(back = { href: '#/more/settings', label: T('shell.backToSettings') }) {
   // アプリの版（ブラウザでは出さない）
   const ver = h('p', { class: 'muted log-ver', hidden: !version() }, version() && `Paratrail ${version()}`);
   if (!info) infoReady.then(() => { if (info) { ver.textContent = `Paratrail ${version()}`; ver.hidden = false; } });
@@ -63,7 +64,7 @@ function logPage() {
   const old = view?.box;
   carry = old?.isConnected && old.firstChild ? { top: old.scrollTop, end: atEnd(old) } : null;
   view = { box: h('div', { class: 'logbox' }), status: h('p', { class: 'muted log-status', role: 'status' }, status) };
-  const page = h('div', {}, pageNav({ href: '#/more/settings', label: T('shell.backToSettings') }), pageHead(T('name.log')),
+  const page = h('div', {}, pageNav(back), pageHead(T('name.log')),
     h('p', { class: 'sg-lead' }, T('log.lead')),
     ver,
     h('div', { class: 'row' },

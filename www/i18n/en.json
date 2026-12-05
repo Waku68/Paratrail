@@ -590,6 +590,8 @@
   "name.log": "Log",
   "shell.backToSettings": "← SETTINGS",
   "settings.openLog": "LOG →",
+  "shell.loginOpenLog": "LOG →",
+  "shell.backToLogin": "← LOG IN",
   "log.copy": "COPY",
   "log.share": "SHARE",
   "log.clear": "CLEAR",

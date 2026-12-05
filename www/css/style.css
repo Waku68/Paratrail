@@ -19,6 +19,10 @@ body {
 }
 #app { max-width: 480px; margin: 0 auto; padding: 16px 24px calc(110px + env(safe-area-inset-bottom)); min-height: 100vh; overflow-x: clip; }
 .loading { text-align: center; padding-top: 40vh; }
+.login-foot { margin-top: 28px; border-top: var(--line); padding-top: 4px; }
+/* 画面が出ないまま止まったとき（index.html の読みこみ前のスクリプト）：開くときのエラーと check.html へのリンク */
+.boot-help { margin-top: 18px; text-align: center; }
+.boot-err { margin: 0 0 6px; font: 500 11px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; opacity: .7; }
 button, input, textarea, select { font: inherit; color: inherit; }
 button { cursor: pointer; }
 a { color: inherit; }
