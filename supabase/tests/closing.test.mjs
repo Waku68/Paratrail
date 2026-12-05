@@ -176,6 +176,11 @@ test('片づけ：呼べるのは service だけ。30日すぎたふたりを写
     const r = await fn('purge', token);
     assert.ok(r.status === 401 || r.status === 403, `${who}が片づけを呼べる：${show(r)}`);
   }
+  // service だと名のる、署名のでたらめな JWT（その場で作る）。入口の署名の確かめで止まるはず
+  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const forged = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ role: 'service_role', iss: 'supabase-demo', exp: Math.floor(Date.now() / 1000) + 3600 })}.${'x'.repeat(43)}`;
+  const fake = await fn('purge', forged);
+  assert.equal(fake.status, 401, `署名のでたらめな service の JWT で片づけが呼べる：${show(fake)}`);
   assert.ok(await exists('photos', P.f1.oldPhoto), '呼べないはずの片づけが動いた');
   const r = await fn('purge', sb.service.startsWith('eyJ') ? sb.service : null);
   assert.equal(r.status, 200, `片づけ：${show(r)}`);

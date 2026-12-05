@@ -465,6 +465,13 @@
     // },
   },
 
+  // Edge Functions（Phase 2 の 7）。どちらも入口で JWT の署名を確かめる（既定でもそうだが、はっきり書いておく）。
+  // purge は、そのうえで中で service の鍵かを見る
+  "functions": {
+    "purge": { "verify_jwt": true },
+    "delete-account": { "verify_jwt": true }
+  },
+
   "analytics": {
     "enabled": true,
     "port": 54327,
