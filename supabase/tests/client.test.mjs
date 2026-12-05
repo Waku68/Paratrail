@@ -128,3 +128,17 @@ test('呼べる関数の一覧（server.js の RPC）が、本物にその名前
   assert.throws(() => checkCall(RPC, 'purge_due'), /一覧にない関数/);
   await assert.rejects(callRpc(x, 'join_couple', { code: 'ABCD-EFGH' }), /一覧にない引数/);
 });
+
+test('Apple でサインインのあとの名前：どのふたりにもいない人が、名前が空のときだけ入れられる（Phase 2 の 11。アプリと同じ書き方）', async () => {
+  const n = await person('cn');   // はじめての人と同じく、名前は空（handle_new_user）
+  try {
+    const c = await client(n);
+    const name = async () => (await c.from('profiles').select('display_name').eq('id', n.id)).data?.[0]?.display_name;
+    assert.equal(await name(), '', 'はじめての人の名前が空でない');
+    const put = (v) => c.from('profiles').update({ display_name: v }).eq('id', n.id).eq('display_name', '');
+    assert.equal((await put('はじめの名前')).error, null, 'どのふたりにもいない人が、自分の名前を入れられない（知らせのトリガーで止まる？）');
+    assert.equal(await name(), 'はじめの名前');
+    assert.equal((await put('ちがう名前')).error, null);
+    assert.equal(await name(), 'はじめの名前', '名前があるのに、上書きした');
+  } finally { await removePerson(n).catch(() => {}); }
+});

@@ -2031,7 +2031,7 @@
     "english": true
   },
   "shell.signInWithApple": {
-    "desc": "ログインの画面：Apple でサインインするボタン（Apple の決まりの文言のどれか）",
+    "desc": "ログインの画面：Apple でサインインするボタン（Apple の決まりの文言のどれか。ほかのボタンとちがい、大文字にしない）",
     "english": true
   },
   "log.copy": {
