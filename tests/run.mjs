@@ -607,13 +607,14 @@ async function bootFlow(browser) {
     return b && { errs: [...b.querySelectorAll('.boot-err')].map((p) => p.textContent), link: b.querySelector('a')?.getAttribute('href') || '' };
   });
   const WAIT = 8700;
+  const appear = () => page.waitForSelector('#app .boot-help', { timeout: 15000 }).catch(() => null);   // 出るときは、出るまで待つ（遅い機械でもぶれないように）
   // ふつうに開いた → 8 秒たっても出ない
   await page.goto(BASE); await page.waitForTimeout(WAIT);
   check(!(await help()) && !(await page.locator('.loading').count()) && await page.locator('.tabbar').count() === 1, 'ふつうに開いたのに、画面が出ないときのリンクが出た');
   const before = errors.length;
   // 文法のまちがい（モジュールが1つも動かない。log.js も動かない）→ エラーとリンクが出る。リンクから check.html へ行ける（check.html はこわれたファイルを使わない）
   await page.route('**/js/dom.js', async (route) => { const r = await route.fetch(); await route.fulfill({ response: r, body: `${await r.text()}\nexport const = ;` }); });
-  await page.reload(); await page.waitForTimeout(WAIT);
+  await page.reload(); await appear();
   let hp = await help();
   check(hp?.link === 'check.html' && hp.errs.some((m) => /SyntaxError|Unexpected/.test(m) && m.includes('/js/dom.js')), `文法のまちがいで止まったとき、エラーとリンクが出ない（${JSON.stringify(hp)}）`);
   await snap('syntax-error', 0);
@@ -624,7 +625,7 @@ async function bootFlow(browser) {
   await page.unroute('**/js/dom.js');
   // ファイルを読めない → 読めなかったファイル（入口の app.js として出る）とリンク
   await page.route('**/js/dom.js', (route) => route.fulfill({ status: 404, body: 'not found' }));
-  await page.goto(BASE); await page.waitForTimeout(WAIT);
+  await page.goto(BASE); await appear();
   hp = await help();
   check(hp?.link === 'check.html' && hp.errs.some((m) => m.startsWith('load failed: /js/app.js')), `ファイルを読めずに止まったとき、エラーとリンクが出ない（${JSON.stringify(hp)}）`);
   await page.unroute('**/js/dom.js');
@@ -632,7 +633,7 @@ async function bootFlow(browser) {
   // 遅れて画面が出た → いったんリンクが出て、画面が出たら消える
   let release; const held = new Promise((ok) => { release = ok; });
   await page.route('**/js/shell.js', async (route) => { await held; await route.continue(); });
-  await page.goto(BASE, { waitUntil: 'commit' }); await page.waitForTimeout(WAIT);
+  await page.goto(BASE, { waitUntil: 'commit' }); await appear();
   hp = await help();
   check(hp?.link === 'check.html' && !hp.errs.length, `遅いときにリンクが出ない（${JSON.stringify(hp)}）`);
   release(); await page.waitForTimeout(2000);
