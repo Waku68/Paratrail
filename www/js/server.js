@@ -1,0 +1,63 @@
+// サーバー（Supabase）との約束ごと：アプリが呼べる関数の名前と引数、今のふたりの読み方、写真の置き場所、相手の更新の知らせ。
+// アプリ（store.js）と、本物を立てたテスト（supabase/tests）と、代役（tests/fake-supabase.js）が、どれもこのファイルを使う。
+// ほかのファイルを import しない（Node のテストからも読むため）。
+
+// アプリが呼べるデータベースの関数（RPC）。引数の名前と型。並びはマイグレーションの関数と同じ。
+// check-www.mjs が、マイグレーションの「ログインした人に与えた関数」と、名前・引数・型がそろっているかを見る。
+// 本物でも、CI の db のテストがこの名前と引数で呼んで、あるかを見る。代役は、ここにないものを呼ぶと止まる
+export const RPC = {
+  create_couple: { first_date: 'date' },     // 付き合った日はなくてもよい（あとで set_start_date）
+  make_invite: {},
+  peek_invite: { invite_code: 'text' },
+  join_couple: { invite_code: 'text' },
+  set_start_date: { new_date: 'date' },
+  revert_start_date: {},
+  unpair: {},
+  my_closed_couples: {},
+  restore_couple: { couple: 'uuid' },
+  export_mine: { couple: 'uuid' },
+};
+// ログインした人に与えているが、決まり（RLS）の中で使うだけのもの。アプリからは呼ばない
+export const INTERNAL_RPC = { my_couple: {}, left_recently: { folder: 'text' } };
+// アプリが呼べる Edge Functions と、本文の欄
+export const FUNCTIONS = { 'delete-account': { authorizationCode: 'text' } };
+
+// 名前と引数が一覧どおりか（ちがえば止める。サーバーに送る前に気づくように）
+export function checkCall(list, name, args = {}) {
+  const want = list[name];
+  if (!want) throw new Error(`一覧にない関数：${name}`);
+  const extra = Object.keys(args).filter((k) => !(k in want));
+  if (extra.length) throw new Error(`${name} の一覧にない引数：${extra.join(', ')}`);
+}
+
+// データベースの関数を呼ぶ（一覧を通してから）
+export async function callRpc(sb, name, args = {}) {
+  checkCall(RPC, name, args);
+  const res = await sb.rpc(name, args);
+  if (res.error) throw Object.assign(new Error(res.error.message), { code: res.error.code, status: res.status });
+  return res.data;
+}
+
+// 今いるふたり（なければ null）。決まりで、今いるふたりの行だけが返ってくる（解除したふたりは返らない）。
+// 読めなかったら投げる（「ふたりがない」と「読めなかった」を混ぜない）
+export async function readCouple(sb) {
+  const res = await sb.from('couples').select('*');
+  if (res.error) throw Object.assign(new Error(res.error.message), { code: res.error.code, status: res.status });
+  return res.data?.[0] ?? null;
+}
+
+// 写真の置き場所：<ふたり>/<ユーザー>/<ランダム>.jpg。自分だけの写真（secret）は、記録に頭の secret/ をつけて覚える
+export const SECRET = 'secret/';
+export const photoPath = (couple, user, { secret = false } = {}) => `${secret ? SECRET : ''}${couple}/${user}/${crypto.randomUUID()}.jpg`;
+export const bucketOf = (path) => (path.startsWith(SECRET) ? ['secret', path.slice(SECRET.length)] : ['photos', path]);
+// 自分のフォルダの写真か（相手の写真は消しにいかない。「行った！」で相手が写真を差しかえたときなど）
+export const inMyFolder = (path, user) => bucketOf(path)[1].split('/')[1] === user;
+
+// 相手の更新の知らせ：ふたりごとの非公開チャンネル couple:<ふたり>。中身は { table, op, id } だけ。
+// onStatus には supabase-js の状態（SUBSCRIBED・CHANNEL_ERROR・TIMED_OUT・CLOSED）が来る
+export function coupleChannel(sb, couple, onChange, onStatus) {
+  const ch = sb.channel(`couple:${couple}`, { config: { private: true } });
+  ch.on('broadcast', { event: 'changed' }, (msg) => onChange(msg?.payload || {}));
+  ch.subscribe((status, err) => onStatus?.(status, err));
+  return ch;
+}

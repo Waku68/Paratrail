@@ -44,5 +44,32 @@ for (const f of files.filter((p) => /[\\/]www[\\/]js[\\/].*\.js$/.test(p) && !/[
     if (/\bCapacitor\b/.test(line)) { bad++; console.error(`Capacitor を直接使っています（js/native.js を通す）：${f}:${i + 1}`); }
   });
 }
+// アプリが呼べる関数の一覧（www/js/server.js）と、データベース・Edge Functions がそろっているか（Phase 2 の 8）。
+// マイグレーションを順に読み、ログインした人（authenticated）に EXECUTE を与えた関数の名前・引数の名前・型を、一覧（RPC と INTERNAL_RPC）とくらべる
+{
+  const { RPC, INTERNAL_RPC, FUNCTIONS } = await import(new URL('../www/js/server.js', import.meta.url));
+  const dir = join(root, 'supabase/migrations');
+  const sql = readdirSync(dir).filter((n) => n.endsWith('.sql')).sort().map((n) => readFileSync(join(dir, n), 'utf8').replace(/--[^\n]*/g, '')).join('\n');
+  const defs = {};   // 名前 → { 引数の名前: 型 }（あとの定義が勝つ）
+  for (const [, name, args] of sql.matchAll(/create\s+(?:or\s+replace\s+)?function\s+public\.(\w+)\s*\(([^)]*)\)/gi)) {
+    defs[name] = Object.fromEntries(args.split(',').map((a) => a.trim()).filter(Boolean).map((a) => { const [n, t] = a.split(/\s+/); return [n, t.toLowerCase()]; }));
+  }
+  const granted = new Set();
+  for (const [, verb, list, who] of sql.matchAll(/(grant|revoke)\s+execute\s+on\s+function\s+([\s\S]*?)\s+(?:to|from)\s+([^;]+);/gi)) {
+    if (!/\bauthenticated\b/.test(who)) continue;
+    for (const [, name] of list.matchAll(/public\.(\w+)\s*\(/g)) { if (/grant/i.test(verb)) granted.add(name); else granted.delete(name); }
+  }
+  const listed = { ...RPC, ...INTERNAL_RPC };
+  for (const name of granted) if (!(name in listed)) { bad++; console.error(`ログインした人が呼べる関数が、server.js の一覧にない：${name}`); }
+  for (const [name, args] of Object.entries(listed)) {
+    if (!granted.has(name)) { bad++; console.error(`server.js の一覧の関数を、ログインした人が呼べない（マイグレーションにない・与えていない）：${name}`); continue; }
+    if (JSON.stringify(defs[name]) !== JSON.stringify(args)) { bad++; console.error(`server.js の一覧の引数が、マイグレーションとちがう：${name} 一覧 ${JSON.stringify(args)}・SQL ${JSON.stringify(defs[name])}`); }
+  }
+  for (const [name, body] of Object.entries(FUNCTIONS)) {
+    let code = '';
+    try { code = readFileSync(join(root, 'supabase/functions', name, 'index.ts'), 'utf8'); } catch { bad++; console.error(`server.js の一覧の Edge Function がない：supabase/functions/${name}`); continue; }
+    for (const k of Object.keys(body)) if (!code.includes(`body?.${k}`)) { bad++; console.error(`Edge Function ${name} が本文の ${k} を読んでいない`); }
+  }
+}
 console.log(bad ? `${bad} 件の問題` : `OK（${files.length} ファイル）`);
 process.exit(bad ? 1 : 0);

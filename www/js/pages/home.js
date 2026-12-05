@@ -1,9 +1,8 @@
 // HOME：日数（DAYS）と2人の写真、その下の年表。
-import { CONFIG } from '../config.js';
 import { h, svgIcon, reduceMotion } from '../dom.js';
 import { T } from '../i18n.js';
 import { today, daysBetween, nextMonthly, nextYearly, spanLabel, dots, md } from '../dates.js';
-import { store, data, me, byCreated } from '../state.js';
+import { store, data, me, byCreated, startDate } from '../state.js';
 import { newMark, entryNew } from '../seen.js';
 import { photoImg, pickPhoto } from '../photos.js';
 import { act, fadeIn } from '../shell.js';
@@ -36,7 +35,9 @@ const SAVE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11
 
 function home() {
   const t = today();
-  const days = daysBetween(CONFIG.START_DATE, t);
+  // 付き合った日がまだなければ（ふたりを作ったときに決めなかった）、日数と SAVE は出さない
+  const sd = startDate();
+  const days = sd ? daysBetween(sd, t) : 0;
   const hero = (k) => data.entries.filter((e) => e.section === 'hero' && e.category === k).sort(byCreated).pop();
   const slot = (k, label) => {
     const e = hero(k);
@@ -46,11 +47,11 @@ function home() {
     return newMark(b, entryNew(e));
   };
   const heroEl = h('div', { class: 'home' },
-      h('div', { class: 'tag' }, T('home.since', { date: dots(CONFIG.START_DATE) })),
+      sd && h('div', { class: 'tag' }, T('home.since', { date: dots(sd) })),
       // その日の日数を画像にして保存（毎日。記念日はテープも入る）
-      svgIcon(h('button', { type: 'button', class: 'save-days', 'aria-label': T('home.saveAsAnImage'), onclick: saveDays }), `${SAVE_ICON}${T('home.save')}`),
-      h('p', { class: 'big first' }, String(days)),
-      h('p', { class: 'big unit' }, T('home.dayUnitBig', { n: days })),
+      sd && svgIcon(h('button', { type: 'button', class: 'save-days', 'aria-label': T('home.saveAsAnImage'), onclick: saveDays }), `${SAVE_ICON}${T('home.save')}`),
+      sd && h('p', { class: 'big first' }, String(days)),
+      sd && h('p', { class: 'big unit' }, T('home.dayUnitBig', { n: days })),
       h('div', { class: 'stage' },
         slot('a', T('home.slotOurPhoto')), slot('b', T('home.slotKeepsake')),
         h('img', { class: 'flower blue', src: 'assets/tulip-blue.webp', alt: '' }),
@@ -105,7 +106,8 @@ function pinHero(pin, hero) {
 }
 function timeline() {
   const kind = { gift: T('home.gift'), place: T('home.place'), anniversary: T('home.anniversary') };
-  const items = [{ date: CONFIG.START_DATE, title: T('home.theDayWeStartedDating'), k: kind.anniversary },
+  const sd = startDate();
+  const items = [...(sd ? [{ date: sd, title: T('home.theDayWeStartedDating'), k: kind.anniversary }] : []),
     ...data.entries.filter((e) => e.date && kind[e.section]).map((e) => ({ id: e.id, section: e.section, date: e.date, title: e.title, k: kind[e.section], photo: e.photo, body: e.body }))];
   // 上が古く、下にスクロールするほど新しくなる
   items.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
@@ -302,12 +304,14 @@ function endCard(kind, recent = new Set()) {
         h('div', { class: 'cap' }, tag(T('home.nextTag'), T('home.whereToNext')), h('div', { class: 't' }, w.title), w.body && h('div', { class: 'desc' }, w.body))));
   }
   if (kind === 'next') {
-    const nm = nextMonthly(CONFIG.START_DATE, t);
-    let best = { date: nm.date, label: T('home.anniversary2', { span: spanLabel(nm.months) }) };
+    const sd = startDate();
+    const nm = sd && nextMonthly(sd, t);
+    let best = nm ? { date: nm.date, label: T('home.anniversary2', { span: spanLabel(nm.months) }) } : null;
     for (const e of data.entries.filter((x) => x.section === 'anniversary' && x.date)) {
       const ny = nextYearly(e.date, t);
-      if (ny.years > 0 && ny.date < best.date) best = { date: ny.date, label: T('home.yearsSince', { title: e.title, years: T('unit.years', { n: ny.years }) }) };
+      if (ny.years > 0 && (!best || ny.date < best.date)) best = { date: ny.date, label: T('home.yearsSince', { title: e.title, years: T('unit.years', { n: ny.years }) }) };
     }
+    if (!best) return null;
     const left = daysBetween(t, best.date);
     return wrap('end-next', () => { location.hash = '#/more/anniv'; },
       tag(T('home.nextTag'), md(best.date)),
@@ -315,7 +319,8 @@ function endCard(kind, recent = new Set()) {
       h('div', { class: 't' }, left === 0 ? T('home.today', { label: best.label }) : T('home.until', { label: best.label })));
   }
   if (kind === 'today') {
-    const days = daysBetween(CONFIG.START_DATE, t);
+    if (!startDate()) return null;
+    const days = daysBetween(startDate(), t);
     return wrap('end-today', null,
       tag(T('ui.today'), dots(t).slice(5)),
       h('div', { class: 'num' }, String(days), h('small', {}, T('ui.dayUnit', { n: days }))),

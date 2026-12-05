@@ -2,14 +2,14 @@
 import { CONFIG } from './config.js';
 import { T } from './i18n.js';
 import { fileMirror, blobBox, authStorage, onAppState, photoCache } from './native.js';
+import { callRpc, readCouple, photoPath, bucketOf, inMyFolder, coupleChannel } from './server.js';
 
 // この端末に覚えておくデータの名前。SITE_ID があるときだけうしろに付けて、同じドメインの別のサイトと混ざらないようにする
 export const localKey = (name) => (CONFIG.SITE_ID ? `${name}@${CONFIG.SITE_ID}` : name);
 
 const uuid = () => crypto.randomUUID();
-// 自分だけの写真（Secret）は、ふたりの photos とは別の置き場 secret に入れる。記録には頭に secret/ をつけて覚えておく
-const SECRET = 'secret/';
-const where = (path) => (path.startsWith(SECRET) ? ['secret', path.slice(SECRET.length)] : ['photos', path]);
+// 自分だけの写真（Secret）は、ふたりの photos とは別の置き場 secret に入れる（置き場所の形は server.js）
+const where = bucketOf;
 const nowIso = () => new Date().toISOString();
 
 export async function createStore() {
@@ -18,6 +18,8 @@ export async function createStore() {
 }
 
 /* ---------- お試しモード（localStorage） ---------- */
+// お試しモードのふたり（付き合った日は見本の日付）
+const DEMO_COUPLE = { id: 'demo', start_date: '2024-06-28' };
 function demoStore() {
   const KEY = localKey('paratrail-demo');
   const fresh = () => ({
@@ -42,6 +44,7 @@ function demoStore() {
     user: () => ({ id: db.me }),
     async signIn() {}, async signOut() {},
     switchUser() { db.me = db.me === 'a' ? 'b' : 'a'; save(); },
+    async couple() { return DEMO_COUPLE; },
     async profiles() { return db.profiles; },
     async saveProfile(patch) { Object.assign(db.profiles.find(p => p.id === db.me), patch); save(); },
     async entries() { return db.entries.filter((e) => e.section !== 'secret' || e.author === db.me); },
@@ -189,6 +192,35 @@ async function supaStore() {
   let snap = await restoreLS(CACHE_KEY, snapFile, {});
   let outbox = await restoreLS(OUTBOX_KEY, outboxFile, []);
   for (const o of outbox) o.sending = false;
+  const saveSnap = () => { writeLS(CACHE_KEY, snap); snapFile.save(snap); };
+
+  /* 今いるふたり */
+  // undefined：まだわからない（読めていない・覚えてもいない）　null：どこにも入っていない　{ id, start_date, … }：今のふたり。
+  // 変えるのはサーバーが答えたときだけ（読めなかったら、覚えている分のまま）。書くものには、書いたときのふたりを付けておく
+  let couple = snap.uid === uid() ? snap.couple : undefined;
+  const coupleId = () => couple?.id ?? null;
+  const needCouple = () => {
+    if (!coupleId()) throw new Error(T(couple === null ? 'store.noCoupleYet' : 'store.coupleNotLoaded'));
+    return coupleId();
+  };
+  // サーバーに聞く。答えが来たら true（ふたりが変わっていたら、前のふたりの控えを端末から消す）、読めなければ false
+  async function refreshCouple() {
+    if (!uid()) return false;
+    let c;
+    try { c = await readCouple(sb); } catch (e) { console.warn('couple:', e?.message || e); return false; }
+    const before = snap.uid === uid() && snap.couple !== undefined ? (snap.couple?.id ?? null) : undefined;
+    couple = c;
+    if (before !== undefined && before !== coupleId()) {
+      // 解除した・別のふたりに入った：前のふたりの記録・写真の URL・見た写真の控えを残さない
+      snap = { uid: uid() };
+      urlCache = {}; writeLS(URL_KEY, urlCache); urls.clear();
+      photoCache?.clear(); cached.clear();
+    }
+    if (snap.uid !== uid()) snap = { uid: uid() };
+    snap.couple = c; saveSnap();
+    if (chFor !== coupleId()) { stopCh(); startCh(); }
+    return true;
+  }
   const saveOutbox = () => {
     outboxFile.save(outbox);
     if (!writeLS(OUTBOX_KEY, outbox)) throw new Error(T('store.thisDeviceIsOutOf2'));
@@ -208,7 +240,7 @@ async function supaStore() {
       rows = ok(await query);
       if (snap.uid !== uid()) snap = { uid: uid() };
       snap[table] = rows;
-      writeLS(CACHE_KEY, snap); snapFile.save(snap);
+      saveSnap();
     } catch (e) {
       if (snap.uid === uid() && snap[table]) rows = snap[table];
       else if (retryable(e)) rows = [];
@@ -219,7 +251,7 @@ async function supaStore() {
   function overlay(table, rows) {
     let out = rows.map((r) => ({ ...r }));
     for (const o of outbox) {
-      if (o.uid !== uid()) continue;
+      if (o.uid !== uid() || o.couple !== coupleId()) continue;   // 前のふたりで書いた分は重ねない
       if (o.table === table) {
         if (o.kind === 'insert') { if (!out.some((r) => r.id === o.id)) out.push({ ...o.row }); }
         else if (o.kind === 'update') { const r = out.find((x) => x.id === o.id); if (r) Object.assign(r, o.patch); }
@@ -231,10 +263,10 @@ async function supaStore() {
     return out;
   }
 
-  // 同じ行への書きこみは、まだ送っていなければひとつにまとめる
+  // 同じ行への書きこみは、まだ送っていなければひとつにまとめる。書いたときのふたりを付けておく（送るときに今のふたりと比べる）
   function enqueue(op) {
-    Object.assign(op, { qid: crypto.randomUUID(), uid: uid(), sending: false });
-    const same = (o) => !o.sending && o.uid === op.uid && o.table === op.table && o.id && o.id === op.id;
+    Object.assign(op, { qid: crypto.randomUUID(), uid: uid(), couple: op.couple ?? needCouple(), sending: false });
+    const same = (o) => !o.sending && o.uid === op.uid && o.couple === op.couple && o.table === op.table && o.id && o.id === op.id;
     const ins = outbox.find((o) => o.kind === 'insert' && same(o));
     if (op.kind === 'update' && ins) { Object.assign(ins.row, op.patch); saveOutbox(); return ins.qid; }
     if (op.kind === 'update') {
@@ -290,12 +322,29 @@ async function supaStore() {
     }
   }
 
+  // 前のふたりで書いて、まだ送れていなかった分（解除した・別のふたりに入った）。送っても決まりで止まる。
+  // なおす・消すは「0 件」で返ってくるので、送る前に比べて、送らずに捨てる（写真も端末から消す）
+  const leftBehind = () => Object.assign(new Error(T('store.notSentAfterUnpair')), { status: 409 });
+  function dropOld(op) {
+    if (op.kind === 'upload') { pendingPhotos.delete(op.path); box.del(op.path).catch(() => {}); }
+    outbox = outbox.filter((o) => o !== op);
+    saveOutbox();
+  }
+
   let running = null;
   async function drain(background) {
     const failed = []; let sent = 0;
+    // 送る前に、今のふたりをサーバーに確かめる（読めなければ、今回は送らない）
+    if (uid() && outbox.some((o) => o.uid === uid()) && !(await refreshCouple())) return { sent, failed };
     for (;;) {
       const op = uid() && outbox.find((o) => o.uid === uid());
       if (!op) break;
+      if (op.couple !== coupleId()) {
+        dropOld(op);
+        if (op.kind !== 'removePhoto') failed.push({ op, error: leftBehind() });   // 写真を消す分は、ふたりの片づけで消える
+        api.onChange?.();
+        continue;
+      }
       op.sending = true;
       try { await send(op); sent++; }
       catch (e) {
@@ -328,34 +377,40 @@ async function supaStore() {
     if (!navigator.onLine) throw new Error(T('store.cantChangeThisWhileOffline'));
   };
 
+  /* 相手が書いたら知らせてもらう（データベースから送る Broadcast。チャンネルは今のふたりだけ。server.js の coupleChannel）。
+     つながらなくても、ほかの取りなおしでカバーする。入れなかったチャンネルは、つなぎ直しをくり返させずに外す
+     （次にふたりを読みなおしたとき・表に戻ったときに、もう一度入る） */
+  let watcher = null, ch = null, chFor = null;
+  function startCh() {
+    if (!watcher || !session || !coupleId() || ch) return;
+    chFor = coupleId();
+    const mine = ch = coupleChannel(sb, chFor, (p) => watcher(p.table || 'changed'), (status) => {
+      if (ch !== mine) return;
+      if (status === 'SUBSCRIBED') watcher('reconnect');
+      else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') stopCh();
+    });
+  }
+  function stopCh() { const c = ch; ch = null; chFor = null; if (c) sb.removeChannel(c); }
+
   const api = {
     mode: 'supabase',
     onChange: null, onSync: null,
-    // 曲さがし（Apple Music）を Supabase の関数 songs に代わりに呼んでもらう。iPhone から直接呼ぶと読めないため
-    async songSearch(term) {
-      const { data: d, error } = await sb.functions.invoke('songs', { body: { term } });
-      if (error) throw error;
-      return d?.results || [];
-    },
     pending: () => outbox.filter((o) => o.uid === uid()).length,
     flush: () => flush(true),
-    // 相手が書いたら知らせてもらう（Supabase の Realtime）。つながらなくても、ほかの取りなおしでカバーする
     watch(cb) {
-      let ch = null;
-      const start = () => {
-        if (ch || !session) return;
-        ch = sb.channel('paratrail-changes');
-        for (const table of ['entries', 'comments', 'moods', 'profiles']) ch.on('postgres_changes', { event: '*', schema: 'public', table }, () => cb(table));
-        ch.subscribe((status) => { if (status === 'SUBSCRIBED') cb('reconnect'); });
-      };
-      const stop = () => { if (ch) { sb.removeChannel(ch); ch = null; } };
+      watcher = cb;
       // 裏に回ると iPhone は接続を切るので、表に戻ったらつなぎ直す
-      onAppState((front) => { if (front) { stop(); start(); } });
-      start();
+      onAppState((front) => { if (front) { stopCh(); startCh(); } });
+      startCh();
     },
+    // 今いるふたり（{ id, start_date, … }・null・読めないうえに覚えてもいなければ undefined）
+    async couple() { await refreshCouple(); return couple; },
+    // データベースの関数（名前と引数は server.js の一覧のものだけ）
+    rpc: (name, args) => callRpc(sb, name, args),
     user: () => (session ? { id: session.user.id, email: session.user.email } : null),
     async signIn(email, password) {
       session = ok(await sb.auth.signInWithPassword({ email, password })).session;
+      couple = snap.uid === uid() ? snap.couple : undefined;
     },
     // パスワードを変える。いまのパスワードで入り直せることを確かめてから変える
     async changePassword(current, next) {
@@ -375,8 +430,9 @@ async function supaStore() {
       }
     },
     async signOut() {
+      stopCh();
       await sb.auth.signOut(); session = null;
-      urlCache = {}; snap = {};
+      urlCache = {}; snap = {}; couple = undefined;
       try { localStorage.removeItem(URL_KEY); localStorage.removeItem(CACHE_KEY); } catch { /* なくてもいい */ }
       snapFile.save(null);
       photoCache?.clear(); cached.clear();   // 見た写真の控えも、この端末から消す
@@ -387,28 +443,29 @@ async function supaStore() {
       ok(await sb.from('profiles').upsert({ id: session.user.id, ...patch }));
     },
     async entries() { return pull('entries', sb.from('entries').select('*').order('created_at')); },
+    // 足すときは、必ず今のふたりを書く（データベースは自動では入れない）。なおすときは、ふたり・書いた人・作った日時を送らない
     async saveEntry(e) {
-      if (e.id) { const { id, author, created_at, ...patch } = e; await write({ kind: 'update', table: 'entries', id, patch }); }
-      else { const row = { id: uuid(), author: uid(), created_at: nowIso(), ...e }; await write({ kind: 'insert', table: 'entries', id: row.id, row }); }
+      if (e.id) { const { id, author, created_at, couple_id, updated_at, ...patch } = e; await write({ kind: 'update', table: 'entries', id, patch }); }
+      else { const row = { id: uuid(), author: uid(), created_at: nowIso(), ...e, couple_id: needCouple() }; await write({ kind: 'insert', table: 'entries', id: row.id, row }); }
     },
     async removeEntry(id) { await write({ kind: 'delete', table: 'entries', id }); },
     async moods() { return pull('moods', sb.from('moods').select('*').order('date')); },
     async saveMood(m) {
-      if (m.id) { const { id, user_id, created_at, ...patch } = m; await write({ kind: 'update', table: 'moods', id, patch }); }
-      else { const row = { id: uuid(), user_id: uid(), created_at: nowIso(), ...m }; await write({ kind: 'insert', table: 'moods', id: row.id, row }); }
+      if (m.id) { const { id, user_id, created_at, couple_id, ...patch } = m; await write({ kind: 'update', table: 'moods', id, patch }); }
+      else { const row = { id: uuid(), user_id: uid(), created_at: nowIso(), ...m, couple_id: needCouple() }; await write({ kind: 'insert', table: 'moods', id: row.id, row }); }
     },
     async removeMood(id) { await write({ kind: 'delete', table: 'moods', id }); },
     async comments() { return pull('comments', sb.from('comments').select('*').order('created_at')); },
     async addComment(entry_id, body) {
-      const row = { id: uuid(), entry_id, body, author: uid(), created_at: nowIso() };
+      const row = { id: uuid(), entry_id, body, author: uid(), created_at: nowIso(), couple_id: needCouple() };
       await write({ kind: 'insert', table: 'comments', id: row.id, row });
     },
     async removeComment(id) { await write({ kind: 'delete', table: 'comments', id }); },
-    // バックアップから戻す：もとの id と日時のまま入れる（すでにあれば何もしない）
-    async restore(table, row) { await write({ kind: 'insert', table, id: row.id, row }); },
-    // 写真はまず端末にあずけて、つながったら送る。secret なら自分だけの置き場へ
+    // バックアップから戻す：もとの id と日時のまま、今のふたりに入れる（バックアップの中のふたりは使わない。すでにあれば何もしない）
+    async restore(table, row) { await write({ kind: 'insert', table, id: row.id, row: { ...row, couple_id: needCouple() } }); },
+    // 写真はまず端末にあずけて、つながったら送る。置き場所は <ふたり>/<自分>/…。secret なら自分だけの置き場へ
     async uploadPhoto(blob, { secret = false } = {}) {
-      const path = `${secret ? SECRET : ''}${uid()}/${uuid()}.jpg`;
+      const path = photoPath(needCouple(), uid(), { secret });
       try { await box.put(path, blob); }
       catch {
         const [bucket, name] = where(path);
@@ -425,8 +482,9 @@ async function supaStore() {
       if (pendingPhotos.has(path) || localUrls.has(path)) return localPhoto(path);
       return photoCache ? cachedPhoto(path) : signedUrl(path);
     },
+    // 消すのは自分のフォルダの写真だけ（相手の写真は消せない。「行った！」で相手の写真を差しかえたときは、相手の写真を残す）
     async removePhoto(path) {
-      if (!path) return;
+      if (!path || !inMyFolder(path, uid())) return;
       photoCache?.del(path); cached.delete(path);
       const up = outbox.find((o) => o.kind === 'upload' && o.path === path && !o.sending);
       if (up) {

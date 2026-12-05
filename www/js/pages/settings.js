@@ -1,9 +1,8 @@
 // SETTINGS：SHARED（名前）／DEVICE（言語、色のテーマ、ボード）／ACCOUNT（パスワード、バックアップ、ログアウト）。いちばん下に LOG の画面へのリンク。
-import { CONFIG } from '../config.js';
 import { h } from '../dom.js';
 import { lang, setLang, T, Tn } from '../i18n.js';
 import { today } from '../dates.js';
-import { store, data, me, nameOf, partner } from '../state.js';
+import { store, data, me, nameOf, partner, startDate } from '../state.js';
 import { ask, notice, btnLabel } from '../ask.js';
 import { localKey } from '../store.js';
 import { morePhotos } from '../photos.js';
@@ -20,7 +19,7 @@ async function backup() {
   const moreName = (e, i) => `photos/${e.id}-${i + 1}.jpg`;
   const entries = data.entries.map((e) => ({ ...e, photo: e.photo ? `photos/${e.id}.jpg` : null,
     ...(morePhotos(e).length ? { more_photos: morePhotos(e).map((_, i) => moreName(e, i)) } : {}) }));
-  const json = JSON.stringify({ exported_at: new Date().toISOString(), start_date: CONFIG.START_DATE,
+  const json = JSON.stringify({ exported_at: new Date().toISOString(), start_date: startDate(),
     profiles: data.profiles.map((p) => ({ id: p.id, display_name: p.display_name })), entries, moods: data.moods, comments: data.comments }, null, 2);
   let zipped = null;
   try {

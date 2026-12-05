@@ -23,6 +23,8 @@ export const sb = {
   anon: pick('ANON_KEY', 'PUBLISHABLE_KEY'),
   // 何でもできる鍵（テストの準備と後かたづけだけに使う）
   service: pick('SERVICE_ROLE_KEY', 'SECRET_KEY'),
+  // アプリが使う新しい形の公開の鍵（sb_publishable_…）。アプリと同じ supabase-js で試すテスト（client.test）で使う
+  publishable: vars.PUBLISHABLE_KEY || null,
 };
 
 // fetch の短い形。鍵を付けて JSON を返す（本文がなければ null）。

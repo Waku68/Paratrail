@@ -1,17 +1,71 @@
 // テスト用：Supabase のかわりに、ページの中だけで動く小さなデータベース。
+// 本物と同じところで止まるようにしてある（アプリのまちがいに、ここで気づくため）：
+//  ・記録・ひとこと・気分は、今のふたりの分だけ見える。足すときは今のふたりの couple_id がないと止まる
+//  ・写真は <ふたり>/<自分>/… にだけ置ける。読めるのは今のふたりの写真（secret は自分の分）だけ
+//  ・相手の更新の知らせは、今のふたりの非公開チャンネル couple:<ふたり> だけに、{ table, op, id } で届く
+//  ・データベースの関数と Edge Functions は、www/js/server.js の一覧にないもの・引数がちがうものは止まる。
+//    一覧にあって、ここにまだ中身を書いていないものは、呼ぶとエラー（中身は、呼ぶ画面を作るとき＝Phase 2 の 12・13 に書く）
+const { RPC, FUNCTIONS, checkCall } = await import('/js/server.js').catch(() => ({}));
 const U1 = '11111111-1111-4111-8111-111111111111', U2 = '22222222-2222-4222-8222-222222222222';
-const PNG = 'https://fake.supabase.co/storage/v1/object/sign/photos/';
+const PNG = 'https://fake.supabase.co/storage/v1/object/sign/';
+const seed = JSON.parse(JSON.stringify(window.__seed));
 const db = window.__fake = {
   offline: false,
   session: null,
-  tables: JSON.parse(JSON.stringify(window.__seed)),
-  listeners: [],
+  tables: { couples: [], couple_members: [], ...seed },
+  channels: [],
   uploads: [],   // 送れた写真の名前（アプリの代役のテストで見る）
-  emit(table) { for (const f of this.listeners) f(table); },
-  partnerInsert(table, row) { this.tables[table].push(row); this.emit(table); },
+  // 今いるふたり（本物の my_couple() と同じ：抜けていない・解除中でない）
+  coupleOf(user) {
+    const m = this.tables.couple_members.find((x) => x.user_id === user && !x.left_at
+      && this.tables.couples.some((c) => c.id === x.couple_id && !c.closing_at));
+    return m?.couple_id ?? null;
+  },
+  emit(table, row, op = 'insert') {
+    const couple = table === 'couples' ? row.id : row.couple_id ?? this.coupleOf(row.id);
+    for (const ch of this.channels) {
+      if (ch.joined && ch.name === `couple:${couple}`) ch.cbs.forEach((f) => f({ type: 'broadcast', event: 'changed', payload: { table, op, id: row.id } }));
+    }
+  },
+  // 相手が書いた（couple_id がなければ、書いた人の今のふたりに入れる）
+  partnerInsert(table, row) {
+    const r = { ...row };
+    if (!('couple_id' in r)) r.couple_id = this.coupleOf(r.author ?? r.user_id);
+    this.tables[table].push(r); this.emit(table, r);
+  },
+  // テスト用：その人を今のふたりから出して（ふたりは解除中に）、新しい1人だけのふたりに入れる。新しいふたりの ID を返す
+  moveToNewCouple(user, id = 'c0c0c0c0-0000-4000-8000-0000000000ff') {
+    const old = this.coupleOf(user), at = new Date().toISOString();
+    for (const m of this.tables.couple_members) if (m.couple_id === old && !m.left_at) m.left_at = at;
+    const oc = this.tables.couples.find((c) => c.id === old);
+    if (oc) { oc.closing_at = at; this.emit('couples', oc, 'update'); }
+    this.tables.couples.push({ id, start_date: null, start_date_prev: null, start_date_changed_at: null, start_date_changed_by: null, created_at: at, closing_at: null, purge_after: null });
+    this.tables.couple_members.push({ couple_id: id, user_id: user, joined_at: at, left_at: null });
+    return id;
+  },
 };
 const fail = () => { if (db.offline) throw new TypeError('Failed to fetch'); };
-const visible = (table, rows) => (table === 'moods' ? rows.filter((m) => m.user_id === db.session?.user.id || m.shared) : rows);
+const me = () => db.session?.user.id;
+const mine = () => db.coupleOf(me());
+const rls = (table) => ({ data: null, error: { message: `new row violates row-level security policy for table "${table}"`, code: '42501' }, status: 403 });
+
+// 本物の決まり（RLS）と同じ見え方
+function visible(table, r) {
+  const c = mine();
+  if (table === 'couples') return r.id === c;
+  if (table === 'couple_members') return r.couple_id === c;
+  if (table === 'profiles') return r.id === me() || db.tables.couple_members.some((m) => m.couple_id === c && !m.left_at && m.user_id === r.id);
+  if (table === 'entries') return r.couple_id === c && (r.section !== 'secret' || r.author === me());
+  if (table === 'comments') return r.couple_id === c;
+  if (table === 'moods') return r.couple_id === c && (r.user_id === me() || r.shared);
+  return true;
+}
+// 足せるか（本物の insert の決まり）
+function insertable(table, row) {
+  if (table === 'profiles') return row.id === me();
+  const owner = table === 'moods' ? row.user_id : row.author;
+  return ['entries', 'comments', 'moods'].includes(table) && !!row.couple_id && row.couple_id === mine() && owner === me();
+}
 
 function query(table) {
   const q = { op: 'select', filters: [], row: null, patch: null, returning: false };
@@ -19,21 +73,24 @@ function query(table) {
     await new Promise((r) => setTimeout(r, 5));
     try { fail(); } catch (e) { return { data: null, error: { message: e.message }, status: 0 }; }
     const rows = db.tables[table];
-    const match = (r) => q.filters.every(([k, v]) => r[k] === v);
-    if (q.op === 'select') return { data: visible(table, rows).filter(match).map((r) => ({ ...r })), error: null, status: 200 };
+    const match = (r) => visible(table, r) && q.filters.every(([k, v]) => r[k] === v);
+    if (q.op === 'select') return { data: rows.filter(match).map((r) => ({ ...r })), error: null, status: 200 };
     if (q.op === 'insert') {
       if (rows.some((r) => r.id === q.row.id)) return { data: null, error: { message: 'duplicate', code: '23505' }, status: 409 };
-      rows.push({ ...q.row }); return { data: null, error: null, status: 201 };
+      if (!insertable(table, q.row)) return rls(table);
+      rows.push({ ...q.row }); db.emit(table, q.row);
+      return { data: null, error: null, status: 201 };
     }
     if (q.op === 'upsert') {
       const key = q.conflict || 'id';
       const hit = rows.find((r) => r[key] === q.row[key]);
+      if (!hit && !insertable(table, q.row)) return rls(table);
       if (hit) Object.assign(hit, q.row); else rows.push({ id: crypto.randomUUID(), ...q.row });
       return { data: null, error: null, status: 200 };
     }
     const hits = rows.filter(match);
-    if (q.op === 'update') hits.forEach((r) => Object.assign(r, q.patch));
-    if (q.op === 'delete') db.tables[table] = rows.filter((r) => !match(r));
+    if (q.op === 'update') hits.forEach((r) => { Object.assign(r, q.patch); db.emit(table, r, 'update'); });
+    if (q.op === 'delete') { db.tables[table] = rows.filter((r) => !hits.includes(r)); hits.forEach((r) => db.emit(table, r, 'delete')); }
     return { data: hits.map((r) => ({ id: r.id })), error: null, status: 200 };
   };
   const api = {
@@ -47,6 +104,19 @@ function query(table) {
     then(a, b) { return run().then(a, b); },
   };
   return api;
+}
+
+// データベースの関数と Edge Functions の中身（一覧の名前だけ。まだ書いていないものは、呼ぶとエラー）
+const RPC_BODIES = {};
+const FUNCTION_BODIES = {};
+for (const [bodies, list, what] of [[RPC_BODIES, RPC, 'RPC'], [FUNCTION_BODIES, FUNCTIONS, 'FUNCTIONS']]) {
+  for (const name of Object.keys(bodies)) if (list && !(name in list)) throw new Error(`fake-supabase：server.js の ${what} にない ${name} の中身がある`);
+}
+function callListed(list, bodies, name, args) {
+  try { checkCall(list, name, args); }
+  catch (e) { return { data: null, error: { code: 'PGRST202', message: `Could not find the function public.${name} (${e.message})` }, status: 404 }; }
+  if (!bodies[name]) throw new Error(`fake-supabase：${name} の中身をまだ書いていない`);
+  return bodies[name](args);
 }
 
 export function createClient(url, key, opts) {
@@ -66,15 +136,53 @@ export function createClient(url, key, opts) {
       async signOut() { db.session = null; authCbs.forEach((f) => f('SIGNED_OUT', null)); return { error: null }; },
     },
     from: (table) => query(table),
-    storage: { from: () => ({
-      async createSignedUrls(paths) { fail(); return { data: paths.map((path) => ({ path, signedUrl: `${PNG}${path}?token=t` })), error: null }; },
-      async upload(name) { try { fail(); } catch (e) { return { error: { message: e.message } }; } db.uploads.push(name); return { error: null }; },
-      async remove() { try { fail(); } catch (e) { return { error: { message: e.message } }; } return { error: null }; },
-    }) },
-    channel() {
-      const ch = { on(_t, _f, cb) { db.listeners.push(cb); return ch; }, subscribe(cb) { setTimeout(() => cb('SUBSCRIBED'), 10); return ch; } };
+    async rpc(name, args = {}) {
+      try { fail(); } catch (e) { return { data: null, error: { message: e.message }, status: 0 }; }
+      return callListed(RPC, RPC_BODIES, name, args);
+    },
+    functions: {
+      async invoke(name, { body } = {}) {
+        try { fail(); } catch (e) { return { data: null, error: { message: e.message } }; }
+        return callListed(FUNCTIONS, FUNCTION_BODIES, name, body || {});
+      },
+    },
+    storage: { from: (bucket) => {
+      // 本物の決まり：置ける・消せるのは今のふたりの自分のフォルダ。読めるのは今のふたりの写真（secret は自分のフォルダ）
+      const own = (name) => name.startsWith(`${mine()}/${me()}/`);
+      const readable = (name) => (bucket === 'secret' ? own(name) : name.startsWith(`${mine()}/`));
+      const shown = (name) => `${bucket === 'secret' ? 'secret/' : ''}${name}`;
+      return {
+        async createSignedUrls(paths) {
+          fail();
+          return { data: paths.map((path) => (readable(path) ? { path, signedUrl: `${PNG}${bucket}/${path}?token=t` } : { path, signedUrl: null, error: 'Object not found' })), error: null };
+        },
+        async upload(name) {
+          try { fail(); } catch (e) { return { error: { message: e.message } }; }
+          if (!own(name)) return { error: { message: 'new row violates row-level security policy' } };
+          db.uploads.push(shown(name)); return { error: null };
+        },
+        async remove(names) {
+          try { fail(); } catch (e) { return { error: { message: e.message } }; }
+          return { data: names.filter(own).map((name) => ({ name })), error: null };
+        },
+      };
+    } },
+    realtime: { async setAuth() {} },
+    channel(name, opts) {
+      const ch = { name, opts, cbs: [], joined: false,
+        on(type, filter, cb) { if (type === 'broadcast' && filter?.event === 'changed') ch.cbs.push(cb); return ch; },
+        subscribe(cb) {
+          db.channels.push(ch);
+          // 入れるのは今のふたりのチャンネルだけ（本物の realtime.messages の決まり）。非公開でないと入れない
+          setTimeout(() => {
+            if (!db.channels.includes(ch)) return;
+            ch.joined = !!opts?.config?.private && name === `couple:${mine()}`;
+            cb(ch.joined ? 'SUBSCRIBED' : 'CHANNEL_ERROR');
+          }, 10);
+          return ch;
+        } };
       return ch;
     },
-    removeChannel() { db.listeners.length = 0; },
+    async removeChannel(ch) { db.channels = db.channels.filter((c) => c !== ch); return 'ok'; },
   };
 }

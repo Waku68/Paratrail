@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 const require = createRequire(import.meta.url);
 // playwright は tests/ に入れたもの（npm install）を使う。なければ、作業環境に入っているものを使う
 let chromium;
@@ -27,6 +28,11 @@ const PX = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFElEQVQI
 const DATA_PX = `data:image/png;base64,${PX.toString('base64')}`;
 const A = 'a', B = 'b';
 const U1 = '11111111-1111-4111-8111-111111111111', U2 = '22222222-2222-4222-8222-222222222222';
+// ログインありの代役のふたり（付き合った日は、お試しモードと同じ見本の日付）
+const C1 = 'c0c0c0c0-0000-4000-8000-000000000001';
+const COUPLE = { id: C1, start_date: '2024-06-28', start_date_prev: null, start_date_changed_at: null, start_date_changed_by: null, created_at: '2026-01-01T00:00:00.000Z', closing_at: null, purge_after: null };
+// 代役の記録・ひとこと・気分には、どれもふたり（C1）を付ける（本物のデータベースと同じ）
+const inCouple = (d) => Object.fromEntries(Object.entries(d).map(([k, rows]) => [k, rows.map((r) => ({ ...r, couple_id: C1 }))]));
 function seed(a, b, photo) {
   let n = 0; const id = () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`;
   const E = (section, author, o) => ({ id: id(), section, author, created_at: `2026-10-${String(10 + n).padStart(2, '0')}T03:00:00.000Z`, category: null, title: '', body: '', date: null, lat: null, lng: null, photo: null, ...o });
@@ -75,7 +81,9 @@ async function newPage(browser, mode, lang) {
   const page = await ctx.newPage();
   await page.clock.setFixedTime(new Date('2026-11-28T10:00:00+09:00'));
   const demo = { me: A, profiles: [{ id: A, display_name: 'あお', notify: false }, { id: B, display_name: 'はる', notify: false }], ...seed(A, B, DATA_PX) };
-  const live = { profiles: [{ id: U1, display_name: 'ao', notify: false }, { id: U2, display_name: 'haru', notify: false }], ...seed(U1, U2, `${U1}/p.jpg`) };
+  const live = { profiles: [{ id: U1, display_name: 'ao', notify: false }, { id: U2, display_name: 'haru', notify: false }],
+    couples: [COUPLE], couple_members: [U1, U2].map((user_id) => ({ couple_id: C1, user_id, joined_at: COUPLE.created_at, left_at: null })),
+    ...inCouple(seed(U1, U2, `${C1}/${U1}/p.jpg`)) };
   await page.addInitScript(({ mode, lang, demo, live }) => {
     let n = 0; crypto.randomUUID = () => `99999999-0000-4000-8000-${String(++n).padStart(12, '0')}`;
     let s = 42; Math.random = () => { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296; };
@@ -502,6 +510,7 @@ async function placesMorePhotos(page, snap, lang, IMG, choose, ed) {
 async function liveFlow(browser) {
   const { ctx, page } = await newPage(browser, 'live', 'ja');
   const snap = snapper(page, 'live');
+  const check = (ok, msg) => { if (!ok) errors.push(`[live] ${msg}`); };
   await page.goto(BASE); await snap('login', 900);
   await page.locator('input[type=text]').fill('ao'); await page.locator('input[type=password]').fill('wrong'); await page.locator('button[type=submit]').click(); await snap('login-error');
   await page.locator('input[type=password]').fill('password1'); await page.locator('button[type=submit]').click(); await snap('home', 1200);
@@ -539,6 +548,10 @@ async function liveFlow(browser) {
   // MOOD と設定、パスワード、ログアウト
   await go(page, '#/mood'); await page.waitForTimeout(400);
   await page.locator('#mood-add .levels button').nth(4).click(); await page.locator('#mood-add button[type=submit]').click(); await snap('mood-saved');
+  // 足した行は、どれも今のふたり（C1）に入っている（データベースは自動では入れない）
+  const loose = await page.evaluate((C1) => ['entries', 'comments', 'moods'].flatMap((t) => window.__fake.tables[t].filter((r) => r.couple_id !== C1).map((r) => `${t}:${r.title ?? r.id}`)), C1);
+  check(!loose.length, `ふたりの付いていない行がある（${loose.join(', ')}）`);
+  check(await page.evaluate((C1) => window.__fake.channels.some((c) => c.joined && c.name === `couple:${C1}` && c.opts?.config?.private), C1), '相手の更新の知らせ（今のふたりの非公開チャンネル）に入っていない');
   await go(page, '#/more/settings'); await page.waitForTimeout(300); await openFolds(page);
   const pw = page.locator('.pwform input[type=password]');
   await pw.nth(0).fill('password1'); await pw.nth(1).fill('short'); await pw.nth(2).fill('short'); await page.locator('.pwform button[type=submit]').click(); await snap('pw-short', 200);
@@ -546,7 +559,6 @@ async function liveFlow(browser) {
   await page.locator('button', { hasText: 'LOG OUT' }).click(); await snap('logged-out', 700);
   await page.evaluate(() => JSON.stringify(Object.keys(localStorage).sort())).then((s) => fs.writeFileSync(path.join(out, 'live-localstorage-keys.json'), s));
   // 場所の写真を何枚も（本番の保存先）：前からの1枚だけの記録にほかの写真を足す
-  const check = (ok, msg) => { if (!ok) errors.push(`[live] ${msg}`); };
   const rowOf = (title) => page.evaluate((t) => window.__fake.tables.entries.find((e) => e.title === t), title);
   // ほかの写真を足していない保存では more_photos を送らない（photos.sql を流す前のデータベースでも保存できるように）
   check(!('more_photos' in (await rowOf('富士急ハイランド'))), 'ほかの写真のない保存で more_photos を送っている');
@@ -560,8 +572,66 @@ async function liveFlow(browser) {
   await page.locator('dialog.modal[open] .mph-add').click(); await (await fc).setFiles([IMG, IMG2]); await page.waitForTimeout(600);
   await submit(page); await snap('places-live-more', 1500);
   const enoshima = await rowOf('江ノ島の水族館');
-  check(enoshima?.photo === `${U1}/p.jpg` && enoshima?.more_photos?.length === 2 && enoshima.more_photos.every((p) => p.startsWith(`${U1}/`)), `本番：ほかの写真の保存がちがう（${JSON.stringify(enoshima?.more_photos)}）`);
+  check(enoshima?.photo === `${C1}/${U1}/p.jpg` && enoshima?.more_photos?.length === 2 && enoshima.more_photos.every((p) => p.startsWith(`${C1}/${U1}/`)), `本番：ほかの写真の保存がちがう（${JSON.stringify(enoshima?.more_photos)}）`);
   check(await page.locator('dialog[open] .dgallery img').count() === 3, '本番：詳細に写真が3枚出ない');
+  await ctx.close();
+}
+
+// ふたりが変わったとき（ログインあり・代役の Supabase）：
+//  前のふたりで書いて送れていなかった分は、新しいふたりに入れずに知らせる → 新しいふたりの画面になる → チャンネルも入れかわる →
+//  バックアップから戻すと、バックアップの中のふたりでなく今のふたりに入る → どのふたりにもいなくなったら仮の画面で、書けない
+async function coupleFlow(browser) {
+  const { ctx, page } = await newPage(browser, 'live', 'ja');
+  const snap = snapper(page, 'live-couple');
+  const check = (ok, msg) => { if (!ok) errors.push(`[live-couple] ${msg}`); };
+  const fake = (fn, arg) => page.evaluate(fn, arg);
+  await page.goto(BASE); await page.waitForTimeout(600);
+  await page.locator('input[type=text]').fill('ao'); await page.locator('input[type=password]').fill('password1'); await page.locator('button[type=submit]').click(); await page.waitForTimeout(1200);
+  // ひとことも、今のふたりに入る
+  await page.evaluate(async () => { const { store } = await import('/js/state.js'); await store.addComment('00000000-0000-4000-8000-000000000001', 'ふたりのひとこと'); });
+  check(await fake((C1) => window.__fake.tables.comments.find((c) => c.body === 'ふたりのひとこと')?.couple_id === C1, C1), 'ひとことに今のふたりが付いていない');
+  // つながらないときに書く → そのあいだに、別のふたりに移った → つながっても、新しいふたりには入らない
+  await fake(() => { window.__fake.offline = true; });
+  await go(page, '#/more/dislike'); await page.waitForTimeout(300);
+  await page.locator('.head .btn').click(); await fillForm(page, { title: 'まえのふたりで書いた' }); await submit(page); await page.waitForTimeout(600);
+  const C2 = await fake((U1) => window.__fake.moveToNewCouple(U1), U1);
+  await fake(() => { window.__fake.offline = false; window.dispatchEvent(new Event('online')); }); await page.waitForTimeout(1500);
+  check(!(await fake(() => window.__fake.tables.entries.some((e) => e.title === 'まえのふたりで書いた'))), '前のふたりで書いた分が、新しいふたりに入った');
+  const told = (await page.locator('dialog.ask[open]').textContent().catch(() => '')) || '';
+  check(told.includes('ペアを解除する前に書いて'), `前のふたりで書いた分を送れなかったと知らせていない（${told.slice(0, 80)}）`);
+  await snap('dropped', 200);
+  await page.locator('dialog.ask[open] .btn').first().click().catch(() => {}); await page.waitForTimeout(400);
+  check(await page.evaluate(async () => { const { store } = await import('/js/state.js'); return store.pending(); }) === 0, '送れなかった分が、まだ送る予定に残っている');
+  // 新しいふたりの画面（記録は空・付き合った日はまだない）。知らせのチャンネルも新しいふたりへ
+  // （お知らせを出しているあいだは描きなおさないので、閉じたあと取りなおす）
+  await go(page, '#/'); await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await page.waitForTimeout(1200); await snap('new-couple', 300);
+  check(!(await page.locator('.big.first').count()), '付き合った日がないのに日数が出ている');
+  check(await page.evaluate(() => !document.body.textContent.includes('江ノ島')), '新しいふたりの画面に、前のふたりの記録が出ている');
+  const chans = await fake(() => window.__fake.channels.filter((c) => c.joined).map((c) => c.name));
+  check(chans.length === 1 && chans[0] === `couple:${C2}`, `知らせのチャンネルが新しいふたりに入れかわっていない（${chans.join(', ')}）`);
+  // バックアップから戻す：中のふたり（よそのふたり）でなく、今のふたりに入る
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pt-couple-'));
+  const foreign = 'ffffffff-0000-4000-8000-000000000001', eid = 'eeeeeeee-0000-4000-8000-000000000001';
+  const backup = path.join(tmp, 'paratrail.json');
+  fs.writeFileSync(backup, JSON.stringify({ exported_at: '2026-11-01T00:00:00.000Z', start_date: '2024-06-28', profiles: [],
+    entries: [{ id: eid, couple_id: foreign, section: 'like', category: '食べ物', title: '戻した好き', body: '', date: null, lat: null, lng: null, photo: null, author: U1, created_at: '2026-10-01T00:00:00.000Z' }],
+    moods: [{ id: 'eeeeeeee-0000-4000-8000-000000000002', couple_id: foreign, user_id: U1, date: '2026-10-02', level: 3, note: '', shared: false, created_at: '2026-10-02T00:00:00.000Z' }],
+    comments: [{ id: 'eeeeeeee-0000-4000-8000-000000000003', couple_id: foreign, entry_id: eid, body: '戻したひとこと', author: U1, created_at: '2026-10-03T00:00:00.000Z' }] }));
+  await go(page, '#/more/settings'); await page.waitForTimeout(300); await openFolds(page);
+  const fc = page.waitForEvent('filechooser');
+  await page.locator('button', { hasText: 'RESTORE' }).click(); await (await fc).setFiles(backup); await page.waitForTimeout(600);
+  await page.locator('dialog.ask[open] .btn').first().click(); await page.waitForTimeout(1200);
+  const back = await fake(() => ['entries', 'moods', 'comments'].map((t) => window.__fake.tables[t].filter((r) => r.id.startsWith('eeeeeeee')).map((r) => r.couple_id)).flat());
+  check(back.length === 3 && back.every((c) => c === C2), `バックアップから戻した分が今のふたりに入っていない（${JSON.stringify(back)}）`);
+  fs.rmSync(tmp, { recursive: true, force: true });
+  // どのふたりにもいなくなった → 仮の画面。書こうとしても止まる。チャンネルからも出る
+  await fake(([U1, C2]) => { const m = window.__fake.tables.couple_members.find((x) => x.user_id === U1 && x.couple_id === C2); m.left_at = new Date().toISOString(); }, [U1, C2]);
+  await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await page.waitForTimeout(1200);
+  await snap('no-couple', 300);
+  check(await page.evaluate(() => document.body.textContent.includes('まだふたりの場所がありません')), 'どのふたりにもいないのに、仮の画面にならない');
+  const blocked = await page.evaluate(async () => { const { store } = await import('/js/state.js'); try { await store.saveEntry({ section: 'like', title: 'どこにも書けない' }); return 'saved'; } catch (e) { return e.message; } });
+  check(blocked.includes('まだふたりの場所がありません'), `どのふたりにもいないのに書けた（${blocked}）`);
+  check(!(await fake(() => window.__fake.channels.length)), 'どのふたりにもいないのに、知らせのチャンネルに残っている');
   await ctx.close();
 }
 
@@ -806,8 +876,8 @@ async function nativeFlow(browser) {
     // 前に出た → 相手の更新を取りなおす
     await go(page, '#/more/like'); await page.waitForTimeout(400);
     const seen = () => page.evaluate(() => document.body.textContent.includes('前に出たら見える'));
-    await page.evaluate((U2) => window.__fake.tables.entries.push({ id: 'bbbbbbbb-0000-4000-8000-000000000001', section: 'like', category: '食べ物', title: '前に出たら見える',
-      body: '', date: null, lat: null, lng: null, photo: null, author: U2, created_at: '2026-11-28T00:40:00.000Z' }), U2);
+    await page.evaluate(([U2, C1]) => window.__fake.tables.entries.push({ id: 'bbbbbbbb-0000-4000-8000-000000000001', section: 'like', category: '食べ物', title: '前に出たら見える',
+      body: '', date: null, lat: null, lng: null, photo: null, author: U2, created_at: '2026-11-28T00:40:00.000Z', couple_id: C1 }), [U2, C1]);
     await page.waitForTimeout(600);
     check(!(await seen()), '前に出る前に、もう取りなおしている（確かめにならない）');
     await page.evaluate(() => window.__native.fire('resume')); await page.waitForTimeout(1200);
@@ -815,18 +885,18 @@ async function nativeFlow(browser) {
     await snap('resumed', 300);
     // 見た写真は Cache の photos/ に控えて、ファイルの URL（convertFileSrc）で出す。開きなおしても、取りに行かない
     const photoGets = []; page.on('request', (r) => { if (r.url().includes('/sign/photos/')) photoGets.push(r.url()); });
-    const withPhoto = (U2) => window.__fake.tables.entries.push({ id: 'bbbbbbbb-0000-4000-8000-000000000002', section: 'like', category: '食べ物', title: '写真のある好き',
-      body: '', date: null, lat: null, lng: null, photo: `${U2}/q.jpg`, author: U2, created_at: '2026-11-28T00:41:00.000Z' });
+    const withPhoto = ([U2, C1]) => window.__fake.tables.entries.push({ id: 'bbbbbbbb-0000-4000-8000-000000000002', section: 'like', category: '食べ物', title: '写真のある好き',
+      body: '', date: null, lat: null, lng: null, photo: `${C1}/${U2}/q.jpg`, author: U2, created_at: '2026-11-28T00:41:00.000Z', couple_id: C1 });
     // 写真のある好きの写真と、ほかの写真（もとからあるもの）。どれもファイルの URL で出ているか
     const shown = () => page.evaluate(() => ({ mine: [...document.querySelectorAll('article.card')].filter((c) => c.querySelector('h2')?.textContent === '写真のある好き')
       .map((c) => c.querySelector('img.photo')?.src.slice(0, 22) || 'none'), all: [...document.querySelectorAll('img.photo')].every((i) => i.src.startsWith('data:image/png;base64,')) }));
-    await page.evaluate(withPhoto, U2); await page.evaluate(() => window.__native.fire('resume')); await page.waitForTimeout(1200);
+    await page.evaluate(withPhoto, [U2, C1]); await page.evaluate(() => window.__native.fire('resume')); await page.waitForTimeout(1200);
     check(JSON.stringify(await shown()) === '{"mine":["data:image/png;base64,"],"all":true}', `見た写真をファイルの URL で出していない（${JSON.stringify(await shown())}）`);
-    check(await page.evaluate((p) => `photos/${p}` in window.__native.dirs.CACHE, `${U2}/q.jpg`), '見た写真が Cache に控えられない');
+    check(await page.evaluate((p) => `photos/${p}` in window.__native.dirs.CACHE, `${C1}/${U2}/q.jpg`), '見た写真が Cache に控えられない');
     check(photoGets.length === 1, `見た写真を1回だけ取りに行っていない（${photoGets.length}）`);
     await snap('photo', 300);
     await page.reload(); await page.waitForTimeout(900); await login();
-    await page.evaluate(withPhoto, U2); await page.evaluate(() => window.__native.fire('resume')); await page.waitForTimeout(1200);
+    await page.evaluate(withPhoto, [U2, C1]); await page.evaluate(() => window.__native.fire('resume')); await page.waitForTimeout(1200);
     await go(page, '#/more/like'); await page.waitForTimeout(400);
     check(JSON.stringify(await shown()) === '{"mine":["data:image/png;base64,"],"all":true}', `開きなおしたら、控えた写真が出ない（${JSON.stringify(await shown())}）`);
     check(photoGets.length === 1, `開きなおしたら、控えた写真をまた取りに行った（${photoGets.length}）`);
@@ -834,7 +904,7 @@ async function nativeFlow(browser) {
     await page.evaluate(async (p) => { const { store } = await import('/js/state.js'); await store.removePhoto(p); }, photo.path); await page.waitForTimeout(200);
     check(!(await page.evaluate((p) => `photos/${p}` in window.__native.dirs.CACHE, photo.path)), '消した写真の控えが残る');
     // 一覧に写真がたくさんあっても、取ってきて書くのはいちどに4枚まで。どれも控えから出る
-    const many = await page.evaluate(async (U2) => {
+    const many = await page.evaluate(async ([U2, C1]) => {
       const { store } = await import('/js/state.js');
       const f = window.fetch; let now = 0, most = 0;
       window.fetch = async (...a) => {
@@ -843,10 +913,10 @@ async function nativeFlow(browser) {
         try { await new Promise((ok) => setTimeout(ok, 50)); return await f(...a); } finally { now--; }
       };
       try {
-        const us = await Promise.all(Array.from({ length: 12 }, (_, i) => store.photoUrl(`${U2}/many-${i}.jpg`)));
+        const us = await Promise.all(Array.from({ length: 12 }, (_, i) => store.photoUrl(`${C1}/${U2}/many-${i}.jpg`)));
         return { most, all: us.every((u) => u.startsWith('data:image/png;base64,')) };
       } finally { window.fetch = f; }
-    }, U2);
+    }, [U2, C1]);
     check(many.most > 1 && many.most <= 4 && many.all, `写真の控えを作るのが、いちどに4枚までになっていない（${JSON.stringify(many)}）`);
     // ログアウトしたら、最後に取れた内容は Library からも、見た写真の控えも消す
     await go(page, '#/more/settings'); await page.waitForTimeout(300);
@@ -861,7 +931,7 @@ async function nativeFlow(browser) {
 const browser = await chromium.launch({ executablePath: CHROME, headless: true });
 try {
   const only = process.env.ONLY || 'ja,en,live,native';
-  for (const f of [only.includes('ja') && (() => demoFlow(browser, 'ja')), only.includes('en') && (() => demoFlow(browser, 'en')), only.includes('live') && (() => liveFlow(browser)),
+  for (const f of [only.includes('ja') && (() => demoFlow(browser, 'ja')), only.includes('en') && (() => demoFlow(browser, 'en')), only.includes('live') && (() => liveFlow(browser)), only.includes('live') && (() => coupleFlow(browser)),
     only.includes('native') && (() => nativeFlow(browser))].filter(Boolean)) {
     try { await f(); } catch (e) { errors.push(`FLOW FAILED: ${e.message.split('\n')[0]}`); }
   }

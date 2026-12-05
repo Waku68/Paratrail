@@ -16,10 +16,12 @@ async function act(fn) {
 }
 
 /* ---------- 読みこみと画面の切りかえ ---------- */
+// 先に今のふたりを確かめてから、その中の記録を読む（解除した・別のふたりに入ったら、前のふたりの控えを先に消すため）
 async function fetchAll() {
+  const couple = await store.couple();
   const [entries, moods, comments, profiles] = await Promise.all(
     [store.entries(), store.moods(), store.comments(), store.profiles()]);
-  return { entries, moods, comments, profiles };
+  return { entries, moods, comments, profiles, couple };
 }
 async function refresh() {
   setData(await fetchAll()); draw();
@@ -28,13 +30,14 @@ async function refresh() {
 /* 相手の更新を取りこむ：アプリに戻ったとき・相手が書いたとき・開いている間はときどき取りなおし、
    変わっていたときだけ描き直す（すぐ届く Realtime の保険として、開いている間は5分ごとにも）。書いている途中なら描き直さず、あとでもう一度ためす */
 let liveBusy = false, liveAgain = false, liveTimer = 0;
-const liveSig = (d) => JSON.stringify([d.entries, d.moods, d.comments, d.profiles]);
+const liveSig = (d) => JSON.stringify([d.entries, d.moods, d.comments, d.profiles, d.couple]);
 function isEditing() {
   if (document.querySelector('dialog[open]')) return true;
   const a = document.activeElement;
   if (a && app.contains(a) && a.matches('input, textarea, select, [contenteditable]')) return true;
   if ([...app.querySelectorAll('form')].some((f) => f.isDirty?.())) return true;
-  return [...app.querySelectorAll('form input[type=text], form textarea')].some((el) => el.value.trim());
+  // 見えない欄・書きかえられない欄（パスワードの画面の、パスワード管理アプリ向けのログイン名など）は数えない
+  return [...app.querySelectorAll('form input[type=text], form textarea')].some((el) => !el.hidden && !el.readOnly && el.value.trim());
 }
 async function liveRefresh() {
   if (!store?.user() || document.visibilityState !== 'visible') return;
@@ -95,6 +98,7 @@ function route() {
 let shown = null;
 function draw() {
   if (LEGACY[location.hash]) history.replaceState(null, '', LEGACY[location.hash]);
+  if (store.mode === 'supabase' && data.couple === null) { shown = null; app.replaceChildren(noCouplePage()); return; }
   const r = route();
   let dir = 0;
   if (shown && (shown.tab !== r.tab || shown.depth !== r.depth)) dir = r.tab !== shown.tab ? Math.sign(r.tab - shown.tab) : Math.sign(r.depth - shown.depth);
@@ -146,6 +150,14 @@ function loginPage() {
     } },
       h('label', {}, T('shell.nameLettersAndNumbers'), email), h('label', {}, T('shell.password'), pw), err,
       h('button', { class: 'btn', type: 'submit' }, T('shell.logIn'))));
+}
+
+// ログインしたけれど、どのふたりにも入っていない（ふたりを作る・招待コードで入る画面は Phase 2 の 12 で作る。それまでの仮の画面）
+function noCouplePage() {
+  return h('div', {}, h('div', { class: 'nav' }, h('span'), h('span', { class: 'word' }, 'Paratrail'), h('span')),
+    h('div', { class: 'head' }, h('h1', {}, T('shell.noCoupleTitle')), h('p', { class: 'jp' }, T('shell.noCoupleText'))),
+    h('div', { class: 'row' }, h('button', { class: 'btn ghost', onclick: async () => { await store.signOut(); location.hash = '#/'; start(); } }, T('settings.logOut'))),
+    h('p', {}, h('a', { class: 'link', href: 'check.html' }, T('log.checkPage'))));
 }
 
 /* ---------- ネットがないときも書けるように ---------- */

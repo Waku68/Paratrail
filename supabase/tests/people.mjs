@@ -22,7 +22,7 @@ export async function person(tag, meta) {
   if (made.status !== 200) throw new Error(`${tag} を作れない：${made.status} ${JSON.stringify(made.json)}`);
   const login = await call('/auth/v1/token?grant_type=password', { method: 'POST', body: { email, password } });
   if (login.status !== 200) throw new Error(`${tag} がログインできない：${login.status} ${JSON.stringify(login.json)}`);
-  return { tag, id: made.json.id, token: login.json.access_token };
+  return { tag, id: made.json.id, token: login.json.access_token, email, password };
 }
 
 export async function removePerson(p) {

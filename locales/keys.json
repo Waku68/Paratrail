@@ -670,6 +670,13 @@
   "shell.justForTheTwoOf": {
     "desc": "ログインの画面：見出しの下の字"
   },
+  "shell.noCoupleTitle": {
+    "desc": "ログインしたけれど、まだどのふたりにも入っていないときの仮の画面の大きな見出し",
+    "english": true
+  },
+  "shell.noCoupleText": {
+    "desc": "その仮の画面の説明（ふたりを作る・招待コードで入る画面はあとの版で入る）"
+  },
   "shell.couldntLogInCheckYour": {
     "desc": "ログインの画面：ログインできなかったときの字"
   },
@@ -777,6 +784,15 @@
   },
   "store.photoNotFound": {
     "desc": "保存：端末の中の写真が見つからないときのエラー"
+  },
+  "store.noCoupleYet": {
+    "desc": "保存：ふたりの場所（ペア）にまだ入っていないのに書こうとしたときのエラー"
+  },
+  "store.coupleNotLoaded": {
+    "desc": "保存：今のふたりの場所を一度も読みこめていない（オフラインで初めて開いたなど）ときに書こうとしたエラー"
+  },
+  "store.notSentAfterUnpair": {
+    "desc": "保存：ペアを解除した（または別のふたりに入った）ので、その前に書いてまだ送れていなかったものを捨てたときのお知らせ"
   },
   "store.couldntChangeThisEntryOnly": {
     "desc": "保存：ほかの人の記録をなおそうとしたときのエラー"

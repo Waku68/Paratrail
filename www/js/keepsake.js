@@ -1,11 +1,10 @@
 // その日の日数を1枚の画像にして保存する（ホームの SAVE）。
 // 横 1080 で、縦はその端末の画面と同じ比率（iPhone なら 1080×2340 くらい。写真アプリで上下にすきまが出ないように）。並びはホームとだいたい同じで、タブ・SAVE・時計は入れない。記念日の日は、ホームと同じテープも入れる。
 // iPhone では共有の画面の「画像を保存」で写真アプリに入る。共有が使えないブラウザではダウンロードになる。
-import { CONFIG } from './config.js';
 import { h, reduceMotion } from './dom.js';
 import { T } from './i18n.js';
 import { today, daysBetween, nextMonthly, nextYearly, spanLabel, plural, dots } from './dates.js';
-import { store, data, byCreated } from './state.js';
+import { store, data, byCreated, startDate } from './state.js';
 import { TH } from './theme.js';
 import { showDialog, closeDialog } from './forms.js';
 import { shareFile } from './native.js';
@@ -19,10 +18,11 @@ const enSpan = (months) => {
 // 今日の記念日。テープ1本に1つで、月ごとの記念日 → 100日ごと → MORE で足した記念日（◯年）の順。4つ目からは3本目にまとめる
 //  text：長い字（いまは使っていない）　card：テープに書く短い字（ホームも画像も）　en：英字（Anton）で書くか　say：読み上げ用
 function todaysTapes(t = today()) {
-  const days = daysBetween(CONFIG.START_DATE, t);
+  const sd = startDate();
+  const days = sd ? daysBetween(sd, t) : 0;
   const out = [];
-  const nm = nextMonthly(CONFIG.START_DATE, t);
-  if (nm.months > 0 && nm.date === t) {
+  const nm = sd && nextMonthly(sd, t);
+  if (nm && nm.months > 0 && nm.date === t) {
     const s = enSpan(nm.months);
     out.push({ en: true, text: `HAPPY ANNIVERSARY ✦ ${s} ✦`, card: `✦ HAPPY ${s} ✦`,
       say: T('keepsake.todayIsOurAnniversary', { span: spanLabel(nm.months) }) });
@@ -122,7 +122,7 @@ const CARD_TAPES = {
 const D = 2340;
 
 async function render(t) {
-  const days = daysBetween(CONFIG.START_DATE, t);
+  const days = daysBetween(startDate(), t);
   const tapes = todaysTapes(t);
   // 字（Anton・M PLUS）が読みこまれるのを少しだけ待つ
   await Promise.race([
@@ -155,7 +155,7 @@ async function render(t) {
     ctx.fillText(text, W / 2 + 2, y + 47);
     spacing(ctx, 0);
   };
-  tagAt(`SINCE ${dots(CONFIG.START_DATE)}`, 200, true);
+  tagAt(`SINCE ${dots(startDate())}`, 200, true);
 
   // 日数：ホームと同じく縦に引きのばして、白いずらし影
   const num = String(days), F = 500;
@@ -196,7 +196,8 @@ async function render(t) {
 // ブラウザの共有の画面は、タップしてすぐに呼ばないと iPhone で断られるので、先に画像を作って見せてから SAVE で呼ぶ
 async function saveDays() {
   const t = today();
-  const days = daysBetween(CONFIG.START_DATE, t);
+  if (!startDate()) return;   // 付き合った日がまだないときは、ボタンも出していない
+  const days = daysBetween(startDate(), t);
   const name = `paratrail-${days}days.png`;
   let png = null, url = '';
   const img = h('img', { class: 'keep-img', alt: T('keepsake.daysImage', { days }) });

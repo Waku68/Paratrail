@@ -1,9 +1,8 @@
 // DAYS：記念日。付き合った日と、足した記念日のカウント。
-import { CONFIG } from '../config.js';
 import { h } from '../dom.js';
 import { T } from '../i18n.js';
 import { today, daysBetween, nextMonthly, nextYearly, spanLabel, dots, md } from '../dates.js';
-import { store, data } from '../state.js';
+import { store, data, startDate } from '../state.js';
 import { openForm, F } from '../forms.js';
 import { canEdit, removeEntry } from '../entries.js';
 import { pageNav, pageHead } from '../shell.js';
@@ -11,8 +10,8 @@ import { pageNav, pageHead } from '../shell.js';
 // つぎに来る記念日を、近い順に並べる（MORE のコルクボード用）
 function annivLines() {
   const t = today();
-  const nm = nextMonthly(CONFIG.START_DATE, t);
-  const lines = [{ title: T('anniv.anniversary', { span: spanLabel(nm.months) }), left: daysBetween(t, nm.date), date: nm.date }];
+  const sd = startDate(), nm = sd && nextMonthly(sd, t);
+  const lines = nm ? [{ title: T('anniv.anniversary', { span: spanLabel(nm.months) }), left: daysBetween(t, nm.date), date: nm.date }] : [];
   for (const e of data.entries.filter((x) => x.section === 'anniversary' && x.date)) {
     const n = daysBetween(t, e.date);
     if (n >= 0) lines.push({ title: e.title, left: n, date: e.date, entry: e });
@@ -58,7 +57,7 @@ function annivPage() {
   };
   return h('div', {}, pageNav(true),
     pageHead(T('name.anniv'), h('button', { class: 'btn', onclick: addAnniv }, T('anniv.addDay'))),
-    h('div', { class: 'cards' }, block(T('anniv.theDayWeStartedDating'), CONFIG.START_DATE), custom.map((e) => block(e.title, e.date, e))));
+    h('div', { class: 'cards' }, startDate() && block(T('anniv.theDayWeStartedDating'), startDate()), custom.map((e) => block(e.title, e.date, e))));
 }
 function annivFields() {
   return [F.title(T('anniv.whatDay'), T('anniv.eGOurFirstTrip')), { ...F.date(), required: true }, F.body];
