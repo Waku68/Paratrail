@@ -23,3 +23,4 @@
 - `.js` `.css` に `?v=` の番号は付けない（アプリに同梱するので要らない）。`modulepreload` も書かない。
 - データベースは `supabase/`（Phase 2、`docs/phase2.md`）。変更は `supabase/migrations/` に番号順の SQL で足す（SQL Editor に貼らない）。手元に Docker がないので、確かめは push して Check の `db`（その場で Supabase を立てて `supabase/tests/*.test.mjs` を流す。結果は注釈）。手元用の URL と鍵はテストが動かすたびに CLI から読む（決まった値でもリポジトリに書かない。`check-www.mjs` が JWT と `sb_…` の形で止める）。Our Odyssey の `supabase/` は読んで参考にするだけで、写さない。
 - アプリとサーバーの約束ごと（呼べる関数の名前と引数・今のふたりの読み方・写真の置き場所 `<ふたり>/<ユーザー>/…`・知らせのチャンネル）は `www/js/server.js` の1か所。関数を足す・変えたら、マイグレーションと一緒にここの一覧も直す（`check-www.mjs` がマイグレーションとくらべ、CI の `db` が本物で呼んでみる。代役の `tests/fake-supabase.js` は一覧にないものを止める）。記録・ひとこと・気分を足すときは、アプリが必ず今のふたりの `couple_id` を書く（データベースは自動で入れない）。
+- サインインしたけれど、どのふたりにもいない人には、最初の画面（`www/js/pages/welcome.js`。名前 → ふたりの場所を作る／招待コードを入れる）が出る（Phase 2 の 12）。代役の `tests/fake-supabase.js` のペアの関数は、`supabase/migrations` の pairing.sql と同じところで断るように書いてある。ペアの関数を変えたら、代役の中身もそろえる。

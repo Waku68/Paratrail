@@ -10,6 +10,7 @@ import { valuesPage } from './pages/values.js';
 import { annivPage } from './pages/anniv.js';
 import { settingsPage } from './pages/settings.js';
 import { logPage } from './pages/log.js';
+import { welcomePage, holding } from './pages/welcome.js';
 
 // 2本指で縮めたとき、画面より小さくはならないようにする（iPhone で縮めすぎて外が見えてから戻る動きを止める）。
 // 拡大と、拡大したところから元の大きさまで戻すのはそのまま。地図・気分・写真などの中のピンチは、それぞれが自分で受けとる。
@@ -33,5 +34,7 @@ setPages({
     values: valuesPage, anniv: annivPage, settings: settingsPage },
   // その下（#/more/◯◯/◯◯）
   deep: { 'settings/log': logPage },
+  // どのふたりの場所にもいないときの最初の画面（名前 → 作る／招待コードで入る）
+  welcome: { page: welcomePage, holding },
 });
 start();

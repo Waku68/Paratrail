@@ -200,6 +200,19 @@ export async function shareFile(blob, name, { webShare = false } = {}) {
   document.body.append(a); a.click(); a.remove();
 }
 
+/* ---------- 文を外に送る（招待コード） ----------
+   アプリでは共有シート（Share）。ブラウザでは Web Share（タップしてすぐに呼ぶこと。間に await があると出せない）、なければコピー。
+   'shared'・'copied'・null（やめた・できなかった）を返す */
+export async function shareText(text) {
+  if (isApp) {
+    try { await P.Share.share({ text }); return 'shared'; } catch (e) { if (/cancel/i.test(msg(e))) return null; throw e; }
+  }
+  if (navigator.share) {
+    try { await navigator.share({ text }); return 'shared'; } catch (e) { if (e.name === 'AbortError') return null; /* 出せなかった：コピーにする */ }
+  }
+  try { await navigator.clipboard.writeText(text); return 'copied'; } catch { return null; }
+}
+
 /* ---------- アプリの版（ログの画面に出す） ----------
    アプリでは { version, build }（App.getInfo）。ブラウザ・取れなかったときは null */
 export async function appInfo() {

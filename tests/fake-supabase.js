@@ -4,7 +4,7 @@
 //  ・写真は <ふたり>/<自分>/… にだけ置ける。読めるのは今のふたりの写真（secret は自分の分）だけ
 //  ・相手の更新の知らせは、今のふたりの非公開チャンネル couple:<ふたり> だけに、{ table, op, id } で届く
 //  ・データベースの関数と Edge Functions は、www/js/server.js の一覧にないもの・引数がちがうものは止まる。
-//    一覧にあって、ここにまだ中身を書いていないものは、呼ぶとエラー（中身は、呼ぶ画面を作るとき＝Phase 2 の 12・13 に書く）
+//    一覧にあって、ここにまだ中身を書いていないものは、呼ぶとエラー（中身は、呼ぶ画面を作るときに書く。ペアの4つは Phase 2 の 12）
 const { RPC, FUNCTIONS, checkCall } = await import('/js/server.js').catch(() => ({}));
 const U1 = '11111111-1111-4111-8111-111111111111', U2 = '22222222-2222-4222-8222-222222222222';
 // Apple でサインインの代役（run.mjs の appleStandIn）が入れる sub → 今いる人
@@ -14,7 +14,7 @@ const seed = JSON.parse(JSON.stringify(window.__seed));
 const db = window.__fake = {
   offline: false,
   session: null,
-  tables: { couples: [], couple_members: [], ...seed },
+  tables: { couples: [], couple_members: [], invites: [], ...seed },
   channels: [],
   uploads: [],   // 送れた写真の名前（アプリの代役のテストで見る）
   // 今いるふたり（本物の my_couple() と同じ：抜けていない・解除中でない）
@@ -55,7 +55,7 @@ const rls = (table) => ({ data: null, error: { message: `new row violates row-le
 function visible(table, r) {
   const c = mine();
   if (table === 'couples') return r.id === c;
-  if (table === 'couple_members') return r.couple_id === c;
+  if (table === 'couple_members' || table === 'invites') return r.couple_id === c;
   if (table === 'profiles') return r.id === me() || db.tables.couple_members.some((m) => m.couple_id === c && !m.left_at && m.user_id === r.id);
   if (table === 'entries') return r.couple_id === c && (r.section !== 'secret' || r.author === me());
   if (table === 'comments') return r.couple_id === c;
@@ -125,8 +125,79 @@ function query(table) {
   return api;
 }
 
+// ペアの関数（supabase/migrations の pairing.sql と同じところで断る）。うまくいかない理由は、
+// create_couple・make_invite はキーをメッセージにしたエラー（P0001）、peek_invite・join_couple は { error: キー } のデータ
+const ABC = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+const ok = (data) => ({ data, error: null, status: 200 });
+const raise = (key) => ({ data: null, error: { message: key, code: 'P0001' }, status: 400 });
+// ログインしていない人には、関数そのものが与えられていない
+const signed = (fn) => (args) => (me() ? fn(args, me()) : { data: null, error: { code: '42501', message: 'permission denied for function' }, status: 401 });
+const active = (c) => db.tables.couple_members.filter((m) => m.couple_id === c && !m.left_at).length;
+// 抜けていないメンバーの行（create_couple・join_couple は、解除中のふたりも数える。my_couple() とはちがう）
+const memberOf = (who) => db.tables.couple_members.find((m) => m.user_id === who && !m.left_at)?.couple_id ?? null;
+const cleanCode = (s) => String(s ?? '').replace(/[^0-9A-Za-z]/g, '').toUpperCase();
+const usable = (code) => db.tables.invites.find((i) => i.code === code && !i.used_at && new Date(i.expires_at) > new Date()
+  && db.tables.couples.some((c) => c.id === i.couple_id && !c.closing_at));
+// まちがえた回数（join_attempts。だれも読めない表なので、tables には入れない）
+const tooMany = (who) => (db.attempts || []).filter((a) => a.user_id === who && a.at > Date.now() - 3600e3).length >= 10;
+const wrongTry = (who) => { (db.attempts ||= []).push({ user_id: who, at: Date.now() }); return ok({ error: 'invite_invalid' }); };
+const hasRecords = (c) => ['entries', 'comments', 'moods'].some((t) => (db.tables[t] || []).some((r) => r.couple_id === c))
+  || db.uploads.some((n) => n.replace(/^secret\//, '').startsWith(`${c}/`));
+
 // データベースの関数と Edge Functions の中身（一覧の名前だけ。まだ書いていないものは、呼ぶとエラー）
-const RPC_BODIES = {};
+const RPC_BODIES = {
+  create_couple: signed(({ first_date = null }, who) => {
+    if (first_date !== null && !/^\d{4}-\d{2}-\d{2}$/.test(first_date)) return { data: null, error: { code: '22007', message: `invalid input syntax for type date: "${first_date}"` }, status: 400 };
+    if (memberOf(who)) return raise('already_in_couple');
+    const id = `c1c1c1c1-0000-4000-8000-${String(db.made = (db.made || 0) + 1).padStart(12, '0')}`, at = new Date().toISOString();
+    db.tables.couples.push({ id, start_date: first_date, start_date_prev: null, start_date_changed_at: null, start_date_changed_by: null, created_at: at, closing_at: null, purge_after: null });
+    db.tables.couple_members.push({ couple_id: id, user_id: who, joined_at: at, left_at: null });
+    db.emit('couple_members', { id: who, couple_id: id });
+    return ok(id);
+  }),
+  make_invite: signed((_, who) => {
+    const c = mine();
+    if (!c) return raise('not_in_couple');
+    if (active(c) >= 2) return raise('couple_full');
+    db.tables.invites = db.tables.invites.filter((i) => !(i.couple_id === c && !i.used_at));   // 前のコードは使えなくする
+    // 本物はランダム。ここでは回数から決める（画面のくらべっこで毎回同じになるように）
+    const n = db.inviteSeq = (db.inviteSeq || 0) + 1;
+    const code = Array.from({ length: 8 }, (_, i) => ABC[(n * 13 + i * 7) % 32]).join('');
+    const expires_at = new Date(Date.now() + 7 * 864e5).toISOString();
+    db.tables.invites.push({ code, couple_id: c, created_by: who, expires_at, used_by: null, used_at: null });
+    return ok({ code, expires_at });
+  }),
+  peek_invite: signed(({ invite_code }, who) => {
+    if (tooMany(who)) return ok({ error: 'too_many_tries' });
+    const inv = usable(cleanCode(invite_code));
+    if (!inv) return wrongTry(who);
+    if (inv.couple_id === mine()) return ok({ error: 'own_couple' });
+    if (active(inv.couple_id) >= 2) return ok({ error: 'couple_full' });
+    return ok({ name: db.tables.profiles.find((p) => p.id === inv.created_by)?.display_name ?? null });
+  }),
+  join_couple: signed(({ invite_code }, who) => {
+    if (tooMany(who)) return ok({ error: 'too_many_tries' });
+    const inv = usable(cleanCode(invite_code));
+    if (!inv) return wrongTry(who);
+    const own = memberOf(who);
+    if (own === inv.couple_id) return ok({ error: 'own_couple' });
+    if (active(inv.couple_id) >= 2) return ok({ error: 'couple_full' });
+    if (own) {
+      // 1人だけで中が空なら消して入る（メンバー・招待コードもいっしょに消える）。相手がいる・記録があれば断る
+      if (active(own) >= 2) return ok({ error: 'already_in_couple' });
+      if (hasRecords(own)) return ok({ error: 'has_records' });
+      db.tables.couples = db.tables.couples.filter((c) => c.id !== own);
+      db.tables.couple_members = db.tables.couple_members.filter((m) => m.couple_id !== own);
+      db.tables.invites = db.tables.invites.filter((i) => i.couple_id !== own);
+    }
+    const at = new Date().toISOString();
+    db.tables.couple_members.push({ couple_id: inv.couple_id, user_id: who, joined_at: at, left_at: null });
+    inv.used_by = who; inv.used_at = at;
+    db.tables.invites = db.tables.invites.filter((i) => !(i.couple_id === inv.couple_id && !i.used_at));   // ほかのコードは使えなくする
+    db.emit('couple_members', { id: who, couple_id: inv.couple_id });
+    return ok({ couple_id: inv.couple_id });
+  }),
+};
 const FUNCTION_BODIES = {};
 for (const [bodies, list, what] of [[RPC_BODIES, RPC, 'RPC'], [FUNCTION_BODIES, FUNCTIONS, 'FUNCTIONS']]) {
   for (const name of Object.keys(bodies)) if (list && !(name in list)) throw new Error(`fake-supabase：server.js の ${what} にない ${name} の中身がある`);

@@ -97,7 +97,15 @@ function route() {
 let shown = null;
 function draw() {
   if (LEGACY[location.hash]) history.replaceState(null, '', LEGACY[location.hash]);
-  if (store.mode === 'supabase' && data.couple === null) { shown = null; app.replaceChildren(noCouplePage()); return; }
+  // どのふたりの場所にもいない（読めていないだけの undefined はのぞく）・作ったばかりでコードを送っている途中：最初の画面（pages/welcome.js）。
+  // LOG の場所なら LOG（戻ると最初の画面）
+  if (store.mode === 'supabase' && (data.couple === null || pages.welcome?.holding())) {
+    shown = null;
+    app.replaceChildren(location.hash === LOG_HASH && pages.deep?.['settings/log']
+      ? pages.deep['settings/log']({ href: '#/', label: T('welcome.back') })
+      : pages.welcome.page());
+    return;
+  }
   const r = route();
   let dir = 0;
   if (shown && (shown.tab !== r.tab || shown.depth !== r.depth)) dir = r.tab !== shown.tab ? Math.sign(r.tab - shown.tab) : Math.sign(r.depth - shown.depth);
@@ -167,14 +175,6 @@ function loggedOut() {
   app.replaceChildren(location.hash === LOG_HASH && pages.deep?.['settings/log']
     ? pages.deep['settings/log']({ href: '#/', label: T('shell.backToLogin') })
     : loginPage());
-}
-
-// ログインしたけれど、どのふたりにも入っていない（ふたりを作る・招待コードで入る画面は Phase 2 の 12 で作る。それまでの仮の画面）
-function noCouplePage() {
-  return h('div', {}, h('div', { class: 'nav' }, h('span'), h('span', { class: 'word' }, 'Paratrail'), h('span')),
-    h('div', { class: 'head' }, h('h1', {}, T('shell.noCoupleTitle')), h('p', { class: 'jp' }, T('shell.noCoupleText'))),
-    h('div', { class: 'row' }, h('button', { class: 'btn ghost', onclick: async () => { await store.signOut(); location.hash = '#/'; start(); } }, T('settings.logOut'))),
-    h('p', {}, h('a', { class: 'link', href: 'check.html' }, T('log.checkPage'))));
 }
 
 /* ---------- ネットがないときも書けるように ---------- */

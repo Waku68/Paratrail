@@ -755,7 +755,7 @@ async function liveLogFlow(browser) {
 
 // Apple でサインイン（代役の Apple と Supabase）：
 //  アプリの外（プラグインのないブラウザ）では押せず、そう出る。
-//  はじめての人：Apple がくれた名前がプロフィールに入る（どのふたりにもいないので、仮の画面）。名前はログに出さない。
+//  はじめての人：Apple がくれた名前がプロフィールに入る（どのふたりにもいないので最初の画面で、名前の欄に入っている）。名前はログに出さない。
 //  2回目（Apple は名前をくれない）・名前を自分でなおしたあと（Apple がまた名前をくれても）は、名前を変えない
 async function appleFlow(browser) {
   const check = (ok, msg) => { if (!ok) errors.push(`[live-apple] ${msg}`); };
@@ -774,6 +774,7 @@ async function appleFlow(browser) {
   await signIn(page, 'new', 'ok', APPLE_NAME); await page.waitForTimeout(1200);
   await snap('new-user');
   check(await nameOf() === 'Zqxgiven Zqxfamily' && await page.locator('.apple-btn').count() === 0, `はじめての人に、Apple がくれた名前が入らない（${await nameOf()}）`);
+  check(await page.locator('.welcome-form input').inputValue().catch(() => '') === 'Zqxgiven Zqxfamily', 'はじめての人が、名前の入った最初の画面にならない');
   check(!(await page.evaluate(() => /zqx/i.test(localStorage.getItem('paratrail-log') || ''))), 'サインインで受けとったもの（名前など）がログに出ている');
   await logOut();
   await signIn(page, 'new'); await page.waitForTimeout(1200);
@@ -786,9 +787,128 @@ async function appleFlow(browser) {
   await ctx.close();
 }
 
+// 最初の画面（ログインあり・代役の Supabase。phase2.md の 12）：
+//  はじめての人：名前（Apple がくれた名前が入っている・空では進めない）→ 作る → 付き合いはじめた日（えらばないと進めない・先の日はえらべない）→
+//  ふたりの場所と招待コードができる → SHARE で、コードの入った文を送る → 描きなおしても、コードの画面のまま →
+//  START で、1人のまま書き始められる（どのタブも開ける）
+//  もう一人：コードをまちがえると断られる → 小文字・ハイフンなしでも通る → 「◯◯さんとペアになりますか？」→ 入る → ふたりの画面
+//  まちがいが10回続くと、しばらく受けつけない。ログに招待コード・名前は出ない
+async function welcomeFlow(browser) {
+  const { ctx, page } = await newPage(browser, 'live', 'ja');
+  const snap = snapper(page, 'live-welcome');
+  const check = (ok, msg) => { if (!ok) errors.push(`[live-welcome] ${msg}`); };
+  const fake = (fn, arg) => page.evaluate(fn, arg);
+  const err = async () => (await page.locator('.welcome > p.err').textContent().catch(() => '')) || '';
+  const input = () => page.locator('.welcome-form input');
+  const value = () => input().inputValue().catch(() => null);
+  const next = async (wait = 800) => { await page.locator('.welcome-form button[type=submit]').click(); await page.waitForTimeout(wait); };
+  const uid = () => fake(() => window.__fake.session?.user.id);
+  const nameOf = (id) => fake((id) => window.__fake.tables.profiles.find((p) => p.id === id)?.display_name, id);
+  const logOut = async () => {
+    await go(page, '#/more/settings'); await page.waitForTimeout(300); await openFolds(page);
+    await page.locator('button', { hasText: 'LOG OUT' }).click(); await page.waitForTimeout(700);
+  };
+  // 共有シートのかわり：送ろうとした文を覚えておく
+  await page.addInitScript(() => { Object.defineProperty(navigator, 'share', { configurable: true, value: async ({ text }) => { (window.__shared ||= []).push(text); } }); });
+  await page.goto(BASE); await page.waitForTimeout(600);
+
+  /* はじめての人：名前 */
+  await signIn(page, 'aki', 'ok', APPLE_NAME); await page.waitForTimeout(1200);
+  const aki = await uid();
+  await snap('name');
+  check(await value() === 'Zqxgiven Zqxfamily', `名前の欄に、Apple がくれた名前が入っていない（${await value()}）`);
+  await input().fill('  '); await next(300);
+  check((await err()).includes('名前を入れてください'), `名前が空なのに進めた（${await err()}）`);
+  check(await nameOf(aki) === 'Zqxgiven Zqxfamily', '名前が空なのに、プロフィールを書きかえた');
+  await snap('name-empty', 100);
+  await input().fill('zqxあき'); await next();
+  check(await nameOf(aki) === 'zqxあき', `名前がプロフィールに入らない（${await nameOf(aki)}）`);
+  await snap('choose');
+  // もどると、入れた名前のまま
+  await page.locator('.welcome .nav a.link').click(); await page.waitForTimeout(300);
+  check(await value() === 'zqxあき', 'もどったら、入れた名前が消えた');
+  await next();
+
+  /* 作る：付き合いはじめた日 → ふたりの場所と招待コード */
+  await page.locator('.welcome-choices .btn').first().click(); await page.waitForTimeout(400);
+  await snap('create', 100);
+  check(await page.locator('.welcome .strip .day').last().isDisabled(), '付き合いはじめた日に、先の日がえらべる');
+  await page.locator('.welcome-go .btn').click(); await page.waitForTimeout(300);
+  check((await err()).includes('付き合いはじめた日をえらんで'), `日をえらばずに作れた（${await err()}）`);
+  check(!(await fake((id) => window.__fake.tables.couple_members.some((m) => m.user_id === id), aki)), '日をえらばないのに、ふたりの場所ができた');
+  await page.locator('.welcome input.month-native').fill('2024-06-28'); await page.waitForTimeout(200);
+  await page.locator('.welcome-go .btn').click(); await page.waitForTimeout(1200);
+  const made = await fake((id) => {
+    const t = window.__fake.tables, m = t.couple_members.find((x) => x.user_id === id && !x.left_at);
+    return { couple: m?.couple_id, start: t.couples.find((c) => c.id === m?.couple_id)?.start_date, invites: t.invites.filter((i) => i.couple_id === m?.couple_id) };
+  }, aki);
+  const code = made.invites[0]?.code || '', shownCode = code.replace(/^(.{4})(.{4})$/, '$1-$2');
+  check(made.couple && made.start === '2024-06-28', `ふたりの場所ができない・付き合いはじめた日が入らない（${JSON.stringify(made)}）`);
+  check(made.invites.length === 1 && made.invites[0].created_by === aki, `招待コードができない（${made.invites.length}）`);
+  check(code && await page.locator('.invite-code').textContent().catch(() => '') === shownCode, '招待コードが XXXX-XXXX で出ていない');
+  await snap('invite');
+  await page.locator('.welcome-invite .btn', { hasText: 'SHARE' }).click(); await page.waitForTimeout(300);
+  const shared = await fake(() => window.__shared || []);
+  check(shared.length === 1 && shared[0].includes(shownCode) && shared[0].includes('Paratrail'), `SHARE で、招待コードの入った文を送っていない（${shared.length}）`);
+  // 共有シートから戻った・相手の更新を取りこんだ：描きなおしても、コードの画面のまま
+  await page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('focus')); }); await page.waitForTimeout(1200);
+  check(await page.locator('.invite-code').textContent().catch(() => '') === shownCode, '描きなおしたら、招待コードの画面でなくなった');
+
+  /* START：1人のまま書き始める */
+  await page.locator('.welcome-go .btn', { hasText: 'START' }).click(); await page.waitForTimeout(1200);
+  check(!(await page.locator('.welcome').count()), 'START を押しても、最初の画面のまま');
+  check(await page.locator('.big.first').count() === 1, 'START のあとのホームに、付き合いはじめた日からの日数が出ていない');
+  await snap('home-alone');
+  for (const hash of ['#/map', '#/mood', '#/more', '#/more/like', '#/more/settings', '#/']) {
+    await go(page, hash); await page.waitForTimeout(hash === '#/map' ? 1000 : 400);
+    check(!(await page.locator('.welcome').count()) && await page.locator('#app').evaluate((e) => e.childElementCount > 0).catch(() => false), `1人のまま ${hash} が開けない`);
+  }
+  await logOut();
+
+  /* もう一人：招待コードで入る */
+  await signIn(page, 'bo'); await page.waitForTimeout(1200);
+  const bo = await uid();
+  check(bo !== aki && await value() === '', `2人目の名前の欄が空でない（前の人のが残っている：${await value()}）`);
+  await input().fill('zqxぼう'); await next();
+  await page.locator('.welcome-choices .btn').nth(1).click(); await page.waitForTimeout(400);
+  await snap('join', 100);
+  await input().fill('ZZZZ-ZZZZ'); await next();
+  check((await err()).includes('ちがうか'), `ちがうコードで断られない（${await err()}）`);
+  await snap('join-wrong', 100);
+  await input().fill(code.toLowerCase()); await next();
+  const q = await page.locator('.welcome-q').textContent().catch(() => '');
+  check(q === 'zqxあきさんとペアになりますか？', `入る前に、作った人の名前で聞いていない（${q}）`);
+  await snap('confirm', 100);
+  await page.locator('.welcome-choices .btn').click(); await page.waitForTimeout(1500);
+  const paired = await fake(([c, code]) => {
+    const t = window.__fake.tables;
+    return { members: t.couple_members.filter((m) => m.couple_id === c && !m.left_at).map((m) => m.user_id).sort(), invite: t.invites.find((i) => i.code === code) };
+  }, [made.couple, code]);
+  check(JSON.stringify(paired.members) === JSON.stringify([aki, bo].sort()) && paired.invite?.used_by === bo, `招待コードで入れていない（${JSON.stringify(paired)}）`);
+  check(!(await page.locator('.welcome').count()) && await page.locator('.big.first').count() === 1, '入ったあと、ふたりのホームにならない');
+  const names = await page.evaluate(async () => { const { data } = await import('/js/state.js'); return data.profiles.map((p) => p.display_name).sort().join(','); });
+  check(names === 'zqxあき,zqxぼう', `入ったあと、相手の名前が読めていない（${names}）`);
+  await snap('home-paired');
+  await logOut();
+
+  /* まちがいが続くと、しばらく受けつけない */
+  await signIn(page, 'cho'); await page.waitForTimeout(1200);
+  await input().fill('zqxちょう'); await next();
+  await page.locator('.welcome-choices .btn').nth(1).click(); await page.waitForTimeout(400);
+  await page.evaluate(async () => { const { store } = await import('/js/state.js'); for (let i = 0; i < 10; i++) await store.rpc('peek_invite', { invite_code: 'WRONG' }); });
+  await input().fill('ZZZZZZZZ'); await next();
+  check((await err()).includes('まちがいが続いた'), `10回まちがえても、まだ受けつける（${await err()}）`);
+  check(await fake(() => (window.__fake.attempts || []).length) === 11, 'まちがえた回数の数え方が本物とちがう（しばらく受けつけないあいだは数えない）');
+  await snap('too-many', 100);
+  const log = await page.evaluate(() => localStorage.getItem('paratrail-log') || '');
+  // コードは小文字でも入れたので、大文字にしてから探す
+  check(log.includes('invite_invalid') && !log.toUpperCase().includes(code) && !log.toUpperCase().includes(shownCode) && !/zqx/i.test(log), 'ログに招待コードや名前が出ている（または断った理由が出ていない）');
+  await ctx.close();
+}
+
 // ふたりが変わったとき（ログインあり・代役の Supabase）：
 //  前のふたりで書いて送れていなかった分は、新しいふたりに入れずに知らせる → 新しいふたりの画面になる → チャンネルも入れかわる →
-//  バックアップから戻すと、バックアップの中のふたりでなく今のふたりに入る → どのふたりにもいなくなったら仮の画面で、書けない
+//  バックアップから戻すと、バックアップの中のふたりでなく今のふたりに入る → どのふたりにもいなくなったら最初の画面（名前から）で、書けない
 async function coupleFlow(browser) {
   const { ctx, page } = await newPage(browser, 'live', 'ja');
   const snap = snapper(page, 'live-couple');
@@ -855,11 +975,11 @@ async function coupleFlow(browser) {
   const back = await fake(() => ['entries', 'moods', 'comments'].map((t) => window.__fake.tables[t].filter((r) => r.id.startsWith('eeeeeeee')).map((r) => r.couple_id)).flat());
   check(back.length === 3 && back.every((c) => c === C3), `バックアップから戻した分が今のふたりに入っていない（${JSON.stringify(back)}）`);
   fs.rmSync(tmp, { recursive: true, force: true });
-  // どのふたりにもいなくなった → 仮の画面。書こうとしても止まる。チャンネルからも出る
+  // どのふたりにもいなくなった → 最初の画面（名前から。今の名前が入っている）。書こうとしても止まる。チャンネルからも出る
   await fake(([U1, C3]) => { const m = window.__fake.tables.couple_members.find((x) => x.user_id === U1 && x.couple_id === C3); m.left_at = new Date().toISOString(); }, [U1, C3]);
   await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await page.waitForTimeout(1200);
   await snap('no-couple', 300);
-  check(await page.evaluate(() => document.body.textContent.includes('まだふたりの場所がありません')), 'どのふたりにもいないのに、仮の画面にならない');
+  check(await page.locator('.welcome-form input').inputValue().catch(() => '') === 'ao', 'どのふたりにもいないのに、最初の画面（今の名前が入った名前の欄）にならない');
   const blocked = await page.evaluate(async () => { const { store } = await import('/js/state.js'); try { await store.saveEntry({ section: 'like', title: 'どこにも書けない' }); return 'saved'; } catch (e) { return e.message; } });
   check(blocked.includes('まだふたりの場所がありません'), `どのふたりにもいないのに書けた（${blocked}）`);
   check(!(await fake(() => window.__fake.channels.length)), 'どのふたりにもいないのに、知らせのチャンネルに残っている');
@@ -1201,7 +1321,7 @@ async function nativeFlow(browser) {
 const browser = await chromium.launch({ executablePath: CHROME, headless: true });
 try {
   const only = process.env.ONLY || 'ja,en,live,native,boot';
-  for (const f of [only.includes('ja') && (() => demoFlow(browser, 'ja')), only.includes('en') && (() => demoFlow(browser, 'en')), only.includes('live') && (() => liveFlow(browser)), only.includes('live') && (() => coupleFlow(browser)), only.includes('live') && (() => liveLogFlow(browser)), only.includes('live') && (() => appleFlow(browser)), only.includes('boot') && (() => bootFlow(browser)),
+  for (const f of [only.includes('ja') && (() => demoFlow(browser, 'ja')), only.includes('en') && (() => demoFlow(browser, 'en')), only.includes('live') && (() => liveFlow(browser)), only.includes('live') && (() => coupleFlow(browser)), only.includes('live') && (() => liveLogFlow(browser)), only.includes('live') && (() => appleFlow(browser)), only.includes('live') && (() => welcomeFlow(browser)), only.includes('boot') && (() => bootFlow(browser)),
     only.includes('native') && (() => nativeFlow(browser))].filter(Boolean)) {
     try { await f(); } catch (e) { errors.push(`FLOW FAILED: ${e.message.split('\n')[0]}`); }
   }

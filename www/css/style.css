@@ -27,6 +27,17 @@ body {
   font: 600 19px/1 -apple-system, system-ui, 'Helvetica Neue', sans-serif; letter-spacing: 0; }
 .apple-btn:disabled { opacity: .45; cursor: default; }
 .login-foot { margin-top: 28px; border-top: var(--line); padding-top: 4px; }
+.login-foot.row { justify-content: space-between; padding-top: 10px; }
+/* 最初の画面（pages/welcome.js） */
+.welcome-form, .welcome-choices { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
+.welcome-form > .btn, .welcome-choices > .btn { width: 100%; min-height: 56px; }
+.welcome-choices > p { margin: -4px 0 6px; }
+.welcome-go { margin-top: 16px; }
+.welcome-go > .btn { flex: 1; min-height: 52px; }
+.welcome .err:empty { display: none; }
+.invite-code { margin: 4px 0; font-family: var(--en); font-size: min(15vw, 64px); letter-spacing: .06em; line-height: 1.1; text-align: center; user-select: all; -webkit-user-select: all; }
+.welcome-invite > .row > .btn { flex: 1; }
+.welcome-q { margin: 8px 0 0; font-size: 22px; font-weight: 800; line-height: 1.4; overflow-wrap: anywhere; }
 /* 画面が出ないまま止まったとき（index.html の読みこみ前のスクリプト）：開くときのエラーと check.html へのリンク */
 .boot-help { margin-top: 18px; text-align: center; }
 .boot-err { margin: 0 0 6px; font: 500 11px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; opacity: .7; }

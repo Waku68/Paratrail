@@ -652,13 +652,6 @@
   "shell.appleSignInOnlyInApp": {
     "desc": "ログインの画面：iPhone のアプリの外（ブラウザ）で開いたときに、ボタンの下に出す字"
   },
-  "shell.noCoupleTitle": {
-    "desc": "ログインしたけれど、まだどのふたりにも入っていないときの仮の画面の大きな見出し",
-    "english": true
-  },
-  "shell.noCoupleText": {
-    "desc": "その仮の画面の説明（ふたりを作る・招待コードで入る画面はあとの版で入る）"
-  },
   "shell.offlineToSendLater": {
     "desc": "画面の上の同期の帯：オフラインで、送れていない記録があるとき",
     "params": {
@@ -2074,5 +2067,153 @@
   },
   "log.checkPageNote": {
     "desc": "LOG のいちばん下：確かめ用の画面（CHECK PAGE →）が何かの説明"
+  },
+  "welcome.back": {
+    "desc": "最初の画面：前の段にもどるリンク（どのふたりの場所にもいないときの LOG の画面でも、最初の画面にもどる）",
+    "english": true
+  },
+  "welcome.nameTitle": {
+    "desc": "最初の画面・名前の段：大きな見出し",
+    "english": true
+  },
+  "welcome.nameLead": {
+    "desc": "最初の画面・名前の段：見出しの下の説明"
+  },
+  "welcome.nameLabel": {
+    "desc": "最初の画面・名前の段：名前の欄の名前"
+  },
+  "welcome.enterAName": {
+    "desc": "最初の画面・名前の段：名前が空のまま進もうとしたとき"
+  },
+  "welcome.next": {
+    "desc": "最初の画面：次の段に進むボタン（名前・招待コードの段）",
+    "english": true
+  },
+  "welcome.chooseTitle": {
+    "desc": "最初の画面・作るか入るかをえらぶ段：大きな見出し",
+    "english": true
+  },
+  "welcome.chooseLead": {
+    "desc": "最初の画面・作るか入るかをえらぶ段：見出しの下の説明"
+  },
+  "welcome.create": {
+    "desc": "最初の画面：ふたりの場所を作るボタンの大きな字（英語）",
+    "english": true
+  },
+  "welcome.createSub": {
+    "desc": "最初の画面：ふたりの場所を作るボタンの、英語の下の小さな字（英語の画面では出ない）"
+  },
+  "welcome.createNote": {
+    "desc": "最初の画面・作るか入るかをえらぶ段：作るボタンの下の説明"
+  },
+  "welcome.enterCode": {
+    "desc": "最初の画面：招待コードを入れるボタンの大きな字（英語）",
+    "english": true
+  },
+  "welcome.enterCodeSub": {
+    "desc": "最初の画面：招待コードを入れるボタンの、英語の下の小さな字（英語の画面では出ない）"
+  },
+  "welcome.enterCodeNote": {
+    "desc": "最初の画面・作るか入るかをえらぶ段：招待コードのボタンの下の説明"
+  },
+  "welcome.createTitle": {
+    "desc": "最初の画面・付き合いはじめた日の段：大きな見出し",
+    "english": true
+  },
+  "welcome.createLead": {
+    "desc": "最初の画面・付き合いはじめた日の段：見出しの下の説明"
+  },
+  "welcome.pickADate": {
+    "desc": "最初の画面・付き合いはじめた日の段：日をえらばずに作ろうとしたとき"
+  },
+  "welcome.inviteTitle": {
+    "desc": "最初の画面・招待コードを送る段：大きな見出し",
+    "english": true
+  },
+  "welcome.inviteLead": {
+    "desc": "最初の画面・招待コードを送る段：見出しの下の説明。相手が押すボタンの名前を、その言語の画面に出る字で書く"
+  },
+  "welcome.inviteRule": {
+    "desc": "最初の画面・招待コードを送る段：コードの下",
+    "params": {
+      "date": "招待コードを使える最後の日（月日。日本語は 12月12日、英語は Dec 12）"
+    }
+  },
+  "welcome.inviteMessage": {
+    "desc": "最初の画面：共有シートで相手に送る文",
+    "params": {
+      "code": "招待コード（XXXX-XXXX）"
+    }
+  },
+  "welcome.share": {
+    "desc": "最初の画面・招待コードを送る段：共有シートを出すボタン",
+    "english": true
+  },
+  "welcome.copied": {
+    "desc": "最初の画面・招待コードを送る段：共有シートがなく、コピーしたとき"
+  },
+  "welcome.retry": {
+    "desc": "最初の画面・招待コードを送る段：コードを作れなかったときに、もう一度作るボタン",
+    "english": true
+  },
+  "welcome.start": {
+    "desc": "最初の画面・招待コードを送る段：書き始めるボタン（HOME へ）",
+    "english": true
+  },
+  "welcome.startNote": {
+    "desc": "最初の画面・招待コードを送る段：START の下の説明。自分だけの記録は相手に見えない"
+  },
+  "welcome.joinTitle": {
+    "desc": "最初の画面・招待コードを入れる段と、ペアになるか確かめる段：大きな見出し",
+    "english": true
+  },
+  "welcome.joinLead": {
+    "desc": "最初の画面・招待コードを入れる段：見出しの下の説明"
+  },
+  "welcome.codeLabel": {
+    "desc": "最初の画面・招待コードを入れる段：コードの欄の名前"
+  },
+  "welcome.enterTheCode": {
+    "desc": "最初の画面・招待コードを入れる段：空のまま進もうとしたとき"
+  },
+  "welcome.pairWith": {
+    "desc": "最初の画面・ペアになるか確かめる段：大きな問い",
+    "params": {
+      "name": "コードを作った相手の名前（相手が入れたもの。長いこともある）"
+    }
+  },
+  "welcome.pairWithPartner": {
+    "desc": "最初の画面・ペアになるか確かめる段：相手の名前がないときの問い"
+  },
+  "welcome.pairNote": {
+    "desc": "最初の画面・ペアになるか確かめる段：問いの下の説明"
+  },
+  "welcome.join": {
+    "desc": "最初の画面・ペアになるか確かめる段：入るボタンの大きな字（英語）",
+    "english": true
+  },
+  "welcome.joinSub": {
+    "desc": "最初の画面・ペアになるか確かめる段：入るボタンの、英語の下の小さな字（英語の画面では出ない）"
+  },
+  "welcome.errInviteInvalid": {
+    "desc": "最初の画面：招待コードがちがう・期限切れ・使用ずみ（invite_invalid）"
+  },
+  "welcome.errTooManyTries": {
+    "desc": "最初の画面：1時間に10回まちがえて、しばらく受けつけない（too_many_tries）"
+  },
+  "welcome.errCoupleFull": {
+    "desc": "最初の画面：そのふたりの場所にはもうふたりいる（couple_full）"
+  },
+  "welcome.errOwnCouple": {
+    "desc": "最初の画面：自分のふたりの場所のコードを入れた（own_couple）"
+  },
+  "welcome.errHasRecords": {
+    "desc": "最初の画面：いまの1人だけのふたりの場所に記録があって入れない（has_records）"
+  },
+  "welcome.errAlreadyInCouple": {
+    "desc": "最初の画面：もう別のふたりの場所に入っている（already_in_couple）"
+  },
+  "welcome.errSomething": {
+    "desc": "最初の画面：ほかの理由でうまくいかなかったとき（つながっていないなど）"
   }
 }
