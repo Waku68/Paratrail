@@ -169,7 +169,7 @@ test('片づけ：呼べるのは service だけ。30日すぎたふたりを写
   ok(await rpc(P.h1, 'unpair'), 'H1 が解除する（まだ30日たっていない）');
   ok(await admin('/rest/v1/join_attempts', { method: 'POST', body: [
     { user_id: P.n1.id, at: new Date(Date.now() - 2 * 864e5).toISOString() },
-    { user_id: P.n1.id },
+    { user_id: P.n1.id, at: new Date().toISOString() },   // まとめて入れるときは、どの行も同じ欄にする
   ] }), 'まちがいの記録（古いのと新しいの）');
   for (const [who, token] of [['ログインしていない人', null], ['ふつうの人', P.n1.token], ['公開の鍵', sb.anon.startsWith('eyJ') ? sb.anon : null]]) {
     if (who === '公開の鍵' && !token) continue;
