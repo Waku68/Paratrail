@@ -20,3 +20,4 @@
 - ネイティブの部分（消えない保存場所・共有・前に出た／裏に回った・見た写真の控え）は `www/js/native.js` を通す。プラグインは `window.Capacitor.Plugins` から呼び、ブラウザ用の代わりもそこに置く（`check-www.mjs` が、ほかのファイルで `Capacitor` を使うと止める）。小さな設定は `prefs`（localStorage ＋ Preferences）で読み書きする。外のリンクは `<a href>` のままでよい（Capacitor が Safari か各アプリで開く）。アプリの中でしか通らない道は、テストの代役（`tests/run.mjs` の `fakeCapacitor`）で流す。
 - ログは `www/js/log.js`（`app.js` がいちばん初めに読みこむ。設定 → `LOG →` と `check.html` で見る）。画面に出して済ませたエラーは `console.warn` で残す（`console.error` はテストが失敗として数える）。トークン・鍵・書いた中身（記録・ひとこと）はログに出さない。
 - `.js` `.css` に `?v=` の番号は付けない（アプリに同梱するので要らない）。`modulepreload` も書かない。
+- データベースは `supabase/`（Phase 2、`docs/phase2.md`）。変更は `supabase/migrations/` に番号順の SQL で足す（SQL Editor に貼らない）。手元に Docker がないので、確かめは push して Check の `db`（その場で Supabase を立てて `supabase/tests/*.test.mjs` を流す。結果は注釈）。手元用の URL と鍵はテストが動かすたびに CLI から読む（決まった値でもリポジトリに書かない。`check-www.mjs` が JWT と `sb_…` の形で止める）。Our Odyssey の `supabase/` は読んで参考にするだけで、写さない。

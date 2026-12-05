@@ -22,3 +22,4 @@ www/js/phase0-config.js
 *.csr
 *.pem
 *.mobileprovision
+.sb.env

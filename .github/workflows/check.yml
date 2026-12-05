@@ -1,6 +1,7 @@
 # 毎回の確かめ。
 #  ・www と scripts の文法、鍵が入っていないか（Linux）
 #  ・画面のテスト：ヘッドレス Chrome で全画面と主な操作を流す（Linux。tests/run.mjs。代役の Supabase とアプリで）
+#  ・データベースのテスト：Supabase をその場で立てて（Docker）、マイグレーションを流し、supabase/tests/ を流す（Linux）
 #  ・署名なしで iPhone のシミュレーター用にビルドできるか（Mac。Apple のアカウントは要らない）
 name: Check
 
@@ -71,6 +72,48 @@ jobs:
           path: ${{ runner.temp }}/screens
           retention-days: 7
           if-no-files-found: ignore
+
+  db:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash   # bash -eo pipefail（tee につないでも、落ちたら止まる）
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      # CLI の版は固定する（上げるときはここと supabase/README.md を変える）
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+      # どの手順も出力を db.log にためる（失敗したら、最後の手順で注釈にする）。
+      # 使わないもの（管理画面・画像の変換・メールの受け箱・ログの集め）は立てない。マイグレーションはここで流れる
+      - name: Supabase を立てる
+        run: supabase start -x studio,imgproxy,mailpit,logflare,vector,supavisor,postgres-meta 2>&1 | tee -a "$RUNNER_TEMP/db.log"
+      # 手元用の URL と鍵（この場かぎり）。中身はログにも出さない（名前だけ）
+      - name: URL と鍵を読む
+        run: |
+          supabase status -o env > "$RUNNER_TEMP/sb.env"
+          echo "読めた名前：$(cut -d= -f1 "$RUNNER_TEMP/sb.env" | tr '\n' ' ')" | tee -a "$RUNNER_TEMP/db.log"
+      - name: データベースのテスト
+        env:
+          SB_ENV: ${{ runner.temp }}/sb.env
+        run: node --test --test-reporter=spec "supabase/tests/*.test.mjs" 2>&1 | tee -a "$RUNNER_TEMP/db.log"
+      - name: 通ったら、数を注釈に出す
+        if: success()
+        run: |
+          n=$(grep -cE '^✔ ' "$RUNNER_TEMP/db.log" || true)
+          echo "::notice title=データベースのテスト::$(supabase --version | head -n 1 | sed 's/^/Supabase CLI /')／通ったテスト ${n}"
+      - name: 失敗したら、エラーを注釈に出す
+        if: failure()
+        run: |
+          [ -f "$RUNNER_TEMP/db.log" ] || exit 0
+          # 手元用の鍵（supabase start が表に出す）は、手元用でも注釈には出さない
+          msg=$(grep -vE '^\s*$|sb_(publishable|secret)_|eyJ[A-Za-z0-9_-]{10,}' "$RUNNER_TEMP/db.log" | tail -n 60)
+          msg=${msg//'%'/'%25'}; msg=${msg//$'\r'/}; msg=${msg//$'\n'/'%0A'}
+          echo "::error title=データベースのテストが通らない::$msg"
 
   ios-unsigned:
     runs-on: xcode-27

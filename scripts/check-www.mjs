@@ -1,4 +1,4 @@
-// www/ と scripts/ の確かめ（GitHub Actions の Linux で毎回）。
+// リポジトリ全体の確かめ（GitHub Actions の Linux で毎回）。www・scripts・tests・supabase など
 // ・JS の文法が正しいか（node --check）
 // ・鍵らしいものがリポジトリに入っていないか
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -28,6 +28,8 @@ for (const f of files) {
   // 形だけで見る（本物の値をここに書くと、それ自体が漏れになる）
   if (/\b[a-z0-9]{20}\.supabase\.co\b/.test(text)) { bad++; console.error(`本物の Supabase の URL らしいものがあります：${f}`); }
   if (/\bsb_(publishable|secret)_[A-Za-z0-9_-]{10,}/.test(text)) { bad++; console.error(`Supabase の鍵らしいものがあります：${f}`); }
+  // 昔の形の鍵（anon・service_role）と、ログインの JWT。手元の Supabase の決まった鍵も入れない（テストは動かすたびに CLI から読む）
+  if (/\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/.test(text)) { bad++; console.error(`JWT（Supabase の昔の形の鍵など）らしいものがあります：${f}`); }
   if (/VAPID_PUBLIC_KEY:\s*'[A-Za-z0-9_-]{20,}'/.test(text)) { bad++; console.error(`Web Push の鍵が入っています：${f}`); }
 }
 // 画面の文言はキーで書く（T('settings.language')）。日本語と英語を並べる昔の tr('…', '…') は戻さない（設計書 §3.7）
