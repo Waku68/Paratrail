@@ -1,7 +1,8 @@
 // テスト用の人とふたりを作る・消す。どれも何でもできる鍵（service）で作り、ふつうの人としては JWT で動く。
 import { sb, call } from './env.mjs';
 
-const run = Date.now().toString(36);   // 動かすたびにちがう名前（前に落ちたテストの残りとまざらない）
+// 動かすたびにちがう名前（前に落ちたテストの残りや、同時に流れるほかのテストのファイルとまざらない）
+const run = `${Date.now().toString(36)}${process.pid.toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 const json = { Prefer: 'return=representation' };
 
 // 何でもできる鍵で（決まりを通らない。準備と確かめだけに使う）
