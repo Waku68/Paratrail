@@ -105,8 +105,7 @@ jobs:
         if: success()
         run: |
           n=$(grep -cE '^✔ ' "$RUNNER_TEMP/db.log" || true)
-          echo "::notice title=データベースのテスト::$(supabase --version | head -n 1 | sed 's/^/Supabase CLI /')／通ったテスト ${n}／status の名前：$(cut -d= -f1 "$RUNNER_TEMP/sb.env" | tr '
-' ' ')"
+          echo "::notice title=データベースのテスト::$(supabase --version | head -n 1 | sed 's/^/Supabase CLI /')／通ったテスト ${n}／status の名前：$(cut -d= -f1 "$RUNNER_TEMP/sb.env" | tr '\n' ' ')"
       - name: 失敗したら、エラーを注釈に出す
         if: failure()
         run: |
