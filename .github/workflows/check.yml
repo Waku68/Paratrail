@@ -190,7 +190,15 @@ jobs:
             xcodebuild -project $PROJ -scheme App -configuration Release \
               -destination 'generic/platform=iOS' -archivePath "$AR" \
               CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
-              archive -quiet
+              archive > "$RUNNER_TEMP/archive.log" 2>&1 || {
+                # -quiet だと、止まった理由（The following build commands failed: など）まで消えることがあるので、全部をファイルにとって、失敗したら要点を出す
+                echo "error: アーカイブが止まった（xcodebuild archive）"
+                grep -E 'error:|FAILED|[Aa]sset[Cc]atalog|actool' "$RUNNER_TEMP/archive.log" | awk '!seen[$0]++' | tail -n 30 || true
+                grep -A 15 'The following build commands failed' "$RUNNER_TEMP/archive.log" || true
+                tail -c 2500 "$RUNNER_TEMP/archive.log"
+                exit 1
+              }
+              grep -E 'warning:' "$RUNNER_TEMP/archive.log" | awk '!seen[$0]++' | head -n 40 || true
             APP="$AR/Products/Applications/App.app"
             EXT="$APP/PlugIns/ShareExtension.appex"
             # Products の下はアプリ1つだけ（共有シートの部品はアプリの中）。そうでないと「アプリのアーカイブ」にならない
