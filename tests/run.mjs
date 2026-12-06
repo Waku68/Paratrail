@@ -1638,7 +1638,7 @@ function fakeCapacitor() {
     sessionStorage.setItem('__prefs', JSON.stringify(prefs)); sessionStorage.setItem('__library', JSON.stringify(LIBRARY));
     sessionStorage.setItem('__cache', JSON.stringify(Object.fromEntries(Object.entries(CACHE).filter(([k]) => !k.startsWith('share/')))));
   };
-  const N = window.__native = { prefs, dirs, shared: [], listeners: {}, calls: {}, cancelShare: false };
+  const N = window.__native = { prefs, dirs, shared: [], listeners: {}, calls: {}, cancelShare: false, iconSets: [], failIcon: false };
   N.fire = (name) => (N.listeners[name] || []).forEach((f) => f());
   const later = (v) => new Promise((ok) => setTimeout(() => ok(v), 1));
   const fail = (m) => new Promise((_, no) => setTimeout(() => no(new Error(m)), 1));
@@ -1689,6 +1689,16 @@ function fakeCapacitor() {
         addListener: (name, cb) => { (N.listeners[name] ||= []).push(cb); return later({ remove() {} }); },
         getInfo: () => later({ name: 'Paratrail', id: 'app.paratrail.test', version: '0.0.1', build: '7' }),
       },
+      // ホーム画面のアイコン（AppIconPlugin.swift）。今のアイコンは sessionStorage に置いて、読みこみなおしても残す（iOS が覚えているかわり）
+      AppIcon: {
+        get: () => later({ name: sessionStorage.getItem('__icon') || null, supported: true }),
+        set: ({ name }) => {
+          N.iconSets.push(name ?? null);
+          if (N.failIcon) return fail('icon failed (test)');
+          if (name) sessionStorage.setItem('__icon', name); else sessionStorage.removeItem('__icon');
+          return later({ name: name ?? null });
+        },
+      },
       ...(apple && { AppleSignIn: apple }),
     },
   };
@@ -1719,6 +1729,28 @@ async function nativeFlow(browser) {
     check(await page.evaluate(() => document.documentElement.lang) === 'en', '言語が Preferences から戻らない');
     check(await page.evaluate(() => document.documentElement.style.getPropertyValue('--pink')) === pink, '色のテーマが Preferences から戻らない');
     check(await page.evaluate(() => localStorage.getItem('paratrail-lang')) === 'en', '戻した言語が localStorage に入らない');
+    // ホーム画面のアイコン（設定の APP ICON）：テーマを変えただけでは変えない → タップでプラグインに名前を渡す →
+    // 開きなおしても iOS に聞いた今のアイコンがえらばれている → ORIGINAL で null（いつものアイコン）→ 失敗したらお知らせで、えらんだことにしない
+    await go(page, '#/more/settings'); await page.waitForTimeout(400);
+    const iconChip = (name) => page.locator('.icon-chips .chip', { hasText: name });
+    const pressedIcon = () => page.locator('.icon-chips .chip[aria-pressed=true]').textContent().catch(() => '');
+    const iconSets = () => page.evaluate(() => window.__native.iconSets);
+    check(await page.locator('.icon-chips .chip').count() === 6, `アプリのアイコンの選択肢が6つでない（${await page.locator('.icon-chips .chip').count()}）`);
+    check(!(await iconSets()).length && (await pressedIcon()).includes('ORIGINAL'), `テーマを変えただけでアイコンが変わった・いつものアイコンがえらばれていない（${await pressedIcon()}）`);
+    await iconChip('LAVENDER').click(); await page.waitForTimeout(300);
+    check(JSON.stringify(await iconSets()) === '["AppIcon-Lavender"]' && (await pressedIcon()).includes('LAVENDER'), `アイコンの切りかえで名前を渡していない（${JSON.stringify(await iconSets())}）`);
+    await openFolds(page); await snap('app-icon', 200);
+    await page.reload(); await page.waitForTimeout(900); await go(page, '#/more/settings'); await page.waitForTimeout(400);
+    check((await pressedIcon()).includes('LAVENDER'), `開きなおすと、今のアイコンがえらばれていない（${await pressedIcon()}）`);
+    await iconChip('ORIGINAL').click(); await page.waitForTimeout(300);
+    check(JSON.stringify(await iconSets()) === '[null]', `ORIGINAL で、いつものアイコン（null）に戻していない（${JSON.stringify(await iconSets())}）`);
+    await page.evaluate(() => { window.__native.failIcon = true; });
+    await iconChip('MINT').click(); await page.waitForTimeout(400);
+    const iconErr = (await page.locator('dialog.ask[open]').textContent().catch(() => '')) || '';
+    check(iconErr.includes("Couldn't change the app icon"), `アイコンを変えられなかったときに知らせていない（${iconErr.slice(0, 60)}）`);
+    await page.locator('dialog.ask[open] .btn').first().click().catch(() => {}); await page.waitForTimeout(300);
+    check((await pressedIcon()).includes('ORIGINAL'), `アイコンを変えられなかったのに、えらんだことになった（${await pressedIcon()}）`);
+    await page.evaluate(() => { window.__native.failIcon = false; });
     // 日数の画像：Cache に書いて共有シート
     await go(page, '#/'); await page.waitForTimeout(400); await page.evaluate(() => window.scrollTo(0, 0));
     await page.locator('.save-days').click();

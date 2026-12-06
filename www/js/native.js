@@ -176,6 +176,30 @@ export const appleSignIn = appleAuth && (async ({ nonce, scopes }) => {
   catch (e) { if (e?.code === 'CANCELED') return null; throw e; }
 });
 
+/* ---------- ホーム画面のアイコン（設定の APP ICON） ----------
+   アプリでは自作のプラグイン（ios/App/App/AppIconPlugin.swift）。呼び方は Apple でサインインと同じ。
+   ブラウザでは変えられないので null（設定に出さない）。画面のテストだけは、代役の window.Capacitor.Plugins.AppIcon を使う。
+   id は theme.js の PRESETS の id。original がいつものアイコン（プラグインには null）、ほかは Assets.xcassets の AppIcon-<色>
+   （名前は project.yml・check.yml・scripts/icon/make.py と同じ）。
+   切りかえるたびに iOS が知らせを出すので、ユーザーがえらんだときだけ set を呼ぶ（テーマを変えたときに勝手に変えない） */
+export const APP_ICONS = { original: null, peach: 'AppIcon-Peach', lemon: 'AppIcon-Lemon', mint: 'AppIcon-Mint', sky: 'AppIcon-Sky', lavender: 'AppIcon-Lavender' };
+const iconPlugin = isApp
+  ? (P.AppIcon ?? { get: () => Cap.nativePromise('AppIcon', 'get', {}), set: (o) => Cap.nativePromise('AppIcon', 'set', o) })
+  : (Cap?.Plugins?.AppIcon ?? null);
+const iconId = (name) => Object.keys(APP_ICONS).find((id) => APP_ICONS[id] === (name || null)) ?? 'original';
+export const appIcon = iconPlugin && {
+  // 今のアイコンの id。切りかえられない端末・読めなかったときは null
+  async get() {
+    try { const r = await within(iconPlugin.get(), 3000, 'app icon'); return r?.supported === false ? null : iconId(r?.name); }
+    catch (e) { console.warn(msg(e)); return null; }
+  },
+  // 切りかえる（iOS の知らせを閉じるまで待つことがあるので、長めに待つ）。失敗したら投げる
+  async set(id) {
+    if (!(id in APP_ICONS)) throw new Error(`app icon ${id}`);
+    await within(iconPlugin.set({ name: APP_ICONS[id] }), 30000, 'app icon');
+  },
+};
+
 /* ---------- ファイルを外に出す（バックアップ・日数の画像） ----------
    アプリでは Cache に書いて共有シートを出す（「ファイルに保存」「画像を保存」などをえらべる）。前に出したファイルは、次に出すときに消す。
    ブラウザでは、webShare のときは共有シート（iPhone の Safari。タップしてすぐに呼ぶこと）、できなければダウンロード。

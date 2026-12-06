@@ -11,7 +11,7 @@ import * as theme from '../theme.js';
 import { boardLook, setBoardLook } from '../cork.js';
 import { act, refresh, draw, pageNav, pageHead, start } from '../shell.js';
 import { scopeTag } from '../scope.js';
-import { shareFile } from '../native.js';
+import { shareFile, appIcon } from '../native.js';
 import { partnerItem, startItem, unpairParts, closedBlock, deleteParts } from './pair.js';
 
 // アプリでは共有シート（「ファイルに保存」など）、ブラウザではダウンロード（native.js の shareFile）
@@ -153,6 +153,7 @@ function settingsPage() {
       h('p', { class: 'sg-lead' }, T('settings.changesHereDontAffectYour')),
       langItem(),
       themeItem(),
+      appIcon && appIconItem(),
       boardItem()),
     group(T('settings.groupAccount'), h('span', { class: 'sg-sub' }, T('settings.loginBackup')),
       closed && item(T('pair.closedTitle'), closed),
@@ -197,6 +198,28 @@ function themeItem() {
       h('label', { class: 'check' }, ink, T('settings.shiftTheNavyTextColor')),
       h('div', { class: 'row' }, h('button', { type: 'button', class: 'link', onclick: () => set({ hue: theme.PRESETS[0].hue, ink: false }, true) }, T('settings.resetTheme')))),
     h('p', { class: 'muted' }, T('settings.photosFlowersAndBoardsKeep')));
+}
+// ホーム画面のアイコン（アプリの中だけ。ブラウザでは appIcon が null で出さない）。色はテーマと同じ6つ（絵は scripts/icon/make.py）。
+// テーマとは別にえらぶ：切りかえるたびに iOS が知らせを出すので、ここでタップしたときだけ変える。今のアイコンは iOS に聞く（この端末の設定には書かない）
+function appIconItem() {
+  let cur = null, busy = false;
+  const chips = h('div', { class: 'chips icon-chips' });
+  const render = () => chips.replaceChildren(...theme.PRESETS.map((p) => {
+    const on = p.id === cur;
+    return h('button', { type: 'button', class: `chip${on ? ' on' : ''}`, 'aria-pressed': String(on), onclick: () => pick(p.id) },
+      h('img', { src: `assets/app-icon/${p.id}.png`, alt: '', class: 'app-icon' }), T(p.label));
+  }));
+  const pick = async (id) => {
+    if (busy || id === cur) return;
+    busy = true;
+    try { await appIcon.set(id); cur = id; render(); }
+    catch (e) { console.warn('app icon:', e?.message || e); notice(T('settings.couldntChangeTheAppIcon')); }
+    finally { busy = false; }
+  };
+  render();
+  const card = item(T('settings.appIcon'), chips, h('p', { class: 'muted' }, T('settings.appIconLead')));
+  appIcon.get().then((id) => { if (id === null) card.remove(); else { cur = id; render(); } });
+  return card;
 }
 // ボード（LIKES などのコルクボード）の見た目。ぜんぶのボード共通・この端末だけ。大きさは MORE の各ボードの SIZE で
 function boardItem() {

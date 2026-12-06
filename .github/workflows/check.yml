@@ -206,6 +206,13 @@ jobs:
             for k in NSPhotoLibraryAddUsageDescription NSCameraUsageDescription; do
               pb "$k" "$APP/Info.plist" > /dev/null || { echo "error: アプリの Info.plist に $k がない"; exit 1; }
             done
+            # アプリのアイコン：いつもの（AppIcon）と、色のテーマで切りかえる5つ（scripts/icon/make.py・native.js の APP_ICONS）。
+            # project.yml の ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES が効いていないと、ビルドは通っても切りかえで失敗するので、ここで見る
+            same "$(pb CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName "$APP/Info.plist")" "AppIcon" "いつものアイコン（CFBundlePrimaryIcon）"
+            for n in AppIcon-Peach AppIcon-Lemon AppIcon-Mint AppIcon-Sky AppIcon-Lavender; do
+              same "$(pb CFBundleIcons:CFBundleAlternateIcons:$n:CFBundleIconName "$APP/Info.plist" 2>/dev/null || echo なし)" "$n" "切りかえ用のアイコン $n（CFBundleAlternateIcons）"
+            done
+            echo "アイコン：$(plutil -extract CFBundleIcons.CFBundleAlternateIcons json -o - "$APP/Info.plist" | tr -d ' \n' | head -c 400)"
             # iPhone だけ（設計の A4）。XcodeGen の既定のままだと iPad も入ってしまう
             same "$(plutil -extract UIDeviceFamily json -o - "$APP/Info.plist" | tr -d ' \n')" "[1]" "アプリの対応機種（UIDeviceFamily）"
             # iOS 17 以上（設計の A4）。共有の部品も同じ
@@ -226,7 +233,7 @@ jobs:
           log="$RUNNER_TEMP/ci.log"
           warns=$(grep 'warning:' "$log" | sed "s|$GITHUB_WORKSPACE/||g" | awk '!seen[$0]++' | head -n 20 || true)
           msg="$(xcodebuild -version | tr '\n' ' ')／macOS $(sw_vers -productVersion)／Capacitor $(node -p "require('./node_modules/@capacitor/ios/package.json').version")／警告 $(grep -c 'warning:' "$log" || true) 件"
-          msg="$msg"$'\n'"$(grep -E '^(共有の部品の名前|アプリ)：' "$log" || true)"
+          msg="$msg"$'\n'"$(grep -E '^(共有の部品の名前|アプリ|アイコン)：' "$log" || true)"
           if [ -n "$warns" ]; then msg="$msg"$'\n'"$warns"; fi
           msg=${msg//'%'/'%25'}; msg=${msg//$'\r'/}; msg=${msg//$'\n'/'%0A'}
           echo "::notice title=ビルドできた::$msg"

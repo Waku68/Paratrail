@@ -520,6 +520,15 @@
   "settings.photosFlowersAndBoardsKeep": {
     "desc": "設定：色のテーマの説明（写真などの色はかわらない）"
   },
+  "settings.appIcon": {
+    "desc": "設定（DEVICE）：ホーム画面のアイコンの色をえらぶ欄の題。アプリの中だけに出る。選択肢は色のテーマと同じ名前（theme.*）"
+  },
+  "settings.appIconLead": {
+    "desc": "設定：アプリのアイコンの欄の下の説明。色のテーマとは別にえらぶこと、切りかえると iPhone（iOS）が「アイコンを変更しました」の知らせを出すこと"
+  },
+  "settings.couldntChangeTheAppIcon": {
+    "desc": "設定：アプリのアイコンを切りかえられなかったときのお知らせ"
+  },
   "settings.boards": {
     "desc": "設定：MORE のボードの見た目の欄の題"
   },
