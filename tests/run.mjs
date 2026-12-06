@@ -1145,6 +1145,13 @@ async function pairFlow(browser) {
   /* 自分で解除：やめたら何もしない → 解除 → 最初の画面に解除したふたり */
   await fake(([C1, U2]) => { window.__fake.tables.entries.find((e) => e.title === '抹茶ラテ').photo = `${C1}/${U2}/q.jpg`; }, [C1, U2]);   // 相手が差しかえた写真（自分では読めない）
   await settings();
+  // 解除の前にすすめるバックアップ（SAVE BACKUP）。あとで新しいふたりに戻す
+  const dlB = page.waitForEvent('download');
+  await page.locator('.fold-body', { has: page.locator('button.btn.danger', { hasText: 'UNPAIR' }) }).locator('button', { hasText: 'SAVE BACKUP' }).click();
+  const fileB = await dlB;
+  const backupPath = path.join(out, 'live-pair-backup.zip'); await fileB.saveAs(backupPath); await page.waitForTimeout(600);
+  check(fileB.suggestedFilename().endsWith('.zip') && !(await asked().count()), `解除の前のバックアップが zip にならない（${fileB.suggestedFilename()}）`);
+  if (await asked().count()) await okAsk(300);
   await inDanger('UNPAIR').click(); await page.waitForTimeout(300);
   check((await askText()).includes('ペアを解除しますか？') && await asked().locator('.btn.danger').count() === 1, 'ペアを解除する前に、赤いボタンで確かめていない');
   await snap('unpair-ask', 100);
@@ -1214,27 +1221,34 @@ async function pairFlow(browser) {
   check((await page.locator('details.sfold summary', { hasText: 'ふたりの場所をとじる' }).count()) === 1 && await inDanger('CLOSE THIS SPACE').count() === 1, '1人なのに「ペアを解除」になっている');
   check(((await page.locator('.sitem', { hasText: 'とじたふたりの場所' }).textContent().catch(() => '')) || '').includes('11月28日からとじています'), '設定に、とじたふたりが出ていない');
   await snap('settings-solo');
-  /* 自分の分（SAVE MY ENTRIES）を新しいふたりに戻す：前のふたりに同じ記録が残っていても戻る（ID を作りなおす）・2回戻しても増えない */
+  /* 新しいふたりに戻す：解除の前の SAVE BACKUP と、自分の分（SAVE MY ENTRIES）。前のふたりに同じ記録が残っていても戻る（ID を作りなおす）。
+     どちらのファイルでも同じ ID になるので、両方戻しても・2回戻しても増えない */
   {
     const inMine = () => fake((c) => { const t = window.__fake.tables; return { entries: t.entries.filter((e) => e.couple_id === c), comments: t.comments.filter((x) => x.couple_id === c), moods: t.moods.filter((x) => x.couple_id === c) }; }, mine);
-    const j = JSON.parse(await (await require('jszip').loadAsync(fs.readFileSync(zipPath))).file('paratrail.json').async('string'));
-    const restoreZip = async () => { const fc = page.waitForEvent('filechooser'); await page.getByRole('button', { name: 'RESTORE', exact: true }).click(); await (await fc).setFiles(zipPath); await page.waitForTimeout(900); };
-    await restoreZip();
-    check((await askText()).includes(`記録 ${j.entries.length}件`), `自分の分のファイルを、新しいふたりに戻すと言わない（${(await askText()).slice(0, 80)}）`);
+    const readJ = async (p) => JSON.parse(await (await require('jszip').loadAsync(fs.readFileSync(p))).file('paratrail.json').async('string'));
+    const j = await readJ(zipPath), jb = await readJ(backupPath);
+    const myB = jb.entries.filter((e) => e.author === U1);
+    check(jb.entries.length > 0 && jb.entries.every((e) => e.couple_id === C1) && myB.length === j.entries.length, `解除の前のバックアップに、ふたりの ID がない・自分の分の数が合わない（${myB.length}／${j.entries.length}）`);
+    const restoreZip = async (p) => { const fc = page.waitForEvent('filechooser'); await page.getByRole('button', { name: 'RESTORE', exact: true }).click(); await (await fc).setFiles(p); await page.waitForTimeout(900); };
+    await restoreZip(backupPath);
+    check((await askText()).includes(`記録 ${myB.length}件`), `解除の前のバックアップを、新しいふたりに戻すと言わない（${(await askText()).slice(0, 80)}）`);
     await okAsk(2500);
     let got = await inMine();
-    const oldIds = new Set(j.entries.map((e) => e.id));
+    const oldIds = new Set(jb.entries.map((e) => e.id));
     const alive = new Set(got.entries.map((e) => e.id));
-    check(got.entries.length === j.entries.length && got.entries.every((e) => !oldIds.has(e.id) && e.author === U1), `新しいふたりに、自分の記録が戻らない（${got.entries.length}／${j.entries.length}）`);
-    check(got.entries.filter((e) => e.photo).length === j.entries.filter((e) => e.photo).length && got.entries.filter((e) => e.photo).every((e) => e.photo.includes(`${mine}/${U1}/`)), '戻した記録の写真が、新しいふたりのフォルダにない');
+    check(got.entries.length === myB.length && got.entries.every((e) => !oldIds.has(e.id) && e.author === U1), `新しいふたりに、自分の記録が戻らない（${got.entries.length}／${myB.length}）`);
+    check(got.entries.filter((e) => e.photo).length === myB.filter((e) => e.photo).length && got.entries.filter((e) => e.photo).every((e) => e.photo.includes(`${mine}/${U1}/`)), '戻した記録の写真が、新しいふたりのフォルダにない');
     check(got.moods.length === j.moods.length && got.comments.length > 0 && got.comments.every((x) => alive.has(x.entry_id)), `気分・ひとことが戻らない、またはひとことの記録が合わない（${got.moods.length}／${j.moods.length}、${got.comments.length}）`);
     check(await fake((C1) => window.__fake.tables.entries.filter((e) => e.couple_id === C1).length, C1) > 0, '前のふたりの記録が消えている');
     check(await pending() === 0, '戻した書きこみが送れていない');
-    await restoreZip();
+    await restoreZip(zipPath);
+    check((await askText()).includes('戻すものはありませんでした'), `自分の分のファイルを戻すと、バックアップから戻した分と別に増える（${(await askText()).slice(0, 80)}）`);
+    await okAsk(600);
+    await restoreZip(backupPath);
     check((await askText()).includes('戻すものはありませんでした'), `2回目も戻そうとする（${(await askText()).slice(0, 80)}）`);
     await okAsk(600);
     got = await inMine();
-    check(got.entries.length === j.entries.length && got.moods.length === j.moods.length, `2回戻すと増える（${got.entries.length}）`);
+    check(got.entries.length === myB.length && got.moods.length === j.moods.length, `2回戻すと増える（${got.entries.length}）`);
     // あとで相手のコードで入る（記録があると断られる）ので、戻したものを消しておく
     await fake((c) => { const t = window.__fake.tables; for (const k of ['entries', 'comments', 'moods']) t[k] = t[k].filter((x) => x.couple_id !== c);
       window.__fake.uploads = window.__fake.uploads.filter((n) => !n.replace(/^secret\//, '').startsWith(`${c}/`)); }, mine);
