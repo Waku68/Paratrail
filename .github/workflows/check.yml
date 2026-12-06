@@ -247,4 +247,8 @@ jobs:
           esc() { local s; s=$(sed "s|$GITHUB_WORKSPACE/||g"); s=${s//'%'/'%25'}; s=${s//$'\r'/}; s=${s//$'\n'/'%0A'}; printf '%s' "$s"; }
           errs=$(grep -E 'error:|error\]|fatal|Error:|ERR!|not found|No such' "$log" | awk '!seen[$0]++' | head -n 40 || true)
           if [ -n "$errs" ]; then echo "::error title=エラーの行::$(printf '%s' "$errs" | esc)"; fi
-          echo "::error title=ログの最後::$(tail -n 60 "$log" | esc)"
+          # 注釈は 4096 字で切れるので、最後の 3000 字（行の頭からではなく、最後が見えるように）。
+          # xcodebuild がどのコマンドで止まったか（The following build commands failed: の下）も別に出す
+          failed=$(grep -A 12 -E 'The following build commands failed|\*\* (BUILD|ARCHIVE) FAILED \*\*' "$log" | awk '!seen[$0]++' | head -n 30 || true)
+          if [ -n "$failed" ]; then echo "::error title=止まったところ::$(printf '%s' "$failed" | esc)"; fi
+          echo "::error title=ログの最後::$(tail -c 3000 "$log" | esc)"
