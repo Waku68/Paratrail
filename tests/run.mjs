@@ -92,6 +92,8 @@ const NOMINATIM = [
   { lat: '35.6600', lon: '139.7300', name: '東京タワー前', display_name: '東京タワー前, 港区, 東京都, 日本', extratags: {} }];
 
 const errors = [];
+// 流れが途中で落ちると、その先で待っていたもの（ダウンロード待ちなど）があとで時間切れになる。ここで落ちると結果が出ないので、エラーとして残して続ける
+process.on('unhandledRejection', (e) => { errors.push(`UNHANDLED: ${String(e?.message ?? e).split('\n')[0]}`); });
 // 設定のたたんである所（バックアップ・色のこまかい調整）を開いておく
 const openFolds = (page) => page.evaluate(() => document.querySelectorAll('details.sfold').forEach((d) => { d.open = true; }));
 
@@ -1149,7 +1151,9 @@ async function pairFlow(browser) {
   await cancelAsk();
   check(!(await row(C1)).closing_at, 'やめたのに解除した');
   await inDanger('UNPAIR').click(); await page.waitForTimeout(300);
+  await fake(() => { window.__fake.loseOnce = new Set(['unpair']); });   // 解除できたのに返事が届かない
   await okAsk(1800);
+  check(!(await askText()).includes('うまくいきませんでした'), `解除できたのに返事が届かなかっただけで、うまくいかなかったと出る（${(await askText()).slice(0, 60)}）`);
   c = await row(C1);
   check(c.closing_reason === 'unpair' && !!c.closing_at && !(await members(C1)).length, `解除できていない（${JSON.stringify(c)}）`);
   check(await page.locator('.welcome').count() === 1 && await closed().count() === 1, '解除したあと、最初の画面（解除したふたりつき）にならない');
@@ -1187,7 +1191,9 @@ async function pairFlow(browser) {
   await okAsk(1000);
   check((await askText()).includes('もう元に戻せません'), `30日すぎたのに、元に戻せないと言わない（${(await askText()).slice(0, 80)}）`);
   await okAsk(300);
+  check(!(await closed().count()), 'もう元に戻せないのに、とじたふたりが出たまま（うまくいかなかったあと、読みなおしていない）');
   await fake(([C1, p]) => { window.__fake.tables.couples.find((x) => x.id === C1).purge_after = p; }, [C1, purge]);
+  await focus();
   const CH = await rpcAs(U2, 'create_couple', { first_date: '2025-05-05' });
   await closed().locator('button', { hasText: 'RESTORE PAIR' }).click(); await page.waitForTimeout(300);
   await okAsk(1000);
@@ -1208,6 +1214,32 @@ async function pairFlow(browser) {
   check((await page.locator('details.sfold summary', { hasText: 'ふたりの場所をとじる' }).count()) === 1 && await inDanger('CLOSE THIS SPACE').count() === 1, '1人なのに「ペアを解除」になっている');
   check(((await page.locator('.sitem', { hasText: 'とじたふたりの場所' }).textContent().catch(() => '')) || '').includes('11月28日からとじています'), '設定に、とじたふたりが出ていない');
   await snap('settings-solo');
+  /* 自分の分（SAVE MY ENTRIES）を新しいふたりに戻す：前のふたりに同じ記録が残っていても戻る（ID を作りなおす）・2回戻しても増えない */
+  {
+    const inMine = () => fake((c) => { const t = window.__fake.tables; return { entries: t.entries.filter((e) => e.couple_id === c), comments: t.comments.filter((x) => x.couple_id === c), moods: t.moods.filter((x) => x.couple_id === c) }; }, mine);
+    const j = JSON.parse(await (await require('jszip').loadAsync(fs.readFileSync(zipPath))).file('paratrail.json').async('string'));
+    const restoreZip = async () => { const fc = page.waitForEvent('filechooser'); await page.getByRole('button', { name: 'RESTORE', exact: true }).click(); await (await fc).setFiles(zipPath); await page.waitForTimeout(900); };
+    await restoreZip();
+    check((await askText()).includes(`記録 ${j.entries.length}件`), `自分の分のファイルを、新しいふたりに戻すと言わない（${(await askText()).slice(0, 80)}）`);
+    await okAsk(2500);
+    let got = await inMine();
+    const oldIds = new Set(j.entries.map((e) => e.id));
+    const alive = new Set(got.entries.map((e) => e.id));
+    check(got.entries.length === j.entries.length && got.entries.every((e) => !oldIds.has(e.id) && e.author === U1), `新しいふたりに、自分の記録が戻らない（${got.entries.length}／${j.entries.length}）`);
+    check(got.entries.filter((e) => e.photo).length === j.entries.filter((e) => e.photo).length && got.entries.filter((e) => e.photo).every((e) => e.photo.includes(`${mine}/${U1}/`)), '戻した記録の写真が、新しいふたりのフォルダにない');
+    check(got.moods.length === j.moods.length && got.comments.length > 0 && got.comments.every((x) => alive.has(x.entry_id)), `気分・ひとことが戻らない、またはひとことの記録が合わない（${got.moods.length}／${j.moods.length}、${got.comments.length}）`);
+    check(await fake((C1) => window.__fake.tables.entries.filter((e) => e.couple_id === C1).length, C1) > 0, '前のふたりの記録が消えている');
+    check(await pending() === 0, '戻した書きこみが送れていない');
+    await restoreZip();
+    check((await askText()).includes('戻すものはありませんでした'), `2回目も戻そうとする（${(await askText()).slice(0, 80)}）`);
+    await okAsk(600);
+    got = await inMine();
+    check(got.entries.length === j.entries.length && got.moods.length === j.moods.length, `2回戻すと増える（${got.entries.length}）`);
+    // あとで相手のコードで入る（記録があると断られる）ので、戻したものを消しておく
+    await fake((c) => { const t = window.__fake.tables; for (const k of ['entries', 'comments', 'moods']) t[k] = t[k].filter((x) => x.couple_id !== c);
+      window.__fake.uploads = window.__fake.uploads.filter((n) => !n.replace(/^secret\//, '').startsWith(`${c}/`)); }, mine);
+    await focus(); await settings();
+  }
   await page.locator('.pair-invite .btn', { hasText: 'SHARE' }).click(); await page.waitForTimeout(300);
   check((await fake(() => window.__shared || [])).some((t) => t.includes(shownCode(code1))), '設定の SHARE で、招待コードの入った文を送っていない');
   await page.locator('.pair-invite .btn', { hasText: 'NEW CODE' }).click(); await page.waitForTimeout(1200);
@@ -1460,8 +1492,12 @@ async function coupleFlow(browser) {
   const fc = page.waitForEvent('filechooser');
   await page.locator('button', { hasText: 'RESTORE' }).click(); await (await fc).setFiles(backup); await page.waitForTimeout(600);
   await page.locator('dialog.ask[open] .btn').first().click(); await page.waitForTimeout(1200);
-  const back = await fake(() => ['entries', 'moods', 'comments'].map((t) => window.__fake.tables[t].filter((r) => r.id.startsWith('eeeeeeee')).map((r) => r.couple_id)).flat());
-  check(back.length === 3 && back.every((c) => c === C3), `バックアップから戻した分が今のふたりに入っていない（${JSON.stringify(back)}）`);
+  // よそのふたりの記録なので、ID は作りなおして入る（設定の movedId）。中身で探す
+  const back = await fake((U1) => { const t = window.__fake.tables; return {
+    e: t.entries.filter((r) => r.title === '戻した好き'), m: t.moods.filter((r) => r.user_id === U1 && r.date === '2026-10-02'), c: t.comments.filter((r) => r.body === '戻したひとこと') }; }, U1);
+  const all = [...back.e, ...back.m, ...back.c];
+  check(all.length === 3 && all.every((r) => r.couple_id === C3 && !r.id.startsWith('eeeeeeee')) && back.c[0]?.entry_id === back.e[0]?.id,
+    `バックアップから戻した分が今のふたりに入っていない・ひとことが戻した記録についていない（${JSON.stringify(all.map((r) => [r.id.slice(0, 8), r.couple_id === C3]))}）`);
   fs.rmSync(tmp, { recursive: true, force: true });
   // どのふたりにもいなくなった → 最初の画面（名前から。今の名前が入っている）。書こうとしても止まる。チャンネルからも出る
   await fake(([U1, C3]) => { const m = window.__fake.tables.couple_members.find((x) => x.user_id === U1 && x.couple_id === C3); m.left_at = new Date().toISOString(); }, [U1, C3]);
@@ -1807,6 +1843,7 @@ async function nativeFlow(browser) {
 }
 
 const browser = await chromium.launch({ executablePath: CHROME, headless: true });
+let closed = true;
 try {
   const only = process.env.ONLY || 'ja,en,live,native,boot';
   // FLOWS=pairFlow,welcomeFlow：名前の流れだけ（ONLY のなかで）。わざと壊したコードで1つだけ流すときに
@@ -1817,10 +1854,15 @@ try {
     pick('live', 'appleFlow', () => appleFlow(browser)), pick('live', 'welcomeFlow', () => welcomeFlow(browser)), pick('live', 'welcomeEnFlow', () => welcomeEnFlow(browser)),
     pick('live', 'pairFlow', () => pairFlow(browser)), pick('live', 'pairEnFlow', () => pairEnFlow(browser)), pick('boot', 'bootFlow', () => bootFlow(browser)),
     pick('native', 'nativeFlow', () => nativeFlow(browser)), pick('native', 'nativeWelcomeFlow', () => nativeWelcomeFlow(browser))].filter(Boolean)) {
-    try { await f(); } catch (e) { errors.push(`FLOW FAILED: ${e.message.split('\n')[0]}`); }
+    try { await f(); } catch (e) { errors.push(`FLOW FAILED: ${e.message.split('\n')[0]}`); if (process.env.STACK) console.log(e.stack); }
   }
-} finally { await browser.close(); server.close(); }
+} finally {
+  // 流れが途中で落ちると、閉じるのが返ってこないことがある（ダウンロード待ちのまま、など）。待ちつづけると結果が出ないので、15秒で見切る
+  closed = await Promise.race([browser.close().then(() => true, () => false), new Promise((r) => setTimeout(() => r(false), 15000))]);
+  server.close();
+}
 fs.writeFileSync(path.join(out, 'errors.txt'), errors.join('\n') + '\n');
 console.log(`${fs.readdirSync(out).length} files, ${errors.length} errors`);
 if (errors.length) console.log(errors.slice(0, 12).join('\n'));
 process.exitCode = errors.length ? 1 : 0;   // CI（check.yml の screens）で、エラーがあれば落とす
+if (!closed) { console.log('ブラウザが閉じなかったので、ここで終える'); setTimeout(() => process.exit(), 500); }

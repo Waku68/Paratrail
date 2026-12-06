@@ -41,7 +41,7 @@ body {
 .welcome-closed { margin: 4px 0 18px; padding: 12px 14px; border: var(--line); border-radius: 10px; }
 .welcome-closed > h2 { margin: 0; font-size: 15px; font-weight: 800; }
 .welcome-delete { margin-top: 18px; }
-.welcome-delete > summary { font-family: inherit; font-size: 13px; font-weight: 700; letter-spacing: 0; }
+.sfold.small.welcome-delete > summary { font-family: inherit; font-size: 13px; font-weight: 700; letter-spacing: 0; }
 .welcome-delete .fold-body > .muted { margin: 4px 0 10px; }
 /* ペアのまわり（pages/pair.js）：設定の相手・招待コード・付き合いはじめた日・解除したふたり */
 .btn.danger { background: #8E1230; border-color: #8E1230; color: #fff; }

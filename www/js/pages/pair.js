@@ -41,7 +41,10 @@ const said = (text) => Object.assign(new Error(text), { shown: true });
 // 押しているあいだはボタンを止める。うまくいかなければ、理由を出す
 async function run(btn, fn) {
   if (btn) btn.disabled = true;
-  try { await fn(); } catch (e) { notice(T('shell.somethingWentWrong'), { text: reason(e) }); } finally { if (btn) btn.disabled = false; }
+  try { await fn(); } catch (e) {
+    await refresh().catch(() => {});   // 途中まで変わっていても、画面を今の状態にそろえてから知らせる
+    notice(T('shell.somethingWentWrong'), { text: reason(e) });
+  } finally { if (btn) btn.disabled = false; }
 }
 // 招待コードの見せ方（XXXX-XXXX）と、日時（ISO）をその端末の日付で
 export const showCode = (code) => String(code).replace(/^(.{4})(.{4})$/, '$1-$2');
@@ -180,7 +183,14 @@ export function unpairParts(backupBtn) {
         const yes = await ask(solo ? T('pair.closeAsk') : T('pair.unpairAsk'), { text: solo ? T('pair.closeAskText') : T('pair.unpairAskText'),
           ok: solo ? btnLabel(T('pair.close'), T('pair.closeSub')) : btnLabel(T('pair.unpair'), T('pair.unpairSub')), danger: true });
         if (!yes) return;
-        await run(btn, async () => { await sendFirst(); await store.rpc('unpair'); location.hash = '#/'; await refresh(); });
+        await run(btn, async () => {
+          await sendFirst();
+          try { await store.rpc('unpair'); } catch (e) {
+            // 解除できたのに返事が届かなかった：今のふたりがいなくなっていれば、解除できている
+            if (await store.couple().catch(() => undefined) !== null) throw e;
+          }
+          location.hash = '#/'; await refresh();
+        });
       } }, solo ? btnLabel(T('pair.close'), T('pair.closeSub')) : btnLabel(T('pair.unpair'), T('pair.unpairSub'))))];
 }
 

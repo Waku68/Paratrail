@@ -49,6 +49,24 @@ const ENTRY_COLS = ['id', 'section', 'category', 'title', 'body', 'date', 'lat',
 const MOOD_COLS = ['id', 'user_id', 'date', 'level', 'note', 'shared', 'created_at'];
 const COMMENT_COLS = ['id', 'entry_id', 'body', 'author', 'created_at'];
 const only = (row, cols) => Object.fromEntries(cols.filter((c) => row[c] !== undefined).map((c) => [c, row[c]]));
+// 前のふたりの記録（SAVE MY ENTRIES・解除する前のバックアップ）を今のふたりに戻すときの ID。
+// とじてから30日のあいだは、同じ ID の記録が前のふたりに残っていて入れられない（入れたつもりで消える）ので、作りなおす。
+// 前の ID と今のふたりから決まる ID にするので、同じファイルを2回戻しても増えない
+async function movedId(id, couple) {
+  const b = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`paratrail-moved:${id}:${couple}`))).slice(0, 16);
+  b[6] = (b[6] & 0x0f) | 0x80; b[8] = (b[8] & 0x3f) | 0x80;   // UUID の形（RFC 9562 の version 8）
+  const x = [...b].map((v) => v.toString(16).padStart(2, '0')).join('');
+  return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20)}`;
+}
+async function moveRows(b, here) {
+  const moved = (x) => !!here && !!x.couple_id && x.couple_id !== here;
+  const map = (list, fn) => Promise.all((list || []).filter((x) => x?.id).map(async (x) => (moved(x) ? { ...x, ...(await fn(x)), was: x.id } : x)));
+  return {
+    entries: await map(b.entries, async (x) => ({ id: await movedId(x.id, here) })),
+    moods: await map(b.moods, async (x) => ({ id: await movedId(x.id, here) })),
+    comments: await map(b.comments, async (x) => ({ id: await movedId(x.id, here), entry_id: await movedId(x.entry_id, here) })),
+  };
+}
 function pickBackup() {
   return new Promise((res) => {
     const i = h('input', { type: 'file', accept: '.zip,.json,application/zip,application/json' });
@@ -68,17 +86,18 @@ async function restore() {
       photoOf = async (id) => { const f = zip.file(`photos/${id}.jpg`) || zip.file(id); return f ? new Blob([await f.async('arraybuffer')], { type: 'image/jpeg' }) : null; };
     }
     if (!Array.isArray(b?.entries)) throw new Error('entries');
+    b = await moveRows(b, data.couple?.id);
   } catch {
     notice(T('settings.couldntReadTheBackup'), { text: T('settings.chooseAFileSavedWith') });
     return;
   }
   const has = (list) => new Set(list.map((x) => x.id));
   const hadE = has(data.entries), hadM = has(data.moods), hadC = has(data.comments);
-  const lostE = b.entries.filter((e) => e?.id && !hadE.has(e.id));
-  const lostM = (b.moods || []).filter((m) => m?.id && !hadM.has(m.id) && m.user_id === me());
+  const lostE = b.entries.filter((e) => !hadE.has(e.id));
+  const lostM = b.moods.filter((m) => !hadM.has(m.id) && m.user_id === me());
   const myE = lostE.filter((e) => e.author === me());
   const alive = new Set([...hadE, ...myE.map((e) => e.id)]);
-  const lostC = (b.comments || []).filter((c) => c?.id && !hadC.has(c.id));
+  const lostC = b.comments.filter((c) => !hadC.has(c.id));
   const myC = lostC.filter((c) => c.author === me() && alive.has(c.entry_id));
   const others = lostE.length - myE.length + lostC.filter((c) => c.author !== me()).length;
   const othersNote = others ? T('settings.othersRestore', { n: others }) : '';
@@ -90,7 +109,7 @@ async function restore() {
   if (!(await ask(T('settings.restoreAsk'), { text: `${T('settings.restoreWill', { counts: count })}${othersNote ? ` ${othersNote}` : ''}`, ok: btnLabel(T('settings.restoreConfirm'), T('settings.restoreConfirmSub')) }))) return;
   await act(async () => {
     for (const e of myE) {
-      const blob = e.photo ? await photoOf(e.id) : null;
+      const blob = e.photo ? await photoOf(e.was ?? e.id) : null;   // zip の中は前の ID の名前
       // ほかの写真（zip の中の名前で入っている）。戻せたものだけ並べる。なければ欄ごと送らない
       const more = [];
       for (const name of morePhotos(e)) { const b2 = await photoOf(name); if (b2) more.push(await store.uploadPhoto(b2)); }
