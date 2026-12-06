@@ -19,7 +19,7 @@
 | `ios/App/Shared/` | アプリと共有シートの両方で使うもの（受け取り箱） |
 | `ios/App/CapApp-SPM/` | Capacitor のプラグインの入れ物（`npx cap sync` が書きかえる） |
 | `supabase/` | データベース（Phase 2 から）：設定・マイグレーション・テスト。`supabase/README.md` |
-| `scripts/` | CI で使う小さな道具（トークン作り、通知のテスト、Apple Music の確かめ、文法チェック） |
+| `scripts/` | CI で使う小さな道具（トークン作り、通知のテスト、Apple Music の確かめ、文法チェック、TestFlight のビルドで本物の Supabase の値を入れる `set-config.mjs`） |
 | `.github/workflows/` | `check.yml`（毎回）、`testflight.yml`・`apns-test.yml`・`music-check.yml`（手で動かす） |
 | `docs/` | `phase0.md`〜`phase2.md`（段階ごとのやることと結果）、`apple-setup.md`（Apple 側の準備） |
 

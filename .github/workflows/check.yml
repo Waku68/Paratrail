@@ -23,7 +23,7 @@ jobs:
         with:
           node-version: 24
       - run: node scripts/check-www.mjs
-      - run: node --test scripts/i18n-format.test.mjs
+      - run: node --test scripts/i18n-format.test.mjs scripts/set-config.test.mjs
       - run: node scripts/i18n-check.mjs
 
   screens:

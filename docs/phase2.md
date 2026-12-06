@@ -206,6 +206,16 @@ Phase 1 と同じ。それに足して：
 - （13）まだ見ていないこと：アプリから本物の `delete-account` を呼ぶこと・Apple のトークンの取り消し（15）、本物の Storage で、とじたふたりの写真が読めること（決まりそのものは Check の `db` で確かめてある。アプリから読むのは 15）、iPhone の共有シートで zip を渡すこと（16）。
 - （13）知っている限り：相手が先に RESTORE PAIR を押しても、自分の画面に「相手は元に戻したいと言っています」が出るのは、次に読みなおしたとき（どのふたりにもいないあいだは、相手の更新の知らせのチャンネルに入っていない）。自分が先に押して相手があとで押したときも、ふたりに戻ったのがわかるのは次に開いたとき。通知（Phase 4）で知らせる。
 - （13）12 の持ちこしの「相手が入ったことを知らせるか」は、まだ決めていない（今は、相手の名前が見えるようになるだけ）。
+- （14）`scripts/set-config.mjs`：TestFlight のビルド（`testflight.yml`）で、Secrets の `SUPABASE_URL`・`SUPABASE_PUBLISHABLE_KEY` を `www/js/config.js` に入れる。書きかえるのは CI の作業用のコピーだけで、`npx cap sync` より前（リポジトリの config.js は空のまま。`check-www.mjs` も本物の URL・鍵の形で止める）。どちらもなければ何もしない（今までどおりお試しモード）。
+- （14）止めるとき（ビルドを落とす。理由だけを注釈に出し、値は出さない）：片方だけ、URL が `https://<20 文字>.supabase.co` の形でない、鍵が publishable key（`sb_publishable_…`、または昔の形の `anon` の JWT）でない。**秘密の鍵（`sb_secret_…`・`service_role` の JWT）は止める**（アプリの中身はだれでも取り出せるので、入ると何でもできる鍵が漏れる）。
+- （14）確かめは `scripts/set-config.test.mjs`（`node --test`。Check の `www` で流す）：なければ変えない・入れる（ほかは変えない・モジュールとして読める）・昔の形の anon は通す・秘密の鍵を止める・片方だけ／形がちがう／もう入っているときは止めて、メッセージに値を入れない。本物らしい値をテストのファイルに書くと `check-www.mjs` が止めるので、値はその場で組み立てる。わざと秘密の鍵を入れて流し、止まって config.js が変わらないことも見た。
+- （14）Check の `ios-unsigned` は Secrets を使わないので、今までどおりお試しモードのビルド。TestFlight のワークフローは手で動かすときだけ走る。
+- （14）15 に持ちこすこと（Supabase のドキュメントを読んでわかった。2026-12-06）：
+  - 昔の形の鍵（`anon`・`service_role` の JWT）は **2027年のはじめに廃止**の予定。新しいプロジェクトでは publishable key（アプリ用）と secret key（サーバー用）を使う。アプリは publishable key で、`set-config.mjs` もそれを入れる。
+  - `purge` は今、昔の形の `service_role` の JWT だけを受けつけ、`_shared/util.ts` の `admin()` は `SUPABASE_SERVICE_ROLE_KEY`（昔の形）を読む。15 でデプロイする前に、新しい形の secret key（`apikey` の欄で送る。Edge Function の中では `SUPABASE_SECRET_KEYS`）で動くように直し、Check の `db` で確かめる（`verify_jwt` を通っても、呼んだ人の確かめにはならない、とドキュメントにある）。
+  - 毎日の片づけは、ドキュメントのすすめ（pg_cron ＋ pg_net ＋ Vault で、secret key を `apikey` の欄に入れて `net.http_post`）か、GitHub Actions の定期実行。pg_net は、送った中身（鍵も）を `net.http_request_queue` に書くとドキュメントにある。どちらにするかは 15 で決める（手順書には、すすめの方を書いた）。
+  - iPhone のアプリだけの Apple でサインインなら、Supabase の Apple の設定は Client IDs にバンドル ID（`com.waku68.paratrail`）を入れるだけで、OAuth の Secret Key は要らない（半年ごとの作り直しも要らない）。
+- （14）アプリの側に、つなぐ先をしぼる決まり（CSP・iOS の App-Bound Domains・ATS の例外）はない。Supabase は https と wss なので、そのままつながる（`index.html`・`capacitor.config.json`・`ios/` を見た）。
 
 ### 8 から先に持ちこすこと
 

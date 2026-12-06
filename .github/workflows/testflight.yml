@@ -1,4 +1,6 @@
 # 署名して TestFlight に上げる（手で動かす）。必要な Secrets は docs/apple-setup.md。
+# 本物の Supabase の URL と publishable key（SUPABASE_URL・SUPABASE_PUBLISHABLE_KEY。docs/supabase-setup.md）があれば、
+# ビルドのときに config.js に入れる（リポジトリには入れない。なければお試しモードのまま）。
 # 公開リポジトリなので、ログはだれでも見られる。鍵・トークンは出さない（xcodebuild も -quiet）。
 name: TestFlight
 
@@ -40,6 +42,13 @@ jobs:
           MUSICKIT_KEY_ID: ${{ secrets.MUSICKIT_KEY_ID }}
           MUSICKIT_KEY_P8: ${{ secrets.MUSICKIT_KEY_P8 }}
         run: node scripts/make-tokens.mjs
+
+      # 画面のファイルを Xcode のプロジェクトに写す（npx cap sync）より前に。秘密の鍵は止める（scripts/set-config.mjs）
+      - name: 本物の Supabase につなぐ値を入れる（Secrets になければ、お試しモードのまま）
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: node scripts/set-config.mjs 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
 
       - name: Xcode のプロジェクトを作って、画面のファイルとプラグインを入れる
         working-directory: ios/App
