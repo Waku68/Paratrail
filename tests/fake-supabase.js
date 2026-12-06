@@ -247,7 +247,11 @@ export function createClient(url, key, opts) {
     from: (table) => query(table),
     async rpc(name, args = {}) {
       try { fail(); } catch (e) { return { data: null, error: { message: e.message }, status: 0 }; }
-      return callListed(RPC, RPC_BODIES, name, args);
+      // テスト用：1回だけ、届かなかった（failOnce）・届いて動いたのに返事が届かなかった（loseOnce）。どちらも関数の名前の Set
+      const lost = { data: null, error: { message: 'TypeError: Failed to fetch' }, status: 0 };
+      if (db.failOnce?.delete(name)) return lost;
+      const res = callListed(RPC, RPC_BODIES, name, args);
+      return db.loseOnce?.delete(name) ? lost : res;
     },
     functions: {
       async invoke(name, { body } = {}) {

@@ -131,7 +131,11 @@ export function welcomePage() {
     }
     box.append(h('div', { class: 'row welcome-go' }, h('button', { class: 'btn ghost', onclick: () => busy(box, async () => {
       s.step = 'done';
-      try { await refresh(); } catch (e) { s.step = 'invite'; fail(e); }
+      try { await refresh(); } catch (e) {
+        // ふたりの場所は作ったときに読めている。読みなおせなくても（つながらないなど）、そのまま書き始める
+        console.warn('welcome: refresh', e?.message || e);
+        if (data.couple) draw(); else { s.step = 'invite'; fail(e); }
+      }
     }) }, T('welcome.start'))), h('p', { class: 'muted' }, T('welcome.startNote')));
     return page(T('welcome.inviteTitle'), T('welcome.inviteLead'), null, box);
   }
@@ -159,12 +163,15 @@ export function welcomePage() {
       h('p', { class: 'welcome-q' }, s.peek?.name ? T('welcome.pairWith', { name: s.peek.name }) : T('welcome.pairWithPartner')),
       h('p', { class: 'muted' }, T('welcome.pairNote')),
       h('button', { class: 'btn', onclick: () => busy(box, async () => {
+        let why = null;
         try {
           const r = await store.rpc('join_couple', { invite_code: s.code });
-          if (r?.error) { fail(r.error); return; }
-          s.step = 'done';
-          await refresh();
-        } catch (e) { fail(e); }
+          if (r?.error) why = r.error;
+        } catch (e) { why = e; }
+        // 入れたのに返事が届かなかった（2回目は、使ったコードなので断られる）：もう入っているかを確かめてから、理由を出す
+        if (why && !(await store.couple().catch(() => null))) { fail(why); return; }
+        s.step = 'done';
+        try { await refresh(); } catch (e) { s.step = 'confirm'; fail(e); }
       }) }, btnLabel(T('welcome.join'), T('welcome.joinSub'))));
     return page(T('welcome.joinTitle'), null, 'join', box);
   }
