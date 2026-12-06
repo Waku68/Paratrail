@@ -1,4 +1,5 @@
-// SETTINGS：SHARED（名前）／DEVICE（言語、色のテーマ、ボード）／ACCOUNT（パスワード、バックアップ、ログアウト）。いちばん下に LOG の画面へのリンク。
+// SETTINGS：SHARED（名前。ログインありなら、相手・招待コード・付き合いはじめた日・ペアを解除）／DEVICE（言語、色のテーマ、ボード）／
+// ACCOUNT（解除したふたり、バックアップ、ログアウト、アカウントを削除）。いちばん下に LOG の画面へのリンク。ペアのまわりは pages/pair.js
 import { h } from '../dom.js';
 import { lang, setLang, T, Tn } from '../i18n.js';
 import { today } from '../dates.js';
@@ -11,6 +12,7 @@ import { boardLook, setBoardLook } from '../cork.js';
 import { act, refresh, draw, pageNav, pageHead, start } from '../shell.js';
 import { scopeTag } from '../scope.js';
 import { shareFile } from '../native.js';
+import { partnerItem, startItem, unpairParts, closedBlock, deleteParts } from './pair.js';
 
 // アプリでは共有シート（「ファイルに保存」など）、ブラウザではダウンロード（native.js の shareFile）
 async function backup() {
@@ -113,20 +115,28 @@ function fold(key, summary, cls, ...kids) {
 function settingsPage() {
   const my = data.profiles.find((p) => p.id === me()) || {};
   const name = h('input', { type: 'text', value: my.display_name || '', 'aria-label': T('settings.name') });
-  const backupBtn = h('button', { class: 'btn ghost', onclick: async () => { backupBtn.disabled = true; try { await backup(); } finally { backupBtn.disabled = false; } } }, T('settings.saveBackup'));
+  const backupButton = () => { const b = h('button', { class: 'btn ghost', onclick: async () => { b.disabled = true; try { await backup(); } finally { b.disabled = false; } } }, T('settings.saveBackup')); return b; };
+  const backupBtn = backupButton();
+  // ふたりのまわり（ログインありで、今のふたりがいるとき）と、解除したふたり（30日のあいだ）
+  const live = store.mode === 'supabase' && !!data.couple;
+  const closed = store.mode === 'supabase' ? closedBlock() : null;
   const restoreBtn = h('button', { class: 'btn ghost', onclick: async () => { restoreBtn.disabled = true; try { await restore(); } finally { restoreBtn.disabled = false; } } }, T('settings.restore'));
   return h('div', {}, pageNav(true), pageHead(T('name.settings')),
     group(T('settings.groupShared'), h('span', { class: 'sg-sub' }, T('settings.seenByBothOfYou')),
       h('p', { class: 'sg-lead' }, Tn('settings.sharedLead', { tag: scopeTag('me') })),
       item(T('settings.name'),
         h('div', { class: 'row', style: 'flex-wrap: nowrap' }, name,
-          h('button', { class: 'btn', onclick: () => act(() => store.saveProfile({ display_name: name.value.trim() })) }, T('settings.saveName'))))),
+          h('button', { class: 'btn', onclick: () => act(() => store.saveProfile({ display_name: name.value.trim() })) }, T('settings.saveName')))),
+      live && partnerItem(),
+      live && startItem(),
+      live && fold('unpair', partner() ? T('pair.unpairTitle') : T('pair.closeTitle'), 'sitem sfold', ...unpairParts(backupButton()))),
     group(T('settings.groupDevice'), scopeTag('device'),
       h('p', { class: 'sg-lead' }, T('settings.changesHereDontAffectYour')),
       langItem(),
       themeItem(),
       boardItem()),
     group(T('settings.groupAccount'), h('span', { class: 'sg-sub' }, T('settings.loginBackup')),
+      closed && item(T('pair.closedTitle'), closed),
       fold('backup', T('settings.backupRestore'), 'sitem sfold',
         h('p', { class: 'muted' }, T('settings.savesEverythingYouWroteAnd')),
         h('div', { class: 'row' }, backupBtn, restoreBtn)),
@@ -136,7 +146,8 @@ function settingsPage() {
           h('div', { class: 'row' },
             h('button', { class: 'btn ghost', onclick: () => { store.switchUser(); refresh(); } }, T('settings.switchTo', { name: partner() ? nameOf(partner().id) : T('settings.partnerFallback') })),
             h('button', { class: 'link', onclick: async () => { if (await ask(T('settings.deleteEverythingWrittenInDemo'), { ok: btnLabel(T('settings.deleteAllConfirm'), T('settings.deleteAllConfirmSub')), danger: true })) { localStorage.removeItem(localKey('paratrail-demo')); location.reload(); } } }, T('settings.clearDemo'))))
-        : item(null, h('button', { class: 'btn ghost', onclick: async () => { await store.signOut(); location.hash = '#/'; start(); } }, T('settings.logOut')))),
+        : item(null, h('button', { class: 'btn ghost', onclick: async () => { await store.signOut(); location.hash = '#/'; start(); } }, T('settings.logOut'))),
+      store.mode === 'supabase' && fold('delete', T('pair.deleteTitle'), 'sitem sfold', ...deleteParts())),
     // 困ったときに見る画面（エラーと記録）。ふだんは使わないので、いちばん下に小さく
     h('div', { class: 'sfoot' }, h('a', { class: 'link', href: '#/more/settings/log' }, T('settings.openLog'))));
 }

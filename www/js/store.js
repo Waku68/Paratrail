@@ -2,7 +2,7 @@
 import { CONFIG } from './config.js';
 import { T } from './i18n.js';
 import { fileMirror, blobBox, authStorage, onAppState, photoCache, appleSignIn } from './native.js';
-import { callRpc, readCouple, photoPath, bucketOf, inMyFolder, coupleChannel } from './server.js';
+import { callRpc, callFunction, readCouple, photoPath, bucketOf, inMyFolder, coupleChannel } from './server.js';
 
 // この端末に覚えておくデータの名前。SITE_ID があるときだけうしろに付けて、同じドメインの別のサイトと混ざらないようにする
 export const localKey = (name) => (CONFIG.SITE_ID ? `${name}@${CONFIG.SITE_ID}` : name);
@@ -204,6 +204,8 @@ async function supaStore() {
   // 変えるのはサーバーが答えたときだけ（読めなかったら、覚えている分のまま）。書くものには、書いたときのふたりを付けておく
   let couple = snap.uid === uid() ? snap.couple : undefined;
   const coupleId = () => couple?.id ?? null;
+  // ペアのまわり（pairExtra）で前に読めた値。同じ人の分だけ使う
+  let extra = { uid: null, invite: null, closed: [] };
   const needCouple = () => {
     if (!coupleId()) throw new Error(T(couple === null ? 'store.noCoupleYet' : 'store.coupleNotLoaded'));
     return coupleId();
@@ -432,6 +434,38 @@ async function supaStore() {
     async couple() { await refreshCouple(); return couple; },
     // データベースの関数（名前と引数は server.js の一覧のものだけ）
     rpc: (name, args) => callRpc(sb, name, args),
+    // Edge Functions（名前と本文の欄は server.js の一覧のものだけ）
+    fn: (name, body) => callFunction(sb, name, body),
+    // ペアのまわり（設定と最初の画面。phase2.md の 13）：今のふたりの使える招待コード（いちばん新しいもの1つ）と、
+    // 30日のあいだの解除したふたり。読めなかったら、前に読めた値（同じ人の分だけ）。コードはログに出さない
+    async pairExtra() {
+      const next = extra.uid === uid() ? { ...extra } : { uid: uid(), invite: null, closed: [] };
+      try { next.closed = (await callRpc(sb, 'my_closed_couples')) || []; } catch (e) { console.warn('closed couples:', e?.message || e); }
+      if (!coupleId()) next.invite = null;
+      else {
+        try {
+          const now = Date.now();
+          next.invite = ok(await sb.from('invites').select('*')).filter((i) => !i.used_at && Date.parse(i.expires_at) > now)
+            .sort((a, b) => (a.expires_at < b.expires_at ? 1 : -1))[0] || null;
+        } catch (e) { console.warn('invite:', e?.message || e); }
+      }
+      extra = next;
+      return { invite: next.invite, closed: next.closed };
+    },
+    // 退会の前の、もう一度の Apple：トークンの取り消しに使う authorizationCode だけをもらう（設計書 §5.4）。
+    // サインインはしなおさない（シートで別の Apple ID をえらんでも、消すのは今のアカウント）。やめたら null。コードはログに出さない
+    async appleCode() {
+      if (!appleSignIn) return null;
+      const cred = await appleSignIn({ nonce: await sha256Hex(randomHex(32)), scopes: [] });
+      return cred?.authorizationCode || null;
+    },
+    // 退会したあと：この人のまだ送っていない書きこみと写真を、端末から消す（もう送れない）
+    forgetPending() {
+      for (const o of outbox) if (o.uid === uid() && o.kind === 'upload') forgetPhoto(o.path);
+      outbox = outbox.filter((o) => o.uid !== uid());
+      try { saveOutbox(); } catch (e) { console.warn('outbox:', e?.message || e); }
+      api.onChange?.();
+    },
     user: () => (session ? { id: session.user.id } : null),
     // Apple でサインイン（設計書 §5.2）。やめたときは false。
     // nonce は毎回作る。Apple にはそのハッシュ（SHA-256 の16進）、Supabase にはそのままの値を渡す

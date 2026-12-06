@@ -38,6 +38,21 @@ body {
 .invite-code { margin: 4px 0; font-family: var(--en); font-size: min(15vw, 64px); letter-spacing: .06em; line-height: 1.1; text-align: center; user-select: all; -webkit-user-select: all; }
 .welcome-invite > .row > .btn { flex: 1; }
 .welcome-q { margin: 8px 0 0; font-size: 22px; font-weight: 800; line-height: 1.4; overflow-wrap: anywhere; }
+.welcome-closed { margin: 4px 0 18px; padding: 12px 14px; border: var(--line); border-radius: 10px; }
+.welcome-closed > h2 { margin: 0; font-size: 15px; font-weight: 800; }
+.welcome-delete { margin-top: 18px; }
+.welcome-delete > summary { font-family: inherit; font-size: 13px; font-weight: 700; letter-spacing: 0; }
+.welcome-delete .fold-body > .muted { margin: 4px 0 10px; }
+/* ペアのまわり（pages/pair.js）：設定の相手・招待コード・付き合いはじめた日・解除したふたり */
+.btn.danger { background: #8E1230; border-color: #8E1230; color: #fff; }
+.invite-code.small { font-size: 40px; text-align: left; }
+.pair-name { margin: 0; font-size: 20px; font-weight: 800; overflow-wrap: anywhere; }
+.pair-date { align-items: center; justify-content: space-between; flex-wrap: nowrap; }
+.pair-day { font-family: var(--en); font-size: 28px; letter-spacing: .04em; }
+.pair-invite, .pair-join, .pair-prev { margin-top: 10px; }
+.pair-invite > .muted, .pair-join > .muted, .pair-prev > .muted { margin: 6px 0; }
+.closed-one + .closed-one { margin-top: 12px; padding-top: 12px; border-top: 1px dashed color-mix(in srgb, var(--navy) 35%, transparent); }
+.closed-one > p { margin: 6px 0; line-height: 1.6; }
 /* 画面が出ないまま止まったとき（index.html の読みこみ前のスクリプト）：開くときのエラーと check.html へのリンク */
 .boot-help { margin-top: 18px; text-align: center; }
 .boot-err { margin: 0 0 6px; font: 500 11px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; opacity: .7; }

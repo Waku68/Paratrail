@@ -2215,5 +2215,259 @@
   },
   "welcome.errSomething": {
     "desc": "最初の画面：ほかの理由でうまくいかなかったとき（つながっていないなど）"
+  },
+  "pair.partner": {
+    "desc": "設定・SHARED：相手の欄の見出し"
+  },
+  "pair.noPartnerYet": {
+    "desc": "設定・相手の欄：まだ相手が入っていない（1人だけのふたり）"
+  },
+  "pair.noCode": {
+    "desc": "設定・相手の欄：使える招待コードがないとき"
+  },
+  "pair.makeCode": {
+    "desc": "設定・相手の欄：招待コードを作るボタン",
+    "english": true
+  },
+  "pair.newCode": {
+    "desc": "設定・相手の欄：招待コードを作り直すボタン（前のコードは使えなくなる）",
+    "english": true
+  },
+  "pair.newCodeNote": {
+    "desc": "設定・相手の欄：NEW CODE の説明"
+  },
+  "pair.joinNote": {
+    "desc": "設定・相手の欄：1人で書き始めた人が、相手のコードで入るボタンの上の説明"
+  },
+  "pair.joinAskText": {
+    "desc": "設定から相手のコードで入るときの確認：問いの下の説明"
+  },
+  "pair.startDate": {
+    "desc": "設定・SHARED：付き合いはじめた日の欄の見出し（なおすダイアログの見出しも）"
+  },
+  "pair.noStartDate": {
+    "desc": "設定：付き合いはじめた日がまだないとき"
+  },
+  "pair.change": {
+    "desc": "設定・付き合いはじめた日：なおすダイアログを開くボタン",
+    "english": true
+  },
+  "pair.changeLead": {
+    "desc": "付き合いはじめた日をなおすダイアログ：見出しの下の説明"
+  },
+  "pair.changeAsk": {
+    "desc": "付き合いはじめた日をなおす前の確認：問い"
+  },
+  "pair.changeFromTo": {
+    "desc": "付き合いはじめた日をなおす・前の日付に戻す前の確認：説明",
+    "params": {
+      "from": "今の日付（2024.06.28 の形）",
+      "to": "新しい日付（2024.06.28 の形）",
+      "a": "今のホームの日数（数字）",
+      "b": "なおしたあとのホームの日数（数字）"
+    }
+  },
+  "pair.changeTo": {
+    "desc": "付き合いはじめた日がまだないときに決める前の確認：説明",
+    "params": {
+      "to": "新しい日付（2024.06.28 の形）",
+      "b": "ホームの日数（数字）"
+    }
+  },
+  "pair.changeConfirm": {
+    "desc": "付き合いはじめた日をなおす確認：なおすボタンの大きな字（英語）",
+    "english": true
+  },
+  "pair.changeConfirmSub": {
+    "desc": "付き合いはじめた日をなおす確認：なおすボタンの、英語の下の小さな字（英語の画面では出ない）"
+  },
+  "pair.prevDate": {
+    "desc": "設定・付き合いはじめた日：前の日付に戻せるあいだの説明",
+    "params": {
+      "date": "前の日付（2024.06.28 の形）",
+      "until": "戻せる最後の日（月日。日本語は 12月12日、英語は Dec 12）"
+    }
+  },
+  "pair.undo": {
+    "desc": "設定・付き合いはじめた日：前の日付に戻すボタン",
+    "english": true
+  },
+  "pair.undoAsk": {
+    "desc": "前の日付に戻す前の確認：問い"
+  },
+  "pair.undoConfirm": {
+    "desc": "前の日付に戻す確認：戻すボタンの大きな字（英語）",
+    "english": true
+  },
+  "pair.undoConfirmSub": {
+    "desc": "前の日付に戻す確認：戻すボタンの、英語の下の小さな字（英語の画面では出ない）"
+  },
+  "pair.unpairTitle": {
+    "desc": "設定・SHARED：ペアを解除のたたみの見出し"
+  },
+  "pair.closeTitle": {
+    "desc": "設定・SHARED：1人だけのときの、ふたりの場所をとじるたたみの見出し"
+  },
+  "pair.unpairText": {
+    "desc": "設定・ペアを解除のたたみ：説明（バックアップのボタンが下にある）"
+  },
+  "pair.closeText": {
+    "desc": "設定・ふたりの場所をとじるたたみ：説明（1人だけのとき。バックアップのボタンが下にある）"
+  },
+  "pair.unpair": {
+    "desc": "ペアを解除するボタンの大きな字（英語）",
+    "english": true
+  },
+  "pair.unpairSub": {
+    "desc": "ペアを解除するボタンの、英語の下の小さな字（英語の画面では出ない）"
+  },
+  "pair.close": {
+    "desc": "ふたりの場所をとじるボタンの大きな字（英語）",
+    "english": true
+  },
+  "pair.closeSub": {
+    "desc": "ふたりの場所をとじるボタンの、英語の下の小さな字（英語の画面では出ない）"
+  },
+  "pair.unpairAsk": {
+    "desc": "ペアを解除する前の確認：問い"
+  },
+  "pair.unpairAskText": {
+    "desc": "ペアを解除する前の確認：説明"
+  },
+  "pair.closeAsk": {
+    "desc": "ふたりの場所をとじる前の確認：問い"
+  },
+  "pair.closeAskText": {
+    "desc": "ふたりの場所をとじる前の確認：説明"
+  },
+  "pair.sendFirst": {
+    "desc": "ペアを解除する・相手のコードで入るとき：まだ送っていない書きこみがあって、送れなかった"
+  },
+  "pair.closedTitle": {
+    "desc": "設定・ACCOUNT と最初の画面：解除したふたりの場所（30日のあいだ）の見出し"
+  },
+  "pair.closedOn": {
+    "desc": "解除したふたりの場所：説明（元に戻せるとき）",
+    "params": {
+      "date": "解除した日（月日）",
+      "until": "元に戻す・保存ができる最後の日（月日）"
+    }
+  },
+  "pair.closedDeleted": {
+    "desc": "とじたふたりの場所：説明（相手がアカウントを削除したので、元に戻せないとき。前にとじていて、あとから相手が削除したときも）",
+    "params": {
+      "date": "とじた日（月日。相手が削除した日とはかぎらない）",
+      "until": "保存ができる最後の日（月日）"
+    }
+  },
+  "pair.waitingForPartner": {
+    "desc": "解除したふたりの場所：自分は元に戻すを押して、相手を待っている"
+  },
+  "pair.partnerWantsBack": {
+    "desc": "解除したふたりの場所：相手は元に戻すを押している"
+  },
+  "pair.restore": {
+    "desc": "解除したふたりの場所：元に戻すボタンの大きな字（英語。バックアップの RESTORE とまぎれないように）",
+    "english": true
+  },
+  "pair.restoreSub": {
+    "desc": "解除したふたりの場所：元に戻すボタンの、英語の下の小さな字（英語の画面では出ない）"
+  },
+  "pair.restoreAsk": {
+    "desc": "元に戻す前の確認：問い"
+  },
+  "pair.restoreAskText": {
+    "desc": "元に戻す前の確認：説明"
+  },
+  "pair.restoreWaiting": {
+    "desc": "元に戻すを押したあと、相手がまだ押していないときのお知らせの見出し"
+  },
+  "pair.saveMine": {
+    "desc": "解除したふたりの場所：自分が書いた記録・ひとこと・気分を保存するボタン",
+    "english": true
+  },
+  "pair.someSkipped": {
+    "desc": "自分が書いた分を保存したあと：読めなかった写真があったときのお知らせの見出し"
+  },
+  "pair.someSkippedText": {
+    "desc": "自分が書いた分を保存したあと：読めなかった写真の説明",
+    "params": {
+      "n": "入れられなかった写真の数"
+    }
+  },
+  "pair.errPartnerMovedOn": {
+    "desc": "元に戻せない：相手がもう別のふたりの場所に入っている（partner_moved_on）"
+  },
+  "pair.errRestoreUnavailable": {
+    "desc": "元に戻せない・保存できない：30日すぎた・相手が退会したなど（restore_unavailable）"
+  },
+  "pair.deleteTitle": {
+    "desc": "設定・ACCOUNT：アカウントを削除のたたみの見出し"
+  },
+  "pair.deleteText": {
+    "desc": "設定・アカウントを削除のたたみ：説明"
+  },
+  "pair.deleteAccount": {
+    "desc": "アカウントを削除するボタンの大きな字（英語）",
+    "english": true
+  },
+  "pair.deleteAccountSub": {
+    "desc": "アカウントを削除するボタンの、英語の下の小さな字（英語の画面では出ない）"
+  },
+  "pair.deleteAsk": {
+    "desc": "アカウントを削除する前の確認：問い"
+  },
+  "pair.deleteAskText": {
+    "desc": "アカウントを削除する前の確認：説明（このあと Apple のシートが出る）"
+  },
+  "pair.appleNotConfirmed": {
+    "desc": "アカウントを削除：もう一度の Apple をやめた・できなかったときの問いの見出し"
+  },
+  "pair.appleNotConfirmedText": {
+    "desc": "アカウントを削除：もう一度の Apple ができなかったときの説明（iPhone の設定の場所は、その言語の iOS の表示に合わせる）"
+  },
+  "pair.deleteAnyway": {
+    "desc": "アカウントを削除：Apple の確認なしで削除するボタンの大きな字（英語）",
+    "english": true
+  },
+  "pair.deleteAnywaySub": {
+    "desc": "アカウントを削除：Apple の確認なしで削除するボタンの、英語の下の小さな字（英語の画面では出ない）"
+  },
+  "pair.deleteFailed": {
+    "desc": "アカウントを削除できなかったときのお知らせの見出し"
+  },
+  "pair.deleted": {
+    "desc": "アカウントを削除したあと（ログインの画面に出る）のお知らせの見出し"
+  },
+  "pair.deletedText": {
+    "desc": "アカウントを削除したあと：Apple とのつながりも切れたとき"
+  },
+  "pair.deletedRemoveApple": {
+    "desc": "アカウントを削除したあと：Apple とのつながりを切れなかったとき（iPhone の設定の場所は、その言語の iOS の表示に合わせる）"
+  },
+  "pair.partnerChangedDate": {
+    "desc": "相手が付き合いはじめた日をなおしたとき（アプリを開いたとき）のお知らせの見出し",
+    "params": {
+      "name": "相手の名前（相手が入れたもの。長いこともある）"
+    }
+  },
+  "pair.partnerFromTo": {
+    "desc": "相手が付き合いはじめた日をなおしたときのお知らせ：説明",
+    "params": {
+      "from": "前の日付（2024.06.28 の形）",
+      "to": "新しい日付（2024.06.28 の形）"
+    }
+  },
+  "pair.partnerTo": {
+    "desc": "相手が付き合いはじめた日をなおした（前の日付に戻した）ときのお知らせ：説明",
+    "params": {
+      "to": "新しい日付（2024.06.28 の形）（まだないときは「まだ決めていません」）"
+    }
+  },
+  "pair.errRevertUnavailable": {
+    "desc": "前の日付に戻せない：相手が先に戻した・30日すぎた（revert_unavailable）"
+  },
+  "pair.partnerChangedDateNoName": {
+    "desc": "相手が付き合いはじめた日をなおしたとき（アプリを開いたとき）のお知らせの見出し（相手の名前が空のとき）"
   }
 }

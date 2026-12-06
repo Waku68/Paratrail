@@ -4,6 +4,9 @@
 // どの段にいるか・入れたものは、このモジュールが人ごとに覚えておく。相手の更新の取りこみやアプリに戻ったときに
 // 描きなおしても、同じ段のまま。ふたりの場所を作ったあとも、START を押すまではこの画面（shell.js の draw が holding を見る。
 // 共有シートから戻ったときに、コードが消えないように）。
+// 解除したふたり（30日のあいだ）がある人には、作る／入るの段に「元に戻す・自分の分を保存」も出す（pages/pair.js。
+// 相手が解除した・アカウントを削除したときに、なぜここに来たかがわかるように）。名前があれば、その段から始める。
+// いちばん下に、ログアウト・LOG と、アカウントを削除（どのふたりにもいない人は設定を開けないので、ここにも置く。Apple の決まり）。
 // ログには理由のキーだけを出す（招待コード・相手の名前は出さない）。
 import { h } from '../dom.js';
 import { T } from '../i18n.js';
@@ -13,37 +16,22 @@ import { dayStrip } from '../forms.js';
 import { btnLabel } from '../ask.js';
 import { shareText } from '../native.js';
 import { today, ymd, md } from '../dates.js';
+import { reason as why, isReason, closedBlock, deleteParts, showCode as shown } from './pair.js';
 
+const myName = () => data.profiles.find((p) => p.id === me())?.display_name || '';
 let st = null;
-const fresh = (uid) => ({ uid, step: 'name', name: null, date: null, code: '', peek: null, invite: null, inviteErr: '' });
+const fresh = (uid) => ({ uid, step: myName() && (data.closed || []).length ? 'choose' : 'name', name: null, date: null, code: '', peek: null, invite: null, inviteErr: '' });
 const state = () => { const uid = store.user()?.id; if (st?.uid !== uid) st = fresh(uid); return st; };
 // ふたりの場所を作ったあと、START を押すまで
 export const holding = () => !!st && st.uid === store.user()?.id && st.step === 'invite';
 
-// 招待コードの見せ方（XXXX-XXXX）
-const shown = (code) => String(code).replace(/^(.{4})(.{4})$/, '$1-$2');
-const myName = () => data.profiles.find((p) => p.id === me())?.display_name || '';
-
-// サーバーが返す理由のキー（supabase/migrations の pairing.sql）→ 画面の字。知らないものは、うまくいかなかったとだけ出す
-const REASONS = {
-  invite_invalid: () => T('welcome.errInviteInvalid'),
-  too_many_tries: () => T('welcome.errTooManyTries'),
-  couple_full: () => T('welcome.errCoupleFull'),
-  own_couple: () => T('welcome.errOwnCouple'),
-  has_records: () => T('welcome.errHasRecords'),
-  already_in_couple: () => T('welcome.errAlreadyInCouple'),
-};
-function reason(e) {
-  const key = typeof e === 'string' ? e : e?.message;
-  console.warn('welcome:', key in REASONS ? key : (e?.message || e));
-  return (REASONS[key] || (() => T('welcome.errSomething')))();
-}
+const reason = (e) => why(e, 'welcome');
 
 export function welcomePage() {
   const s = state();
   if (s.step === 'done') s.step = 'choose';   // 入った・作ったのに、まだふたりが読めていない（読みなおしに失敗した）
   const err = h('p', { class: 'err', role: 'status' });
-  const fail = (e) => { err.textContent = typeof e === 'string' && !(e in REASONS) ? e : reason(e); };
+  const fail = (e) => { err.textContent = typeof e === 'string' && !isReason(e) ? e : reason(e); };
   // 押しているあいだは、ほかのボタンも押せないようにする
   const busy = async (root, fn) => {
     err.textContent = '';
@@ -60,7 +48,10 @@ export function welcomePage() {
     // サインインしなおす・困ったときのログ（どのふたりにもいないあいだも、LOG は開ける）
     h('div', { class: 'login-foot row' },
       h('button', { class: 'btn ghost small', onclick: async () => { await store.signOut(); location.hash = '#/'; start(); } }, T('settings.logOut')),
-      h('a', { class: 'link', href: '#/more/settings/log' }, T('shell.loginOpenLog'))));
+      h('a', { class: 'link', href: '#/more/settings/log' }, T('shell.loginOpenLog'))),
+    h('details', { class: 'sfold small welcome-delete' },
+      h('summary', {}, h('span', {}, T('pair.deleteTitle')), h('span', { class: 'chev', 'aria-hidden': 'true' }, '↓')),
+      h('div', { class: 'fold-body' }, deleteParts())));
 
   /* 1. 名前 */
   if (s.step === 'name') {
@@ -82,7 +73,9 @@ export function welcomePage() {
 
   /* 2. 作る／入る */
   if (s.step === 'choose') {
+    const closed = closedBlock();
     return page(T('welcome.chooseTitle'), T('welcome.chooseLead'), 'name',
+      closed && h('div', { class: 'welcome-closed' }, h('h2', {}, T('pair.closedTitle')), closed),
       h('div', { class: 'welcome-choices' },
         h('button', { class: 'btn', onclick: () => go('create') }, btnLabel(T('welcome.create'), T('welcome.createSub'))),
         h('p', { class: 'muted' }, T('welcome.createNote')),

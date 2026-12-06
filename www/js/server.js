@@ -38,6 +38,18 @@ export async function callRpc(sb, name, args = {}) {
   return res.data;
 }
 
+// Edge Functions を呼ぶ（一覧を通してから）。うまくいかなければ、関数が返した { error }（なければ supabase-js の文）で投げる
+export async function callFunction(sb, name, body = {}) {
+  checkCall(FUNCTIONS, name, body);
+  const { data, error } = await sb.functions.invoke(name, { body });
+  if (error) {
+    let why = error.message;
+    try { why = (await error.context?.json?.())?.error || why; } catch { /* 文のまま */ }
+    throw Object.assign(new Error(why), { status: error.context?.status });
+  }
+  return data;
+}
+
 // 今いるふたり（なければ null）。決まりで、今いるふたりの行だけが返ってくる（解除したふたりは返らない）。
 // 読めなかったら投げる（「ふたりがない」と「読めなかった」を混ぜない）
 export async function readCouple(sb) {

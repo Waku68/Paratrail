@@ -18,18 +18,20 @@ async function act(fn) {
 // 先に今のふたりを確かめてから、その中の記録を読む（解除した・別のふたりに入ったら、前のふたりの控えを先に消すため）
 async function fetchAll() {
   const couple = await store.couple();
-  const [entries, moods, comments, profiles] = await Promise.all(
-    [store.entries(), store.moods(), store.comments(), store.profiles()]);
-  return { entries, moods, comments, profiles, couple };
+  // invite・closed：今の招待コードと、30日のあいだの解除したふたり（ログインありのときだけ。pages/pair.js）
+  const [entries, moods, comments, profiles, extra] = await Promise.all(
+    [store.entries(), store.moods(), store.comments(), store.profiles(), store.pairExtra?.()]);
+  return { entries, moods, comments, profiles, couple, invite: extra?.invite ?? null, closed: extra?.closed ?? [] };
 }
 async function refresh() {
   setData(await fetchAll()); draw();
   document.querySelectorAll('dialog[open]').forEach((d) => d.refresh?.());
+  pages.pair?.tell();   // 相手が付き合いはじめた日をなおしていたら知らせる
 }
 /* 相手の更新を取りこむ：アプリに戻ったとき・相手が書いたとき・開いている間はときどき取りなおし、
    変わっていたときだけ描き直す（すぐ届く Realtime の保険として、開いている間は5分ごとにも）。書いている途中なら描き直さず、あとでもう一度ためす */
 let liveBusy = false, liveAgain = false, liveTimer = 0;
-const liveSig = (d) => JSON.stringify([d.entries, d.moods, d.comments, d.profiles, d.couple]);
+const liveSig = (d) => JSON.stringify([d.entries, d.moods, d.comments, d.profiles, d.couple, d.invite, d.closed]);
 function isEditing() {
   if (document.querySelector('dialog[open]')) return true;
   const a = document.activeElement;
@@ -46,7 +48,7 @@ async function liveRefresh() {
     const next = await fetchAll();
     if (liveSig(next) !== liveSig(data)) {
       if (isEditing()) { liveAgain = true; setTimeout(liveRefresh, 5000); }
-      else { const y = window.scrollY; setData(next); draw(); window.scrollTo(0, y); }
+      else { const y = window.scrollY; setData(next); draw(); window.scrollTo(0, y); pages.pair?.tell(); }
     }
   } catch { /* つながらないときは次の機会に */ } finally {
     liveBusy = false;

@@ -994,6 +994,381 @@ async function welcomeEnFlow(browser) {
   await ctx.close();
 }
 
+// 代役のデータベースで、ほかの人として関数・Edge Function を呼ぶ（相手が解除した・なおした・退会した、のかわり）
+const rpcAsOn = (page) => (who, name, args = {}) => page.evaluate(async ([who, name, args]) => {
+  const { createClient } = await import('/vendor/supabase.js');
+  const db = window.__fake, save = db.session;
+  db.session = { user: { id: who } };
+  try { const r = await createClient().rpc(name, args); return r.error ? { error: r.error.message } : r.data; } finally { db.session = save; }
+}, [who, name, args]);
+const fnAsOn = (page) => (who, name, body = {}) => page.evaluate(async ([who, name, body]) => {
+  const { createClient } = await import('/vendor/supabase.js');
+  const db = window.__fake, save = db.session;
+  db.session = { user: { id: who } };
+  try { const r = await createClient().functions.invoke(name, { body }); return r.error ? { error: r.error.message } : r.data; } finally { db.session = save; }
+}, [who, name, body]);
+
+// 設定の「ふたり」と「アカウント」（phase2.md の 13）。ao（U1）と haru（U2）のふたり（C1）から：
+//  付き合いはじめた日をなおす・前の日付に戻す → 相手がなおしたら知らせる（知らせで・開いたときに）→ 相手が解除した → 元に戻す（ふたりとも押す）
+//  → 送っていない書きこみがあると解除しない → 自分で解除 → 自分の分を保存 → 元に戻せないとき → 1人で作りなおして、招待コードを見る・作り直す
+//  → 相手のコードで入る（記録があると断る・返事が届かなくても入れている）→ 相手がアカウントを削除 → 自分もアカウントを削除（最初の画面から）
+//  → 同じ Apple ID で入ると新しい空のアカウント → 設定からアカウントを削除（1人だけのふたりはすぐ消える）
+async function pairFlow(browser) {
+  const { ctx, page } = await newPage(browser, 'live', 'ja');
+  const snap = snapper(page, 'live-pair');
+  const check = (ok, msg) => { if (!ok) errors.push(`[live-pair] ${msg}`); };
+  const fake = (fn, arg) => page.evaluate(fn, arg);
+  const rpcAs = rpcAsOn(page), fnAs = fnAsOn(page);
+  const asked = () => page.locator('dialog.ask[open]');
+  const askText = async () => (await asked().textContent().catch(() => '')) || '';
+  const okAsk = async (wait = 1000) => { await asked().locator('.btn').first().click(); await page.waitForTimeout(wait); };
+  const cancelAsk = async () => { await asked().locator('.btn.ghost').click(); await page.waitForTimeout(400); };
+  const sheet = () => page.locator('dialog.pair-sheet[open]');
+  const sheetErr = async () => (await sheet().locator('p.err').textContent().catch(() => '')) || '';
+  const settings = async () => { await go(page, '#/more/settings'); await page.waitForTimeout(600); await openFolds(page); await page.waitForTimeout(100); };
+  const focus = async (wait = 1200) => { await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await page.waitForTimeout(wait); };
+  const row = (id) => fake((id) => ({ ...window.__fake.tables.couples.find((c) => c.id === id) }), id);
+  const members = (id) => fake((id) => window.__fake.tables.couple_members.filter((m) => m.couple_id === id && !m.left_at).map((m) => m.user_id).sort(), id);
+  const uid = () => fake(() => window.__fake.session?.user.id);
+  const days = async () => Number(await page.locator('.big.first').textContent().catch(() => 'NaN'));
+  const inDanger = (text) => page.locator('.fold-body button.btn.danger', { hasText: text });
+  const closed = () => page.locator('.welcome-closed');
+  const offline = async (on) => { await fake((on) => { window.__fake.offline = on; if (!on) window.dispatchEvent(new Event('online')); }, on); await page.waitForTimeout(on ? 100 : 1200); };
+  const writeDislike = async (title) => {
+    await go(page, '#/more/dislike'); await page.waitForTimeout(400);
+    await page.locator('.head .btn').click(); await fillForm(page, { title }); await submit(page); await page.waitForTimeout(700);
+  };
+  const pending = () => page.evaluate(async () => { const { store } = await import('/js/state.js'); return store.pending(); });
+  const shownCode = (x) => x.replace(/^(.{4})(.{4})$/, '$1-$2');
+  const codes = [];   // 出てきた招待コード（ログに出ていないかを、最後に見る）
+  await page.addInitScript(() => { Object.defineProperty(navigator, 'share', { configurable: true, value: async ({ text }) => { (window.__shared ||= []).push(text); } }); });
+  await page.goto(BASE); await page.waitForTimeout(600);
+  await signIn(page); await page.waitForTimeout(1200);
+  const homeDays = await days();
+
+  /* 設定：相手・付き合いはじめた日・ペアを解除・アカウントを削除 */
+  await settings();
+  await snap('settings');
+  check((await page.locator('.pair-name').textContent().catch(() => '')) === 'haru', '設定に相手の名前が出ていない');
+  check((await page.locator('.pair-day').textContent().catch(() => '')) === '2024.06.28', '設定に付き合いはじめた日が出ていない');
+  check(await inDanger('UNPAIR').count() === 1 && await inDanger('DELETE ACCOUNT').count() === 1, 'ペアを解除・アカウントを削除のボタンがない');
+  check(await page.locator('.fold-body button', { hasText: 'SAVE BACKUP' }).count() === 2, 'ペアを解除のところに、バックアップをすすめるボタンがない');
+  check(!(await page.locator('.pair-invite').count()), '相手がいるのに、招待コードの欄が出ている');
+
+  /* 付き合いはじめた日をなおす：「前 → 新しい」とホームの日数を見せて確かめる。やめたら変えない */
+  await page.locator('.pair-date button', { hasText: 'CHANGE' }).click(); await page.waitForTimeout(400);
+  check(await sheet().locator('input.month-native').getAttribute('max') === '2026-11-28', '付き合いはじめた日に、先の日がえらべる');
+  await sheet().locator('input.month-native').fill('2024-07-01'); await page.waitForTimeout(200);
+  await snap('date-sheet', 100);
+  await sheet().locator('button[type=submit]').click(); await page.waitForTimeout(400);
+  const changeAsk = await askText();
+  const m = changeAsk.match(/2024\.06\.28 → 2024\.07\.01。ホームの日数は (\d+) → (\d+) になります/);
+  check(!!m && Number(m[1]) === homeDays && Number(m[2]) === homeDays - 3, `なおす前の確かめに「前 → 新しい」とホームの日数が出ていない（${changeAsk.slice(0, 120)}／ホーム ${homeDays}）`);
+  await snap('date-ask', 100);
+  await cancelAsk();
+  check((await row(C1)).start_date === '2024-06-28', 'やめたのに、付き合いはじめた日が変わった');
+  check(await sheet().count() === 1, 'やめたら、日付のダイアログまで閉じた');
+  await sheet().locator('button[type=submit]').click(); await page.waitForTimeout(400);
+  await okAsk(1200);
+  let c = await row(C1);
+  check(c.start_date === '2024-07-01' && c.start_date_prev === '2024-06-28' && c.start_date_changed_by === U1, `付き合いはじめた日がなおらない（${JSON.stringify(c)}）`);
+  check(!(await sheet().count()) && !(await asked().count()), 'なおしたあと、ダイアログが残っている（自分でなおしたのに知らせが出た？）');
+  check((await page.locator('.pair-day').textContent().catch(() => '')) === '2024.07.01', 'なおした日が設定に出ていない');
+  const prev = (await page.locator('.pair-prev .muted').textContent().catch(() => '')) || '';
+  check(prev.includes('前の日付：2024.06.28') && prev.includes('12月28日まで戻せます'), `前の日付と、戻せる日が出ていない（${prev}）`);
+  await snap('date-changed');
+  await go(page, '#/'); await page.waitForTimeout(500);
+  check(await days() === homeDays - 3, `ホームの日数が、確かめで見せた数になっていない（${await days()}）`);
+
+  /* 前の日付に戻す */
+  await settings();
+  await page.locator('.pair-prev button', { hasText: 'CHANGE BACK' }).click(); await page.waitForTimeout(400);
+  check((await askText()).includes('2024.07.01 → 2024.06.28'), '前の日付に戻す前の確かめに「前 → 新しい」が出ていない');
+  await okAsk(1200);
+  c = await row(C1);
+  check(c.start_date === '2024-06-28' && c.start_date_prev === null, `前の日付に戻らない（${JSON.stringify(c)}）`);
+  check(!(await page.locator('.pair-prev').count()), '戻したあとも、前の日付に戻すが出ている');
+
+  /* 相手がなおした：知らせで届いたら、すぐ知らせる。同じものは2回知らせない */
+  check(!((await rpcAs(U2, 'set_start_date', { new_date: '2024-06-20' }))?.error), '代役で相手が付き合いはじめた日をなおせない');
+  await page.waitForTimeout(1500);
+  const told = await askText();
+  check(told.includes('haruさんが、付き合いはじめた日をなおしました') && told.includes('2024.06.28 → 2024.06.20'), `相手がなおしたことを知らせない（${told.slice(0, 120)}）`);
+  await snap('partner-changed', 100);
+  await okAsk(300);
+  await focus();
+  check(!(await asked().count()), '同じ「相手がなおした」を2回知らせた');
+  check((await page.locator('.pair-day').textContent().catch(() => '')) === '2024.06.20', '相手がなおした日が設定に出ていない');
+  // 知らせが届かなかった（アプリを閉じていた）：開いたとき（読みなおしたとき）に知らせる。前の日付に戻したときは「新しい日付」
+  await fake(([C1, U2]) => { const k = window.__fake.tables.couples.find((x) => x.id === C1); Object.assign(k, { start_date: '2024-06-28', start_date_prev: null, start_date_changed_at: '2026-11-28T01:30:00.000Z', start_date_changed_by: U2 }); }, [C1, U2]);
+  await focus();
+  const told2 = await askText();
+  check(told2.includes('haruさんが') && told2.includes('新しい日付：2024.06.28'), `開いたときに、相手がなおしたことを知らせない（${told2.slice(0, 120)}）`);
+  await okAsk(300);
+
+  /* 相手が解除した：最初の画面（名前はあるので、作る／入るの段）に、解除したふたりと元に戻す・自分の分を保存 */
+  await go(page, '#/'); await page.waitForTimeout(400);
+  check(!((await rpcAs(U2, 'unpair'))?.error), '代役で相手が解除できない');
+  await page.waitForTimeout(1500);
+  check(await page.locator('.welcome').count() === 1 && await closed().count() === 1, '相手が解除したのに、最初の画面（解除したふたりつき）にならない');
+  check(((await closed().textContent().catch(() => '')) || '').includes('11月28日からとじています。12月28日までは'), 'とじたふたりの日付が出ていない');
+  check(await closed().locator('button', { hasText: 'RESTORE PAIR' }).count() === 1 && await closed().locator('button', { hasText: 'SAVE MY ENTRIES' }).count() === 1, '元に戻す・自分の分を保存のボタンがない');
+  await snap('partner-unpaired');
+
+  /* 元に戻す：自分が押す → 相手を待つ → 相手も押す → もとのふたり */
+  await closed().locator('button', { hasText: 'RESTORE PAIR' }).click(); await page.waitForTimeout(300);
+  await okAsk(1200);
+  check((await askText()).includes('相手を待っています'), '元に戻すを押したあと、相手を待っていると知らせない');
+  await okAsk(300);
+  check(((await closed().textContent().catch(() => '')) || '').includes('RESTORE PAIR を押しました') && !(await closed().locator('button', { hasText: 'RESTORE PAIR' }).count()), '押したあとも、元に戻すのボタンが出ている');
+  await snap('restore-waiting');
+  check((await rpcAs(U2, 'restore_couple', { couple: C1 }))?.restored === true, '代役で相手が元に戻せない');
+  await focus();
+  check(!(await page.locator('.welcome').count()) && await days() === homeDays, '元に戻したのに、ふたりのホームにならない');
+  check(JSON.stringify(await members(C1)) === JSON.stringify([U1, U2].sort()), '元に戻したのに、ふたりがもとのふたりにいない');
+
+  /* まだ送っていない書きこみがあると、解除しない（新しいふたりに入れられないので） */
+  await offline(true);
+  await writeDislike('zqx送る前');
+  check(await pending() === 1, 'つながらないのに、書きこみが送る予定に入らない');
+  await settings();
+  await inDanger('UNPAIR').click(); await page.waitForTimeout(300);
+  await okAsk(1500);
+  check((await askText()).includes('まだ送っていない書きこみがあります'), `送っていない書きこみがあるのに、止めずに解除しようとした（${(await askText()).slice(0, 80)}）`);
+  check(!(await row(C1)).closing_at, '送っていない書きこみがあるのに、解除した');
+  await okAsk(300);
+  await offline(false);
+  check(await pending() === 0, 'つながったのに、書きこみが送れていない');
+
+  /* 自分で解除：やめたら何もしない → 解除 → 最初の画面に解除したふたり */
+  await fake(([C1, U2]) => { window.__fake.tables.entries.find((e) => e.title === '抹茶ラテ').photo = `${C1}/${U2}/q.jpg`; }, [C1, U2]);   // 相手が差しかえた写真（自分では読めない）
+  await settings();
+  await inDanger('UNPAIR').click(); await page.waitForTimeout(300);
+  check((await askText()).includes('ペアを解除しますか？') && await asked().locator('.btn.danger').count() === 1, 'ペアを解除する前に、赤いボタンで確かめていない');
+  await snap('unpair-ask', 100);
+  await cancelAsk();
+  check(!(await row(C1)).closing_at, 'やめたのに解除した');
+  await inDanger('UNPAIR').click(); await page.waitForTimeout(300);
+  await okAsk(1800);
+  c = await row(C1);
+  check(c.closing_reason === 'unpair' && !!c.closing_at && !(await members(C1)).length, `解除できていない（${JSON.stringify(c)}）`);
+  check(await page.locator('.welcome').count() === 1 && await closed().count() === 1, '解除したあと、最初の画面（解除したふたりつき）にならない');
+  check(await page.evaluate(() => location.hash) === '#/', '解除したあと、設定のアドレスのまま');
+
+  /* 自分の分を保存：自分が書いた記録・ひとこと・気分と、読める写真。読めない写真は飛ばして知らせる */
+  const dl = page.waitForEvent('download');
+  await closed().locator('button', { hasText: 'SAVE MY ENTRIES' }).click();
+  const file = await dl;
+  const zipPath = path.join(out, 'live-pair-mine.zip'); await file.saveAs(zipPath);
+  await page.waitForTimeout(600);
+  check(file.suggestedFilename() === 'paratrail-mine-2026-11-28.zip', `保存するファイルの名前がちがう（${file.suggestedFilename()}）`);
+  check((await askText()).includes('1枚の写真は読めなかった'), `読めなかった写真を知らせない（${(await askText()).slice(0, 80)}）`);
+  await snap('save-mine-skipped', 100);
+  await okAsk(300);
+  {
+    const JSZip = require('jszip');
+    const z = await JSZip.loadAsync(fs.readFileSync(zipPath));
+    const j = JSON.parse(await z.file('paratrail.json').async('string'));
+    const want = await fake(([C1, U1]) => { const t = window.__fake.tables; return {
+      entries: t.entries.filter((e) => e.couple_id === C1 && e.author === U1).length,
+      photos: t.entries.filter((e) => e.couple_id === C1 && e.author === U1 && e.photo?.startsWith(`${C1}/${U1}/`)).length,
+      comments: t.comments.filter((x) => x.couple_id === C1 && x.author === U1).length, moods: t.moods.filter((x) => x.couple_id === C1 && x.user_id === U1).length }; }, [C1, U1]);
+    const photos = Object.keys(z.files).filter((n) => n.startsWith('photos/') && !z.files[n].dir);
+    check(j.entries.length === want.entries && j.entries.every((e) => e.author === U1) && j.entries.some((e) => e.title === 'zqx送る前'), `保存した記録が、自分が書いた分とちがう（${j.entries.length}／${want.entries}）`);
+    check(j.comments.length === want.comments && j.comments.every((x) => x.author === U1) && j.moods.length === want.moods && j.moods.every((x) => x.user_id === U1), '保存したひとこと・気分が、自分の分とちがう');
+    check(photos.length === want.photos && photos.length > 0 && j.entries.find((e) => e.title === '抹茶ラテ')?.photo === null, `保存した写真の数がちがう（${photos.length}／${want.photos}）`);
+    check(JSON.stringify(j.profiles) === JSON.stringify([{ id: U1, display_name: 'ao' }]), '保存した中に、相手のプロフィールが入っている');
+  }
+
+  /* 元に戻せないとき：30日すぎた・相手がもう別のふたりにいる */
+  const purge = c.purge_after;
+  await fake((C1) => { window.__fake.tables.couples.find((x) => x.id === C1).purge_after = '2026-11-01T00:00:00.000Z'; }, C1);
+  await closed().locator('button', { hasText: 'RESTORE PAIR' }).click(); await page.waitForTimeout(300);
+  await okAsk(1000);
+  check((await askText()).includes('もう元に戻せません'), `30日すぎたのに、元に戻せないと言わない（${(await askText()).slice(0, 80)}）`);
+  await okAsk(300);
+  await fake(([C1, p]) => { window.__fake.tables.couples.find((x) => x.id === C1).purge_after = p; }, [C1, purge]);
+  const CH = await rpcAs(U2, 'create_couple', { first_date: '2025-05-05' });
+  await closed().locator('button', { hasText: 'RESTORE PAIR' }).click(); await page.waitForTimeout(300);
+  await okAsk(1000);
+  check((await askText()).includes('相手がもう別のふたりの場所に入っている'), `相手が別のふたりにいるのに、そう言わない（${(await askText()).slice(0, 80)}）`);
+  await okAsk(300);
+
+  /* 1人でふたりの場所を作りなおす → 設定で招待コードを見る・送る・作り直す */
+  await page.locator('.welcome-choices .btn').first().click(); await page.waitForTimeout(400);
+  await page.locator('.welcome input.month-native').fill('2025-01-01'); await page.waitForTimeout(200);
+  await page.locator('.welcome-go .btn').click(); await page.waitForTimeout(1200);
+  await page.locator('.welcome-go .btn', { hasText: 'START' }).click(); await page.waitForTimeout(1200);
+  const mine = await fake((U1) => window.__fake.tables.couple_members.find((m) => m.user_id === U1 && !m.left_at)?.couple_id, U1);
+  const code1 = await fake((c) => window.__fake.tables.invites.find((i) => i.couple_id === c && !i.used_at)?.code || '', mine);
+  codes.push(code1);
+  await settings();
+  check(((await page.locator('.sitem', { hasText: '相手' }).first().textContent().catch(() => '')) || '').includes('まだ相手がいません'), '1人なのに、まだ相手がいないと出ていない');
+  check(code1 && (await page.locator('.pair-invite .invite-code').textContent().catch(() => '')) === shownCode(code1), '設定に、今の招待コードが出ていない');
+  check((await page.locator('details.sfold summary', { hasText: 'ふたりの場所をとじる' }).count()) === 1 && await inDanger('CLOSE THIS SPACE').count() === 1, '1人なのに「ペアを解除」になっている');
+  check(((await page.locator('.sitem', { hasText: 'とじたふたりの場所' }).textContent().catch(() => '')) || '').includes('11月28日からとじています'), '設定に、とじたふたりが出ていない');
+  await snap('settings-solo');
+  await page.locator('.pair-invite .btn', { hasText: 'SHARE' }).click(); await page.waitForTimeout(300);
+  check((await fake(() => window.__shared || [])).some((t) => t.includes(shownCode(code1))), '設定の SHARE で、招待コードの入った文を送っていない');
+  await page.locator('.pair-invite .btn', { hasText: 'NEW CODE' }).click(); await page.waitForTimeout(1200);
+  const code2 = await fake((c) => window.__fake.tables.invites.find((i) => i.couple_id === c && !i.used_at)?.code || '', mine);
+  codes.push(code2);
+  check(code2 && code2 !== code1 && (await page.locator('.pair-invite .invite-code').textContent().catch(() => '')) === shownCode(code2), 'NEW CODE でコードが作り直されない');
+  check(!(await fake((c) => window.__fake.tables.invites.some((i) => i.code === c), code1)), 'NEW CODE のあとも、前のコードが使える');
+
+  /* 相手のコードで入る：記録があると断る → ちがうコード → 返事が届かなくても入れている */
+  const codeH = (await rpcAs(U2, 'make_invite'))?.code || '';
+  codes.push(codeH);
+  await writeDislike('zqxひとりで書いた');
+  await settings();
+  const join = async (code) => {
+    await page.locator('.pair-join .btn').click(); await page.waitForTimeout(300);
+    await sheet().locator('input').fill(code); await sheet().locator('button[type=submit]').click(); await page.waitForTimeout(800);
+  };
+  await join(codeH);
+  check((await askText()).includes('haruさんとペアになりますか？'), `入る前に、相手の名前で聞いていない（${(await askText()).slice(0, 60)}）`);
+  await snap('join-ask', 100);
+  await okAsk(1000);
+  check((await sheetErr()).includes('CLOSE THIS SPACE'), `記録があるのに入れた・理由が出ない（${await sheetErr()}）`);
+  await snap('join-has-records', 100);
+  check(JSON.stringify(await members(CH)) === JSON.stringify([U2]), '記録があるのに、相手のふたりに入った');
+  await sheet().locator('.x').click(); await page.waitForTimeout(300);
+  await fake(() => { const t = window.__fake.tables; t.entries = t.entries.filter((e) => e.title !== 'zqxひとりで書いた'); });
+  await join('ZZZZ-ZZZZ');
+  check((await sheetErr()).includes('ちがうか'), `ちがうコードで断られない（${await sheetErr()}）`);
+  await sheet().locator('input').fill(codeH.toLowerCase()); await sheet().locator('button[type=submit]').click(); await page.waitForTimeout(800);
+  await fake(() => { window.__fake.loseOnce = new Set(['join_couple']); });
+  await okAsk(1800);
+  check(!(await sheet().count()) && !(await page.locator('.welcome').count()), `返事が届かなかったあと、入ったのにダイアログが残る・最初の画面になる（${await sheetErr()}）`);
+  check(JSON.stringify(await members(CH)) === JSON.stringify([U1, U2].sort()), '相手のコードで入れていない');
+  check(!(await row(mine)).id, '入ったのに、前の1人だけのふたりが残っている');
+  await go(page, '#/'); await page.waitForTimeout(500);
+  check(await page.locator('.big.first').count() === 1, '入ったあと、相手のふたりのホームにならない');
+
+  /* 相手がアカウントを削除：解除中になる（元に戻せない。自分の分は保存できる）。前に解除したふたりも元に戻せなくなる */
+  check((await fnAs(U2, 'delete-account', {}))?.deleted === true, '代役で相手がアカウントを削除できない');
+  await page.waitForTimeout(1500);
+  const after = (await closed().textContent().catch(() => '')) || '';
+  check(await page.locator('.welcome').count() === 1 && after.includes('相手がアカウントを削除したので、元には戻せません'), `相手が退会したのに、最初の画面（元に戻せない）にならない（${after.slice(0, 80)}）`);
+  check(!(await closed().locator('button', { hasText: 'RESTORE PAIR' }).count()) && await closed().locator('button', { hasText: 'SAVE MY ENTRIES' }).count() === 2, '相手が退会したのに、元に戻すが出ている（前に解除したふたりも）');
+  check((await row(CH)).closing_reason === 'account_deleted' && (await row(C1)).closing_reason === 'account_deleted', '相手が退会したのに、ふたりが元に戻せるまま');
+  await snap('partner-deleted');
+
+  /* 自分もアカウントを削除（最初の画面から）：やめる → Apple をやめた → 届かなかった → Apple がうまくいかない → このまま削除 */
+  await page.locator('.welcome-delete summary').click(); await page.waitForTimeout(200);
+  await snap('welcome-delete', 100);
+  const del = () => page.locator('.welcome-delete .btn.danger').click();
+  await del(); await page.waitForTimeout(300);
+  check((await askText()).includes('アカウントを削除しますか？') && await asked().locator('.btn.danger').count() === 1, 'アカウントを削除する前に、赤いボタンで確かめていない');
+  await snap('delete-ask', 100);
+  await cancelAsk();
+  await page.evaluate(() => { window.__apple.mode = 'cancel'; });
+  await del(); await page.waitForTimeout(300); await okAsk(600);
+  check((await askText()).includes('Apple の確認ができませんでした'), `Apple をやめたのに、そのまま削除するかを聞かない（${(await askText()).slice(0, 60)}）`);
+  await snap('delete-no-apple', 100);
+  await cancelAsk();
+  check(await fake((U1) => window.__fake.tables.profiles.some((p) => p.id === U1), U1), 'やめたのに、アカウントを削除した');
+  await page.evaluate(() => { window.__apple.mode = 'ok'; });
+  await fake(() => { window.__fake.failOnce = new Set(['delete-account']); });
+  await del(); await page.waitForTimeout(300); await okAsk(1200);
+  check((await askText()).includes('削除できませんでした'), `削除できなかったのに知らせない（${(await askText()).slice(0, 60)}）`);
+  await okAsk(300);
+  check(await uid() === U1, '削除できなかったのに、ログアウトした');
+  await page.evaluate(() => { window.__apple.mode = 'fail'; });
+  await del(); await page.waitForTimeout(300); await okAsk(600);
+  check((await askText()).includes('Apple の確認ができませんでした'), 'Apple がうまくいかなかったのに、そのまま削除するかを聞かない');
+  await okAsk(2000);
+  check(await fake(() => JSON.stringify(window.__fake.deleted?.at(-1))) === JSON.stringify({ who: U1, code: false }), 'Apple なしで削除できない');
+  check(!(await uid()) && await page.locator('.apple-btn').count() === 1, '削除したあと、ログインの画面にならない');
+  check((await askText()).includes('アカウントを削除しました') && (await askText()).includes('Apple でサインイン'), `削除したあと、Apple から外す案内を出さない（${(await askText()).slice(0, 80)}）`);
+  await snap('deleted', 100);
+  await okAsk(300);
+  check(!(await fake((U1) => window.__fake.tables.profiles.some((p) => p.id === U1) || window.__fake.tables.couple_members.some((m) => m.user_id === U1) || window.__fake.tables.entries.some((e) => e.author === U1), U1)), '削除したのに、プロフィール・メンバー・記録が残っている');
+
+  /* 同じ Apple ID で入ると、新しい空のアカウント → 1人で作って書く → 設定からアカウントを削除（1人だけのふたりはすぐ消える） */
+  await page.evaluate(() => { window.__apple.mode = 'ok'; });
+  await signIn(page); await page.waitForTimeout(1200);
+  const fresh = await uid();
+  check(fresh && fresh !== U1 && await page.locator('.welcome-form input').inputValue().catch(() => null) === '' && !(await closed().count()), `同じ Apple ID で、新しい空のアカウントにならない（${fresh}）`);
+  await page.locator('.welcome-form input').fill('zqxあたらしい'); await page.locator('.welcome-form button[type=submit]').click(); await page.waitForTimeout(800);
+  await page.locator('.welcome-choices .btn').first().click(); await page.waitForTimeout(400);
+  await page.locator('.welcome input.month-native').fill('2025-02-02'); await page.waitForTimeout(200);
+  await page.locator('.welcome-go .btn').click(); await page.waitForTimeout(1200);
+  await page.locator('.welcome-go .btn', { hasText: 'START' }).click(); await page.waitForTimeout(1200);
+  const solo = await fake((u) => window.__fake.tables.couple_members.find((m) => m.user_id === u && !m.left_at)?.couple_id, fresh);
+  codes.push(await fake((c) => window.__fake.tables.invites.find((i) => i.couple_id === c)?.code || '', solo));
+  await writeDislike('zqx消える');
+  // つながらないあいだに書いた分は、アカウントを削除したら端末からも消す（もう送れない）
+  await offline(true); await writeDislike('zqx送れないまま');
+  await fake(() => { window.__fake.offline = false; });   // つながったが、送りなおすきっかけはまだない
+  await settings();
+  const calls = await page.evaluate(() => window.__apple.calls.length);
+  await inDanger('DELETE ACCOUNT').click(); await page.waitForTimeout(300); await okAsk(2000);
+  const last = await page.evaluate(() => window.__apple.calls.at(-1));
+  check(await page.evaluate(() => window.__apple.calls.length) === calls + 1 && Array.isArray(last?.scopes) && !last.scopes.length && /^[0-9a-f]{64}$/.test(last?.nonce || ''), 'アカウントを削除する前に、名前もメールもいらない Apple を出していない');
+  check(await fake(() => JSON.stringify(window.__fake.deleted?.at(-1))) === JSON.stringify({ who: fresh, code: true }), '設定から削除できない・Apple のコードを渡していない');
+  check(!(await row(solo)).id && !(await fake(() => window.__fake.tables.entries.some((e) => e.title === 'zqx消える'))), '1人だけのふたりが、削除したあとも残っている');
+  check(!(await uid()) && (await askText()).includes('アカウントを削除しました'), '設定から削除したあと、ログインの画面とお知らせにならない');
+  const leftOver = await page.evaluate((u) => Object.keys(localStorage).filter((k) => k.startsWith('paratrail-outbox'))
+    .flatMap((k) => { try { return JSON.parse(localStorage.getItem(k)) || []; } catch { return []; } }).filter((o) => o.uid === u).length, fresh);
+  check(leftOver === 0, `アカウントを削除したのに、まだ送っていない書きこみが端末に残っている（${leftOver}）`);
+  check(await fake(() => window.__fake.signIns) === 2, `削除のための Apple で、サインインしなおしている（${await fake(() => window.__fake.signIns)}）`);
+  await okAsk(300);
+
+  // ログには、名前・招待コード・Apple のコードを出さない
+  const log = await page.evaluate(() => localStorage.getItem('paratrail-log') || '');
+  const all = codes.filter(Boolean).flatMap((x) => [x, shownCode(x)]);
+  check(codes.filter(Boolean).length === 4 && !all.some((x) => log.toUpperCase().includes(x)), 'ログに招待コードが出ている');
+  check(!/zqx|haru/i.test(log), `ログに名前・Apple のコードが出ている（${(log.match(/.{0,60}(zqx|haru).{0,20}/i) || [''])[0]}）`);
+  check(log.includes('restore_unavailable') && log.includes('partner_moved_on') && log.includes('delete: apple FAILED'), 'ログに、うまくいかなかった理由のキーが出ていない');
+  await ctx.close();
+}
+
+// 設定の「ふたり」と「アカウント」の英語：書き出しで見た目を見る・横にはみ出さない（流れの確かめは live-pair）
+async function pairEnFlow(browser) {
+  const { ctx, page } = await newPage(browser, 'live', 'en');
+  const snap = snapper(page, 'live-pair-en');
+  const check = (ok, msg) => { if (!ok) errors.push(`[live-pair-en] ${msg}`); };
+  const fits = async (step) => check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `英語の ${step} が横にはみ出す`);
+  const rpcAs = rpcAsOn(page);
+  const asked = () => page.locator('dialog.ask[open]');
+  const askText = async () => (await asked().textContent().catch(() => '')) || '';
+  const okAsk = async (wait = 1000) => { await asked().locator('.btn').first().click(); await page.waitForTimeout(wait); };
+  const cancelAsk = async () => { await asked().locator('.btn.ghost').click(); await page.waitForTimeout(400); };
+  const sheet = () => page.locator('dialog.pair-sheet[open]');
+  const settings = async () => { await go(page, '#/more/settings'); await page.waitForTimeout(600); await openFolds(page); await page.waitForTimeout(100); };
+  await page.goto(BASE); await page.waitForTimeout(600);
+  await signIn(page); await page.waitForTimeout(1200);
+  await settings(); await snap('settings'); await fits('settings');
+  await page.locator('.pair-date button', { hasText: 'CHANGE' }).click(); await page.waitForTimeout(400);
+  await sheet().locator('input.month-native').fill('2024-07-01'); await page.waitForTimeout(200);
+  await snap('date-sheet', 100); await fits('date sheet');
+  await sheet().locator('button[type=submit]').click(); await page.waitForTimeout(400);
+  check(/^2024\.06\.28 → 2024\.07\.01\. Your day count on Home goes from \d+ to \d+\. We'll let your partner know\.$/.test(await asked().locator('.ask-text').textContent().catch(() => '')), '英語の「前 → 新しい」の文がちがう');
+  await snap('date-ask', 100); await fits('date ask');
+  await okAsk(1200);
+  await snap('date-changed'); await fits('date changed');
+  await rpcAs(U2, 'set_start_date', { new_date: '2024-06-20' }); await page.waitForTimeout(1500);
+  check((await askText()).includes('haru changed the day you started dating'), `英語の「相手がなおした」がちがう（${(await askText()).slice(0, 80)}）`);
+  await snap('partner-changed', 100); await fits('partner changed');
+  await okAsk(300);
+  await page.locator('.fold-body button.btn.danger', { hasText: 'UNPAIR' }).click(); await page.waitForTimeout(300);
+  await snap('unpair-ask', 100); await fits('unpair ask');
+  await okAsk(1800);
+  await snap('welcome-closed'); await fits('welcome closed');
+  check(((await page.locator('.welcome-closed').textContent().catch(() => '')) || '').includes('Closed on Nov 28. Until Dec 28'), '英語の解除したふたりの文がちがう');
+  await page.locator('.welcome-delete summary').click(); await page.waitForTimeout(200);
+  await page.locator('.welcome-delete .btn.danger').click(); await page.waitForTimeout(300);
+  await snap('delete-ask', 100); await fits('delete ask');
+  await cancelAsk();
+  await page.locator('.welcome-choices .btn').first().click(); await page.waitForTimeout(400);
+  await page.locator('.welcome input.month-native').fill('2025-01-01'); await page.waitForTimeout(200);
+  await page.locator('.welcome-go .btn').click(); await page.waitForTimeout(1200);
+  await page.locator('.welcome-go .btn', { hasText: 'START' }).click(); await page.waitForTimeout(1200);
+  await settings(); await snap('settings-solo'); await fits('settings solo');
+  await ctx.close();
+}
+
 // アプリの代役で、最初の画面の SHARE（アプリでは共有シート）。コードの入った文を渡す・やめたときは何も出さない
 async function nativeWelcomeFlow(browser) {
   const check = (ok, msg) => { if (!ok) errors.push(`[native-welcome] ${msg}`); };
@@ -1434,8 +1809,14 @@ async function nativeFlow(browser) {
 const browser = await chromium.launch({ executablePath: CHROME, headless: true });
 try {
   const only = process.env.ONLY || 'ja,en,live,native,boot';
-  for (const f of [only.includes('ja') && (() => demoFlow(browser, 'ja')), only.includes('en') && (() => demoFlow(browser, 'en')), only.includes('live') && (() => liveFlow(browser)), only.includes('live') && (() => coupleFlow(browser)), only.includes('live') && (() => liveLogFlow(browser)), only.includes('live') && (() => appleFlow(browser)), only.includes('live') && (() => welcomeFlow(browser)), only.includes('live') && (() => welcomeEnFlow(browser)), only.includes('boot') && (() => bootFlow(browser)),
-    only.includes('native') && (() => nativeFlow(browser)), only.includes('native') && (() => nativeWelcomeFlow(browser))].filter(Boolean)) {
+  // FLOWS=pairFlow,welcomeFlow：名前の流れだけ（ONLY のなかで）。わざと壊したコードで1つだけ流すときに
+  const FLOWS = process.env.FLOWS?.split(',');
+  const pick = (group, name, fn) => only.includes(group) && (!FLOWS || FLOWS.includes(name)) && fn;
+  for (const f of [pick('ja', 'demoFlow', () => demoFlow(browser, 'ja')), pick('en', 'demoFlow', () => demoFlow(browser, 'en')),
+    pick('live', 'liveFlow', () => liveFlow(browser)), pick('live', 'coupleFlow', () => coupleFlow(browser)), pick('live', 'liveLogFlow', () => liveLogFlow(browser)),
+    pick('live', 'appleFlow', () => appleFlow(browser)), pick('live', 'welcomeFlow', () => welcomeFlow(browser)), pick('live', 'welcomeEnFlow', () => welcomeEnFlow(browser)),
+    pick('live', 'pairFlow', () => pairFlow(browser)), pick('live', 'pairEnFlow', () => pairEnFlow(browser)), pick('boot', 'bootFlow', () => bootFlow(browser)),
+    pick('native', 'nativeFlow', () => nativeFlow(browser)), pick('native', 'nativeWelcomeFlow', () => nativeWelcomeFlow(browser))].filter(Boolean)) {
     try { await f(); } catch (e) { errors.push(`FLOW FAILED: ${e.message.split('\n')[0]}`); }
   }
 } finally { await browser.close(); server.close(); }

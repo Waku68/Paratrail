@@ -4,7 +4,9 @@
 //  ・写真は <ふたり>/<自分>/… にだけ置ける。読めるのは今のふたりの写真（secret は自分の分）だけ
 //  ・相手の更新の知らせは、今のふたりの非公開チャンネル couple:<ふたり> だけに、{ table, op, id } で届く
 //  ・データベースの関数と Edge Functions は、www/js/server.js の一覧にないもの・引数がちがうものは止まる。
-//    一覧にあって、ここにまだ中身を書いていないものは、呼ぶとエラー（中身は、呼ぶ画面を作るときに書く。ペアの4つは Phase 2 の 12）
+//    一覧にあって、ここにまだ中身を書いていないものは、呼ぶとエラー（中身は、呼ぶ画面を作るときに書く。ペアの4つは Phase 2 の 12、
+//    付き合った日・解除・元に戻す・自分の分を保存・退会は 13）
+//  ・解除したふたり（30日のあいだ）の自分のフォルダの写真は、本人が読める（closing.sql の left_recently）
 const { RPC, FUNCTIONS, checkCall } = await import('/js/server.js').catch(() => ({}));
 const U1 = '11111111-1111-4111-8111-111111111111', U2 = '22222222-2222-4222-8222-222222222222';
 // Apple でサインインの代役（run.mjs の appleStandIn）が入れる sub → 今いる人
@@ -141,6 +143,27 @@ const usable = (code) => db.tables.invites.find((i) => i.code === code && !i.use
 // まちがえた回数（join_attempts。だれも読めない表なので、tables には入れない）
 const tooMany = (who) => (db.attempts || []).filter((a) => a.user_id === who && a.at > Date.now() - 3600e3).length >= 10;
 const wrongTry = (who) => { (db.attempts ||= []).push({ user_id: who, at: Date.now() }); return ok({ error: 'invite_invalid' }); };
+// 本物の now() は呼ぶたびに進む。テストの時計は止めてあるので、日時を1ミリ秒ずつずらす（「相手がなおした」を、前の知らせと分けるため）
+const stamp = () => new Date(Date.now() + (db.tick = (db.tick || 0) + 1)).toISOString();
+// 解除したときにいた人（closing.sql の leavers）・30日のあいだか
+const closedCouple = (id) => db.tables.couples.find((k) => k.id === id && k.closing_at);
+const leavers = (k) => db.tables.couple_members.filter((m) => m.couple_id === k.id && m.left_at === k.closing_at).map((m) => m.user_id);
+const inTime = (k) => !!k.purge_after && new Date(k.purge_after) > new Date();
+const leftRecently = (who, folder) => { const k = closedCouple(folder); return !!k && inTime(k) && leavers(k).includes(who); };
+// ふたりを解除中にする（解除・退会）。いた人はみな抜け、使っていない招待コードは消える
+function closeCouple(c, reason) {
+  const k = db.tables.couples.find((x) => x.id === c), t = stamp();
+  Object.assign(k, { closing_at: t, purge_after: new Date(Date.parse(t) + 30 * 864e5).toISOString(), closing_reason: reason });
+  for (const m of db.tables.couple_members) if (m.couple_id === c && !m.left_at) { m.left_at = t; m.wants_back = false; db.emit('couple_members', { id: m.user_id, couple_id: c }, 'update'); }
+  db.tables.invites = db.tables.invites.filter((i) => !(i.couple_id === c && !i.used_at));
+  db.emit('couples', k, 'update');
+}
+// ふたりの行を消す（記録・ひとこと・気分・メンバー・招待コードもいっしょに。本物の on delete cascade）
+function dropCouple(c) {
+  db.tables.couples = db.tables.couples.filter((k) => k.id !== c);
+  for (const t of ['couple_members', 'invites', 'entries', 'comments', 'moods']) db.tables[t] = (db.tables[t] || []).filter((r) => r.couple_id !== c);
+}
+const fnError = (status, error) => ({ data: null, error: { message: 'Edge Function returned a non-2xx status code', context: { status, json: async () => ({ error }) } } });
 const hasRecords = (c) => ['entries', 'comments', 'moods'].some((t) => (db.tables[t] || []).some((r) => r.couple_id === c))
   || db.uploads.some((n) => n.replace(/^secret\//, '').startsWith(`${c}/`));
 
@@ -197,8 +220,83 @@ const RPC_BODIES = {
     db.emit('couple_members', { id: who, couple_id: inv.couple_id });
     return ok({ couple_id: inv.couple_id });
   }),
+  // 付き合った日をなおす（同じ日なら何も変えない）・30日のあいだ前の日付に戻す（pairing.sql）
+  set_start_date: signed(({ new_date }, who) => {
+    const c = mine();
+    if (!c) return raise('not_in_couple');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(new_date))) return { data: null, error: { code: '22007', message: `invalid input syntax for type date: "${new_date}"` }, status: 400 };
+    const k = db.tables.couples.find((x) => x.id === c);
+    if (k.start_date !== new_date) {
+      Object.assign(k, { start_date_prev: k.start_date, start_date: new_date, start_date_changed_at: stamp(), start_date_changed_by: who });
+      db.emit('couples', k, 'update');
+    }
+    return ok({ ...k });
+  }),
+  revert_start_date: signed((_, who) => {
+    const c = mine();
+    if (!c) return raise('not_in_couple');
+    const k = db.tables.couples.find((x) => x.id === c);
+    if (!k.start_date_prev || !k.start_date_changed_at || Date.parse(k.start_date_changed_at) <= Date.now() - 30 * 864e5) return raise('revert_unavailable');
+    Object.assign(k, { start_date: k.start_date_prev, start_date_prev: null, start_date_changed_at: stamp(), start_date_changed_by: who });
+    db.emit('couples', k, 'update');
+    return ok({ ...k });
+  }),
+  // 解除・解除したふたり・元に戻す・自分の分を保存（closing.sql）
+  unpair: signed(() => {
+    const c = mine();
+    if (!c) return raise('not_in_couple');
+    closeCouple(c, 'unpair');
+    return ok(c);
+  }),
+  my_closed_couples: signed((_, who) => ok(db.tables.couple_members
+    .map((m) => [m, closedCouple(m.couple_id)])
+    .filter(([m, k]) => m.user_id === who && k && m.left_at === k.closing_at && inTime(k))
+    .sort(([, a], [, b]) => (a.closing_at < b.closing_at ? 1 : -1))
+    .map(([m, k]) => ({ couple_id: k.id, closing_at: k.closing_at, purge_after: k.purge_after, restorable: k.closing_reason === 'unpair', i_want_back: !!m.wants_back,
+      partner_wants_back: db.tables.couple_members.some((o) => o.couple_id === k.id && o.user_id !== who && o.left_at === k.closing_at && o.wants_back) })))),
+  restore_couple: signed(({ couple }, who) => {
+    const k = closedCouple(couple);
+    if (!k || k.closing_reason !== 'unpair' || !inTime(k) || !leavers(k).includes(who)) return raise('restore_unavailable');
+    if (memberOf(who)) return raise('already_in_couple');
+    if (leavers(k).some((u) => u !== who && memberOf(u))) return raise('partner_moved_on');
+    db.tables.couple_members.find((m) => m.couple_id === k.id && m.user_id === who).wants_back = true;
+    if (db.tables.couple_members.some((m) => m.couple_id === k.id && m.left_at === k.closing_at && !m.wants_back)) return ok({ restored: false });
+    for (const m of db.tables.couple_members) if (m.couple_id === k.id && m.left_at === k.closing_at) Object.assign(m, { left_at: null, wants_back: false });
+    Object.assign(k, { closing_at: null, purge_after: null, closing_reason: null });
+    db.emit('couples', k, 'update');
+    return ok({ restored: true });
+  }),
+  export_mine: signed(({ couple }, who) => {
+    const k = closedCouple(couple);
+    if (!k || !inTime(k) || !leavers(k).includes(who)) return raise('restore_unavailable');
+    const by = (t, col, order) => (db.tables[t] || []).filter((r) => r.couple_id === couple && r[col] === who).map((r) => ({ ...r })).sort((a, b) => (a[order] < b[order] ? -1 : 1));
+    return ok({ entries: by('entries', 'author', 'created_at'), comments: by('comments', 'author', 'created_at'), moods: by('moods', 'user_id', 'date'),
+      photos: db.uploads.map((n) => (n.startsWith('secret/') ? { bucket: 'secret', path: n.slice(7) } : { bucket: 'photos', path: n }))
+        .filter((p) => p.path.startsWith(`${couple}/${who}/`)) });
+  }),
 };
-const FUNCTION_BODIES = {};
+// 退会（supabase/functions/delete-account と closing.sql の close_for_deletion と同じ順に）。
+// Apple の取り消しは、鍵が入る 15 までは本物も 'skipped'。アカウントを消すと、同じ Apple ID でサインインしたら新しい空のアカウントになる
+const FUNCTION_BODIES = {
+  'delete-account': (args) => {
+    const who = me();
+    if (!who) return fnError(401, 'not_signed_in');
+    const c = memberOf(who);
+    const solo = c && active(c) < 2;
+    const gone = db.uploads.filter((n) => { const [a, u] = n.replace(/^secret\//, '').split('/'); return u === who || (solo && a === c); });
+    db.uploads = db.uploads.filter((n) => !gone.includes(n));
+    if (c) { if (solo) dropCouple(c); else closeCouple(c, 'account_deleted'); }
+    for (const k of db.tables.couples) if (k.closing_at && db.tables.couple_members.some((m) => m.couple_id === k.id && m.user_id === who)) k.closing_reason = 'account_deleted';
+    // アカウントを消す：プロフィール・自分が書いた記録・ひとこと・気分・メンバーの行
+    db.tables.profiles = db.tables.profiles.filter((p) => p.id !== who);
+    db.tables.couple_members = db.tables.couple_members.filter((m) => m.user_id !== who);
+    for (const t of ['entries', 'comments']) db.tables[t] = (db.tables[t] || []).filter((r) => r.author !== who);
+    db.tables.moods = (db.tables.moods || []).filter((r) => r.user_id !== who);
+    for (const m of [APPLE_USERS, db.appleUsers || {}]) for (const [sub, id] of Object.entries(m)) if (id === who) delete m[sub];
+    (db.deleted ||= []).push({ who, code: typeof args?.authorizationCode === 'string' && !!args.authorizationCode });
+    return ok({ deleted: true, apple: 'skipped', photos: gone.length });
+  },
+};
 for (const [bodies, list, what] of [[RPC_BODIES, RPC, 'RPC'], [FUNCTION_BODIES, FUNCTIONS, 'FUNCTIONS']]) {
   for (const name of Object.keys(bodies)) if (list && !(name in list)) throw new Error(`fake-supabase：server.js の ${what} にない ${name} の中身がある`);
 }
@@ -234,7 +332,9 @@ export function createClient(url, key, opts) {
         db.signIns = (db.signIns || 0) + 1;
         let id = APPLE_USERS[claims.sub] || db.appleUsers?.[claims.sub];
         if (!id) {
-          id = `33333333-3333-4333-8333-${String(Object.keys(db.appleUsers ||= {}).length + 1).padStart(12, '0')}`;
+          db.appleUsers ||= {};
+          db.appleSeq = (db.appleSeq || 0) + 1;   // 消した人の ID は使いまわさない
+          id = `33333333-3333-4333-8333-${String(db.appleSeq).padStart(12, '0')}`;
           db.appleUsers[claims.sub] = id;
           db.tables.profiles.push({ id, display_name: '' });
         }
@@ -256,13 +356,18 @@ export function createClient(url, key, opts) {
     functions: {
       async invoke(name, { body } = {}) {
         try { fail(); } catch (e) { return { data: null, error: { message: e.message } }; }
+        if (db.failOnce?.delete(name)) return { data: null, error: { message: 'Failed to send a request to the Edge Function' } };
         return callListed(FUNCTIONS, FUNCTION_BODIES, name, body || {});
       },
     },
     storage: { from: (bucket) => {
-      // 本物の決まり：置ける・消せるのは今のふたりの自分のフォルダ。読めるのは今のふたりの写真（secret は自分のフォルダ）
+      // 本物の決まり：置ける・消せるのは今のふたりの自分のフォルダ。読めるのは今のふたりの写真（secret は自分のフォルダ）と、
+      // 解除したふたり（30日のあいだ）の自分のフォルダ
       const own = (name) => name.startsWith(`${mine()}/${me()}/`);
-      const readable = (name) => (bucket === 'secret' ? own(name) : name.startsWith(`${mine()}/`));
+      const readable = (name) => {
+        const [folder, user] = name.split('/');
+        return (bucket === 'secret' ? own(name) : name.startsWith(`${mine()}/`)) || (user === me() && leftRecently(me(), folder));
+      };
       const shown = (name) => `${bucket === 'secret' ? 'secret/' : ''}${name}`;
       return {
         async createSignedUrls(paths) {
