@@ -25,6 +25,10 @@ export const sb = {
   service: pick('SERVICE_ROLE_KEY', 'SECRET_KEY'),
   // アプリが使う新しい形の公開の鍵（sb_publishable_…）。アプリと同じ supabase-js で試すテスト（client.test）で使う
   publishable: vars.PUBLISHABLE_KEY || null,
+  // 新しい形の secret key（sb_secret_…）。毎日の片づけ（purge）を呼ぶ鍵（closing.test で使う）
+  secret: vars.SECRET_KEY || null,
+  // データベースに直接つなぐ URL（psql で、時計・Vault を確かめる。closing.test で使う）
+  db: vars.DB_URL || null,
 };
 
 // fetch の短い形。鍵を付けて JSON を返す（本文がなければ null）。

@@ -22,4 +22,5 @@ SB_ENV=.sb.env node --test "supabase/tests/*.test.mjs"
 ```
 
 - CLI の版は `.github/workflows/check.yml` と同じにする（上げるときは両方）。
+- 毎日の片づけの時計のテスト（`closing.test.mjs` の最後）は `psql` でデータベースに直接つなぐ。`psql` がなければ手元では飛ばす（CI では必ず流す）。
 - 手元用の URL と鍵は、決まった値でもリポジトリに書かない（`.sb.env` も入れない）。

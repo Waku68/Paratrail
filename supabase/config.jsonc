@@ -465,10 +465,10 @@
     // },
   },
 
-  // Edge Functions（Phase 2 の 7）。どちらも入口で JWT の署名を確かめる（既定でもそうだが、はっきり書いておく）。
-  // purge は、そのうえで中で service の鍵かを見る
+  // Edge Functions（Phase 2 の 7・15）。delete-account は入口でログインした人の JWT の署名を確かめる（既定でもそうだが、はっきり書いておく）。
   "functions": {
-    "purge": { "verify_jwt": true },
+    // 毎日の片づけは、データベースの時計が secret key（apikey の欄）で呼ぶ。鍵は JWT ではないので入口では確かめず、関数の中でくらべる
+    "purge": { "verify_jwt": false },
     "delete-account": { "verify_jwt": true }
   },
 

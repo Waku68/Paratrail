@@ -18,7 +18,7 @@
 2. その組織で **New project**：
    - Name：`paratrail`
    - Database Password：**Generate a password** で作って、パスワード管理（iPhone のパスワードなど）に保存します。5 で使います。
-   - Region：**あとから変えられません。** ふたりで使うあいだは Northeast Asia (Tokyo) が近くて速いです。公開（Phase 6）でほかの国の人も使うことを考えるなら、どこにするかを始める前に Claude と決めます。
+   - Region：**Northeast Asia (Tokyo)**（2026-12-06 に決めた。あとから変えられません）
    - Data API などの細かい設定が出たら、最初のままにします（アプリは Data API を使います）。
 3. できたら、プロジェクトの URL（`https://<project-ref>.supabase.co`）を控えます。**Project Settings → General** の **Project ID** が `<project-ref>` です。
 
@@ -29,10 +29,10 @@
 | 鍵 | 形 | 使うところ |
 |---|---|---|
 | **Publishable key** | `sb_publishable_…` | アプリ（4 で GitHub の Secrets に入れる）。アプリの中身はだれでも取り出せますが、この鍵は見られてよい鍵です |
-| **Secret key** | `sb_secret_…` | 毎日の片づけ（7）だけ。**何でもできる鍵なので、GitHub にもアプリにも入れません** |
+| **Secret key** | `sb_secret_…` | 毎日の片づけ（7。Vault に入れる）だけ。**何でもできる鍵なので、GitHub にもアプリにも入れません** |
 
 - 新しい形の鍵が出ていなければ、そのページで作ります（Create new API keys など）。
-- **Legacy API keys（昔の形の鍵）は、まだ止めないでください（Disable しない）。** Edge Functions の中が、今は昔の形の鍵を使っています。Claude が直したら、止めてよいと伝えます。
+- **Legacy API keys（昔の形の鍵）は、7 と 8 が済むまで止めないでください（Disable しない）。** 止めてよくなったら、7 の最後に書いてあります。
 
 ## 3. ログインの設定（Authentication → Sign In / Providers）
 
@@ -86,7 +86,7 @@ npx supabase@3.5.0 link --project-ref <project-ref>
 > つなぐと `supabase\.temp\` にファイルができますが、`.gitignore` ではじいてあるので、リポジトリには入りません。
 > 「設定（config）がちがう」と出ても、**`supabase config push` はしないでください**（`supabase/config.jsonc` は、テスト用の手元の設定です。本物の設定は 3 で画面からしました）。
 
-**5-3.** 何が流れるかを先に見ます（まだ何も変えません）。`supabase/migrations/` の5つのファイルの名前が出れば正しいです。
+**5-3.** 何が流れるかを先に見ます（まだ何も変えません）。`supabase/migrations/` の7つのファイル（`20261205120000_couples.sql` から `20261206130000_purge_daily.sql` まで）の名前が出れば正しいです。
 
 ```powershell
 npx supabase@3.5.0 db push --dry-run
@@ -114,18 +114,16 @@ npx supabase@3.5.0 functions deploy purge
 
 - 「Docker がない」と出たら、それぞれの最後に ` --use-api` をつけて、もう一度実行します。
 - 画面の **Edge Functions** に2つ出ていれば、できています。
-- `purge`（毎日の片づけ）は、出してもまだだれも呼びません（7 で呼ぶしくみを作るまで、30日すぎた記録も消えません）。
+- 画面の **Edge Functions → purge** の設定（Details など）で **Verify JWT（Enforce JWT verification）がオフ**、**delete-account ではオン**になっていることを見ます（`supabase/config.jsonc` のとおりに出ます）。`purge` は JWT ではない Secret key で呼ばれるので、鍵は関数の中でくらべます。
+- 毎日の時計は、7 で Vault に鍵を入れるまで、`purge` を呼ばずに止まります（何も消しません）。
 
-## 7. 毎日の片づけ（Claude の作業のあとで）
+## 7. 毎日の片づけ
 
-解除から30日すぎたふたりの記録と写真を、毎日消すしくみです。Supabase のすすめる方法（データベースの中の時計 `pg_cron` が、毎日 `purge` を呼ぶ。鍵は Vault にしまう）で作ります。
+解除から30日すぎたふたりの記録と写真を、毎日消すしくみです。Supabase のすすめる方法で、データベースの中の時計（`pg_cron`）が毎日 3 時（日本時間）に `purge` を呼びます。時計と呼び方は、5 のマイグレーション（`20261206130000_purge_daily.sql`）でもう入っています。
 
-**この節は、Claude が `purge` を新しい形の鍵（2 の Secret key）で動くように直してからです。** 今の `purge` は昔の形の鍵しか受けつけません。呼ぶしくみ（毎日の時刻など）は、Claude がマイグレーションとして用意し、5-4 と 6 をもう一度するだけで入るようにします。
+ユーザーがすることは、URL と鍵を Vault に入れて、1回呼んで確かめることだけです。
 
-ユーザーがすることは、鍵を Vault に入れることだけです：
-
-1. **Project Settings → Vault**（または **Integrations → Vault**）→ **Add new secret**
-2. 次の2つを作ります（名前は Claude が直すときに、ここで確かめます）：
+**7-1.** **Project Settings → Vault**（または **Integrations → Vault**）→ **Add new secret** で、次の2つを作ります（名前は、この字のとおりに）：
 
 | Name | Secret（中身） |
 |---|---|
@@ -134,6 +132,26 @@ npx supabase@3.5.0 functions deploy purge
 
 - **SQL Editor に鍵を書かないでください。** SQL Editor は書いたものを保存します。Vault の画面から入れます。
 - 時計が `purge` を呼ぶとき、鍵は Supabase のプロジェクトの中だけを通ります（データベースの送り待ちの表 `net.http_request_queue` に一度書かれてから、https で `purge` に送られます）。
+
+**7-2.** 1回呼んで確かめます。**SQL Editor** で次を実行します（鍵は書いていません。Vault から読みます）：
+
+```sql
+select private.purge_now();
+```
+
+数字（送った頼みの番号）が1つ出ます。数秒待ってから、次を実行します：
+
+```sql
+select status_code, content from net._http_response order by id desc limit 1;
+```
+
+- `status_code` が `200`、`content` が `{"purged":[],"photos":0}` のようなら、できています（まだ消すものがないので空です）。
+- `purge_not_configured` と出たら、7-1 の名前（`project_url`・`purge_key`）がちがいます。
+- `403` なら、`purge_key` の中身が 2 の Secret key とちがいます。`500` で `not_configured` なら、Claude に伝えてください。
+- 何も出ないときは、もう少し待ってから2つめをもう一度実行します。
+- 毎日の予定は **Integrations → Cron**（または **Database → Cron Jobs**）に `paratrail-purge`（`0 18 * * *`。時刻は UTC で、日本時間の 3:00）として見えます。
+
+**7-3.** 8 のサインインまで確かめられたら、**Project Settings → API Keys → Legacy API Keys** で、昔の形の鍵を止めて（**Disable**）かまいません。アプリは Publishable key、Edge Functions は Secret key だけを使います。止めたあとで、もう一度 7-2 とアプリのサインインを確かめます。
 
 ## 8. サインインを確かめる（TestFlight）
 
@@ -163,5 +181,5 @@ npx supabase@3.5.0 functions deploy purge
 ## 公開リポジトリなので気をつけること
 
 - `<project-ref>`・URL・鍵・データベースのパスワードを、リポジトリのファイルにも、コミットにも、Issue にも書かないでください。URL と Publishable key はアプリに入るので知られてかまわない値ですが、決まりとして GitHub の Secrets にだけ置きます。
-- Secret key と Apple の `.p8` は、Supabase の中（Vault・Edge Functions の Secrets）にだけ置きます。漏れたかもしれないときは、Supabase の **API Keys** で作りなおし（古いものを消す）、Apple の鍵は Revoke して作りなおします。
+- Secret key と Apple の `.p8` は、Supabase の中（Vault・Edge Functions の Secrets）にだけ置きます。漏れたかもしれないときは、Supabase の **API Keys** で作りなおし（古いものを消す）、Apple の鍵は Revoke して作りなおします。Secret key を作りなおしたら、Vault の `purge_key` も入れかえて、7-2 をもう一度します。
 - Actions のログはだれでも見られます。`set-config.mjs` は値を出しません。

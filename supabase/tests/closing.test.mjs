@@ -2,6 +2,7 @@
 // 上から順に流れる（前のテストの状態を使う）。
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { sb, call } from './env.mjs';
 import { person, removePerson, couple, admin, as, anon } from './people.mjs';
 import { at, put, get, sign } from './files.mjs';
@@ -31,9 +32,9 @@ const exists = async (bucket, path) => {
   const r = await admin(`/storage/v1/object/list/${bucket}`, { method: 'POST', body: { prefix: folder, limit: 100 } });
   return ok(r, '一覧').some((o) => `${folder}/${o.name}` === path);
 };
-const fn = (name, token, body = {}) => fetch(`${sb.url}/functions/v1/${name}`, {
+const fn = (name, token, body = {}, apikey = sb.anon) => fetch(`${sb.url}/functions/v1/${name}`, {
   method: 'POST',
-  headers: { apikey: sb.anon, ...(token ? { Authorization: `Bearer ${token}` } : {}), 'Content-Type': 'application/json' },
+  headers: { apikey, ...(token ? { Authorization: `Bearer ${token}` } : {}), 'Content-Type': 'application/json' },
   body: JSON.stringify(body),
 }).then(async (r) => ({ status: r.status, json: await r.json().catch(() => null) }));
 const userGone = async (p) => (await call(`/auth/v1/admin/users/${p.id}`, { key: sb.service })).status === 404;
@@ -165,24 +166,36 @@ test('相手が別のふたりに入っていたら戻せない。30日すぎた
   assert.deepEqual(ok(await rpc(P.f1, 'my_closed_couples'), '解除したふたり'), []);
 });
 
-test('片づけ：呼べるのは service だけ。30日すぎたふたりを写真ごと消し、ほかはさわらない', async () => {
+test('片づけ：呼べるのは新しい形の secret key だけ。30日すぎたふたりを写真ごと消し、ほかはさわらない', async () => {
+  assert.ok(sb.secret?.startsWith('sb_secret_'), 'supabase status に新しい形の secret key（SECRET_KEY）がない');
   ok(await rpc(P.h1, 'unpair'), 'H1 が解除する（まだ30日たっていない）');
   ok(await admin('/rest/v1/join_attempts', { method: 'POST', body: [
     { user_id: P.n1.id, at: new Date(Date.now() - 2 * 864e5).toISOString() },
     { user_id: P.n1.id, at: new Date().toISOString() },   // まとめて入れるときは、どの行も同じ欄にする
   ] }), 'まちがいの記録（古いのと新しいの）');
-  for (const [who, token] of [['ログインしていない人', null], ['ふつうの人', P.n1.token], ['公開の鍵', sb.anon.startsWith('eyJ') ? sb.anon : null]]) {
-    if (who === '公開の鍵' && !token) continue;
-    const r = await fn('purge', token);
-    assert.ok(r.status === 401 || r.status === 403, `${who}が片づけを呼べる：${show(r)}`);
-  }
-  // service だと名のる、署名のでたらめな JWT（その場で作る）。入口の署名の確かめで止まるはず
+  // service だと名のる、署名のでたらめな JWT（その場で作る）
   const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   const forged = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ role: 'service_role', iss: 'supabase-demo', exp: Math.floor(Date.now() / 1000) + 3600 })}.${'x'.repeat(43)}`;
-  const fake = await fn('purge', forged);
-  assert.equal(fake.status, 401, `署名のでたらめな service の JWT で片づけが呼べる：${show(fake)}`);
+  const wrong = `sb_secret_${'x'.repeat(31)}`;
+  // 入口の確かめ（verify_jwt）は切ってあるので、関数の中のくらべで止まる（403。入口の kong が知らない鍵を断れば 401）
+  for (const [who, token, apikey] of [
+    ['ログインしていない人', null, sb.anon],
+    ['ふつうの人', P.n1.token, sb.anon],
+    ['公開の鍵（昔の形）', sb.anon.startsWith('eyJ') ? sb.anon : null, sb.anon],
+    ['公開の鍵（新しい形）', null, sb.publishable],
+    ['昔の形の service の鍵', sb.service.startsWith('eyJ') ? sb.service : null, sb.anon],
+    ['署名のでたらめな service の JWT', forged, sb.anon],
+    ['でたらめな secret key（apikey の欄）', null, wrong],
+    ['でたらめな secret key（Authorization の欄）', wrong, sb.anon],
+    ['本物の secret key でも Authorization の欄だけ', sb.secret, sb.anon],
+  ]) {
+    if (!apikey || (who.includes('昔の形') && !token)) continue;
+    const r = await fn('purge', token, {}, apikey);
+    assert.ok(r.status === 401 || r.status === 403, `${who}で片づけが呼べる：${show(r)}`);
+  }
   assert.ok(await exists('photos', P.f1.oldPhoto), '呼べないはずの片づけが動いた');
-  const r = await fn('purge', sb.service.startsWith('eyJ') ? sb.service : null);
+  // データベースの時計と同じ呼び方：secret key を apikey の欄に入れるだけ（Authorization はなし）
+  const r = await fn('purge', null, {}, sb.secret);
   assert.equal(r.status, 200, `片づけ：${show(r)}`);
   assert.ok(r.json.purged.includes(coupleF), `F が消えていない：${show(r)}`);
   assert.deepEqual(await row('couples', `id=eq.${coupleF}`), [], 'F の行が残っている');
@@ -191,6 +204,53 @@ test('片づけ：呼べるのは service だけ。30日すぎたふたりを写
   assert.equal((await row('couples', `id=eq.${coupleA}`)).length, 1, '使っている A まで消えた');
   assert.equal(await exists('photos', P.a1.photo), true, 'A の写真まで消えた');
   assert.equal((await row('join_attempts', `user_id=eq.${P.n1.id}`)).length, 1, '古いまちがいの記録だけ消える');
+});
+
+// 毎日の時計（20261206130000_purge_daily.sql）：psql でデータベースに直接つないで確かめる。
+// Vault に URL と鍵を入れて private.purge_now() を呼び、pg_net が purge に届けた答え（net._http_response）を見る
+const hidden = (t) => String(t).replace(/sb_secret_[\w-]+/g, 'sb_secret_…').replace(/eyJ[\w-]{10,}(\.[\w-]+)*/g, 'eyJ…');
+function psql(sql, vars = {}) {
+  const args = Object.entries(vars).flatMap(([k, v]) => ['-v', `${k}=${v}`]);
+  const r = spawnSync('psql', [sb.db, '-X', '-At', '-v', 'ON_ERROR_STOP=1', ...args], { input: sql, encoding: 'utf8' });
+  if (r.error) throw r.error;
+  return { ok: r.status === 0, out: (r.stdout || '').trim(), err: hidden(r.stderr || '') };
+}
+const hasPsql = !spawnSync('psql', ['--version']).error;
+
+test('毎日の片づけ：時計は毎日 18:00 UTC。Vault の URL と secret key で purge に届き、通る', { skip: !hasPsql && !process.env.CI && 'psql がない（CI では必ず流す）' }, async () => {
+  assert.ok(hasPsql, 'psql がない');
+  assert.ok(sb.db, 'supabase status に DB_URL がない');
+  const job = psql(`select schedule || ' ' || active || ' ' || command from cron.job where jobname = 'paratrail-purge';`);
+  assert.equal(job.out, '0 18 * * * true select private.purge_now()', `時計がちがう：${job.out} ${job.err}`);
+  // API（PostgREST）からは見えない・呼べない
+  const exposed = await as(P.n1, '/rest/v1/rpc/purge_now', { method: 'POST', body: {} });
+  assert.ok(exposed.status >= 400, `purge_now が API から呼べる：${show(exposed)}`);
+  // Vault に入っていなければ、呼ぶところで止まる（何も送らない）
+  const none = psql(`select count(*) from vault.decrypted_secrets where name in ('project_url', 'purge_key');`);
+  if (none.out === '0') {
+    const stop = psql('select private.purge_now();');
+    assert.ok(!stop.ok && stop.err.includes('purge_not_configured'), `Vault が空なのに呼べる・止まり方がちがう：${stop.out} ${stop.err}`);
+  }
+  // 手元の Docker の中では、データベースから見た Supabase の入口は kong のコンテナ（本物では https://<project-ref>.supabase.co）。
+  // 名前は動かすたびに docker から読む（中の番号 8000 は kong の決まり）。手元でもう一度流したときは、入っている値を書きかえる
+  const names = () => (spawnSync('docker', ['ps', '--format', '{{.Names}}'], { encoding: 'utf8' }).stdout || '').trim().split(/\s+/);
+  const kong = names().find((n) => n.startsWith('supabase_kong_'));
+  assert.ok(kong, `kong のコンテナが見つからない（コンテナ：${names().join(' ')}）`);
+  const put = psql(['project_url', 'purge_key'].map((name, i) => `
+select vault.create_secret(:'v${i}', '${name}') where not exists (select 1 from vault.decrypted_secrets where name = '${name}');
+select vault.update_secret(id, :'v${i}') from vault.decrypted_secrets where name = '${name}';`).join(''),
+  { v0: `http://${kong}:8000`, v1: sb.secret });
+  assert.ok(put.ok, `Vault に入れられない：${put.err}`);
+  const sent = psql('select private.purge_now();');
+  assert.ok(sent.ok && /^\d+$/.test(sent.out), `purge_now が呼べない：${sent.out} ${sent.err}`);
+  let got = '';
+  for (let i = 0; i < 60 && !got; i++) {
+    await new Promise((res) => setTimeout(res, 500));
+    got = psql(`select coalesce(status_code::text, '-') || ' ' || coalesce(error_msg, '') || ' ' || coalesce(content, '') from net._http_response where id = ${sent.out};`).out;
+  }
+  assert.ok(got, `purge の答えが来ない（入口：${kong}）`);
+  assert.match(got, /^200 /, `purge に届かない・断られた：${hidden(got).slice(0, 300)}（入口：${kong}、コンテナ：${names().join(' ')}）`);
+  assert.ok(Array.isArray(JSON.parse(got.replace(/^200\s+/, '')).purged), `purge の答えの形がちがう：${hidden(got).slice(0, 300)}`);
 });
 
 test('退会（相手がいる）：自分の写真・記録・アカウントが消え、ふたりは解除中に。相手は自分の分を保存できるが、戻せない', async () => {

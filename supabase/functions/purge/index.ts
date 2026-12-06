@@ -1,13 +1,18 @@
 // 毎日の片づけ（Phase 2 の 7。設計書 §4.5）：解除から30日すぎたふたりを、写真ごと消す。
 // 古いまちがいの記録・使えなくなった招待コードも消す。
-// 呼べるのは service の鍵だけ（毎日呼ぶしくみは 15 で作る）。何回呼んでも同じ（途中で止まっても、次に続きをする）。
-import { admin, bearer, call, cors, removePhotos, reply, roleOf } from '../_shared/util.ts';
+// 呼べるのは新しい形の secret key だけ（apikey の欄。毎日呼ぶのはデータベースの時計：20261206130000_purge_daily.sql）。
+// 何回呼んでも同じ（途中で止まっても、次に続きをする）。
+import { admin, call, cors, hasSecretKey, removePhotos, reply, secretKeys } from '../_shared/util.ts';
 
 type Due = { couple_id: string; photos: { bucket: string; path: string }[] };
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
-  if (roleOf(bearer(req)) !== 'service_role') return reply({ error: 'forbidden' }, 403);
+  if (!secretKeys().length) {
+    console.error('purge：secret key が渡されていない（SUPABASE_SECRET_KEYS・SUPABASE_SECRET_KEY）');
+    return reply({ error: 'not_configured' }, 500);
+  }
+  if (!hasSecretKey(req)) return reply({ error: 'forbidden' }, 403);
   try {
     const sb = admin();
     const due = await call<Due[]>(sb, 'purge_due');

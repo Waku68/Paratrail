@@ -11,24 +11,45 @@ export const cors = {
 export const reply = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
-// 何でもできる鍵のクライアント（決まりを通らない）
+// 新しい形の secret key（sb_secret_…。昔の service_role の JWT のかわり）。
+// 本物の Supabase は SUPABASE_SECRET_KEYS（名前つきの JSON。ふつうは default）、手元の CLI は SUPABASE_SECRET_KEY（1つ）で渡す。
+// default を先にする。sb_secret_ で始まらないものは使わない（短い値やまちがった値で通さない）
+export function secretKeys(): string[] {
+  let named: Record<string, unknown> = {};
+  try {
+    const parsed = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') ?? '{}');
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) named = parsed;
+  } catch {
+    // 読めなければ使わない
+  }
+  const keys = [named.default, ...Object.values(named), Deno.env.get('SUPABASE_SECRET_KEY')];
+  return [...new Set(keys.filter((k): k is string => typeof k === 'string' && k.startsWith('sb_secret_')))];
+}
+
+// 何でもできる鍵のクライアント（決まりを通らない）。新しい形の鍵がなければ、昔の形（service_role）
 export function admin(): SupabaseClient {
   const url = Deno.env.get('SUPABASE_URL');
-  const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? Deno.env.get('SUPABASE_SECRET_KEY');
-  if (!url || !key) throw new Error('SUPABASE_URL か SUPABASE_SERVICE_ROLE_KEY がない');
+  const key = secretKeys()[0] ?? Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  if (!url || !key) throw new Error('SUPABASE_URL か secret key がない');
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
 export const bearer = (req: Request) => (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
 
-// JWT の中の role（署名は Edge Functions の入口が確かめている：verify_jwt）
-export function roleOf(token: string): string | null {
-  try {
-    const part = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-    return JSON.parse(atob(part + '='.repeat((4 - (part.length % 4)) % 4))).role ?? null;
-  } catch {
-    return null;
-  }
+// 呼んだ人が secret key を持っているか（apikey の欄だけを見る。ドキュメントのすすめのとおり）。
+// 入口の確かめ（verify_jwt）は切っているので、ここで確かめる。昔の形の service_role の JWT は受けつけない
+export function hasSecretKey(req: Request): boolean {
+  const sent = req.headers.get('apikey') ?? '';
+  return sent !== '' && secretKeys().some((k) => same(sent, k));
+}
+
+// くらべるのにかかる時間で、鍵の中身が少しずつわからないように（最後までくらべる）
+function same(a: string, b: string): boolean {
+  const x = new TextEncoder().encode(a);
+  const y = new TextEncoder().encode(b);
+  let diff = x.length ^ y.length;
+  for (let i = 0; i < Math.max(x.length, y.length); i++) diff |= (x[i] ?? 0) ^ (y[i] ?? 0);
+  return diff === 0;
 }
 
 // 写真を Storage API で消す（SQL で消すとファイルが残る。設計書 §2.3 の 12）。100 枚ずつ
