@@ -8,6 +8,7 @@ import { photoImg, pickPhoto } from '../photos.js';
 import { act, fadeIn } from '../shell.js';
 import { openDetail, addEntry } from '../entries.js';
 import { todaysTapes, saveDays, cheer } from '../keepsake.js';
+import { startDateDialog } from './pair.js';
 
 // 記念日のテープ：写真の下のほうに、記念日1つにつき1本。＼ ／ ＼ と向きも字の流れもかわりばんこ（紙・紺・紙）。
 // 位置は写真の台の上から測るので、写真といっしょに動く。
@@ -35,7 +36,7 @@ const SAVE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11
 
 function home() {
   const t = today();
-  // 付き合った日がまだなければ（ふたりを作ったときに決めなかった）、日数と SAVE は出さない
+  // 付き合った日がまだなければ（ふたりを作ったときに入れなかった）、形は変えずに、日数の場所に案内と SET（SINCE は場所だけ、SAVE は出さない）
   const sd = startDate();
   const days = sd ? daysBetween(sd, t) : 0;
   const hero = (k) => data.entries.filter((e) => e.section === 'hero' && e.category === k).sort(byCreated).pop();
@@ -47,11 +48,13 @@ function home() {
     return newMark(b, entryNew(e));
   };
   const heroEl = h('div', { class: 'home' },
-      sd && h('div', { class: 'tag' }, T('home.since', { date: dots(sd) })),
+      h('div', { class: 'tag', style: sd ? null : 'visibility: hidden', 'aria-hidden': sd ? null : 'true' }, T('home.since', { date: sd ? dots(sd) : '0000.00.00' })),
       // その日の日数を画像にして保存（毎日。記念日はテープも入る）
       sd && svgIcon(h('button', { type: 'button', class: 'save-days', 'aria-label': T('home.saveAsAnImage'), onclick: saveDays }), `${SAVE_ICON}${T('home.save')}`),
-      sd && h('p', { class: 'big first' }, String(days)),
-      sd && h('p', { class: 'big unit' }, T('home.dayUnitBig', { n: days })),
+      sd ? h('p', { class: 'big first' }, String(days))
+        : h('div', { class: 'days-empty' }, h('p', {}, T('home.noDaysYet')),
+          store.mode === 'supabase' && h('button', { class: 'btn', onclick: startDateDialog }, T('pair.set'))),
+      h('p', { class: 'big unit' }, T('home.dayUnitBig', { n: days })),
       h('div', { class: 'stage' },
         slot('a', T('home.slotOurPhoto')), slot('b', T('home.slotKeepsake')),
         h('img', { class: 'flower blue', src: 'assets/tulip-blue.webp', alt: '' }),

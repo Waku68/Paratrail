@@ -30,7 +30,7 @@ const INNER_FNS = { new_invite_code: {}, clean_invite_code: { invite_code: 'x' }
 let codeP, codeP3, codeV;
 
 before(async () => {
-  const tags = ['p1', 'p2', 'p3', 's1', 'r1', 'v1', 'u1', 'q1', 'q2', 'w1', 'y1', 'x1', 't1', 'l1'];
+  const tags = ['p1', 'p2', 'p3', 's1', 'r1', 'v1', 'u1', 'q1', 'q2', 'w1', 'y1', 'x1', 't1', 'l1', 'n1'];
   (await Promise.all(tags.map((t) => person(`pair-${t}`)))).forEach((p, i) => { P[tags[i]] = p; });
 });
 
@@ -158,6 +158,19 @@ test('当てずっぽう：1時間に10回まちがえたら、正しいコー�
   assert.deepEqual(await members(await coupleOf(P.v1)), [P.v1.id], 'V1 のふたりに入ってしまった');
 });
 
+test('付き合った日は空のまま作れて、あとから入れられる（入れたときは、戻す先がない）', async () => {
+  ok(await rpc(P.n1, 'create_couple', {}), 'N1 が日付なしで作る');
+  assert.equal((await startOf(P.n1)).start_date, null, '空のまま作れない');
+  const set = ok(await rpc(P.n1, 'set_start_date', { new_date: '2024-05-05' }), 'あとから入れる');
+  assert.equal(set.start_date, '2024-05-05');
+  assert.equal(set.start_date_prev, null, '前の日付（空）のかわりに何かを覚えている');
+  assert.equal(set.start_date_changed_by, P.n1.id);
+  assert.equal(set.start_date_change, 'set', '空から入れたことがわからない');
+  assert.ok(set.start_date_changed_at, 'なおした日時がない（相手に知らせられない）');
+  fails(await rpc(P.n1, 'revert_start_date'), 'revert_unavailable', '空に戻せてしまう');
+  assert.equal((await startOf(P.n1)).start_date, '2024-05-05');
+});
+
 test('付き合った日：ふたりともなおせて、前の日付を覚えておき、30日のあいだ戻せる', async () => {
   fails(await rpc(P.l1, 'set_start_date', { new_date: '2024-01-01' }), 'not_in_couple', 'ふたりがいない人がなおす');
   fails(await rpc(P.l1, 'revert_start_date'), 'not_in_couple', 'ふたりがいない人が戻す');
@@ -165,6 +178,7 @@ test('付き合った日：ふたりともなおせて、前の日付を覚え�
   assert.equal(changed.start_date, '2024-07-01');
   assert.equal(changed.start_date_prev, '2024-06-01');
   assert.equal(changed.start_date_changed_by, P.p2.id);
+  assert.equal(changed.start_date_change, 'change');
   assert.equal((await startOf(P.p1)).start_date, '2024-07-01', '相手にも見える');
   ok(await rpc(P.v1, 'set_start_date', { new_date: '1999-09-09' }), 'となりの組がなおす');
   assert.equal((await startOf(P.p1)).start_date, '2024-07-01', 'となりの組がなおしたのに変わった');
@@ -174,6 +188,7 @@ test('付き合った日：ふたりともなおせて、前の日付を覚え�
   assert.equal(back.start_date, '2024-06-01');
   assert.equal(back.start_date_prev, null);
   assert.equal(back.start_date_changed_by, P.p1.id);
+  assert.equal(back.start_date_change, 'revert', '戻したことがわからない（空から入れたのと見分けられない）');
   fails(await rpc(P.p1, 'revert_start_date'), 'revert_unavailable', 'もう一度戻す');
   ok(await rpc(P.p1, 'set_start_date', { new_date: '2024-08-01' }), 'またなおす');
   const c = await coupleOf(P.p1);

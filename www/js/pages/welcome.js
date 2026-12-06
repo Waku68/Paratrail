@@ -16,7 +16,7 @@ import { dayStrip } from '../forms.js';
 import { btnLabel } from '../ask.js';
 import { shareText } from '../native.js';
 import { today, ymd, md } from '../dates.js';
-import { reason as why, isReason, closedBlock, deleteParts, showCode as shown } from './pair.js';
+import { reason as why, isReason, closedBlock, deleteParts, showCode as shown, inviteText } from './pair.js';
 
 const myName = () => data.profiles.find((p) => p.id === me())?.display_name || '';
 let st = null;
@@ -83,22 +83,25 @@ export function welcomePage() {
         h('p', { class: 'muted' }, T('welcome.enterCodeNote'))));
   }
 
-  /* 3. 付き合いはじめた日 → ふたりの場所を作って、招待コードを作る */
+  /* 3. 付き合いはじめた日 → ふたりの場所を作って、招待コードを作る。日は、あとで入れてもよい（ホームと設定の SET） */
   if (s.step === 'create') {
+    const create = (date) => busy(box, async () => {
+      try { await store.rpc('create_couple', date ? { first_date: date } : {}); } catch (e) {
+        // 2回押した・返事が届かなかった：もうできているので、そのままコードを作る
+        if (e?.message !== 'already_in_couple') { fail(e); return; }
+      }
+      s.step = 'invite';
+      await makeInvite(s);
+      try { await refresh(); } catch (e) { console.warn('welcome: refresh', e?.message || e); draw(); }
+    });
     const box = h('div', {},
       dayStrip({ value: s.date, onChange: (d) => { s.date = d; }, max: today() }),
       h('div', { class: 'row welcome-go' }, h('button', { class: 'btn', onclick: () => {
         if (!s.date) { fail(T('welcome.pickADate')); return; }
-        busy(box, async () => {
-          try { await store.rpc('create_couple', { first_date: s.date }); } catch (e) {
-            // 2回押した・返事が届かなかった：もうできているので、そのままコードを作る
-            if (e?.message !== 'already_in_couple') { fail(e); return; }
-          }
-          s.step = 'invite';
-          await makeInvite(s);
-          try { await refresh(); } catch (e) { console.warn('welcome: refresh', e?.message || e); draw(); }
-        });
-      } }, btnLabel(T('welcome.create'), T('welcome.createSub')))));
+        create(s.date);
+      } }, btnLabel(T('welcome.create'), T('welcome.createSub')))),
+      h('div', { class: 'row welcome-later' }, h('button', { class: 'btn ghost', onclick: () => create(null) }, btnLabel(T('welcome.createLater'), T('welcome.createLaterSub')))),
+      h('p', { class: 'muted' }, T('welcome.createLaterNote')));
     return page(T('welcome.createTitle'), T('welcome.createLead'), 'choose', box);
   }
 
@@ -107,7 +110,7 @@ export function welcomePage() {
     const said = h('p', { class: 'muted', role: 'status' });
     const box = h('div', { class: 'welcome-invite' });
     if (s.invite) {
-      const text = T('welcome.inviteMessage', { code: shown(s.invite.code) });
+      const text = inviteText(s.invite.code, s.invite.expires);
       const until = new Date(s.invite.expires);
       box.append(
         h('p', { class: 'invite-code' }, shown(s.invite.code)),

@@ -30,7 +30,7 @@ const A = 'a', B = 'b';
 const U1 = '11111111-1111-4111-8111-111111111111', U2 = '22222222-2222-4222-8222-222222222222';
 // ログインありの代役のふたり（付き合った日は、お試しモードと同じ見本の日付）
 const C1 = 'c0c0c0c0-0000-4000-8000-000000000001';
-const COUPLE = { id: C1, start_date: '2024-06-28', start_date_prev: null, start_date_changed_at: null, start_date_changed_by: null, created_at: '2026-01-01T00:00:00.000Z', closing_at: null, purge_after: null };
+const COUPLE = { id: C1, start_date: '2024-06-28', start_date_prev: null, start_date_changed_at: null, start_date_changed_by: null, start_date_change: null, created_at: '2026-01-01T00:00:00.000Z', closing_at: null, purge_after: null };
 // 代役の記録・ひとこと・気分には、どれもふたり（C1）を付ける（本物のデータベースと同じ）
 const inCouple = (d) => Object.fromEntries(Object.entries(d).map(([k, rows]) => [k, rows.map((r) => ({ ...r, couple_id: C1 }))]));
 // 本物の表の欄（supabase/migrations の create table と add column から読む）。代役は、ない欄と、空にできない欄を空で送ると止める
@@ -1371,6 +1371,108 @@ async function pairFlow(browser) {
 }
 
 // 設定の「ふたり」と「アカウント」の英語：書き出しで見た目を見る・横にはみ出さない（流れの確かめは live-pair）
+/* 付き合いはじめた日を、あとで入れる（2026-12-06 に決めた）：日付がないあいだのホーム・記念日・設定 → 相手が入れたら知らせる →
+   ホームの SET で自分で入れる → 最初の画面で日をえらばずに作る（招待コードの文も） */
+async function dateLaterFlow(browser) {
+  const { ctx, page } = await newPage(browser, 'live', 'ja');
+  const snap = snapper(page, 'live-date');
+  const check = (ok, msg) => { if (!ok) errors.push(`[live-date] ${msg}`); };
+  const fake = (fn, arg) => page.evaluate(fn, arg);
+  const rpcAs = rpcAsOn(page);
+  const asked = () => page.locator('dialog.ask[open]');
+  const askText = async () => (await asked().textContent().catch(() => '')) || '';
+  const okAsk = async (wait = 1000) => { await asked().locator('.btn').first().click(); await page.waitForTimeout(wait); };
+  const cancelAsk = async () => { await asked().locator('.btn.ghost').click(); await page.waitForTimeout(400); };
+  const sheet = () => page.locator('dialog.pair-sheet[open]');
+  const row = (id) => fake((id) => ({ ...window.__fake.tables.couples.find((c) => c.id === id) }), id);
+  const empty = (C) => fake((C) => { Object.assign(window.__fake.tables.couples.find((c) => c.id === C), { start_date: null, start_date_prev: null, start_date_changed_at: null, start_date_changed_by: null, start_date_change: null }); }, C);
+  const focus = async (wait = 1200) => { await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await page.waitForTimeout(wait); };
+  const home = async () => { await go(page, '#/'); await page.waitForTimeout(900); };
+  const stageY = async () => Math.round((await page.locator('.home .stage').boundingBox())?.y ?? -1);
+  await page.addInitScript(() => { Object.defineProperty(navigator, 'share', { configurable: true, value: async ({ text }) => { (window.__shared ||= []).push(text); } }); });
+  await page.goto(BASE); await page.waitForTimeout(600);
+  const withDateY = await (async () => { await signIn(page); await page.waitForTimeout(1200); return stageY(); })();
+  await empty(C1); await focus();
+
+  /* ホーム：形は変えずに、日数の場所に案内と SET。SINCE は場所だけ（見えない）・SAVE はない */
+  await home();
+  const slot = page.locator('.home .days-empty');
+  check(await slot.count() === 1 && ((await slot.textContent()) || '').includes('付き合いはじめた日を入れると、ここに日数が出ます') && await slot.locator('button', { hasText: 'SET' }).count() === 1, 'ホームの日数の場所に、案内と SET が出ていない');
+  check(!(await page.locator('.home .big.first').count()) && !(await page.locator('.save-days').count()) && !(await page.locator('.home .tag').isVisible()), '日付がないのに、日数・SAVE・SINCE が見える');
+  check(Math.abs(await stageY() - withDateY) <= 2, `日付がないと、ホームの形が変わる（写真の台の位置 ${await stageY()}／日付があるとき ${withDateY}）`);
+  await snap('home-empty');
+
+  /* 記念日：付き合いはじめた日の記念日は出さずに、1行の案内。足した記念日はそのまま */
+  await go(page, '#/more/anniv'); await page.waitForTimeout(500);
+  check(((await page.locator('.anniv-nodate').textContent().catch(() => '')) || '').includes('付き合いはじめた日を入れると') && !(await page.locator('.card h2', { hasText: /^付き合いはじめた日$/ }).count()), '記念日に、日付がないことの案内が出ていない・付き合いはじめた日のカードが出ている');
+  check(await page.locator('.card').count() > 0, '日付がないと、足した記念日まで消える');
+  await snap('anniv-empty');
+
+  /* 設定：まだ入っていません ＋ SET（CHANGE ではない） */
+  await go(page, '#/more/settings'); await page.waitForTimeout(600);
+  check((await page.locator('.pair-day').textContent().catch(() => '')) === 'まだ入っていません' && await page.locator('.pair-date button', { hasText: 'SET' }).count() === 1 && !(await page.locator('.pair-date button', { hasText: 'CHANGE' }).count()), '設定に「まだ入っていません」と SET が出ていない');
+  check(!(await page.locator('.pair-prev').count()), '日付がないのに、前の日付に戻すが出ている');
+  await snap('settings-empty');
+
+  /* 相手が入れた：知らせが来て、「入れました」と出る（「なおしました」ではない）。ホームに日数が出る */
+  await home();
+  await rpcAs(U2, 'set_start_date', { new_date: '2024-06-20' }); await page.waitForTimeout(1500);
+  const told = await askText();
+  check(told.includes('haruさんが、付き合いはじめた日を入れました') && told.includes('2024.06.20。ホームに日数が出るようになりました'), `相手が入れたのに「入れました」と知らせない（${told.slice(0, 80)}）`);
+  await snap('partner-set', 100);
+  await okAsk(600);
+  check(await page.locator('.home .big.first').count() === 1 && !(await slot.count()) && await page.locator('.home .tag').isVisible(), '相手が入れたのに、ホームに日数が出ない');
+  await focus();
+  check(!(await asked().count()), '相手が入れた知らせが、2回出る');
+
+  /* 自分でホームの SET から入れる：「入れる」の言い方で確かめる。やめたら変えない。相手に知らせるもの（set）として残る */
+  await empty(C1); await focus(); await home();
+  await slot.locator('button', { hasText: 'SET' }).click(); await page.waitForTimeout(400);
+  check(((await sheet().textContent().catch(() => '')) || '').includes('入れると、ふたりのホームに日数が出ます') && await sheet().locator('input.month-native').getAttribute('max') === '2026-11-28', 'SET の説明が「入れる」の言い方でない・先の日がえらべる');
+  await sheet().locator('button[type=submit]').click(); await page.waitForTimeout(300);
+  check(((await sheet().textContent().catch(() => '')) || '').includes('付き合いはじめた日をえらんで'), '日をえらばずに入れられる');
+  await sheet().locator('input.month-native').fill('2024-06-28'); await page.waitForTimeout(200);
+  await sheet().locator('button[type=submit]').click(); await page.waitForTimeout(400);
+  const setAsk = await askText();
+  check(setAsk.includes('付き合いはじめた日を入れますか？') && /2024\.06\.28 にします。ホームの日数は \d+ になります。相手にも知らせます/.test(setAsk) && setAsk.includes('SET'), `入れる前の確かめが「入れる」の言い方でない（${setAsk.slice(0, 100)}）`);
+  await snap('set-ask', 100);
+  await cancelAsk();
+  check((await row(C1)).start_date === null, 'やめたのに、付き合いはじめた日が入った');
+  await sheet().locator('button[type=submit]').click(); await page.waitForTimeout(400);
+  await okAsk(1200);
+  const c = await row(C1);
+  check(c.start_date === '2024-06-28' && c.start_date_change === 'set' && c.start_date_changed_by === U1 && c.start_date_prev === null, `ホームの SET で入らない（${JSON.stringify(c)}）`);
+  check(!(await asked().count()) && !(await sheet().count()), '自分で入れたのに、知らせ・ダイアログが残る');
+  check(await page.locator('.home .big.first').count() === 1 && Math.abs(await stageY() - withDateY) <= 2, '入れたのに、ホームに日数が出ない・形が変わる');
+  await snap('home-set');
+
+  /* 最初の画面：日をえらばずに作れる（あとで入れる）。招待コードの文に、どこから入れるか・あと何日かを入れる */
+  const p2 = await newPage(browser, 'live', 'ja');
+  const page2 = p2.page;
+  const snap2 = snapper(page2, 'live-date-welcome');
+  await page2.addInitScript(() => { Object.defineProperty(navigator, 'share', { configurable: true, value: async ({ text }) => { (window.__shared ||= []).push(text); } }); });
+  await page2.goto(BASE); await page2.waitForTimeout(600);
+  await signIn(page2, 'mio', 'ok', APPLE_NAME); await page2.waitForTimeout(1200);
+  const mio = await page2.evaluate(() => window.__fake.session?.user.id);
+  await page2.locator('.welcome-form input').fill('zqxみお'); await page2.locator('.welcome-form button[type=submit]').click(); await page2.waitForTimeout(800);
+  await page2.locator('.welcome-choices .btn').first().click(); await page2.waitForTimeout(400);
+  check(await page2.locator('.welcome-later .btn').count() === 1 && ((await page2.locator('.welcome').textContent()) || '').includes('あとからホームや設定で入れられます'), '最初の画面に、日付をあとで入れるボタンがない');
+  await snap2('create-later', 100);
+  await page2.locator('.welcome-later .btn').click(); await page2.waitForTimeout(1500);
+  const C2 = await page2.evaluate((id) => window.__fake.tables.couple_members.find((m) => m.user_id === id && !m.left_at)?.couple_id, mio);
+  const c2 = await page2.evaluate((id) => ({ ...window.__fake.tables.couples.find((c) => c.id === id) }), C2);
+  check(!!C2 && c2.start_date === null, `日をえらばずに作れない（${JSON.stringify(c2)}）`);
+  check(await page2.locator('.welcome-invite .invite-code').count() === 1, '日をえらばずに作ったあと、招待コードの段にならない');
+  await page2.locator('.welcome-invite .btn', { hasText: 'SHARE' }).click(); await page2.waitForTimeout(300);
+  const shared = (await page2.evaluate(() => window.__shared || [])).at(-1) || '';
+  check(shared.includes('アプリを開いて「招待コードを入れる」から、このコードを入れてね：') && shared.includes('（7日間使えます）'), `送る文に、どこから入れるか・あと何日かがない（${shared.replace(/[A-Z0-9]{4}-[A-Z0-9]{4}/g, 'XXXX-XXXX')}）`);
+  await page2.locator('.welcome-go .btn', { hasText: 'START' }).click(); await page2.waitForTimeout(1200);
+  check(await page2.locator('.home .days-empty').count() === 1, '日をえらばずに作ったあと、ホームに案内が出ない');
+  await snap2('home-after-create', 100);
+  await p2.ctx.close();
+  await ctx.close();
+}
+
 async function pairEnFlow(browser) {
   const { ctx, page } = await newPage(browser, 'live', 'en');
   const snap = snapper(page, 'live-pair-en');
@@ -1866,7 +1968,7 @@ try {
   for (const f of [pick('ja', 'demoFlow', () => demoFlow(browser, 'ja')), pick('en', 'demoFlow', () => demoFlow(browser, 'en')),
     pick('live', 'liveFlow', () => liveFlow(browser)), pick('live', 'coupleFlow', () => coupleFlow(browser)), pick('live', 'liveLogFlow', () => liveLogFlow(browser)),
     pick('live', 'appleFlow', () => appleFlow(browser)), pick('live', 'welcomeFlow', () => welcomeFlow(browser)), pick('live', 'welcomeEnFlow', () => welcomeEnFlow(browser)),
-    pick('live', 'pairFlow', () => pairFlow(browser)), pick('live', 'pairEnFlow', () => pairEnFlow(browser)), pick('boot', 'bootFlow', () => bootFlow(browser)),
+    pick('live', 'pairFlow', () => pairFlow(browser)), pick('live', 'pairEnFlow', () => pairEnFlow(browser)), pick('live', 'dateLaterFlow', () => dateLaterFlow(browser)), pick('boot', 'bootFlow', () => bootFlow(browser)),
     pick('native', 'nativeFlow', () => nativeFlow(browser)), pick('native', 'nativeWelcomeFlow', () => nativeWelcomeFlow(browser))].filter(Boolean)) {
     try { await f(); } catch (e) { errors.push(`FLOW FAILED: ${e.message.split('\n')[0]}`); if (process.env.STACK) console.log(e.stack); }
   }

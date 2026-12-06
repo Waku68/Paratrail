@@ -34,6 +34,10 @@ body {
 .welcome-choices > p { margin: -4px 0 6px; }
 .welcome-go { margin-top: 16px; }
 .welcome-go > .btn { flex: 1; min-height: 52px; }
+/* 日は、あとで入れてもよい */
+.welcome-later { margin-top: 12px; }
+.welcome-later > .btn { flex: 1; }
+.welcome-later + .muted { margin: 8px 0 0; }
 .welcome .err:empty { display: none; }
 .invite-code { margin: 4px 0; font-family: var(--en); font-size: min(15vw, 64px); letter-spacing: .06em; line-height: 1.1; text-align: center; user-select: all; -webkit-user-select: all; }
 .welcome-invite > .row > .btn { flex: 1; }
@@ -95,6 +99,10 @@ img { max-width: 100%; display: block; }
 /* DAYS の上に、DAYS と同じ幅の線（日数が一桁でも線の長さは変わらない） */
 .home .big.unit { position: relative; width: fit-content; margin: 6px auto 0; padding-top: 22px; }
 .home .big.unit::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 9px; background: var(--navy); box-shadow: 6px 4px 0 var(--paper); }
+/* 付き合った日がまだないとき：日数の場所（高さは日数と同じ）に、案内と SET */
+.home .days-empty { --fs: min(44vw, 212px); box-sizing: border-box; height: calc(var(--fs) * .94 * 1.32); width: min(100%, 340px); margin: 12px auto 0; padding: 0 22px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; border: 3px dashed var(--navy); border-radius: 18px; text-align: center; }
+.home .days-empty p { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.6; }
 .sub { margin: 18px 0 0; text-align: center; }
 /* 写真の台：画面の下端まで伸ばして、チューリップを下端から生やす */
 .stage { position: relative; width: 100vw; max-width: 480px; flex: 1 0 400px; margin-top: 8px; }
@@ -323,6 +331,7 @@ dialog.detail .sheet { display: flex; flex-direction: column; max-height: min(88
 .head .jp { font-weight: 800; margin: 6px 0 12px; }
 .head > .btn { margin-top: 16px; }
 .cards { display: flex; flex-direction: column; gap: 22px; margin-top: 22px; }
+.anniv-nodate { margin: 18px 0 0; }
 .card { border-top: var(--line); padding-top: 12px; }
 .card .photo { width: 100%; max-height: 420px; object-fit: cover; margin-bottom: 10px; background: var(--pink-d); }
 .card h2 { font-size: 19px; font-weight: 800; margin: 0; line-height: 1.4; overflow-wrap: anywhere; }

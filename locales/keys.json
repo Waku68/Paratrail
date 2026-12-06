@@ -313,6 +313,9 @@
   "anniv.theDayWeStartedDating": {
     "desc": "DAYS：付き合いはじめた日のカードの題"
   },
+  "anniv.noStartDate": {
+    "desc": "DAYS（記念日）：付き合いはじめた日がまだないとき、カードのかわりに出す1行の案内（SET はホームと設定のボタン pair.set と同じ言い方）"
+  },
   "anniv.whatDay": {
     "desc": "DAYS：記念日のフォームの、なんの日かを書く欄の名前"
   },
@@ -1448,6 +1451,9 @@
     },
     "english": true
   },
+  "home.noDaysYet": {
+    "desc": "HOME：付き合いはじめた日がまだないとき、日数の場所に出す案内（下に SET のボタン）"
+  },
   "home.save": {
     "desc": "HOME：今日の日数を画像にして保存するボタン（アイコンの横の字）",
     "english": true
@@ -2103,6 +2109,16 @@
   "welcome.createSub": {
     "desc": "最初の画面：ふたりの場所を作るボタンの、英語の下の小さな字（英語の画面では出ない）"
   },
+  "welcome.createLater": {
+    "desc": "最初の画面・付き合いはじめた日の段：日をえらばずにふたりの場所を作るボタンの大きな字（英語）",
+    "english": true
+  },
+  "welcome.createLaterSub": {
+    "desc": "最初の画面・付き合いはじめた日の段：日をえらばずに作るボタンの、英語の下の小さな字（英語の画面では出ない）"
+  },
+  "welcome.createLaterNote": {
+    "desc": "最初の画面・付き合いはじめた日の段：日をえらばずに作るボタンの下の説明"
+  },
   "welcome.createNote": {
     "desc": "最初の画面・作るか入るかをえらぶ段：作るボタンの下の説明"
   },
@@ -2140,9 +2156,10 @@
     }
   },
   "welcome.inviteMessage": {
-    "desc": "最初の画面：共有シートで相手に送る文",
+    "desc": "最初の画面・設定：共有シートで相手に送る文（相手はまだアプリを開いていないことが多い。「招待コードを入れる」は最初の画面のボタン welcome.enterCode / welcome.enterCodeSub と同じ言い方にする）",
     "params": {
-      "code": "招待コード（XXXX-XXXX）"
+      "code": "招待コード（XXXX-XXXX）",
+      "days": "あと何日使えるか（unit.days。例：7日・7 days）"
     }
   },
   "welcome.share": {
@@ -2252,11 +2269,24 @@
     "desc": "設定・付き合いはじめた日：なおすダイアログを開くボタン",
     "english": true
   },
+  "pair.set": {
+    "desc": "ホーム・設定（付き合いはじめた日がまだないとき）：日付をえらぶダイアログを開くボタン。入れる確認のボタンの大きな字も同じ",
+    "english": true
+  },
+  "pair.setSub": {
+    "desc": "付き合いはじめた日を入れる確認：入れるボタンの、英語の下の小さな字（英語の画面では出ない）"
+  },
   "pair.changeLead": {
     "desc": "付き合いはじめた日をなおすダイアログ：見出しの下の説明"
   },
+  "pair.setLead": {
+    "desc": "付き合いはじめた日を（まだないところに）入れるダイアログ：見出しの下の説明"
+  },
   "pair.changeAsk": {
     "desc": "付き合いはじめた日をなおす前の確認：問い"
+  },
+  "pair.setAsk": {
+    "desc": "付き合いはじめた日を（まだないところに）入れる前の確認の題"
   },
   "pair.changeFromTo": {
     "desc": "付き合いはじめた日をなおす・前の日付に戻す前の確認：説明",
@@ -2461,7 +2491,7 @@
   "pair.partnerTo": {
     "desc": "相手が付き合いはじめた日をなおした（前の日付に戻した）ときのお知らせ：説明",
     "params": {
-      "to": "新しい日付（2024.06.28 の形）（まだないときは「まだ決めていません」）"
+      "to": "新しい日付（2024.06.28 の形）（まだないときは pair.noStartDate）"
     }
   },
   "pair.errRevertUnavailable": {
@@ -2469,5 +2499,20 @@
   },
   "pair.partnerChangedDateNoName": {
     "desc": "相手が付き合いはじめた日をなおしたとき（アプリを開いたとき）のお知らせの見出し（相手の名前が空のとき）"
+  },
+  "pair.partnerSetDate": {
+    "desc": "相手が付き合いはじめた日を（まだなかったところに）入れたときのお知らせ：題",
+    "params": {
+      "name": "相手の名前"
+    }
+  },
+  "pair.partnerSetDateNoName": {
+    "desc": "相手が付き合いはじめた日を入れたときのお知らせ：題（相手の名前が空のとき）"
+  },
+  "pair.partnerSetTo": {
+    "desc": "相手が付き合いはじめた日を入れたときのお知らせ：説明",
+    "params": {
+      "to": "入れた日付（2024.06.28 の形）"
+    }
   }
 }

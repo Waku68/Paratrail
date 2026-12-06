@@ -48,6 +48,11 @@ async function run(btn, fn) {
 }
 // 招待コードの見せ方（XXXX-XXXX）と、日時（ISO）をその端末の日付で
 export const showCode = (code) => String(code).replace(/^(.{4})(.{4})$/, '$1-$2');
+// 相手に送る文：どこから入れるか・コード・あと何日使えるか（作ってから7日。pairing.sql の make_invite）
+export function inviteText(code, expires) {
+  const days = Math.max(1, Math.round((Date.parse(expires) - Date.now()) / 86400000));
+  return T('welcome.inviteMessage', { code: showCode(code), days: T('unit.days', { n: days }) });
+}
 const dayOf = (iso) => { const d = new Date(iso); return md(ymd(d.getFullYear(), d.getMonth() + 1, d.getDate())); };
 const item = (label, ...kids) => h('div', { class: 'sitem' }, label && h('h3', {}, label), kids);
 // ふたりが変わる前に、まだ送っていない書きこみを送る。送れなければ変えない（新しいふたりには入れられないので）
@@ -64,7 +69,7 @@ function inviteBox() {
   const make = h('button', { class: 'btn ghost', onclick: () => run(make, async () => { await store.rpc('make_invite'); await refresh(); }) },
     inv ? T('pair.newCode') : T('pair.makeCode'));
   if (!inv) return h('div', { class: 'pair-invite' }, h('p', { class: 'muted' }, T('pair.noCode')), h('div', { class: 'row' }, make));
-  const text = T('welcome.inviteMessage', { code: showCode(inv.code) });
+  const text = inviteText(inv.code, inv.expires_at);
   return h('div', { class: 'pair-invite' },
     h('p', { class: 'invite-code small' }, showCode(inv.code)),
     h('p', { class: 'muted' }, T('welcome.inviteRule', { date: dayOf(inv.expires_at) })),
@@ -142,13 +147,17 @@ function changeText(from, to) {
     : T('pair.changeTo', { to: dots(to), b: daysBetween(to, t) });
 }
 const undoUntil = (c) => (c?.start_date_prev && c.start_date_changed_at ? Date.parse(c.start_date_changed_at) + 30 * 864e5 : 0);
-function dateDialog() {
+// 付き合いはじめた日をえらぶ（設定の CHANGE・SET と、まだ入っていないときのホームの SET）。空から入れるときは「入れる」の言い方
+export function startDateDialog() {
   const c = data.couple;
-  let picked = c?.start_date || null;
-  sheet(T('pair.startDate'), T('pair.changeLead'), dayStrip({ value: picked, onChange: (d) => { picked = d; }, max: today() }), T('welcome.next'), async ({ close, fail }) => {
+  if (!c) return;
+  const first = !c.start_date;
+  let picked = c.start_date || null;
+  sheet(T('pair.startDate'), first ? T('pair.setLead') : T('pair.changeLead'), dayStrip({ value: picked, onChange: (d) => { picked = d; }, max: today() }), T('welcome.next'), async ({ close, fail }) => {
     if (!picked) { fail(T('welcome.pickADate')); return; }
     if (picked === c.start_date) { close(); return; }
-    if (!(await ask(T('pair.changeAsk'), { text: changeText(c.start_date, picked), ok: btnLabel(T('pair.changeConfirm'), T('pair.changeConfirmSub')) }))) return;
+    if (!(await ask(first ? T('pair.setAsk') : T('pair.changeAsk'), { text: changeText(c.start_date, picked),
+      ok: first ? btnLabel(T('pair.set'), T('pair.setSub')) : btnLabel(T('pair.changeConfirm'), T('pair.changeConfirmSub')) }))) return;
     await store.rpc('set_start_date', { new_date: picked });
     close();
     await refresh();
@@ -167,7 +176,7 @@ export function startItem() {
     } }, T('pair.undo'))));
   return item(T('pair.startDate'),
     h('div', { class: 'row pair-date' }, h('span', { class: 'pair-day' }, c.start_date ? dots(c.start_date) : T('pair.noStartDate')),
-      h('button', { class: 'btn ghost small', onclick: dateDialog }, T('pair.change'))),
+      h('button', { class: 'btn ghost small', onclick: startDateDialog }, c.start_date ? T('pair.change') : T('pair.set'))),
     undo);
 }
 
@@ -287,8 +296,13 @@ export async function tellStartDate() {
   try {
     const to = c.start_date ? dots(c.start_date) : T('pair.noStartDate');
     const name = data.profiles.find((p) => p.id === by)?.display_name;   // 名前が空なら「相手が」（「ななしさんが」にしない）
-    await notice(name ? T('pair.partnerChangedDate', { name }) : T('pair.partnerChangedDateNoName'),
-      { text: c.start_date_prev ? T('pair.partnerFromTo', { from: dots(c.start_date_prev), to }) : T('pair.partnerTo', { to }) });
+    // 空から入れた（set）・なおした（change）・前の日付に戻した（revert）。どれも start_date_changed_* で知らせる
+    if (c.start_date_change === 'set') {
+      await notice(name ? T('pair.partnerSetDate', { name }) : T('pair.partnerSetDateNoName'), { text: T('pair.partnerSetTo', { to }) });
+    } else {
+      await notice(name ? T('pair.partnerChangedDate', { name }) : T('pair.partnerChangedDateNoName'),
+        { text: c.start_date_prev ? T('pair.partnerFromTo', { from: dots(c.start_date_prev), to }) : T('pair.partnerTo', { to }) });
+    }
     prefs.set(key, c.start_date_changed_at);
   } finally { telling = false; }
 }

@@ -57,6 +57,8 @@ function annivPage() {
   };
   return h('div', {}, pageNav(true),
     pageHead(T('name.anniv'), h('button', { class: 'btn', onclick: addAnniv }, T('anniv.addDay'))),
+    // 付き合いはじめた日がまだないあいだは、その記念日（月ごと・100日ごと）を出さずに、1行だけ案内する
+    !startDate() && h('p', { class: 'muted anniv-nodate' }, T('anniv.noStartDate')),
     h('div', { class: 'cards' }, startDate() && block(T('anniv.theDayWeStartedDating'), startDate()), custom.map((e) => block(e.title, e.date, e))));
 }
 function annivFields() {
