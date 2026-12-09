@@ -32,6 +32,7 @@ try { var t = localStorage.getItem('paratrail-theme-css'); if (t) t.split(';').f
       errs.forEach(function (m) { var q = document.createElement('p'); q.className = 'boot-err'; q.textContent = m; box.appendChild(q); });
       a.className = 'link'; a.href = 'check.html'; a.textContent = 'CHECK PAGE →';
       p.appendChild(a); box.appendChild(p); l.parentNode.appendChild(box);
+      var s = document.getElementById('splash'); if (s) s.parentNode.removeChild(s);   // ロード画面の下に隠れないように
     } catch (e) { /* 逃げ道がこわれても、ほかは止めない */ }
   }, 8000);
 })();
@@ -39,6 +40,8 @@ try { var t = localStorage.getItem('paratrail-theme-css'); if (t) t.split(';').f
 </head>
 <body>
 <div id="app"><p class="loading">Loading…</p></div>
+<!-- ロード画面：iOS の起動の画面（LaunchScreen.storyboard）と同じ紺の地・同じ飛行機で、そのままつなぐ。最初の画面が出たら js/splash.js が消す -->
+<div id="splash" aria-hidden="true"><img class="splash-plane" src="assets/plane.svg" alt="" width="140" height="60"><span class="splash-word">Paratrail</span></div>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

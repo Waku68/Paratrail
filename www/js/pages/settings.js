@@ -1,4 +1,4 @@
-// SETTINGS：SHARED（名前。ログインありなら、相手・招待コード・付き合いはじめた日・ペアを解除）／DEVICE（言語、色のテーマ、アイコン、ボード、振動）／
+// SETTINGS：SHARED（名前。ログインありなら、相手・招待コード・付き合いはじめた日・ペアを解除）／DEVICE（言語、色のテーマ、アイコン、ボード、振動）／GUIDE（ツアーをもう一度）／
 // ACCOUNT（解除したふたり、バックアップ、ログアウト、アカウントを削除）。いちばん下に LOG の画面へのリンク。ペアのまわりは pages/pair.js
 import { h } from '../dom.js';
 import { lang, setLang, T, Tn } from '../i18n.js';
@@ -13,6 +13,7 @@ import { act, refresh, draw, pageNav, pageHead, start } from '../shell.js';
 import { scopeTag } from '../scope.js';
 import { shareFile, appIcon, haptics, haptic } from '../native.js';
 import { partnerItem, startItem, unpairParts, closedBlock, deleteParts } from './pair.js';
+import { startTour } from '../tour.js';
 
 // アプリでは共有シート（「ファイルに保存」など）、ブラウザではダウンロード（native.js の shareFile）
 async function backup() {
@@ -156,6 +157,10 @@ function settingsPage() {
       appIcon && appIconItem(),
       boardItem(),
       haptics && hapticsItem()),
+    // 初めに出たツアー（tour.js）を、もう一度
+    group(T('settings.groupGuide'), null,
+      item(null, h('p', { class: 'muted' }, T('settings.guideLead')),
+        h('div', { class: 'row' }, h('button', { class: 'btn ghost', onclick: startTour }, T('settings.takeTour'))))),
     group(T('settings.groupAccount'), h('span', { class: 'sg-sub' }, T('settings.loginBackup')),
       closed && item(T('pair.closedTitle'), closed),
       fold('backup', T('settings.backupRestore'), 'sitem sfold',

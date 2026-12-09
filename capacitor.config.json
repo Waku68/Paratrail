@@ -3,7 +3,8 @@
   "appName": "Paratrail",
   "webDir": "www",
   "ios": {
-    "contentInset": "never"
+    "contentInset": "never",
+    "backgroundColor": "#16204F"
   },
   "plugins": {
     "PushNotifications": {
