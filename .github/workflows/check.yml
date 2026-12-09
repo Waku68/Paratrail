@@ -184,6 +184,8 @@ jobs:
         run: |
           {
             set -euo pipefail
+            # 字を出さずに落ちるコマンド（test など）でも、どこで止まったかが注釈でわかるように
+            trap 'echo "error: 止まったコマンド（$LINENO 行目）：$BASH_COMMAND"' ERR
             pb() { /usr/libexec/PlistBuddy -c "Print :$1" "$2"; }
             same() { [ "$1" = "$2" ] || { echo "error: $3 がちがう（$1 ≠ $2）"; exit 1; }; }
             PROJ=ios/App/App.xcodeproj
