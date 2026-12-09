@@ -14,7 +14,7 @@ import { store, data, me } from '../state.js';
 import { draw, refresh, start } from '../shell.js';
 import { dayStrip } from '../forms.js';
 import { btnLabel } from '../ask.js';
-import { shareText } from '../native.js';
+import { shareText, haptic } from '../native.js';
 import { today, ymd, md } from '../dates.js';
 import { reason as why, isReason, closedBlock, deleteParts, showCode as shown, inviteText } from './pair.js';
 
@@ -167,7 +167,7 @@ export function welcomePage() {
         // 入れたのに返事が届かなかった（2回目は、使ったコードなので断られる）：もう入っているかを確かめてから、理由を出す
         if (why && !(await store.couple().catch(() => null))) { fail(why); return; }
         s.step = 'done';
-        try { await refresh(); } catch (e) { s.step = 'confirm'; fail(e); }
+        try { await refresh(); haptic('done'); } catch (e) { s.step = 'confirm'; fail(e); }
       }) }, btnLabel(T('welcome.join'), T('welcome.joinSub'))));
     return page(T('welcome.joinTitle'), null, 'join', box);
   }

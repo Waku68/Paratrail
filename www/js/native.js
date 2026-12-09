@@ -200,6 +200,34 @@ export const appIcon = iconPlugin && {
   },
 };
 
+/* ---------- 振動（設計書 §3.8。効果音はつけない） ----------
+   Apple の用意した型だけを使う。haptic(型)：
+   select＝えらんだ（気分の5段階）、lift＝ボードの写真の長押し・動かしはじめ、drop＝ボードの写真を置いた、
+   done＝できた（保存・送信・ふたりになれた・記念日）、fail＝だめ（操作に失敗して知らせを出した）。
+   アプリでは公式の Haptics（@capacitor/haptics）。ブラウザでは何もしない（iPhone の Safari には Vibration API がない）。
+   画面のテストだけは、代役の window.Capacitor.Plugins.Haptics を使う。
+   この端末の設定（paratrail-haptics）がオフなら出さない。iOS の「システムの触覚」がオフなら、呼んでも iOS が出さない（アプリからは読めない）。
+   プラグインの vibrate は型ではなく、iOS の設定も見ないので使わない。振動は飾りなので待たずに呼び、失敗はログにだけ残す */
+const HAPTICS_KEY = 'paratrail-haptics';
+const hapticsPlugin = isApp ? (P.Haptics ?? null) : (Cap?.Plugins?.Haptics ?? null);
+const HAPTIC = {
+  select: async (p) => { await p.selectionStart(); await p.selectionChanged(); await p.selectionEnd(); },
+  lift: (p) => p.impact({ style: 'MEDIUM' }),
+  drop: (p) => p.impact({ style: 'LIGHT' }),
+  done: (p) => p.notification({ type: 'SUCCESS' }),
+  fail: (p) => p.notification({ type: 'ERROR' }),
+};
+// 設定の「振動」。振動できないとき（ブラウザ）は null（設定に出さない）。はじめはオン
+export const haptics = hapticsPlugin && {
+  on: () => prefs.get(HAPTICS_KEY) !== 'off',
+  set: (on) => prefs.set(HAPTICS_KEY, on ? 'on' : 'off'),
+};
+export function haptic(kind) {
+  if (!hapticsPlugin || prefs.get(HAPTICS_KEY) === 'off') return;
+  if (!HAPTIC[kind]) { console.warn(`haptic: ${kind}?`); return; }
+  (async () => HAPTIC[kind](hapticsPlugin))().catch((e) => console.warn(`haptic ${kind}: ${msg(e)}`));
+}
+
 /* ---------- ファイルを外に出す（バックアップ・日数の画像） ----------
    アプリでは Cache に書いて共有シートを出す（「ファイルに保存」「画像を保存」などをえらべる）。前に出したファイルは、次に出すときに消す。
    ブラウザでは、webShare のときは共有シート（iPhone の Safari。タップしてすぐに呼ぶこと）、できなければダウンロード。

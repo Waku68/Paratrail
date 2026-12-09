@@ -9,6 +9,7 @@ import { act, fadeIn } from '../shell.js';
 import { openDetail, addEntry } from '../entries.js';
 import { todaysTapes, saveDays, cheer } from '../keepsake.js';
 import { startDateDialog } from './pair.js';
+import { haptic } from '../native.js';
 
 // 記念日のテープ：写真の下のほうに、記念日1つにつき1本。＼ ／ ＼ と向きも字の流れもかわりばんこ（紙・紺・紙）。
 // 位置は写真の台の上から測るので、写真といっしょに動く。
@@ -16,11 +17,12 @@ import { startDateDialog } from './pair.js';
 const TAPES = { 1: [[235, 8, 0]], 2: [[222, 8, -36], [250, -7, 0]], 3: [[208, 8, -50], [232, -7, 0], [256, 6, 50]] };
 // 記念日にアプリを開いたときだけ、紙ふぶきを飛ばして、テープを1本ずつ端から伸ばす（タブを行き来しても、もう一度はやらない）。
 // 開いた直後に読みこみ直しで描きなおしても途中で消えないよう、最初の4秒のあいだに描いたテープは伸ばす
-let cheeredAt = 0;
+let cheeredAt = 0, felt = false;
 function tapeStrip(list) {
   if (!list.length) return null;
   const n = list.length, ht = n === 3 ? 24 : 28;
   if (!cheeredAt && !reduceMotion()) { cheeredAt = Date.now(); cheer(); }
+  if (!felt) { felt = true; haptic('done'); }   // 振動は「視差効果を減らす」でも出す（動きではないので）
   const grow = cheeredAt && Date.now() - cheeredAt < 4000;
   return h('div', { class: `tapes${grow ? ' grow' : ''}` },
     h('p', { class: 'vh' }, list.map((x) => x.say).join(' ')),

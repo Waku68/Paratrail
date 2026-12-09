@@ -11,6 +11,7 @@ import { songPhotos, songPicker, songRow } from './songs.js';
 import { SONG_CAT, catLabel } from './cats.js';
 import { refresh } from './shell.js';
 import { scopeTag } from './scope.js';
+import { haptic } from './native.js';
 
 // ほかの写真の欄に入れられる枚数（表紙の1枚は別）
 const MAX_MORE = 12;
@@ -326,11 +327,12 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = T('for
       }
       for (const f of fields) if (f.type === 'date' && !v[f.name]) v[f.name] = null;
       await onSubmit(v);
+      haptic('done');   // 端末にあずけた（まだ送っていなくても）ところで「できた」
       // 外した写真は、保存できてから消す
       const keep = new Set([v.photo, ...morePhotos(v)]);
       for (const p of [initial.photo, ...morePhotos(initial)]) if (p && !keep.has(p)) store.removePhoto(p).catch(() => {});
       await after();
-    } catch (e) { console.warn('save:', e?.message || e); err.textContent = e.message || String(e); submit.disabled = false; }
+    } catch (e) { console.warn('save:', e?.message || e); haptic('fail'); err.textContent = e.message || String(e); submit.disabled = false; }
   };
   return { controls: fields.map(control), err, submit, handle, isDirty: () => dirty };
 }

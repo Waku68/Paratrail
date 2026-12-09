@@ -6,12 +6,18 @@ import { T } from './i18n.js';
 import { store, data, setStore, setData } from './state.js';
 import { selfEdited, commitSeen, sectionNew, moodsNew, dropSeenObserver } from './seen.js';
 import { leaflet } from './places.js';
-import { onAppState, appleSignIn } from './native.js';
+import { onAppState, appleSignIn, haptic } from './native.js';
 
 const app = document.getElementById('app');
 
+// できたら true。失敗したら知らせて（振動も）、false
 async function act(fn) {
-  try { await fn(); await refresh(); } catch (e) { console.warn('act:', e?.message || e); notice(T('shell.somethingWentWrong'), { text: e.message || String(e) }); }
+  try { await fn(); await refresh(); return true; } catch (e) {
+    console.warn('act:', e?.message || e);
+    haptic('fail');
+    notice(T('shell.somethingWentWrong'), { text: e.message || String(e) });
+    return false;
+  }
 }
 
 /* ---------- 読みこみと画面の切りかえ ---------- */

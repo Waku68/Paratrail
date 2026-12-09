@@ -9,6 +9,7 @@ import { scopeTag } from '../scope.js';
 import { dayStrip } from '../forms.js';
 import { levels, moodChart } from '../mood-chart.js';
 import { act, draw, pageNav, pageHead } from '../shell.js';
+import { haptic } from '../native.js';
 
 let moodSel = null;
 
@@ -28,7 +29,7 @@ function moodPage() {
   const v = {};
   const err = h('p', { class: 'err', role: 'alert' });
   const status = h('p', { class: 'mstatus' });
-  const levelBtns = levels().map((label, i) => h('button', { type: 'button', onclick: () => { v.level = i + 1; paint(); } }, label));
+  const levelBtns = levels().map((label, i) => h('button', { type: 'button', onclick: () => { if (v.level !== i + 1) haptic('select'); v.level = i + 1; paint(); } }, label));
   const paint = () => levelBtns.forEach((b, i) => { b.classList.toggle('on', v.level === i + 1); b.setAttribute('aria-pressed', String(v.level === i + 1)); });
   const note = h('textarea', { placeholder: T('mood.whatHappenedOptional'), oninput: (ev) => { v.note = ev.target.value; } });
   const saveBtn = h('button', { class: 'btn', type: 'submit' });
@@ -50,7 +51,7 @@ function moodPage() {
     act(async () => {
       await store.saveMood(v.id ? { id: v.id, ...row } : row);
       if (v.id) for (const id of extras(d, v.id)) await store.removeMood(id);
-    }).finally(() => { saveBtn.disabled = false; });
+    }).then((ok) => ok && haptic('done')).finally(() => { saveBtn.disabled = false; });
   } });
   const strip = dayStrip({ value: moodSel, max: t, marks: new Set(byDay.keys()), onChange: (d) => { moodSel = d; loadDay(d); } });
   const editFromChart = (d) => {

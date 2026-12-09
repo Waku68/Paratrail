@@ -11,6 +11,7 @@ import { songPlayer } from './songs.js';
 import { showDialog, closeDialog, openForm, F } from './forms.js';
 import { act } from './shell.js';
 import { scopeTag } from './scope.js';
+import { haptic } from './native.js';
 
 // Likes のしぼりこみ（えらんでいる種類）と、ひらいているひとこと欄
 let likeFilter = '';
@@ -70,7 +71,7 @@ function talk(e, fresh = new Set()) {
     h('summary', {}, T('entries.commentsCount', { n: list.length })),
     list.map((c) => h('div', { class: 'c' }, h('span', {}, fresh.has(`c:${c.id}`) && h('i', { class: 'newinline' }, T('ui.newMark')), T('entries.commentLine', { name: nameOf(c.author), body: c.body })),
       c.author === me() && h('button', { class: 'link', onclick: async () => { if (await ask(T('entries.deleteThisComment'), { text: T('entries.thisCantBeUndone'), ok: btnLabel(T('entries.deleteConfirm'), T('entries.deleteConfirmSub')), danger: true })) act(() => store.removeComment(c.id)); } }, T('entries.deleteComment')))),
-    h('form', { onsubmit: (ev) => { ev.preventDefault(); if (input.value.trim()) act(() => store.addComment(e.id, input.value.trim())); } },
+    h('form', { onsubmit: (ev) => { ev.preventDefault(); if (input.value.trim()) act(() => store.addComment(e.id, input.value.trim())).then((ok) => ok && haptic('done')); } },
       input, h('button', { class: 'btn small', type: 'submit' }, T('entries.send'))));
 }
 async function removeEntry(e) {

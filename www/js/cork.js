@@ -3,7 +3,7 @@
 // 並びと大きさはこの端末だけに残す（相手の画面は変わらない）。動かしていないものは、今までどおりの並び。
 import { h } from './dom.js';
 import { localKey } from './store.js';
-import { prefs as kv } from './native.js';
+import { prefs as kv, haptic } from './native.js';
 import { T } from './i18n.js';
 
 const KEY = localKey('paratrail-cork');
@@ -238,6 +238,7 @@ function movable(name, grid, cards, onChange) {
     press.gx = press.sx - g.left - L.x * W();
     press.gy = press.sy - g.top - L.y * W();
     c.el.classList.add('lifted');
+    haptic('lift');
     try { c.el.setPointerCapture(press.id); } catch { /* もう離れていたら、そのまま */ }
     follow();
     raf = requestAnimationFrame(scrollLoop);
@@ -246,7 +247,7 @@ function movable(name, grid, cards, onChange) {
     const { c } = press;
     press.done = true;
     swallow = c.el;               // 指を離したときのタップは、えらぶのに使わない
-    navigator.vibrate?.(10);
+    haptic('lift');
     unpick();
     c.el.click();                 // 詳細を開く（detail が 0 のクリックは、そのまま通す）
   }
@@ -267,6 +268,7 @@ function movable(name, grid, cards, onChange) {
     if (!moving) return;
     swallow = c.el;
     c.el.classList.remove('lifted');
+    haptic('drop');
     fit(); keep(); aimBar();
   }
   for (const c of cards) {

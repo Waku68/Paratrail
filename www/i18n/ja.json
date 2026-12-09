@@ -156,6 +156,8 @@
   "settings.corkPins": "コルクと画鋲",
   "settings.whiteboardMagnets": "ホワイトボードと磁石",
   "settings.changeEachBoardsSizeWith": "大きさは MORE の各ボードの SIZE から。",
+  "settings.haptics": "振動",
+  "settings.hapticsLead": "保存・送信や、気分をえらんだときなどに、iPhone が軽く振動します。iPhone の設定（サウンドと触覚）で「システムの触覚」がオフのときは、「ON」にしていても振動しません。",
   "settings.language": "表示の言語",
   "settings.jpEnJapaneseTextEnglish": "JP + EN は、日本語でボタンだけ英語。",
   "values.whatYouThinkAboutThis": "このお題への自分の考え",

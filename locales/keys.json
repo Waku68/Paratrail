@@ -541,6 +541,20 @@
   "settings.changeEachBoardsSizeWith": {
     "desc": "設定：ボードの見た目の説明（SIZE・MORE はボタンとタブの字のまま）"
   },
+  "settings.haptics": {
+    "desc": "設定（DEVICE）：振動のオン・オフの欄の題。アプリの中だけに出る（設計書 §3.8。効果音はない）"
+  },
+  "settings.hapticsOn": {
+    "desc": "設定：振動の欄の選択肢「オン」（保存・送信などで iPhone が軽く振動する）",
+    "english": true
+  },
+  "settings.hapticsOff": {
+    "desc": "設定：振動の欄の選択肢「オフ」（このアプリでは振動しない）",
+    "english": true
+  },
+  "settings.hapticsLead": {
+    "desc": "設定：振動の欄の下の説明。いつ振動するか（保存・送信・気分をえらぶなど）と、iPhone（iOS）の設定「サウンドと触覚」の「システムの触覚」がオフなら、ここがオンでも振動しないこと。「サウンドと触覚」「システムの触覚」は、その言語の iOS の設定の画面の名前にする"
+  },
   "settings.language": {
     "desc": "設定：表示の言語の欄の題"
   },

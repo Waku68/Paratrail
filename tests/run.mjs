@@ -1638,7 +1638,7 @@ function fakeCapacitor() {
     sessionStorage.setItem('__prefs', JSON.stringify(prefs)); sessionStorage.setItem('__library', JSON.stringify(LIBRARY));
     sessionStorage.setItem('__cache', JSON.stringify(Object.fromEntries(Object.entries(CACHE).filter(([k]) => !k.startsWith('share/')))));
   };
-  const N = window.__native = { prefs, dirs, shared: [], listeners: {}, calls: {}, cancelShare: false, iconSets: [], failIcon: false };
+  const N = window.__native = { prefs, dirs, shared: [], listeners: {}, calls: {}, cancelShare: false, iconSets: [], failIcon: false, haptics: [] };
   N.fire = (name) => (N.listeners[name] || []).forEach((f) => f());
   const later = (v) => new Promise((ok) => setTimeout(() => ok(v), 1));
   const fail = (m) => new Promise((_, no) => setTimeout(() => no(new Error(m)), 1));
@@ -1698,6 +1698,15 @@ function fakeCapacitor() {
           if (name) sessionStorage.setItem('__icon', name); else sessionStorage.removeItem('__icon');
           return later({ name: name ?? null });
         },
+      },
+      // 振動（@capacitor/haptics）。呼ばれた順に「impact:MEDIUM」「notification:SUCCESS」「selectionChanged」などを覚える
+      Haptics: {
+        impact: ({ style } = {}) => { N.haptics.push(`impact:${style}`); return later(); },
+        notification: ({ type } = {}) => { N.haptics.push(`notification:${type}`); return later(); },
+        selectionStart: () => { N.haptics.push('selectionStart'); return later(); },
+        selectionChanged: () => { N.haptics.push('selectionChanged'); return later(); },
+        selectionEnd: () => { N.haptics.push('selectionEnd'); return later(); },
+        vibrate: () => { N.haptics.push('vibrate'); return later(); },
       },
       ...(apple && { AppleSignIn: apple }),
     },
@@ -1990,6 +1999,81 @@ async function nativeFlow(browser) {
   }
 }
 
+// 振動（native.js の haptic。設計書 §3.8）：アプリの代役で、決めたところで決めた型を呼ぶか・設定の OFF で止まるか。
+// ブラウザ（代役なし）では振動の欄を出さない。テストの日（2026-11-28）は、お試しモードの付き合った日（2024-06-28）の月の記念日
+async function hapticsFlow(browser) {
+  const check = (ok, msg) => { if (!ok) errors.push(`[haptics] ${msg}`); };
+  {   // ブラウザ
+    const { ctx, page } = await newPage(browser, 'demo', 'ja');
+    await page.goto(BASE); await page.waitForTimeout(900);
+    await go(page, '#/more/settings'); await page.waitForTimeout(300);
+    check(!(await page.locator('.haptics-chips').count()), 'ブラウザなのに、設定に振動の欄が出た');
+    await ctx.close();
+  }
+  const { ctx, page } = await newPage(browser, 'demo', 'ja');
+  await page.addInitScript(fakeCapacitor);
+  const snap = snapper(page, 'haptics');
+  // それまでに呼ばれた分を取り出して、空にする
+  const felt = async (ms = 300) => { await page.waitForTimeout(ms); return (await page.evaluate(() => window.__native.haptics.splice(0))).join(); };
+  const SELECT = 'selectionStart,selectionChanged,selectionEnd', DONE = 'notification:SUCCESS';
+  // 記念日に開いたら1回。タブを行き来しても、もう一度はしない
+  await page.goto(BASE); await page.waitForTimeout(600);
+  let f = await felt(); check(f === DONE, `記念日に開いたときの振動がちがう（${f}）`);
+  await go(page, '#/map'); await page.waitForTimeout(300); await go(page, '#/'); await page.waitForTimeout(300);
+  f = await felt(); check(f === '', `記念日の振動が、タブを行き来したらまた出た（${f}）`);
+  // 気分：5段階をえらぶ（同じのをもう一度押しても出さない）→ 保存で「できた」→ 保存に失敗したら「だめ」とお知らせ
+  await go(page, '#/mood'); await page.waitForTimeout(300);
+  const level = page.locator('#mood-add .levels button').nth(3);
+  await level.click(); f = await felt(); check(f === SELECT, `気分をえらんだときの振動がちがう（${f}）`);
+  await level.click(); f = await felt(); check(f === '', `同じ気分をもう一度押したら振動した（${f}）`);
+  await page.locator('#mood-add button[type=submit]').click(); f = await felt(600); check(f === DONE, `気分を保存したときの振動がちがう（${f}）`);
+  await page.evaluate(async () => { const { store } = await import('/js/state.js'); store.saveMood = async () => { throw new Error('zqx test'); }; });
+  await page.locator('#mood-add button[type=submit]').click(); f = await felt(600);
+  check(f === 'notification:ERROR' && await page.locator('dialog.ask[open]').count() === 1, `保存に失敗したときの振動・お知らせがちがう（${f}）`);
+  await page.locator('dialog.ask[open] .btn').first().click(); await page.waitForTimeout(300);
+  await page.reload(); await page.waitForTimeout(900); await felt(0);
+  // 記録を足す（フォーム）で「できた」。書いていない欄があるだけ（保存していない）なら出さない
+  await go(page, '#/more/like'); await page.waitForTimeout(300);
+  await page.locator('.head .btn').click(); await page.waitForTimeout(400);
+  await submit(page); f = await felt(); check(f === '', `入れていない欄があるだけで振動した（${f}）`);
+  await fillForm(page, { title: 'zqx ラーメン', chip: '食べ物' }); await submit(page);
+  f = await felt(900); check(f === DONE, `記録を足したときの振動がちがう（${f}）`);
+  // ボード：長押しで詳細（持ち上げる）→ ひとことを送ると「できた」
+  await go(page, '#/more'); await page.waitForTimeout(300);
+  for (const b of await page.locator('button.acc-head').all()) await b.click();
+  await page.waitForTimeout(600); await felt(0);
+  const card = page.locator('.cork-board .pol', { hasText: '抹茶ラテ' });
+  await card.click({ delay: 600 }); f = await felt(); check(f === 'impact:MEDIUM', `ボードの長押しの振動がちがう（${f}）`);
+  await page.locator('dialog[open] .talk summary').click().catch(() => {});
+  await page.locator('dialog[open] .talk input').fill('zqx ひとこと'); await page.locator('dialog[open] .talk button[type=submit]').click();
+  f = await felt(600); check(f === DONE, `ひとことを送ったときの振動がちがう（${f}）`);
+  await page.locator('dialog[open] .x').click(); await page.waitForTimeout(300);
+  // ボード：タップでえらぶ（振動なし）→ 動かしはじめで「持ち上げる」、離して「置く」
+  await card.scrollIntoViewIfNeeded(); await card.click(); await page.waitForTimeout(300);
+  f = await felt(); check(f === '', `ボードのカードをえらんだだけで振動した（${f}）`);
+  const box = await card.boundingBox();
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 30, y + 20, { steps: 6 }); await page.mouse.up();
+  f = await felt(); check(f === 'impact:MEDIUM,impact:LIGHT', `ボードのカードを動かしたときの振動がちがう（${f}）`);
+  // 設定：はじめは ON → OFF にすると Preferences に off、どこでも振動しない → ON にすると1回ためしに振動する
+  await go(page, '#/more/settings'); await page.waitForTimeout(400);
+  const pressed = () => page.locator('.haptics-chips .chip[aria-pressed=true]').textContent().catch(() => '');
+  check(await pressed() === 'ON', `振動の設定が、はじめから ON でない（${await pressed()}）`);
+  await page.locator('.haptics-chips').scrollIntoViewIfNeeded(); await snap('setting', 200);
+  await page.locator('.haptics-chips .chip', { hasText: 'OFF' }).click(); f = await felt();
+  check(f === '' && await pressed() === 'OFF' && await page.evaluate(() => window.__native.prefs['paratrail-haptics']) === 'off', `OFF にできない・Preferences に入らない（${f}）`);
+  await go(page, '#/mood'); await page.waitForTimeout(300);
+  await page.locator('#mood-add .levels button').nth(1).click(); await page.locator('#mood-add button[type=submit]').click();
+  f = await felt(600); check(f === '', `OFF なのに振動した（${f}）`);
+  await page.reload(); await page.waitForTimeout(900);
+  f = await felt(); check(f === '', `OFF なのに、記念日に開いたときに振動した（${f}）`);
+  await go(page, '#/more/settings'); await page.waitForTimeout(400);
+  check(await pressed() === 'OFF', `開きなおすと OFF が残っていない（${await pressed()}）`);
+  await page.locator('.haptics-chips .chip', { hasText: 'ON' }).click(); f = await felt();
+  check(f === SELECT && await page.evaluate(() => window.__native.prefs['paratrail-haptics']) === 'on', `ON にしたときに、ためしの振動がない（${f}）`);
+  await ctx.close();
+}
+
 const browser = await chromium.launch({ executablePath: CHROME, headless: true });
 let closed = true;
 try {
@@ -2001,7 +2085,8 @@ try {
     pick('live', 'liveFlow', () => liveFlow(browser)), pick('live', 'coupleFlow', () => coupleFlow(browser)), pick('live', 'liveLogFlow', () => liveLogFlow(browser)),
     pick('live', 'appleFlow', () => appleFlow(browser)), pick('live', 'welcomeFlow', () => welcomeFlow(browser)), pick('live', 'welcomeEnFlow', () => welcomeEnFlow(browser)),
     pick('live', 'pairFlow', () => pairFlow(browser)), pick('live', 'pairEnFlow', () => pairEnFlow(browser)), pick('live', 'dateLaterFlow', () => dateLaterFlow(browser)), pick('boot', 'bootFlow', () => bootFlow(browser)),
-    pick('native', 'nativeFlow', () => nativeFlow(browser)), pick('native', 'nativeWelcomeFlow', () => nativeWelcomeFlow(browser))].filter(Boolean)) {
+    pick('native', 'nativeFlow', () => nativeFlow(browser)), pick('native', 'nativeWelcomeFlow', () => nativeWelcomeFlow(browser)),
+    pick('native', 'hapticsFlow', () => hapticsFlow(browser))].filter(Boolean)) {
     try { await f(); } catch (e) { errors.push(`FLOW FAILED: ${e.message.split('\n')[0]}`); if (process.env.STACK) console.log(e.stack); }
   }
 } finally {
