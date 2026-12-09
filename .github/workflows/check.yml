@@ -235,7 +235,7 @@ jobs:
                 v=$(plutil -extract "$k" raw -o - "$f" 2>/dev/null) || { echo "error: $l.lproj/InfoPlist.strings に $k がない"; exit 1; }
                 case "$v" in ""|*" / "*) echo "error: $l.lproj の $k が空か、言語がまざっている：$v"; exit 1 ;; esac
                 [ "$l" != en ] || same "$(pb "$k" "$APP/Info.plist")" "$v" "Info.plist と en.lproj の $k"
-                echo "許可の文：$l $k＝$v"
+                echo "許可の文：${l} ${k}＝${v}"
               done
             done
             # プライバシー・マニフェスト（設計書 §9.1）：アプリと共有の部品の両方に。どれも追跡なし。
@@ -254,7 +254,7 @@ jobs:
             echo "マニフェスト：アプリ $mp"
             echo "マニフェスト：共有の部品 $me"
             for want in "tracking=false domains=0" "UserDefaults=CA92.1" "FileTimestamp=C617.1"; do
-              case "$mp" in *"$want"*) ;; *) echo "error: アプリのマニフェストに「$want」がない"; exit 1 ;; esac
+              case "$mp" in *"$want"*) ;; *) echo "error: アプリのマニフェストに「${want}」がない"; exit 1 ;; esac
             done
             case "$me" in "tracking=false domains=0"*) ;; *) echo "error: 共有の部品のマニフェストが「追跡なし」になっていない"; exit 1 ;; esac
             case "$mp$me" in *"(追跡?)"*) echo "error: 集めるデータに、追跡なし（NSPrivacyCollectedDataTypeTracking=false）でないものがある"; exit 1 ;; esac
@@ -262,7 +262,7 @@ jobs:
             # project.yml の ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES が効いていないと、ビルドは通っても切りかえで失敗するので、ここで見る
             same "$(pb CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName "$APP/Info.plist")" "AppIcon" "いつものアイコン（CFBundlePrimaryIcon）"
             for n in AppIcon-Peach AppIcon-Lemon AppIcon-Mint AppIcon-Sky AppIcon-Lavender; do
-              same "$(pb CFBundleIcons:CFBundleAlternateIcons:$n:CFBundleIconName "$APP/Info.plist" 2>/dev/null || echo なし)" "$n" "切りかえ用のアイコン $n（CFBundleAlternateIcons）"
+              same "$(pb CFBundleIcons:CFBundleAlternateIcons:$n:CFBundleIconName "$APP/Info.plist" 2>/dev/null || echo なし)" "$n" "切りかえ用のアイコン ${n}（CFBundleAlternateIcons）"
             done
             echo "アイコン：$(plutil -extract CFBundleIcons.CFBundleAlternateIcons json -o - "$APP/Info.plist" | tr -d ' \n' | head -c 400)"
             # iPhone だけ（設計の A4）。XcodeGen の既定のままだと iPad も入ってしまう
