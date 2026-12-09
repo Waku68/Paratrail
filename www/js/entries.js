@@ -11,6 +11,7 @@ import { songPlayer } from './songs.js';
 import { showDialog, closeDialog, openForm, F } from './forms.js';
 import { act } from './shell.js';
 import { scopeTag } from './scope.js';
+import { widgetPicks } from './widget.js';
 
 // Likes のしぼりこみ（えらんでいる種類）と、ひらいているひとこと欄
 let likeFilter = '';
@@ -136,6 +137,19 @@ function photoGallery(paths) {
   mark();
   return h('div', { class: 'dgallery-wrap' }, track, h('div', { class: 'dg-foot' }, h('div', { class: 'dg-dots' }, dots), num));
 }
+// ホーム画面のウィジェットの候補に入れる・外す（アプリの中だけ。ふたりの思い出の写真だけ。widget.js）。
+// 入れた写真は、ウィジェットの編集の「固定のときの写真」でえらべる
+function widgetPick(e) {
+  if (!widgetPicks || !e.photo || !['place', 'gift'].includes(e.section)) return null;
+  const on = widgetPicks.has(e.id);
+  const wrap = h('div', { class: 'widget-pick' },
+    h('button', { type: 'button', class: 'btn ghost small', 'aria-pressed': String(on), onclick: () => {
+      widgetPicks.toggle(e.id);
+      wrap.replaceWith(widgetPick(e));
+    } }, on ? T('widget.unpick') : T('widget.pick')),
+    on && h('p', { class: 'muted' }, T('widget.pickedNote')));
+  return wrap;
+}
 function openDetail(id) {
   const dlg = h('dialog', { class: 'modal detail', 'aria-label': T('entries.details') });
   // 開いた時点の NEW を覚えておいて、ひとことに印をつける。開いたら「見た」ことにする
@@ -155,6 +169,7 @@ function openDetail(id) {
         e.body ? h('p', { class: 'dbody' }, e.body) : null,
         isSong(e) ? songPlayer(e) : null,
         e.section === 'wish' && h('button', { class: 'btn', onclick: () => entryWent(e) }, T('entries.beenTherePlaces')),
+        widgetPick(e),
         ok && h('div', { class: 'row' },
           h('button', { class: 'btn ghost small', onclick: () => entryEdit(e) }, T('entries.edit')),
           h('button', { class: 'link', onclick: () => removeEntry(e) }, T('entries.delete'))),

@@ -1640,6 +1640,9 @@ function fakeCapacitor() {
   };
   const N = window.__native = { prefs, dirs, shared: [], listeners: {}, calls: {}, cancelShare: false, iconSets: [], failIcon: false };
   N.fire = (name) => (N.listeners[name] || []).forEach((f) => f());
+  // ウィジェットをタップして開いた（paratrail://…）
+  N.urlOpen = (url) => (N.listeners.appUrlOpen || []).forEach((f) => f({ url }));
+  const W = N.widget = { files: {}, json: null, saves: 0, clears: 0 };
   const later = (v) => new Promise((ok) => setTimeout(() => ok(v), 1));
   const fail = (m) => new Promise((_, no) => setTimeout(() => no(new Error(m)), 1));
   // 本物の Filesystem プラグインのエラーは番号（code）つき。0008＝ファイルがない、0013＝読み書きに失敗した
@@ -1688,6 +1691,21 @@ function fakeCapacitor() {
       App: {
         addListener: (name, cb) => { (N.listeners[name] ||= []).push(cb); return later({ remove() {} }); },
         getInfo: () => later({ name: 'Paratrail', id: 'app.paratrail.test', version: '0.0.1', build: '7' }),
+        getLaunchUrl: () => later(N.launchUrl ? { url: N.launchUrl } : undefined),
+      },
+      // ホーム画面のウィジェットの棚（WidgetPlugin.swift）。置いた写真は名前と大きさだけ、まとめは読んだもの（window.__native.widget）
+      Widget: {
+        files: () => later({ files: Object.keys(W.files) }),
+        put: ({ name, data }) => {
+          if (!/^[A-Za-z0-9._-]+$/.test(name || '') || !data) return fail('widget put: bad name or data');
+          W.files[name] = atob(data).length; return later();
+        },
+        save: ({ json, keep }) => {
+          W.json = JSON.parse(json); W.saves++;
+          for (const k of Object.keys(W.files)) if (!keep.includes(k)) delete W.files[k];
+          return later();
+        },
+        clear: () => { W.files = {}; W.json = null; W.clears++; return later(); },
       },
       // ホーム画面のアイコン（AppIconPlugin.swift）。今のアイコンは sessionStorage に置いて、読みこみなおしても残す（iOS が覚えているかわり）
       AppIcon: {
@@ -1702,6 +1720,98 @@ function fakeCapacitor() {
       ...(apple && { AppleSignIn: apple }),
     },
   };
+}
+
+// ホーム画面のウィジェット（widget.js・native.js の widgetShelf。棚は代役の Widget プラグイン）：
+// まとめと縮めた写真を置く・Secret などの写真は出さない・N年前の今日・今日の質問・言語を変えたら書きなおす・
+// 記録の詳細の「ウィジェットの候補に入れる」・ウィジェットから開く（paratrail://entry/…・paratrail://values）・ログアウトで消す
+async function nativeWidgetFlow(browser) {
+  const check = (ok, msg) => { if (!ok) errors.push(`[widget] ${msg}`); };
+  const shelf = (page) => page.evaluate(() => { const w = window.__native.widget; return { ...w, files: Object.keys(w.files) }; });
+  const waitShelf = async (page, ok, ms = 8000) => {
+    const end = Date.now() + ms;
+    let w = await shelf(page);
+    while (!ok(w) && Date.now() < end) { await page.waitForTimeout(250); w = await shelf(page); }
+    return w;
+  };
+  {   // お試しモード
+    const { ctx, page } = await newPage(browser, 'demo', 'ja');
+    await page.addInitScript(fakeCapacitor);
+    const snap = snapper(page, 'native-widget');
+    await page.goto(BASE);
+    let w = await waitShelf(page, (x) => x.json);
+    const j = w.json || {};
+    const db = await page.evaluate(() => JSON.parse(localStorage.getItem('paratrail-demo')));
+    const byId = Object.fromEntries(db.entries.map((e) => [e.id, e]));
+    check(j.v === 1 && j.state === 'ok' && j.lang === 'ja', `まとめの形がちがう（${JSON.stringify({ v: j.v, state: j.state, lang: j.lang })}）`);
+    check(j.days?.length === 62 && j.days[0].d === '2026-11-28' && /^\d+$/.test(j.days[0].count) && j.days[0].since.includes('2024.06.28'),
+      `日数がちがう（${JSON.stringify(j.days?.[0])}）`);
+    check(j.days?.every((d) => d.next), '次の記念日が入っていない日がある');
+    check(j.photos?.length >= 2 && j.photos.every((p) => ['place', 'gift'].includes(byId[p.id]?.section)),
+      `ウィジェットの写真が、場所・贈りもの以外から入った（${JSON.stringify(j.photos?.map((p) => byId[p.id]?.section))}）`);
+    check(j.photos?.every((p) => w.files.includes(p.file)) && w.files.length === new Set(j.photos.map((p) => p.file)).size, `置いた写真とまとめが合わない（${w.files.length}）`);   // 同じ写真は1つだけ置く
+    check(j.random?.length && j.random.every((id) => j.photos.some((p) => p.id === id)), 'ランダムの候補がまとめの写真にない');
+    check(!/data:|\/p\.jpg/.test(JSON.stringify(j)), 'まとめに写真の置き場所が入っている');
+    check(j.questions?.length === 62 && j.questions.every((q) => q.text && q.me === false && q.partner === false), '今日の質問がちがう');
+    const xmas = j.onThisDay?.find((x) => x.d === '2026-12-24');
+    check(xmas?.items?.[0]?.label === '2年前の今日' && byId[xmas.items[0].id]?.section === 'gift', `N年前の今日がちがう（${JSON.stringify(j.onThisDay)}）`);
+    check(j.text?.question === '今日の質問' && j.theme?.pink === '#F2C4CE', 'ウィジェットの字か色がちがう');
+    const saves = w.saves;
+    // 描きなおしても、中身が変わらなければ書かない
+    await go(page, '#/more'); await page.waitForTimeout(1800);
+    check((await shelf(page)).saves === saves, '中身が変わらないのに、ウィジェットを書きなおした');
+
+    // ウィジェットの写真をタップ → その記録の詳細 →「ウィジェットの候補に入れる」→ まとめの picks に入る
+    const place = db.entries.find((e) => e.section === 'place' && e.photo);
+    await page.evaluate((u) => window.__native.urlOpen(u), `paratrail://entry/${place.id}`);
+    await page.waitForTimeout(1000);
+    const pick = page.locator('dialog[open] .widget-pick button');
+    check(await pick.count() === 1, 'ウィジェットから開いた記録の詳細に「ウィジェットの候補に入れる」がない');
+    if (await pick.count()) {
+      await pick.click(); await page.waitForTimeout(200);
+      await snap('picked', 200);
+      w = await waitShelf(page, (x) => x.json?.picks?.includes(place.id));
+      check(w.json?.picks?.[0] === place.id, '候補に入れた写真が、まとめの picks にない');
+      check((await page.locator('dialog[open] .widget-pick button').textContent()).includes('外す'), '候補に入れたあと、ボタンが「外す」にならない');
+      check(await page.locator('dialog[open] .widget-pick .muted').count() === 1, '候補に入れたあとの説明がない');
+    }
+    // Secret の記録の詳細には出さない
+    await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+
+    // 今日の質問のウィジェット → VALUES。今日の質問のカードが上に出て、ウィジェットと同じお題
+    await page.evaluate(() => window.__native.urlOpen('paratrail://values')); await page.waitForTimeout(700);
+    check(await page.evaluate(() => location.hash) === '#/more/values', 'paratrail://values で VALUES が開かない');
+    check((await page.locator('.today-q h2').textContent().catch(() => '')) === j.questions?.[0]?.text, '今日の質問のカードが、ウィジェットのお題とちがう');
+    await snap('values', 200);
+    // 今日の質問に答えると、まとめの「答えた」が変わる
+    await page.locator('.today-q .pair > div').first().locator('button').first().click(); await page.waitForTimeout(400);
+    await page.locator('dialog[open] textarea').fill('ふたりで決める'); await page.locator('dialog[open] button[type=submit]').click(); await page.waitForTimeout(600);
+    w = await waitShelf(page, (x) => x.json?.questions?.[0]?.me === true);
+    check(w.json?.questions?.[0]?.me === true && w.json.questions[0].partner === false, `今日の質問に答えても、まとめの「答えた」が変わらない（${JSON.stringify(w.json?.questions?.[0])}）`);
+    check((await page.locator('.today-q .pair').textContent()).includes('ふたりで決める'), '答えが今日の質問のカードに出ない');
+
+    // 言語を英語にすると、まとめの字も英語で書きなおす
+    await go(page, '#/more/settings'); await page.waitForTimeout(300);
+    await page.locator('.chip', { hasText: 'ALL ENGLISH' }).click();
+    w = await waitShelf(page, (x) => x.json?.lang === 'en');
+    check(w.json?.text?.question === "Today's question" && w.json.onThisDay.find((x) => x.d === '2026-12-24')?.items[0].label === '2 years ago today',
+      `英語にしても、まとめの字が英語にならない（${w.json?.text?.question}）`);
+    await ctx.close();
+  }
+  {   // ログインあり：写真を置いて、ログアウトで全部消す
+    const { ctx, page } = await newPage(browser, 'live', 'ja');
+    await page.addInitScript(fakeCapacitor);
+    await page.goto(BASE); await page.waitForTimeout(600);
+    await signIn(page); await page.waitForTimeout(1200);
+    let w = await waitShelf(page, (x) => x.json?.photos?.length);
+    check(w.json?.state === 'ok' && w.json.photos.length >= 1 && w.files.length === new Set(w.json.photos.map((p) => p.file)).size, `ログインしても写真が置かれない（${w.files.length}）`);
+    check(!JSON.stringify(w.json || {}).includes('/p.jpg'), 'まとめに写真の置き場所が入っている（live）');
+    await go(page, '#/more/settings'); await page.waitForTimeout(300);
+    await page.locator('button', { hasText: 'LOG OUT' }).click(); await page.waitForTimeout(900);
+    w = await shelf(page);
+    check(w.clears >= 1 && !w.json && !w.files.length, `ログアウトしても、ウィジェットの中身が残る（${JSON.stringify({ clears: w.clears, files: w.files.length })}）`);
+    await ctx.close();
+  }
 }
 
 // アプリの代役で、アプリの中でしか通らない道を流す（native.js）：消えない保存場所・共有・前に出た／裏に回った
@@ -2001,7 +2111,8 @@ try {
     pick('live', 'liveFlow', () => liveFlow(browser)), pick('live', 'coupleFlow', () => coupleFlow(browser)), pick('live', 'liveLogFlow', () => liveLogFlow(browser)),
     pick('live', 'appleFlow', () => appleFlow(browser)), pick('live', 'welcomeFlow', () => welcomeFlow(browser)), pick('live', 'welcomeEnFlow', () => welcomeEnFlow(browser)),
     pick('live', 'pairFlow', () => pairFlow(browser)), pick('live', 'pairEnFlow', () => pairEnFlow(browser)), pick('live', 'dateLaterFlow', () => dateLaterFlow(browser)), pick('boot', 'bootFlow', () => bootFlow(browser)),
-    pick('native', 'nativeFlow', () => nativeFlow(browser)), pick('native', 'nativeWelcomeFlow', () => nativeWelcomeFlow(browser))].filter(Boolean)) {
+    pick('native', 'nativeFlow', () => nativeFlow(browser)), pick('native', 'nativeWelcomeFlow', () => nativeWelcomeFlow(browser)),
+    pick('native', 'nativeWidgetFlow', () => nativeWidgetFlow(browser))].filter(Boolean)) {
     try { await f(); } catch (e) { errors.push(`FLOW FAILED: ${e.message.split('\n')[0]}`); if (process.env.STACK) console.log(e.stack); }
   }
 } finally {

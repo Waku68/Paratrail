@@ -67,10 +67,11 @@ jobs:
           DIST_P12_PASSWORD: ${{ secrets.DIST_P12_PASSWORD }}
           APP_PROFILE_BASE64: ${{ secrets.APP_PROFILE_BASE64 }}
           SHARE_PROFILE_BASE64: ${{ secrets.SHARE_PROFILE_BASE64 }}
+          WIDGET_PROFILE_BASE64: ${{ secrets.WIDGET_PROFILE_BASE64 }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
           set -euo pipefail
-          for v in APPLE_TEAM_ID DIST_P12_BASE64 DIST_P12_PASSWORD APP_PROFILE_BASE64 SHARE_PROFILE_BASE64 ASC_KEY_P8; do
+          for v in APPLE_TEAM_ID DIST_P12_BASE64 DIST_P12_PASSWORD APP_PROFILE_BASE64 SHARE_PROFILE_BASE64 WIDGET_PROFILE_BASE64 ASC_KEY_P8; do
             if [ -z "${!v:-}" ]; then echo "::error::GitHub の Secrets に $v がありません（docs/apple-setup.md を見てください）"; exit 1; fi
           done
           KC="$RUNNER_TEMP/signing.keychain-db"
@@ -100,6 +101,7 @@ jobs:
           }
           echo "APP_PROFILE_NAME=$(install_profile "$APP_PROFILE_BASE64")" >> "$GITHUB_ENV"
           echo "SHARE_PROFILE_NAME=$(install_profile "$SHARE_PROFILE_BASE64")" >> "$GITHUB_ENV"
+          echo "WIDGET_PROFILE_NAME=$(install_profile "$WIDGET_PROFILE_BASE64")" >> "$GITHUB_ENV"
           printf '%s' "$ASC_KEY_P8" > "$RUNNER_TEMP/AuthKey.p8"
 
       - name: アーカイブ（署名つき）
@@ -107,7 +109,7 @@ jobs:
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" \
             CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Apple Distribution" DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
-            APP_PROFILE_NAME="$APP_PROFILE_NAME" SHARE_PROFILE_NAME="$SHARE_PROFILE_NAME" \
+            APP_PROFILE_NAME="$APP_PROFILE_NAME" SHARE_PROFILE_NAME="$SHARE_PROFILE_NAME" WIDGET_PROFILE_NAME="$WIDGET_PROFILE_NAME" \
             CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
             archive -quiet 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
 
@@ -131,6 +133,7 @@ jobs:
             <dict>
               <key>com.waku68.paratrail</key><string>${APP_PROFILE_NAME}</string>
               <key>com.waku68.paratrail.share</key><string>${SHARE_PROFILE_NAME}</string>
+              <key>com.waku68.paratrail.widgets</key><string>${WIDGET_PROFILE_NAME}</string>
             </dict>
             <key>uploadSymbols</key><true/>
             <key>manageAppVersionAndBuildNumber</key><false/>

@@ -6,42 +6,8 @@ import { openForm, F } from '../forms.js';
 import { removeEntry } from '../entries.js';
 import { ask, btnLabel } from '../ask.js';
 import { act, pageNav, pageHead } from '../shell.js';
-
-// お題の例（EXAMPLES からえらべる）。えらんだときの言語のまま保存する
-const EXAMPLES = [
-  'values.example1',
-  'values.example2',
-  'values.example3',
-  'values.example4',
-  'values.example5',
-  'values.example6',
-  'values.example7',
-  'values.example8',
-  'values.example9',
-  'values.example10',
-  'values.example11',
-  'values.example12',
-  'values.example13',
-  'values.example14',
-  'values.example15',
-  'values.example16',
-  'values.example17',
-  'values.example18',
-  'values.example19',
-  'values.example20',
-  'values.example21',
-  'values.example22',
-  'values.example23',
-  'values.example24',
-  'values.example25',
-  'values.example26',
-  'values.example27',
-  'values.example28',
-  'values.example29',
-  'values.example30',
-  'values.example31',
-  'values.example32',
-];
+import { EXAMPLES, questionOn, answered } from '../question.js';
+import { today } from '../dates.js';
 
 function writeValue(topic, mine) {
   const all = data.entries.filter((e) => e.section === 'value');
@@ -95,8 +61,15 @@ function valuesPage() {
       ? h('div', { class: 'row' }, h('button', { class: 'link', onclick: () => writeValue(topic, e) }, T('values.edit')),
         h('button', { class: 'link', onclick: () => removeEntry(e) }, T('values.delete')))
       : h('button', { class: 'btn small', onclick: () => writeValue(topic) }, T('values.write'))));
+  // 今日の質問（question.js）：日ごとに1つ。答えると、下の一覧にもお題として並ぶ
+  const q = questionOn(today()), qa = answered(q);
+  const daily = h('article', { class: 'card today-q' },
+    h('div', { class: 'tag' }, T('values.todaysQuestion')),
+    h('h2', {}, q),
+    h('div', { class: 'pair' }, side(nameOf(me()), qa.me, q, true), side(p ? nameOf(p.id) : T('values.partner'), qa.partner, q, false)));
   return h('div', {}, pageNav(true),
     pageHead(T('name.values'), h('button', { class: 'btn', onclick: () => writeValue() }, T('values.addTopic'))),
+    daily,
     topics.length ? h('div', { class: 'cards' }, topics.map((t) => {
       const mine = all.find((e) => e.title === t && e.author === me());
       const theirs = all.find((e) => e.title === t && e.author !== me());

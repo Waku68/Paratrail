@@ -355,6 +355,13 @@ details.talk summary { font-size: 12px; font-weight: 800; min-height: 32px; disp
 .pair > div { background: var(--paper); padding: 10px 12px; min-height: 80px; }
 .pair .who { font-size: 11px; font-weight: 800; letter-spacing: .08em; }
 .pair p { margin: 2px 0 6px; }
+/* 今日の質問（question.js）：一覧の上に、紙の色のカードで */
+.today-q { margin-top: 22px; border: var(--line); border-radius: 10px; padding: 12px 14px 14px; background: rgb(var(--paper-rgb) / .55); }
+.today-q h2 { margin: 8px 0 0; }
+.today-q .pair > div { background: var(--paper); }
+/* 記録の詳細の「ウィジェットの候補に入れる」（widget.js） */
+.widget-pick { margin-top: 10px; }
+.widget-pick .muted { margin: 6px 0 0; font-size: 12px; }
 
 /* 年表 */
 .year { font-family: var(--en); font-size: 72px; line-height: 1; margin: 28px 0 10px; text-align: center; }

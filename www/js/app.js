@@ -12,6 +12,9 @@ import { settingsPage } from './pages/settings.js';
 import { logPage } from './pages/log.js';
 import { welcomePage, holding } from './pages/welcome.js';
 import { tellStartDate } from './pages/pair.js';
+import { onOpenUrl } from './native.js';
+import { data } from './state.js';
+import { openDetail } from './entries.js';
 
 // 2本指で縮めたとき、画面より小さくはならないようにする（iPhone で縮めすぎて外が見えてから戻る動きを止める）。
 // 拡大と、拡大したところから元の大きさまで戻すのはそのまま。地図・気分・写真などの中のピンチは、それぞれが自分で受けとる。
@@ -41,3 +44,20 @@ setPages({
   pair: { tell: tellStartDate },
 });
 start();
+
+// ホーム画面のウィジェットから開いたとき（paratrail://values・paratrail://entry/<記録の id>）。
+// 開いたばかりで記録をまだ読めていなければ、読めるまで少し待ってから詳細を出す（来なければ、ホームのまま）
+onOpenUrl((url) => {
+  const m = /^paratrail:\/\/([a-z]+)(?:\/([\w-]+))?/i.exec(url);
+  if (!m) return;
+  if (m[1] === 'values') { location.hash = '#/more/values'; return; }
+  if (m[1] === 'entry' && m[2]) {
+    if (location.hash !== '#/' && location.hash !== '') location.hash = '#/';
+    let tries = 0;
+    const show = () => {
+      if (data.entries.some((e) => e.id === m[2])) openDetail(m[2]);
+      else if (++tries < 20) setTimeout(show, 300);
+    };
+    setTimeout(show, 300);
+  }
+});

@@ -41,9 +41,9 @@ async function pickPhoto(opts = {}) {
   return editPhoto(f, { maxSide: maxSide(), ...opts });
 }
 
-// 拾ってきた写真を、保存する大きさまで縮める
+// 拾ってきた写真を、保存する大きさまで縮める（side：長い辺。ウィジェットに置く写真は小さく）
 // （端末の写真をまとめてえらんだときもこれを通す。撮ったときの向きに合わせ、読めないブラウザでは img で読む）
-async function fitImage(blob) {
+async function fitImage(blob, side = maxSide()) {
   let bmp;
   try { bmp = await createImageBitmap(blob, { imageOrientation: 'from-image' }); }
   catch {
@@ -52,7 +52,7 @@ async function fitImage(blob) {
     finally { setTimeout(() => URL.revokeObjectURL(url), 0); }
   }
   const w = bmp.width || bmp.naturalWidth, hgt = bmp.height || bmp.naturalHeight;
-  const k = Math.min(1, maxSide() / Math.max(w, hgt));
+  const k = Math.min(1, side / Math.max(w, hgt));
   const c = h('canvas');
   c.width = Math.round(w * k); c.height = Math.round(hgt * k);
   c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);

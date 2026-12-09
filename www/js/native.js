@@ -200,6 +200,30 @@ export const appIcon = iconPlugin && {
   },
 };
 
+/* ---------- ホーム画面のウィジェット（設計書 §7.4） ----------
+   アプリでは自作のプラグイン（ios/App/App/WidgetPlugin.swift）。App Group の widget/ に、まとめ（data.json）と縮めた写真（p/<名前>.jpg）を置き、
+   ウィジェットを描きなおさせる。ウィジェットはネットにつながず、ここに置いたものだけを使う。呼び方は Apple でサインインと同じ。
+   ブラウザにはない（null）。画面のテストだけは、代役の window.Capacitor.Plugins.Widget を使う。
+   files()：今置いてある写真の名前。put(name, blob)：写真を置く。save(json, keep)：まとめを書き、keep にない写真を消して描きなおす。clear()：全部消す */
+const widgetPlugin = isApp
+  ? (P.Widget ?? Object.fromEntries(['files', 'put', 'save', 'clear'].map((m) => [m, (o = {}) => Cap.nativePromise('Widget', m, o)])))
+  : (Cap?.Plugins?.Widget ?? null);
+export const widgetShelf = widgetPlugin && {
+  async files() { return (await within(widgetPlugin.files(), 5000, 'widget files'))?.files || []; },
+  async put(name, blob) { await within(widgetPlugin.put({ name, data: await toBase64(blob) }), 15000, 'widget photo'); },
+  async save(json, keep) { await within(widgetPlugin.save({ json: JSON.stringify(json), keep }), 10000, 'widget save'); },
+  async clear() { await within(widgetPlugin.clear(), 5000, 'widget clear'); },
+};
+
+/* ---------- ウィジェットから開いた（paratrail://…） ----------
+   ウィジェットをタップすると、その URL でアプリが開く（Info.plist の CFBundleURLTypes）。cb(url) を呼ぶ。
+   アプリが閉じていたときは、開いたときの URL（getLaunchUrl）も1回だけ渡す。ブラウザでは何もしない */
+export function onOpenUrl(cb) {
+  if (!isApp || !P.App) return;
+  P.App.addListener('appUrlOpen', (e) => { if (e?.url) cb(e.url); });
+  P.App.getLaunchUrl?.().then((r) => { if (r?.url) cb(r.url); }).catch(() => {});
+}
+
 /* ---------- ファイルを外に出す（バックアップ・日数の画像） ----------
    アプリでは Cache に書いて共有シートを出す（「ファイルに保存」「画像を保存」などをえらべる）。前に出したファイルは、次に出すときに消す。
    ブラウザでは、webShare のときは共有シート（iPhone の Safari。タップしてすぐに呼ぶこと）、できなければダウンロード。

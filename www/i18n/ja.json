@@ -460,5 +460,20 @@
   "welcome.createLaterSub": "日付はあとで入れる",
   "welcome.createLaterNote": "付き合いはじめた日は、あとからホームや設定で入れられます。",
   "home.noDaysYet": "付き合いはじめた日を入れると、ここに日数が出ます",
-  "pair.setSub": "入れる"
+  "pair.setSub": "入れる",
+  "values.todaysQuestion": "今日の質問",
+  "widget.nextIn": "{label}まで あと{n}日",
+  "widget.none": "ふたりの場所を作ると、ここに出ます",
+  "widget.noPhotos": "写真のある思い出（場所・贈りもの）を足すと、ここに出ます",
+  "widget.question": "今日の質問",
+  "widget.me": "わたし",
+  "widget.partner": "あいて",
+  "widget.answered": "答えた",
+  "widget.notYet": "まだ",
+  "widget.onThisDay": "この日の思い出",
+  "widget.noMemory": "前の年の今日の思い出は、まだありません",
+  "widget.yearsAgoToday": "{n}年前の今日",
+  "widget.pick": "ウィジェットの候補に入れる",
+  "widget.unpick": "ウィジェットの候補から外す",
+  "widget.pickedNote": "ホーム画面のウィジェットを長押し →「ウィジェットを編集」の「固定のときの写真」でえらべます。"
 }

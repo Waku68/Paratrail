@@ -7,6 +7,7 @@ import { store, data, setStore, setData } from './state.js';
 import { selfEdited, commitSeen, sectionNew, moodsNew, dropSeenObserver } from './seen.js';
 import { leaflet } from './places.js';
 import { onAppState, appleSignIn } from './native.js';
+import { updateWidgets, clearWidgets } from './widget.js';
 
 const app = document.getElementById('app');
 
@@ -106,6 +107,7 @@ function draw() {
     app.replaceChildren(location.hash === LOG_HASH && pages.deep?.['settings/log']
       ? pages.deep['settings/log']({ href: '#/', label: T('welcome.back') })
       : pages.welcome.page());
+    updateWidgets();   // どのふたりにもいない：ウィジェットを空の表示に
     return;
   }
   const r = route();
@@ -117,6 +119,7 @@ function draw() {
   const view = h('main', { class: 'view' }, r.page());
   app.replaceChildren(view, tabBar(r.tab));
   if (dir && !reduceMotion()) view.classList.add(dir > 0 ? 'in-r' : 'in-l');
+  updateWidgets();   // ホーム画面のウィジェットの中身（変わったときだけ書く。widget.js）
 }
 window.addEventListener('hashchange', () => {
   if (store?.user()) draw(); else if (store) loggedOut(); else return;
@@ -174,6 +177,7 @@ function loginPage() {
 const LOG_HASH = '#/more/settings/log';
 function loggedOut() {
   shown = null;
+  clearWidgets();   // ログアウト・退会：ウィジェットに前の人の写真や日数を残さない
   app.replaceChildren(location.hash === LOG_HASH && pages.deep?.['settings/log']
     ? pages.deep['settings/log']({ href: '#/', label: T('shell.backToLogin') })
     : loginPage());

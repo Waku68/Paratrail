@@ -19,6 +19,7 @@ TestFlight で iPhone に入れるための準備です。**鍵や証明書の�
 | 1-1 | **App Groups** | Description：`Paratrail`、Identifier：`group.com.waku68.paratrail` | — |
 | 1-2 | **App IDs** → App | Description：`Paratrail`、Bundle ID（Explicit）：`com.waku68.paratrail` | **App Groups**（Configure で 1-1 をえらぶ）、**Push Notifications**、**Sign In with Apple**（Phase 2 で使う。今オンにしておくと、あとでプロファイルを作り直さなくてすむ） |
 | 1-3 | **App IDs** → App | Description：`Paratrail Share`、Bundle ID（Explicit）：`com.waku68.paratrail.share` | **App Groups**（1-1 と同じ） |
+| 1-3b | **App IDs** → App | Description：`Paratrail Widgets`、Bundle ID（Explicit）：`com.waku68.paratrail.widgets` | **App Groups**（1-1 と同じ）。ホーム画面のウィジェット |
 | 1-4 | **Maps IDs** | Description：`Paratrail`、Identifier：`maps.com.waku68.paratrail` | — |
 | 1-5 | **Media IDs** | Description：`Paratrail`、Identifier：`media.com.waku68.paratrail` | MusicKit |
 
@@ -65,7 +66,7 @@ New-Item -ItemType Directory -Force "$HOME\Documents\paratrail-keys" | Out-Null;
 ```powershell
 & "C:\Program Files\Git\usr\bin\openssl.exe" pkcs12 -export -inkey dist.key -in dist.pem -out dist.p12 -keypbe PBE-SHA1-3DES -certpbe PBE-SHA1-3DES -macalg sha1
 ```
-## 4. プロファイル（App Store 用）を2つ作る（Profiles → ＋）
+## 4. プロファイル（App Store 用）を3つ作る（Profiles → ＋）
 
 **Distribution → App Store Connect** をえらびます。
 
@@ -73,6 +74,7 @@ New-Item -ItemType Directory -Force "$HOME\Documents\paratrail-keys" | Out-Null;
 |---|---|---|---|
 | 4-1 | `com.waku68.paratrail` | 3 で作ったもの | `Paratrail App Store` |
 | 4-2 | `com.waku68.paratrail.share` | 3 で作ったもの | `Paratrail Share App Store` |
+| 4-3 | `com.waku68.paratrail.widgets` | 3 で作ったもの | `Paratrail Widgets App Store` |
 
 それぞれ **Download** して、同じフォルダに保存します。App ID の機能をあとで変えたら、プロファイルも作り直します（Edit → Save → Download し、Secrets を入れかえる）。
 
@@ -111,6 +113,7 @@ Get-Content -Raw "$HOME\Documents\paratrail-keys\AuthKey_YYYYYYYYYY.p8" | Set-Cl
 | `DIST_P12_PASSWORD` | 3 で決めたパスワード |
 | `APP_PROFILE_BASE64` | 4-1 のプロファイルを base64 にしたもの |
 | `SHARE_PROFILE_BASE64` | 4-2 のプロファイルを base64 にしたもの |
+| `WIDGET_PROFILE_BASE64` | 4-3 のプロファイルを base64 にしたもの（ないと TestFlight のビルドが最初で止まる） |
 | `APPLE_KEY_ID` | 2 の Key ID（鍵を1つにまとめた場合） |
 | `APPLE_KEY_P8` | 2 の .p8 の中身（鍵を1つにまとめた場合） |
 

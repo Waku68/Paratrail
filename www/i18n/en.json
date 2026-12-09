@@ -715,5 +715,26 @@
   "pair.partnerChangedDateNoName": "Your partner changed the day you started dating",
   "pair.partnerSetDate": "{name} added the day you started dating",
   "pair.partnerSetDateNoName": "Your partner added the day you started dating",
-  "pair.partnerSetTo": "{to}. Your day count now shows on Home."
+  "pair.partnerSetTo": "{to}. Your day count now shows on Home.",
+  "values.todaysQuestion": "Today's question",
+  "widget.nextIn": {
+    "one": "{n} day until {label}",
+    "other": "{n} days until {label}"
+  },
+  "widget.none": "Create your shared space in Paratrail to see this here.",
+  "widget.noPhotos": "Add a place or gift with a photo to see it here.",
+  "widget.question": "Today's question",
+  "widget.me": "Me",
+  "widget.partner": "Partner",
+  "widget.answered": "Answered",
+  "widget.notYet": "Not yet",
+  "widget.onThisDay": "On this day",
+  "widget.noMemory": "No memories from this day in past years yet.",
+  "widget.yearsAgoToday": {
+    "one": "{n} year ago today",
+    "other": "{n} years ago today"
+  },
+  "widget.pick": "Add to widget photos",
+  "widget.unpick": "Remove from widget photos",
+  "widget.pickedNote": "To show it, long-press the widget on your Home Screen, tap Edit Widget, and choose it under \"Photo when fixed.\""
 }

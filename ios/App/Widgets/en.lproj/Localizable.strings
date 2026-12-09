@@ -1,0 +1,19 @@
+/* Home Screen widget gallery and edit-screen strings. Keys are the Japanese literals in Widgets/*.swift. */
+
+"写真" = "Photo";
+"見た目" = "Style";
+"ポラロイド" = "Polaroid";
+"ただの写真" = "Photo only";
+"切手" = "Stamp";
+"えらび方" = "Choice";
+"写真のえらび方" = "Photo choice";
+"ランダム（毎日かわる）" = "Random (changes daily)";
+"固定" = "Fixed";
+"固定のときの写真" = "Photo when fixed";
+"日数も出す" = "Show day count";
+"ふたりの思い出の写真を、えらんだ見た目で出します。" = "Shows a photo of your memories together in the style you choose.";
+"今日の質問" = "Today's question";
+"ふたりの今日の質問と、答えたかどうかを出します。" = "Shows today's question and whether each of you has answered.";
+"N年前の今日" = "On this day";
+"前の年の同じ日の思い出を出します。" = "Shows memories from this day in past years.";
+"Paratrail を開くと、ここに出ます" = "Open Paratrail to see this here.";

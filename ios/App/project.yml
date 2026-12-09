@@ -51,6 +51,8 @@ targets:
       - package: CapApp-SPM
         product: CapApp-SPM
       - target: ShareExtension
+      # ホーム画面のウィジェット（写真・今日の質問・N年前の今日。設計書 §7.4）
+      - target: Widgets
     settings:
       base:
         PRODUCT_NAME: App
@@ -89,6 +91,27 @@ targets:
       configs:
         Release:
           PROVISIONING_PROFILE_SPECIFIER: "$(SHARE_PROFILE_NAME)"
+  # ホーム画面のウィジェット（WidgetKit・App Intents）。アプリが App Group の widget/ に置いたものだけを読む（Shared/WidgetShelf.swift）。
+  # 一覧・編集の画面の字は Widgets/{ja,en,ko}.lproj/Localizable.strings、プライバシー・マニフェストは Widgets/PrivacyInfo.xcprivacy（どちらも sources から Resources に入る）
+  Widgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Widgets
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_NAME: Widgets
+        PRODUCT_BUNDLE_IDENTIFIER: com.waku68.paratrail.widgets
+        TARGETED_DEVICE_FAMILY: "1"
+        INFOPLIST_FILE: Widgets/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Widgets/Widgets.entitlements
+        APPLICATION_EXTENSION_API_ONLY: YES
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks"
+      configs:
+        # プロファイルの名前は、TestFlight 用のビルドでだけ CI が WIDGET_PROFILE_NAME で渡す（ふだんは空）
+        Release:
+          PROVISIONING_PROFILE_SPECIFIER: "$(WIDGET_PROFILE_NAME)"
 schemes:
   App:
     build:

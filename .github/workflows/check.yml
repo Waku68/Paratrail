@@ -166,6 +166,8 @@ jobs:
             APP=$(find ~/Library/Developer/Xcode/DerivedData -maxdepth 6 -path '*Debug-iphonesimulator/App.app' | head -n 1)
             echo "$APP"
             ls "$APP/PlugIns"
+            # ホーム画面のウィジェット（Widgets。設計書 §7.4）
+            [ -d "$APP/PlugIns/Widgets.appex" ] || { echo "error: アプリにウィジェット（PlugIns/Widgets.appex）が入っていない"; exit 1; }
             test -d "$APP/PlugIns/ShareExtension.appex"
             test -f "$APP/public/index.html"
             test -f "$APP/capacitor.config.json"
@@ -176,6 +178,8 @@ jobs:
         run: |
           {
             set -euo pipefail
+            # 字を出さずに落ちるコマンド（test など）でも、どこで止まったかが注釈でわかるように
+            trap 'echo "error: 止まったコマンド（$LINENO 行目）：$BASH_COMMAND"' ERR
             pb() { /usr/libexec/PlistBuddy -c "Print :$1" "$2"; }
             same() { [ "$1" = "$2" ] || { echo "error: $3 がちがう（$1 ≠ $2）"; exit 1; }; }
             PROJ=ios/App/App.xcodeproj
@@ -232,6 +236,25 @@ jobs:
             same "$(pb CFBundleVersion "$EXT/Info.plist")" "$(pb CFBundleVersion "$APP/Info.plist")" "ビルド番号（CFBundleVersion）"
             same "$(pb NSExtension:NSExtensionPrincipalClass "$EXT/Info.plist")" "ShareExtension.ShareViewController" "共有の部品の最初のクラス"
             test -f "$EXT/$(pb CFBundleExecutable "$EXT/Info.plist")"
+            # ホーム画面のウィジェット（設計書 §7.4）。共有の部品と同じく、ID・最低の iOS・版とビルド番号・対応機種をそろえる
+            WID="$APP/PlugIns/Widgets.appex"
+            [ -d "$WID" ] || { echo "error: アーカイブのアプリにウィジェット（PlugIns/Widgets.appex）がない"; exit 1; }
+            same "$(pb CFBundleIdentifier "$WID/Info.plist")" "com.waku68.paratrail.widgets" "ウィジェットの ID"
+            same "$(pb NSExtension:NSExtensionPointIdentifier "$WID/Info.plist")" "com.apple.widgetkit-extension" "ウィジェットの種類（NSExtensionPointIdentifier）"
+            same "$(pb MinimumOSVersion "$WID/Info.plist")" "17.0" "ウィジェットの最低の iOS（MinimumOSVersion）"
+            same "$(pb CFBundleShortVersionString "$WID/Info.plist")" "$(pb CFBundleShortVersionString "$APP/Info.plist")" "ウィジェットの版（CFBundleShortVersionString）"
+            same "$(pb CFBundleVersion "$WID/Info.plist")" "$(pb CFBundleVersion "$APP/Info.plist")" "ウィジェットのビルド番号（CFBundleVersion）"
+            same "$(plutil -extract UIDeviceFamily json -o - "$WID/Info.plist" 2>/dev/null | tr -d ' \n')" "[1]" "ウィジェットの対応機種（UIDeviceFamily）"
+            test -f "$WID/$(pb CFBundleExecutable "$WID/Info.plist")" || { echo "error: ウィジェットの実行ファイルがない"; exit 1; }
+            # 編集の画面（見た目・写真のえらび方）は App Intents のメタデータから出る。入っていないと、編集の画面に何も出ない
+            [ -d "$WID/Metadata.appintents" ] || { echo "error: ウィジェットに App Intents のメタデータ（Metadata.appintents）がない"; exit 1; }
+            [ -f "$WID/PrivacyInfo.xcprivacy" ] || { echo "error: ウィジェットに PrivacyInfo.xcprivacy がない"; exit 1; }
+            for l in ja en ko; do
+              [ -f "$WID/$l.lproj/Localizable.strings" ] || { echo "error: ウィジェットに $l.lproj/Localizable.strings がない"; exit 1; }
+            done
+            # ウィジェットをタップしたときに開く URL（paratrail://…。www/js/app.js）
+            same "$(pb CFBundleURLTypes:0:CFBundleURLSchemes:0 "$APP/Info.plist" 2>/dev/null || echo なし)" "paratrail" "ウィジェットから開く URL（CFBundleURLTypes）"
+            echo "ウィジェット：$(pb CFBundleIdentifier "$WID/Info.plist")／$(ls "$WID" | tr '\n' ' ')／App Intents：$(ls "$WID/Metadata.appintents" | tr '\n' ' ')"
             echo "共有の部品の名前：$(pb CFBundleName "$EXT/Info.plist")／表示名：$(pb CFBundleDisplayName "$EXT/Info.plist")／対応機種：$(plutil -extract UIDeviceFamily json -o - "$EXT/Info.plist" 2>/dev/null | tr -d ' \n')"
             echo "アプリ：$(lipo -archs "$APP/App")／最低の iOS：$(pb MinimumOSVersion "$APP/Info.plist")／Frameworks：$(ls "$APP/Frameworks" 2>/dev/null | tr '\n' ' ')"
           } 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
@@ -243,6 +266,7 @@ jobs:
           msg="$(xcodebuild -version | tr '\n' ' ')／macOS $(sw_vers -productVersion)／Capacitor $(node -p "require('./node_modules/@capacitor/ios/package.json').version")／警告 $(grep -c 'warning:' "$log" || true) 件"
           msg="$msg"$'\n'"$(grep -E '^(共有の部品の名前|アプリ|アイコン)：' "$log" || true)"
           if [ -n "$warns" ]; then msg="$msg"$'\n'"$warns"; fi
+          msg="$msg"$'\n'"$(grep -E '^ウィジェット：' "$log" || true)"
           msg=${msg//'%'/'%25'}; msg=${msg//$'\r'/}; msg=${msg//$'\n'/'%0A'}
           echo "::notice title=ビルドできた::$msg"
       # 公開リポジトリでも、ログ本体はサインインしないと読めない。注釈ならサインインなしで
