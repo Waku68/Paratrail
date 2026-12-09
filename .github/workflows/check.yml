@@ -153,7 +153,8 @@ jobs:
             grep -qF 'platforms: [.iOS(.v17)]' CapApp-SPM/Package.swift || { echo "error: CapApp-SPM/Package.swift の platforms が iOS 17 でない：$(grep platforms CapApp-SPM/Package.swift)"; exit 1; }
             # プライバシー・マニフェスト（アプリと共有の部品）と、許可を求める文（言語ごと）。plist として読めて、Resources に入ったか（アーカイブより先に気づけるように）
             plutil -lint App/PrivacyInfo.xcprivacy ShareExtension/PrivacyInfo.xcprivacy App/*.lproj/InfoPlist.strings
-            [ "$(grep -c 'PrivacyInfo.xcprivacy in Resources \*/ = {isa = PBXBuildFile' App.xcodeproj/project.pbxproj || true)" = 2 ] || { echo "error: PrivacyInfo.xcprivacy が、アプリと共有の部品の Resources に1つずつ入っていない：$(grep 'PrivacyInfo.xcprivacy' App.xcodeproj/project.pbxproj | head -n 8)"; exit 1; }
+            # （部品ごとに1つ。部品を足したら、その部品にもマニフェストを置く）
+            [ "$(grep -c 'PrivacyInfo.xcprivacy in Resources \*/ = {isa = PBXBuildFile' App.xcodeproj/project.pbxproj || true)" -ge 2 ] || { echo "error: PrivacyInfo.xcprivacy が、アプリと共有の部品の Resources に入っていない：$(grep 'PrivacyInfo.xcprivacy' App.xcodeproj/project.pbxproj | head -n 8)"; exit 1; }
             grep -q 'InfoPlist.strings in Resources' App.xcodeproj/project.pbxproj || { echo "error: InfoPlist.strings（許可を求める文）が Resources に入っていない"; exit 1; }
           } 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
       - name: 使う Xcode
