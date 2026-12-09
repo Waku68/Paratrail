@@ -2,8 +2,9 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<!-- 端末の言語が ja・en・ko（*.lproj）のどれにも合わないときに使う言語。設計書 §3.7（Paratrail にない言語なら English） -->
 	<key>CFBundleDevelopmentRegion</key>
-	<string>ja</string>
+	<string>en</string>
 	<key>CFBundleDisplayName</key>
 	<string>Paratrail</string>
 	<key>CFBundleExecutable</key>
@@ -24,10 +25,11 @@
 	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<!-- 許可を求める文。言語ごとの文は ja.lproj・en.lproj・ko.lproj の InfoPlist.strings（ここは英語の控え。中身は en.lproj とそろえる） -->
 	<key>NSCameraUsageDescription</key>
-	<string>写真を撮って記録に添えるために使います。 / Used to take photos for your entries.</string>
+	<string>Paratrail uses the camera so you can take photos for your entries.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>作った画像を写真に保存するために使います。 / Used to save images you make to Photos.</string>
+	<string>Lets you save images you create in Paratrail to Photos.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
