@@ -146,7 +146,7 @@ GitHub Actions の Mac → ビルド・署名 → TestFlight → iPhone
 - **Capacitor 9**（9.0.0 が 2026-11-30 に出た。iOS 16 以上・Xcode 27・Node 24 以上。Swift Package Manager が標準）（確認済み：npm の公開日と、入れたパッケージの条件）。Phase 0 から 9 を使う。手元の Windows は Node 22 なので、`npx cap` は CI の Mac で動かす。（この設計書の最初の版では「9 はまだ出ていない」と書いていたが、調べちがいで、前の日に出ていた）
 - 画面のファイルはアプリに入れて、`capacitor://localhost` から読む。**外の URL を読みこむ作りにはしない**（審査 4.2）。
 - 最低 iOS 17（A4。今の CSS は iOS 16 の機能〔`overflow: clip` など〕まで、ウィジェットの設定〔App Intents〕が 17 から）。iPhone だけ・縦向きだけ。Paratrail の `ios/App/project.yml` の deployment target も 17 にする。
-- 入れるプラグイン（予定）：App（前に出た・裏に回った）、Preferences（小さな設定）、Filesystem（ファイル）、Share（共有・保存）、Push Notifications（通知。iOS では AppDelegate に数行足す）、Status Bar、Keyboard、Apple でサインイン（コミュニティ製）、自作の「受け取り箱」。外のリンクにはプラグインを入れない（`<a href>` を Capacitor が Safari か各アプリで開く。Phase 0 の #6 で確認、Phase 1 の 10）。画面のコードはプラグインを直接呼ばず、窓口 `www/js/native.js` を通す（ブラウザ用の代わりもそこに置く）。
+- 入れるプラグイン（予定）：App（前に出た・裏に回った）、Preferences（小さな設定）、Filesystem（ファイル）、Share（共有・保存）、Haptics（振動。§3.8）、Push Notifications（通知。iOS では AppDelegate に数行足す）、Status Bar、Keyboard、Apple でサインイン（コミュニティ製）、自作の「受け取り箱」。外のリンクにはプラグインを入れない（`<a href>` を Capacitor が Safari か各アプリで開く。Phase 0 の #6 で確認、Phase 1 の 10）。画面のコードはプラグインを直接呼ばず、窓口 `www/js/native.js` を通す（ブラウザ用の代わりもそこに置く）。
 - 写真をえらぶのは今の `<input type="file">` のまま（iOS の写真ピッカーが出る。許可はいらない）。ただし「写真を撮る」も出るので、カメラの説明文（NSCameraUsageDescription）を入れておく（入れないと落ちる）。
 - 今は「ホーム画面に追加」した Web アプリ用の説明やしくみ（設定の通知の説明、色テーマでアイコンの色を変える `tintIcon`）がある。アプリでは要らないので外す。テーマに合わせたアイコンは、iOS の「別のアイコン」で決まった色だけなら作れる（あとで）。
 
