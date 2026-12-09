@@ -1,0 +1,7 @@
+/* 許可を求める文（英語）。もとは ja.lproj。どの言語にも合わない端末でも、これが出る（CFBundleDevelopmentRegion）。 */
+
+/* カメラ：記録に写真を足すとき「写真を撮る」をえらぶと、はじめに1回だけ出る */
+"NSCameraUsageDescription" = "Paratrail uses the camera so you can take photos for your entries.";
+
+/* 写真に保存（足すだけ）：日数の画像などを共有シートの「画像を保存」で写真アプリに保存するとき、はじめに1回だけ出る */
+"NSPhotoLibraryAddUsageDescription" = "Lets you save images you create in Paratrail to Photos.";

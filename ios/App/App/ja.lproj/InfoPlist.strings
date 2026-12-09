@@ -1,0 +1,8 @@
+/* 許可を求める文（日本語）。iOS が許可のお願いの画面に出す。もとの言語。
+   英語・韓国語は en.lproj・ko.lproj。どの言語にも合わないときは英語（Info.plist の CFBundleDevelopmentRegion）。 */
+
+/* カメラ：記録に写真を足すとき「写真を撮る」をえらぶと、はじめに1回だけ出る */
+"NSCameraUsageDescription" = "写真を撮って記録に添えるために使います。";
+
+/* 写真に保存（足すだけ）：日数の画像などを共有シートの「画像を保存」で写真アプリに保存するとき、はじめに1回だけ出る */
+"NSPhotoLibraryAddUsageDescription" = "作った画像を写真に保存するために使います。";

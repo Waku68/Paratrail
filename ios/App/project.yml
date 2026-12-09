@@ -30,6 +30,8 @@ targets:
     type: application
     platform: iOS
     sources:
+      # プライバシー・マニフェスト（App/PrivacyInfo.xcprivacy）と、許可を求める文（App/{ja,en,ko}.lproj/InfoPlist.strings）も
+      # ここから Resources に入る（.lproj は言語ごとのまとまりになり、knownRegions にも入る）。入ったかは Check が見る
       - path: App
         excludes:
           - "public"
@@ -75,6 +77,7 @@ targets:
     type: app-extension
     platform: iOS
     sources:
+      # 共有の部品のプライバシー・マニフェスト（ShareExtension/PrivacyInfo.xcprivacy）も、ここから Resources に入る
       - path: ShareExtension
       - path: Shared
     settings:

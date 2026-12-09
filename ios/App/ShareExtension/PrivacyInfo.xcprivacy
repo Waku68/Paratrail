@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  共有シートの部品（ShareExtension）のプライバシー・マニフェスト。アプリ本体の分は App/PrivacyInfo.xcprivacy。
+  この部品の Swift（ShareExtension/・Shared/）は「理由が要る API」を使っていない（UserDefaults・ファイルの日時・空き容量・起動からの時間・キーボード）。
+  受け取ったものを App Group の受け取り箱に置くだけで、ネットには送らない（送るのはアプリ）ので、集めるデータもない。追跡もしない。
+  App Group の UserDefaults やファイルの日時を読むようになったら、理由（1C8F.1・C617.1 など）をここに足す。
+-->
+<plist version="1.0">
+<dict>
+	<key>NSPrivacyTracking</key>
+	<false/>
+	<key>NSPrivacyTrackingDomains</key>
+	<array/>
+	<key>NSPrivacyAccessedAPITypes</key>
+	<array/>
+	<key>NSPrivacyCollectedDataTypes</key>
+	<array/>
+</dict>
+</plist>

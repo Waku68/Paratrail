@@ -151,6 +151,11 @@ jobs:
             xcodegen generate
             # プラグインの入れ物も iOS 17 以上（project.yml の deploymentTarget から cap sync が書く）
             grep -qF 'platforms: [.iOS(.v17)]' CapApp-SPM/Package.swift || { echo "error: CapApp-SPM/Package.swift の platforms が iOS 17 でない：$(grep platforms CapApp-SPM/Package.swift)"; exit 1; }
+            # プライバシー・マニフェスト（アプリと共有の部品）と、許可を求める文（言語ごと）。plist として読めて、Resources に入ったか（アーカイブより先に気づけるように）
+            plutil -lint App/PrivacyInfo.xcprivacy ShareExtension/PrivacyInfo.xcprivacy App/*.lproj/InfoPlist.strings
+            # （部品ごとに1つ。部品を足したら、その部品にもマニフェストを置く）
+            [ "$(grep -c 'PrivacyInfo.xcprivacy in Resources \*/ = {isa = PBXBuildFile' App.xcodeproj/project.pbxproj || true)" -ge 2 ] || { echo "error: PrivacyInfo.xcprivacy が、アプリと共有の部品の Resources に入っていない：$(grep 'PrivacyInfo.xcprivacy' App.xcodeproj/project.pbxproj | head -n 8)"; exit 1; }
+            grep -q 'InfoPlist.strings in Resources' App.xcodeproj/project.pbxproj || { echo "error: InfoPlist.strings（許可を求める文）が Resources に入っていない"; exit 1; }
           } 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
       - name: 使う Xcode
         run: xcodebuild -version 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
@@ -169,6 +174,10 @@ jobs:
             test -d "$APP/PlugIns/ShareExtension.appex"
             test -f "$APP/public/index.html"
             test -f "$APP/capacitor.config.json"
+            # プライバシー・マニフェストと、許可を求める文（中身はアーカイブのところで見る）
+            test -f "$APP/PrivacyInfo.xcprivacy"
+            test -f "$APP/PlugIns/ShareExtension.appex/PrivacyInfo.xcprivacy"
+            for l in ja en ko; do test -f "$APP/$l.lproj/InfoPlist.strings"; done
           } 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
       # TestFlight と同じ形（Release・iPhone 本体用）で、署名だけ外してアーカイブし、App Store に出せる形かを見る。
       # 署名のところ以外でつまずくものを、Apple のアカウントができる前に見つけておくため。
@@ -176,6 +185,8 @@ jobs:
         run: |
           {
             set -euo pipefail
+            # 字を出さずに落ちるコマンド（test など）でも、どこで止まったかが注釈でわかるように
+            trap 'echo "error: 止まったコマンド（$LINENO 行目）：$BASH_COMMAND"' ERR
             pb() { /usr/libexec/PlistBuddy -c "Print :$1" "$2"; }
             same() { [ "$1" = "$2" ] || { echo "error: $3 がちがう（$1 ≠ $2）"; exit 1; }; }
             PROJ=ios/App/App.xcodeproj
@@ -214,11 +225,44 @@ jobs:
             for k in NSPhotoLibraryAddUsageDescription NSCameraUsageDescription; do
               pb "$k" "$APP/Info.plist" > /dev/null || { echo "error: アプリの Info.plist に $k がない"; exit 1; }
             done
+            # 許可を求める文は言語ごと（ja・en・ko の InfoPlist.strings）。どの言語にも合わない端末では英語（CFBundleDevelopmentRegion）。
+            # Info.plist の文は英語の控えで、en.lproj と同じ
+            same "$(pb CFBundleDevelopmentRegion "$APP/Info.plist")" "en" "どの言語にも合わないときの言語（CFBundleDevelopmentRegion）"
+            for l in ja en ko; do
+              f="$APP/$l.lproj/InfoPlist.strings"
+              [ -f "$f" ] || { echo "error: アプリに $l.lproj/InfoPlist.strings がない"; exit 1; }
+              for k in NSCameraUsageDescription NSPhotoLibraryAddUsageDescription; do
+                v=$(plutil -extract "$k" raw -o - "$f" 2>/dev/null) || { echo "error: $l.lproj/InfoPlist.strings に $k がない"; exit 1; }
+                case "$v" in ""|*" / "*) echo "error: $l.lproj の $k が空か、言語がまざっている：$v"; exit 1 ;; esac
+                [ "$l" != en ] || same "$(pb "$k" "$APP/Info.plist")" "$v" "Info.plist と en.lproj の $k"
+                echo "許可の文：${l} ${k}＝${v}"
+              done
+            done
+            # プライバシー・マニフェスト（設計書 §9.1）：アプリと共有の部品の両方に。どれも追跡なし。
+            # アプリは UserDefaults（CA92.1。@capacitor/preferences）とファイルの日時（C617.1。@capacitor/filesystem）の理由つき
+            privacy() {
+              plutil -convert json -o - "$1" | node -e '
+                const m = JSON.parse(require("fs").readFileSync(0, "utf8"));
+                const api = (m.NSPrivacyAccessedAPITypes || []).map((a) => `${a.NSPrivacyAccessedAPIType.replace("NSPrivacyAccessedAPICategory", "")}=${(a.NSPrivacyAccessedAPITypeReasons || []).join("+")}`);
+                const data = (m.NSPrivacyCollectedDataTypes || []).map((d) => d.NSPrivacyCollectedDataType.replace("NSPrivacyCollectedDataType", "") + (d.NSPrivacyCollectedDataTypeTracking === false ? "" : "(追跡?)"));
+                console.log(`tracking=${m.NSPrivacyTracking} domains=${(m.NSPrivacyTrackingDomains || []).length}／API ${api.join(" ") || "なし"}／集めるデータ ${data.join(" ") || "なし"}`);
+              '
+            }
+            for b in "$APP" "$EXT"; do [ -f "$b/PrivacyInfo.xcprivacy" ] || { echo "error: $(basename "$b") に PrivacyInfo.xcprivacy がない"; exit 1; }; done
+            mp=$(privacy "$APP/PrivacyInfo.xcprivacy")
+            me=$(privacy "$EXT/PrivacyInfo.xcprivacy")
+            echo "マニフェスト：アプリ $mp"
+            echo "マニフェスト：共有の部品 $me"
+            for want in "tracking=false domains=0" "UserDefaults=CA92.1" "FileTimestamp=C617.1"; do
+              case "$mp" in *"$want"*) ;; *) echo "error: アプリのマニフェストに「${want}」がない"; exit 1 ;; esac
+            done
+            case "$me" in "tracking=false domains=0"*) ;; *) echo "error: 共有の部品のマニフェストが「追跡なし」になっていない"; exit 1 ;; esac
+            case "$mp$me" in *"(追跡?)"*) echo "error: 集めるデータに、追跡なし（NSPrivacyCollectedDataTypeTracking=false）でないものがある"; exit 1 ;; esac
             # アプリのアイコン：いつもの（AppIcon）と、色のテーマで切りかえる5つ（scripts/icon/make.py・native.js の APP_ICONS）。
             # project.yml の ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES が効いていないと、ビルドは通っても切りかえで失敗するので、ここで見る
             same "$(pb CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName "$APP/Info.plist")" "AppIcon" "いつものアイコン（CFBundlePrimaryIcon）"
             for n in AppIcon-Peach AppIcon-Lemon AppIcon-Mint AppIcon-Sky AppIcon-Lavender; do
-              same "$(pb CFBundleIcons:CFBundleAlternateIcons:$n:CFBundleIconName "$APP/Info.plist" 2>/dev/null || echo なし)" "$n" "切りかえ用のアイコン $n（CFBundleAlternateIcons）"
+              same "$(pb CFBundleIcons:CFBundleAlternateIcons:$n:CFBundleIconName "$APP/Info.plist" 2>/dev/null || echo なし)" "$n" "切りかえ用のアイコン ${n}（CFBundleAlternateIcons）"
             done
             echo "アイコン：$(plutil -extract CFBundleIcons.CFBundleAlternateIcons json -o - "$APP/Info.plist" | tr -d ' \n' | head -c 400)"
             # iPhone だけ（設計の A4）。XcodeGen の既定のままだと iPad も入ってしまう
@@ -241,7 +285,7 @@ jobs:
           log="$RUNNER_TEMP/ci.log"
           warns=$(grep 'warning:' "$log" | sed "s|$GITHUB_WORKSPACE/||g" | awk '!seen[$0]++' | head -n 20 || true)
           msg="$(xcodebuild -version | tr '\n' ' ')／macOS $(sw_vers -productVersion)／Capacitor $(node -p "require('./node_modules/@capacitor/ios/package.json').version")／警告 $(grep -c 'warning:' "$log" || true) 件"
-          msg="$msg"$'\n'"$(grep -E '^(共有の部品の名前|アプリ|アイコン)：' "$log" || true)"
+          msg="$msg"$'\n'"$(grep -E '^(共有の部品の名前|アプリ|アイコン|マニフェスト|許可の文)：' "$log" || true)"
           if [ -n "$warns" ]; then msg="$msg"$'\n'"$warns"; fi
           msg=${msg//'%'/'%25'}; msg=${msg//$'\r'/}; msg=${msg//$'\n'/'%0A'}
           echo "::notice title=ビルドできた::$msg"
