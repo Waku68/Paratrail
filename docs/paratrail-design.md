@@ -64,6 +64,7 @@
 | C2 | 曲の試聴 | Phase 0 で確かめてから決める。だめなら試聴なし・「Apple Music で聴く」リンクだけ。2026-12-04：MusicKit JS の再生で、ログインなしでもアプリの中で試聴が流れるのは確認。残るのは規約の確認だけ | 0 | Phase 3 の曲の部分 |
 | C3 | CLAUDE.md の決まりを引き継ぐか（§3.6） | `tr('日本語','English')` はやめて、文言をキーで書く作りに変える（§3.7。ほかの言語を LLM で訳すため）。操作ボタンは「ふだんは英語、大事なものは訳す」（ユーザーが決めた。§3.7。読み上げの名前はどれも各言語に訳す）。`?v=` の番号と `modulepreload` の並びは、アプリに入れるので要らなくなる → やめる | 0 | Phase 1 |
 | C4 | `assets/` の画像の出どころ（§8.7） | **全部 ChatGPT で作ったもの**（ユーザーに聞いた。2026-12-03）。OpenAI の規約では作ったものは作った人のもので、アプリに使ってよい。アイコンは Paratrail 用に作りなおす | 0 | 公開（Phase 6） |
+| C5 | 効果音と振動（§3.8） | **決まり：効果音はつけない。振動だけ**（ユーザーが決めた。2026-12-10）。Apple の用意した型で、決まったできごとのときだけ。設定（この端末）でオフにできる。はじめはオン | 0 | なし（外部のテスターに渡す前に入れる） |
 
 ### D. 公開（Phase 6）の前に
 
@@ -291,6 +292,26 @@ www/i18n/             アプリに入る文言
 - 届いたものは、Claude が訳と方針メモを直す（同じまちがいをくり返さないように、訳語の一覧にも足す）。プライバシーの表示に足すものがあるかは Phase 6 で見る。
 
 **ストアの説明文**は、言語ごとに App Store Connect に入れる。LLM で訳して読みなおしたうえで、余裕があればネイティブに見てもらう（ネイティブはここだけ）。スクリーンショットも言語ごとに撮る。
+
+### 3.8 音と振動（C5）
+
+- **効果音はつけない。振動だけ**（ユーザーが決めた。2026-12-10）。音が出るのは、今までどおり曲の試聴だけ。
+  - 音をやめた理由：アプリの中（WKWebView）の音が、マナーモードで鳴らないか・聴いている音楽を止めないか・アプリを開いたときや通信を待ったあとに鳴らせるか、がどれも未確認（WebKit の古い報告では、Web Audio はマナーモードで鳴らず、`<audio>` は鳴る）。読み上げ（VoiceOver）の声ともかぶる。振動には、どの心配もない。
+- 振動は Apple の用意した型だけを使う（Apple の HIG「Playing haptics」：短く・できごとと結びつける・使いすぎない）。
+
+| 型 | どこで |
+|---|---|
+| えらぶ（selection） | 気分の5段階をえらぶ |
+| 当たる（impact） | ボードの長押しで写真を持ち上げる（ふつう）・置く（軽い） |
+| できた（notification の success） | 記録を保存する・ひとことを送る・気分を保存する・「行った」・招待コードでふたりになれた・記念日にアプリを開いたとき（紙ふぶきと一緒に1回。「視差効果を減らす」で紙ふぶきが出ないときも、振動は出す） |
+| だめ（notification の error） | 保存・送信に失敗して、画面に知らせを出したとき |
+| つけない | タブ・ふつうのボタン・スクロール・相手の更新が届いたとき・曲の試聴のボタン |
+
+- 保存の「できた」は、端末にあずけたとき（オフラインで、まだ送っていなくても）に出す。画面が「保存した」に変わるのと同じとき。
+- しくみ：公式の `@capacitor/haptics`（MIT）を、`native.js` の `haptic(型)` から呼ぶ。ブラウザ（お試しモード・テスト）では何もしない（iPhone の Safari には Vibration API がない。`cork.js` の `navigator.vibrate` は iPhone で効いていなかったので、これに置きかえる）。プラグインの `vibrate()` は型ではないので使わない。
+- 設定：この端末のまとまりに「振動」のオン・オフ（`paratrail-haptics`。はじめはオン）。iOS の「サウンドと触覚」の「システムの触覚」がオフなら、アプリの設定がオンでも出ない（iOS が止める。アプリからは読めない）。
+- 読み上げ：振動は声とかぶらないので、VoiceOver のときも同じに出す。
+- テスト：代役（`tests/run.mjs` の `fakeCapacitor`）の Haptics は、呼ばれた型を覚えておく。保存したら「できた」が1回、設定がオフなら0回、などを見る。手ざわりは iPhone でしかわからない（シミュレーターも振動しない）ので、TestFlight で見る（§13 の 17）。
 
 ---
 
@@ -717,6 +738,7 @@ Bさん：Apple でサインイン → 名前 → 「招待コードを入れる
 | あとで | 相手が足した写真やひとことがすぐ出るウィジェット、「相手が書いた」通知（Phase 4 と同じしくみで）、Android、Web 版、メールのログイン、招待のリンク、テーマに合わせたアイコン | — | — | — |
 
 - 移行（7）は、公開（6）の前に入れかえてもよい（いつするかは Our Odyssey の側の設計書の E2）。
+- 振動（§3.8）は、外部のテスター（6 の TestFlight の外部テスト）に渡す前に入れる。
 - Phase 0 で「だめ」が出たら、§13 の代わりにして、この設計書を直してから先へ進む。
 
 ---
@@ -764,6 +786,7 @@ Bさん：Apple でサインイン → 名前 → 「招待コードを入れる
 | 14 | Supabase の無料プロジェクトの空き | 1人2つまで、止めているものは数えない（確認済み）。今いくつ使っているかは未確認 | 今（B1） | Pro の組織 |
 | 15 | iOS の設定で Paratrail の言語だけを変えたとき、画面（WebView）の `navigator.language` も変わるか | 未確認 | Phase 1 | ネイティブで言語を聞く（Capacitor の Device プラグインなど） |
 | 16 | 今のフォント（M PLUS 1p）で韓国語・繁体字が出るか | 未確認（日本語用なので、韓国語の字はないはず） | 言語を足すとき（見くらべのページでユーザーが決める） | 端末のフォントにする（`:lang()`。§3.7） |
+| 17 | 振動の手ざわり（強さ・場所が多すぎないか）と、「システムの触覚」をオフにすると出ないこと（§3.8） | 未確認（シミュレーターは振動しない） | 振動を入れたあとの TestFlight | 場所を減らす・軽い型にする |
 | — | Realtime の DELETE に RLS が効かない | 確認済み | — | Broadcast にする（§4.7） |
 | — | Storage のファイルは SQL で消せない | 確認済み | — | Storage API で消す |
 | — | WebView の保存場所は OS に消されることがある | 確認済み | — | ネイティブの保存場所（§3.5） |
@@ -790,3 +813,8 @@ Bさん：Apple でサインイン → 名前 → 「招待コードを入れる
 - Apple でサインインと退会（TN3194）：https://developer.apple.com/documentation/technotes/tn3194-handling-account-deletions-and-revoking-tokens-for-sign-in-with-apple
 - App Review Guidelines：https://developer.apple.com/app-store/review/guidelines/
 - 電気通信事業の手続き（総務省）：https://www.soumu.go.jp/menu_seisaku/ictseisaku/denkitsushin_suishin/tetsuzuki/index.html
+- 音と振動（§3.8。2026-12-09 に調べた）：
+  - Apple の HIG：https://developer.apple.com/design/human-interface-guidelines/playing-haptics ／ https://developer.apple.com/design/human-interface-guidelines/playing-audio
+  - Capacitor の Haptics：https://capacitorjs.com/docs/apis/haptics ／ UIFeedbackGenerator（「システムの触覚」がオフなら出ない）：https://developer.apple.com/documentation/uikit/uifeedbackgenerator
+  - iPhone の Safari に Vibration API がない：https://caniuse.com/vibration
+  - WebView の音とマナーモード（WebKit の報告）：https://bugs.webkit.org/show_bug.cgi?id=237322 ／ https://bugs.webkit.org/show_bug.cgi?id=252746 ／ Audio Session API：https://www.w3.org/TR/audio-session/
