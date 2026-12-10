@@ -2043,7 +2043,7 @@ async function nativeFlow(browser) {
 // 振動（native.js の haptic。設計書 §3.8）：アプリの代役で、決めたところで決めた型を呼ぶか・設定の OFF で止まるか。
 // ブラウザ（代役なし）では振動の欄を出さない。テストの日（2026-11-28）は、お試しモードの付き合った日（2024-06-28）の月の記念日
 // 写真の上限と買い切り（設計書 D1）。ao（U1）と haru（U2）のふたり（C1）、アプリの代役で：
-//  設定に 0 / 100 枚 → 99 枚まで埋めて、100 枚目は置ける → 写真をえらぶ前に「いっぱい」と「上限を外す（¥980）」→ 上限をこえた写真は代役の Supabase が断り、わかる言葉で知らせる
+//  設定に 0 / 100 枚 → バックアップから戻すとき、入りきらない写真は先に知らせて写真なしで戻す → 99 枚まで埋めて、100 枚目は置ける → 写真をえらぶ前に「いっぱい」と「上限を外す（¥980）」→ 上限をこえた写真は代役の Supabase が断り、わかる言葉で知らせる
 //  → 買うのをやめた → 買えたのにサーバーに届かない（取引は終えない）→ 前に出たとき送りなおして上限が外れる（取引を終える）→ 相手から見ても 5,000 枚
 //  → 返金で外れる → 復元しても古い取引では戻らない → 承認待ち → 承認されたら（アプリの外の取引）外れる → 相手のアカウントで復元すると「別のアカウントで使われています」
 //  ブラウザ（アプリでない）では買えないと出す
@@ -2078,6 +2078,32 @@ async function quotaFlow(browser) {
   check(c.includes('0 / 100 枚') && c.includes('100 枚まで無料'), `はじめの写真の枚数がちがう（${c.slice(0, 80)}）`);
   check(await page.locator('.quota-btns .btn').textContent() === '上限を外す（¥980）' && await page.locator('.quota-btns .link').textContent() === '購入を復元', '上限を外す（値段つき）・購入を復元のボタンがない');
   await page.locator('.quota-count').scrollIntoViewIfNeeded(); await snap('settings-free', 200);
+  // バックアップから戻すとき、写真が上限に入りきらない：先に知らせて、文字は全部戻し、入りきらない写真の記録は写真なしで戻す
+  {
+    await openFolds(page); await page.waitForTimeout(100);
+    // アプリでは zip を Cache に書いて共有シートに渡す（そこから取り出す）
+    await page.locator('.fold-body button', { hasText: 'SAVE BACKUP' }).last().click(); await page.waitForTimeout(1500);
+    if (await asked().count()) await closeAsk();   // 読めなかった写真の知らせ
+    const zipPath = path.join(out, 'quota-backup.zip');
+    fs.writeFileSync(zipPath, Buffer.from(await page.evaluate(() => Object.entries(window.__native.dirs.CACHE).find(([k]) => k.endsWith('.zip'))?.[1].data || ''), 'base64'));
+    const mineWithPhotos = (c1, u1) => window.__fake.tables.entries.filter((e) => e.couple_id === c1 && e.author === u1 && e.photo);
+    const gone = await fake(([c1, u1, f]) => { const ids = new Set(eval(f)(c1, u1).map((e) => e.id));
+      window.__fake.tables.entries = window.__fake.tables.entries.filter((e) => !ids.has(e.id)); return ids.size; }, [C1, U1, mineWithPhotos.toString()]);
+    await fake((c1) => { for (let i = 0; i < 99; i++) window.__fake.uploads.push(`${c1}/22222222-2222-4222-8222-222222222222/b${i}.jpg`); }, C1);
+    await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await page.waitForTimeout(1200);
+    await settings(); await openFolds(page); await page.waitForTimeout(100);
+    const fc = page.waitForEvent('filechooser'); await page.getByRole('button', { name: 'RESTORE', exact: true }).click(); await (await fc).setFiles(zipPath); await page.waitForTimeout(900);
+    const ra = await askText();
+    check(gone >= 2 && /写真は \d+ 枚ですが、写真の上限まであと 1 枚です/.test(ra), `戻す写真が上限に入りきらないのに、先に知らせない（${gone}・${ra.slice(0, 160)}）`);
+    await snap('restore-over-limit', 200);
+    await asked().locator('.btn').first().click(); await page.waitForTimeout(2500);
+    const back = await fake(([c1, u1, f]) => eval(f)(c1, u1).length, [C1, U1, mineWithPhotos.toString()]);
+    const all = await fake(([c1, u1]) => window.__fake.tables.entries.filter((e) => e.couple_id === c1 && e.author === u1).length, [C1, U1]);
+    const used = await fake((c1) => window.__fake.uploads.filter((n) => n.replace(/^secret\//, '').startsWith(`${c1}/`)).length, C1);
+    check(back === 1 && used === 100, `上限をこえて写真を戻した・1枚も戻さない（写真つき ${back}・置き場 ${used}）`);
+    check(await fake(([c1, u1]) => window.__fake.tables.entries.filter((e) => e.couple_id === c1 && e.author === u1 && !e.photo).length, [C1, U1]) >= gone - 1 && all > 0, '入りきらない写真の記録が、写真なしで戻っていない');
+    await fake(() => { window.__fake.uploads = []; });
+  }
   // 99 枚まで埋める（相手の写真・自分だけの写真もまぜて）→ 100 枚目は置ける
   await fake((c1) => { for (let i = 0; i < 99; i++) window.__fake.uploads.push(`${i % 4 ? '' : 'secret/'}${c1}/22222222-2222-4222-8222-222222222222/f${i}.jpg`); }, C1);
   await settings();
