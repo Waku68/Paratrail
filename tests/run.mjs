@@ -137,7 +137,8 @@ async function signIn(page, who = 'ao', mode = 'ok', name = null) {
 const APPLE_NAME = { givenName: 'Zqxgiven', familyName: 'Zqxfamily', fullName: 'Zqxgiven Zqxfamily' };
 const loginErr = (page) => page.locator('.login-box .err').textContent().catch(() => '');
 
-async function newPage(browser, mode, lang, { apple = true } = {}) {
+// tour：初めての人へのツアー（www/js/tour.js）を出す。ふだんは見たことにしておく（ほかの流れの邪魔をしない。ツアーは tourFlow で見る）
+async function newPage(browser, mode, lang, { apple = true, tour = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, timezoneId: 'Asia/Tokyo', locale: 'ja-JP', serviceWorkers: 'block' });
   const page = await ctx.newPage();
   await page.clock.setFixedTime(new Date('2026-11-28T10:00:00+09:00'));
@@ -145,7 +146,7 @@ async function newPage(browser, mode, lang, { apple = true } = {}) {
   const live = { profiles: [{ id: U1, display_name: 'ao', notify: false }, { id: U2, display_name: 'haru', notify: false }],
     couples: [COUPLE], couple_members: [U1, U2].map((user_id) => ({ couple_id: C1, user_id, joined_at: COUPLE.created_at, left_at: null })),
     ...inCouple(seed(U1, U2, `${C1}/${U1}/p.jpg`)) };
-  await page.addInitScript(({ mode, lang, demo, live, schema, limits }) => {
+  await page.addInitScript(({ mode, lang, demo, live, schema, limits, tour }) => {
     window.__schema = schema; window.__limits = limits;
     let n = 0; crypto.randomUUID = () => `99999999-0000-4000-8000-${String(++n).padStart(12, '0')}`;
     let s = 42; Math.random = () => { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296; };
@@ -153,9 +154,10 @@ async function newPage(browser, mode, lang, { apple = true } = {}) {
       sessionStorage.setItem('seeded', '1');
       if (lang === 'en') localStorage.setItem('paratrail-lang', 'en');
       if (mode === 'demo') localStorage.setItem('paratrail-demo', JSON.stringify(demo));
+      if (!tour) localStorage.setItem('paratrail-tour', 'done');
     }
     window.__seed = live;
-  }, { mode, lang, demo, live, schema: SCHEMA, limits: LIMITS });
+  }, { mode, lang, demo, live, schema: SCHEMA, limits: LIMITS, tour });
   if (mode === 'live' && apple) await page.addInitScript(appleStandIn);
   page.on('pageerror', (e) => errors.push(`[${mode}/${lang}] pageerror: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text())) errors.push(`[${mode}/${lang}] console: ${m.text()}`); });
@@ -201,8 +203,11 @@ function snapper(page, prefix) {
   let i = 0;
   return async (name, wait = 450) => {
     await page.waitForTimeout(wait);
+    // ロード画面（#splash）は、消えるまで待つ（円がひらく途中の形は毎回ちがう）。開けずに止まったときは残るので、待ちすぎない
+    await page.waitForFunction(() => !document.getElementById('splash'), null, { timeout: 3000 }).catch(() => {});
     const html = await page.evaluate(() => {
       const c = document.body.cloneNode(true);
+      c.querySelector('#splash')?.removeAttribute('style');
       c.querySelectorAll('.leaflet-tile-pane').forEach((e) => e.replaceChildren());
       return `<!-- hash=${location.hash} htmlclass=${document.documentElement.className} htmlstyle=${document.documentElement.getAttribute('style') || ''} lang=${document.documentElement.lang} -->\n${c.innerHTML}`;
     });
@@ -2276,6 +2281,119 @@ async function hapticsFlow(browser) {
   check(f === '' && /「振動」が OFF/.test(await results()), `check.html で、設定が OFF なのに振動した・知らせない（${f}）`);
   await ctx.close();
 }
+// 初めての人へのツアー（www/js/tour.js）と、ロード画面（index.html の #splash・js/splash.js）：
+//  開くとロード画面 → 消えてからツアー。HOME の写真 → 年表 → PLACES のタブを押す → 地図 → MOOD のタブ → グラフ → MORE のタブ → 一覧（DONE で HOME）。
+//  うしろの画面は押せない。光らせたタブだけ押せる。終える・飛ばすと二度と出ない。設定の GUIDE の TAKE THE TOUR で、もう一度（Esc・SKIP で閉じる）
+const tourState = (page) => page.evaluate(() => {
+  const t = document.querySelector('.tour'), ring = t?.querySelector('.tour-ring')?.getBoundingClientRect();
+  return t && { n: t.querySelector('.tour-n').textContent, text: t.querySelector('.tour-text').textContent,
+    next: t.querySelector('.tour-btns .btn').hidden ? null : t.querySelector('.tour-btns .btn').textContent,
+    ring: ring && [ring.left, ring.top, ring.right, ring.bottom].map(Math.round), inert: document.getElementById('app').inert };
+});
+// 光らせた所が、その要素（の見えている上のほう）を囲んでいるか
+const ringAround = async (page, sel) => {
+  const [st, box] = await Promise.all([tourState(page), page.locator(sel).first().boundingBox()]);
+  if (!st?.ring || !box) return false;
+  const [l, t, r] = st.ring;
+  return l <= box.x + 1 && r >= box.x + box.width - 1 && t <= Math.max(box.y, 8) + 1;
+};
+// 光らせる枠は動いて追いつく（スクロール・枠の動き）ので、囲むまで少し待つ（遅い機械でもぶれないように）
+const ringOn = async (page, sel, also = async () => true, ms = 5000) => {
+  for (const end = Date.now() + ms; ;) {
+    if (await ringAround(page, sel) && await also()) return true;
+    if (Date.now() > end) return false;
+    await page.waitForTimeout(150);
+  }
+};
+async function tourWalk(page, check, snap, { lang, last }) {
+  const ja = lang === 'ja';
+  const next = async () => { await page.locator('.tour-btns .btn').click(); await page.waitForTimeout(500); };
+  const tapHole = async () => { const b = await page.locator('.tour-hole').boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await page.waitForTimeout(1000); };
+  let st = await tourState(page);
+  check(st?.n === '1 / 8' && st.text === (ja ? '写真の枠をタップすると、ふたりの写真を入れられます。' : 'Tap a photo frame to add a photo of the two of you.') && st.next === 'NEXT' && st.inert, `ツアーの1つ目がちがう（${JSON.stringify(st)}）`);
+  check(await ringOn(page, '.home .stage'), `1つ目で写真の台を光らせていない（${JSON.stringify(st?.ring)}）`);
+  // うしろの写真の枠は押せない（押しても何も開かない）
+  const slot = await page.locator('.home .slot.a').boundingBox();
+  await page.mouse.click(slot.x + slot.width / 2, slot.y + slot.height / 2); await page.waitForTimeout(400);
+  check(!(await page.locator('dialog[open]').count()) && (await tourState(page))?.n === '1 / 8', 'ツアーのあいだに、うしろの写真の枠を押せた');
+  await snap('tour-1');
+  await next();
+  const tl = await ringOn(page, '.home-tl', async () => await page.evaluate(() => window.scrollY) > 0);   // 年表までスクロールして、枠が追いつくまで
+  st = await tourState(page);
+  check(st?.n === '2 / 8' && tl, `2つ目で年表までスクロールして光らせていない（${JSON.stringify(st)}）`);
+  await next(); st = await tourState(page);
+  check(st?.n === '3 / 8' && st.next === null && st.text === (ja ? 'PLACES をタップしてみてください。' : 'Try tapping PLACES.') && await ringOn(page, '.tabbar a[href="#/map"]'), `3つ目で PLACES のタブを光らせていない・NEXT が出ている（${JSON.stringify(st)}）`);
+  check(await page.locator('.tour-hole').getAttribute('aria-label') === (ja ? 'Places を開く' : 'Open Places'), 'タブを押すボタンに読み上げの名前がない');
+  await snap('tour-3');
+  // 光っていないタブ（MOOD）は押せない
+  const mood = await page.locator('.tabbar a[href="#/mood"]').boundingBox();
+  await page.mouse.click(mood.x + mood.width / 2, mood.y + mood.height / 2); await page.waitForTimeout(400);
+  check(await page.evaluate(() => location.hash) !== '#/mood', 'ツアーのあいだに、光っていないタブを押せた');
+  await tapHole(); st = await tourState(page);
+  check(await page.evaluate(() => location.hash) === '#/map' && st?.n === '4 / 8' && await ringOn(page, '.places-top'), `PLACES のタブを押しても、地図の手順にならない（${JSON.stringify(st)}）`);
+  await snap('tour-4', 600);
+  await next(); await tapHole(); st = await tourState(page);
+  check(await page.evaluate(() => location.hash) === '#/mood' && st?.n === '6 / 8' && await ringOn(page, '.mood-top'), `MOOD のタブを押しても、グラフの手順にならない（${JSON.stringify(st)}）`);
+  await next(); await tapHole(); st = await tourState(page);
+  check(await page.evaluate(() => location.hash) === '#/more' && st?.n === '8 / 8' && st.next === 'DONE' && st.text.includes(last) && await ringOn(page, '.view .acc'), `MORE のタブを押しても、最後の手順にならない・文がちがう（${JSON.stringify(st)}）`);
+  await snap('tour-8');
+  await next();
+  check(await page.evaluate(() => location.hash) === '#/' && !(await tourState(page)) && !(await page.evaluate(() => document.getElementById('app').inert)), 'DONE で HOME にもどらない・ツアーが残る');
+  check(await page.evaluate(() => localStorage.getItem('paratrail-tour')) === 'done', 'DONE のあと、見た印がない');
+}
+async function tourFlow(browser, lang) {
+  const { ctx, page } = await newPage(browser, 'demo', lang, { tour: true });
+  const snap = snapper(page, `tour-${lang}`);
+  const check = (ok, msg) => { if (!ok) errors.push(`[tour/${lang}] ${msg}`); };
+  const ja = lang === 'ja';
+  // 開いたすぐはロード画面（紺の地に飛行機と名前）。最初の画面を描いたら消えて、それからツアー
+  await page.goto(BASE, { waitUntil: 'commit' });
+  const splash = await page.waitForSelector('#splash', { state: 'attached', timeout: 5000 }).then(() => page.evaluate(() => ({
+    bg: getComputedStyle(document.getElementById('splash')).backgroundColor, plane: document.querySelector('#splash .splash-plane')?.getAttribute('src'),
+    word: document.querySelector('#splash .splash-word')?.textContent, hidden: document.getElementById('splash').getAttribute('aria-hidden') }))).catch(() => null);
+  check(splash?.bg === 'rgb(22, 32, 79)' && splash.plane === 'assets/plane.svg' && splash.word === 'Paratrail' && splash.hidden === 'true', `開いたすぐにロード画面がない（${JSON.stringify(splash)}）`);
+  await page.waitForSelector('.tour', { timeout: 8000 }).catch(() => null);
+  check(!(await page.locator('#splash').count()), 'ツアーが出たのに、ロード画面が残っている');
+  await tourWalk(page, check, snap, { lang, last: ja ? '相手が書いたもの・なおしたものには NEW! がつきます。' : 'Anything your partner adds or changes gets a NEW! mark.' });
+  // 開きなおしても、もう出ない
+  await page.reload(); await page.waitForTimeout(2000);
+  check(!(await tourState(page)) && await page.locator('.tabbar').count() === 1, '終えたのに、開きなおすとまたツアーが出る');
+  // 設定の GUIDE から、もう一度（HOME にもどって、はじめから）。Esc で閉じる
+  const again = async () => { await go(page, '#/more/settings'); await page.waitForTimeout(500); await page.locator('button', { hasText: 'TAKE THE TOUR' }).click(); await page.waitForTimeout(600); };
+  await go(page, '#/more/settings'); await page.waitForTimeout(500);
+  check(await page.locator('.sgroup h2', { hasText: /^Guide$/ }).count() === 1, '設定に GUIDE がない');
+  await snap('settings-guide');
+  await again();
+  let st = await tourState(page);
+  check(await page.evaluate(() => location.hash) === '#/' && st?.n === '1 / 8', `TAKE THE TOUR で、HOME のはじめからにならない（${JSON.stringify(st)}）`);
+  await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+  check(!(await tourState(page)) && !(await page.evaluate(() => document.getElementById('app').inert)), 'Esc でツアーが閉じない');
+  // SKIP でも閉じる（途中の画面のまま）
+  await again(); await page.locator('.tour-btns .btn').click(); await page.waitForTimeout(400);
+  await page.locator('.tour-btns .link', { hasText: 'SKIP' }).click(); await page.waitForTimeout(300);
+  check(!(await tourState(page)) && await page.evaluate(() => location.hash) === '#/', 'SKIP でツアーが閉じない');
+  await ctx.close();
+}
+// ログインあり：最初の画面（名前・ふたりの場所を作る・招待コード）のあいだは出さない。START でふだんの画面になったら出る。
+// 相手がまだいないので、最後の文は招待コードの場所（SETTINGS）
+async function tourLiveFlow(browser) {
+  const { ctx, page } = await newPage(browser, 'live', 'ja', { tour: true });
+  const snap = snapper(page, 'tour-live');
+  const check = (ok, msg) => { if (!ok) errors.push(`[tour/live] ${msg}`); };
+  await page.addInitScript(() => { Object.defineProperty(navigator, 'share', { configurable: true, value: async () => {} }); });
+  await page.goto(BASE); await page.waitForTimeout(1500);
+  check(!(await tourState(page)) && await page.locator('.apple-btn').count() === 1, 'ログインの画面で、ツアーが出た');
+  await signIn(page, 'zqxsolo', 'ok', APPLE_NAME); await page.waitForTimeout(1200);
+  await page.locator('.welcome-form input').fill('zqxそろ'); await page.locator('.welcome-form button[type=submit]').click(); await page.waitForTimeout(800);
+  await page.locator('.welcome-choices .btn').first().click(); await page.waitForTimeout(400);
+  await page.locator('.welcome input.month-native').fill('2024-06-28'); await page.waitForTimeout(200);
+  await page.locator('.welcome-go .btn').click(); await page.waitForTimeout(1200);
+  check(!(await tourState(page)) && await page.locator('.invite-code').count() === 1, '招待コードの画面で、ツアーが出た');
+  await page.locator('.welcome-go .btn', { hasText: 'START' }).click(); await page.waitForTimeout(1500);
+  check(!(await page.locator('.welcome').count()), 'START を押しても、最初の画面のまま');
+  await tourWalk(page, check, snap, { lang: 'ja', last: '招待コードは SETTINGS からいつでも送れます。' });
+  await ctx.close();
+}
 
 const browser = await chromium.launch({ executablePath: CHROME, headless: true });
 let closed = true;
@@ -2289,7 +2407,8 @@ try {
     pick('live', 'appleFlow', () => appleFlow(browser)), pick('live', 'welcomeFlow', () => welcomeFlow(browser)), pick('live', 'welcomeEnFlow', () => welcomeEnFlow(browser)),
     pick('live', 'pairFlow', () => pairFlow(browser)), pick('live', 'pairEnFlow', () => pairEnFlow(browser)), pick('live', 'dateLaterFlow', () => dateLaterFlow(browser)), pick('boot', 'bootFlow', () => bootFlow(browser)),
     pick('native', 'nativeFlow', () => nativeFlow(browser)), pick('native', 'nativeWelcomeFlow', () => nativeWelcomeFlow(browser)),
-    pick('native', 'hapticsFlow', () => hapticsFlow(browser)), pick('native', 'quotaFlow', () => quotaFlow(browser))].filter(Boolean)) {
+    pick('native', 'hapticsFlow', () => hapticsFlow(browser)), pick('native', 'quotaFlow', () => quotaFlow(browser)),
+    pick('ja', 'tourFlow', () => tourFlow(browser, 'ja')), pick('en', 'tourFlow', () => tourFlow(browser, 'en')), pick('live', 'tourLiveFlow', () => tourLiveFlow(browser))].filter(Boolean)) {
     try { await f(); } catch (e) { errors.push(`FLOW FAILED: ${e.message.split('\n')[0]}`); if (process.env.STACK) console.log(e.stack); }
   }
 } finally {

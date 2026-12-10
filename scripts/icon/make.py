@@ -1,5 +1,6 @@
-"""アプリのアイコン（ホーム画面）を作る。色のテーマ6色ぶん。
-  python scripts/icon/make.py
+"""アプリのアイコン（ホーム画面）と、ロード画面の飛行機を作る。
+  python scripts/icon/make.py          アイコン（色のテーマ6色ぶん）とロード画面の飛行機
+  python scripts/icon/make.py splash   ロード画面の飛行機だけ（Chrome は使わない）
 
 形は Our Odyssey の tools/icon（2026-12）の正面の飛行機「E」をそのまま使う（lib.py・flat.py・vwing.py はそこから写したもの）。
 えらんだ案は「thick, wings over + outline」：ピンク→水色のグラデに紺の飛行機、飛行機に白い縁、太い白い枠、翼は枠の上を通る。
@@ -9,17 +10,21 @@
   ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon.png          いつもの（ORIGINAL）
   ios/App/App/Assets.xcassets/AppIcon-<色>.appiconset/AppIcon.png     切りかえ用の5つ（native.js の APP_ICONS と同じ名前）
   www/assets/app-icon/<id>.png                                        設定に出す小さい見本（角丸は画面の CSS でつける）
+  www/assets/plane.svg                                                ロード画面（index.html の #splash）の飛行機
+  ios/App/App/Assets.xcassets/Splash.imageset/splash*.png             iOS の起動の画面（LaunchScreen.storyboard）の飛行機。上と同じ形・同じ大きさ
 アイコンは四角のまま（角は iOS が丸める）。透明なところがあると App Store に上げるときに断られるので、RGB で書く。
+ロード画面の飛行機は、枠で切らずに丸ごと。紺の地（storyboard と CSS の色）にピンクで、透明のところを残す。
 
-使うもの：Python の shapely と Pillow（pip install shapely pillow）、tests/ の playwright（cd tests && npm ci）。
+使うもの：Python の shapely と Pillow（pip install shapely pillow）、tests/ の playwright（cd tests && npm ci。アイコンだけ）。
 Windows では CHROME に Chrome の場所を入れる（tests と同じ）。
 """
 import sys, os, json, subprocess, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 from shapely.geometry import box
+from shapely import affinity
 from lib import path_d
 from vwing import vwing3, fitc
-from PIL import Image
+from PIL import Image, ImageDraw
 
 ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))
 ASSETS = os.path.join(ROOT, 'ios', 'App', 'App', 'Assets.xcassets')
@@ -34,9 +39,9 @@ THEMES = [('original', '#F2C4CE'), ('peach', '#F2D2C4'), ('lemon', '#F2E9C4'),
 def set_name(tid): return 'AppIcon' if tid == 'original' else 'AppIcon-' + tid.capitalize()
 
 CLIP = box(-20, -20, 1044, 1044)
+SHAPE = dict(span=440, rise=130, t0=100, t1=36, f=0.5, r=100, drop=1.0, hole=0.52, gap=14, fus=92, fin=150)
 def plane():   # tools/icon の g_E（一番でかい＝翼の先がはみ出す）
-    sh = dict(span=440, rise=130, t0=100, t1=36, f=0.5, r=100, drop=1.0, hole=0.52, gap=14, fus=92, fin=150)
-    return fitc(vwing3(**sh), target=1180) & CLIP
+    return fitc(vwing3(**SHAPE), target=1180) & CLIP
 
 def svg(top):
     e = plane(); edge = e.buffer(EDGE, quad_segs=32) & CLIP
@@ -71,4 +76,57 @@ def main():
         im.resize((120, 120), Image.LANCZOS).save(os.path.join(THUMBS, tid + '.png'), optimize=True)
         print(set_name(tid), tid)
 
-if __name__ == '__main__': main()
+# ロード画面の飛行機。大きさは pt（CSS の px）で、www/css/style.css の .splash-plane と LaunchScreen.storyboard の画像の大きさと同じ。
+# 色はテーマに合わせない（iOS の起動の画面は色のテーマを読めないので、どちらもいつものピンクにして、そのままつなぐ）
+SPLASH_W, SPLASH_H = 140, 60
+SPLASH_PINK = '#F2C4CE'
+SPLASH_K = 10   # 形は 10 倍の座標（1400×600）で持つ
+def splash_plane():
+    g = vwing3(**SHAPE)
+    x0, y0, x1, y1 = g.bounds
+    k = SPLASH_W * SPLASH_K / (x1 - x0)
+    g = affinity.translate(g, -(x0 + x1) / 2, -(y0 + y1) / 2)
+    g = affinity.scale(g, k, k, origin=(0, 0))
+    g = affinity.translate(g, SPLASH_W * SPLASH_K / 2, SPLASH_H * SPLASH_K / 2)
+    assert g.bounds[1] >= 0 and g.bounds[3] <= SPLASH_H * SPLASH_K, g.bounds   # 高さが枠に入る
+    return g.simplify(0.6)   # 0.06pt より小さいでこぼこは落とす（SVG を小さくするため）
+
+def splash_svg(g):
+    polys = [g] if g.geom_type == 'Polygon' else list(g.geoms)
+    d = []
+    for p in polys:
+        for ring in [p.exterior, *p.interiors]:
+            d.append('M' + 'L'.join(f'{x:.1f} {y:.1f}' for x, y in list(ring.coords)[:-1]) + 'Z')
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {SPLASH_W * SPLASH_K} {SPLASH_H * SPLASH_K}" width="{SPLASH_W}" height="{SPLASH_H}">'
+            f'<path fill="{SPLASH_PINK}" fill-rule="evenodd" d="{"".join(d)}"/></svg>\n')
+
+def splash_png(g, scale):
+    # 8 倍で描いて縮める（ふちをなめらかに）。大きい形から描き、穴はそのあとで抜く（穴の中の小さい形は、あとから描かれる）
+    ss = 8; w, h = SPLASH_W * scale, SPLASH_H * scale; f = scale * ss / SPLASH_K
+    mask = Image.new('L', (w * ss, h * ss), 0); dr = ImageDraw.Draw(mask)
+    polys = [g] if g.geom_type == 'Polygon' else list(g.geoms)
+    for p in sorted(polys, key=lambda p: -p.area):
+        dr.polygon([(x * f, y * f) for x, y in p.exterior.coords], fill=255)
+        for ring in p.interiors: dr.polygon([(x * f, y * f) for x, y in ring.coords], fill=0)
+    alpha = mask.resize((w, h), Image.LANCZOS)
+    im = Image.new('RGBA', (w, h), SPLASH_PINK); im.putalpha(alpha)
+    return im
+
+SPLASH_CONTENTS = {'images': [{'idiom': 'universal', 'filename': f, 'scale': sc} for f, sc in
+                              [('splash.png', '1x'), ('splash@2x.png', '2x'), ('splash@3x.png', '3x')]],
+                   'info': {'author': 'xcode', 'version': 1}}
+
+def splash():
+    g = splash_plane()
+    open(os.path.join(ROOT, 'www', 'assets', 'plane.svg'), 'w', encoding='utf-8', newline='\n').write(splash_svg(g))
+    d = os.path.join(ASSETS, 'Splash.imageset'); os.makedirs(d, exist_ok=True)
+    for f in os.listdir(d):   # 前の絵（Capacitor のひな形の印）を残さない
+        if f.endswith('.png'): os.remove(os.path.join(d, f))
+    for scale, name in [(1, 'splash.png'), (2, 'splash@2x.png'), (3, 'splash@3x.png')]:
+        splash_png(g, scale).save(os.path.join(d, name), optimize=True)
+    open(os.path.join(d, 'Contents.json'), 'w', newline='\n').write(json.dumps(SPLASH_CONTENTS, indent=2) + '\n')
+    print('splash', SPLASH_W, 'x', SPLASH_H)
+
+if __name__ == '__main__':
+    if sys.argv[1:] == ['splash']: splash()
+    else: main(); splash()

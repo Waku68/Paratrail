@@ -19,6 +19,31 @@ body {
 }
 #app { max-width: 480px; margin: 0 auto; padding: 16px 24px calc(110px + env(safe-area-inset-bottom)); min-height: 100vh; overflow-x: clip; }
 .loading { text-align: center; padding-top: 40vh; }
+/* ロード画面（index.html の #splash。js/splash.js が消す）。iOS の起動の画面（LaunchScreen.storyboard）と同じ紺・同じ飛行機（140×60、まんなか）。
+   色はテーマに合わせない（起動の画面はテーマを読めないので、そろえてつなぐ）。飛行機は少し上下に、名前はあとからふわっと出す。押せるものはないので、指は下へ通す */
+#splash { position: fixed; inset: 0; z-index: 3000; background: #16204F; color: #F2C4CE; pointer-events: none; }
+.splash-plane { position: absolute; left: 50%; top: 50%; width: 140px; height: 60px; max-width: none; margin: -30px 0 0 -70px; animation: splash-bob 1.6s ease-in-out .4s infinite; }
+.splash-word { position: absolute; left: 0; right: 0; top: calc(50% + 50px); font-family: var(--en); font-size: 30px; line-height: 1; letter-spacing: .06em; text-transform: uppercase; text-align: center; animation: splash-in .5s ease-out both; }
+@keyframes splash-bob { 50% { transform: translateY(-6px); } }
+@keyframes splash-in { from { opacity: 0; transform: translateY(4px); } }
+@media (prefers-reduced-motion: reduce) { .splash-plane, .splash-word { animation: none; } }
+/* 初めての人へのツアー（js/tour.js）。#app の外に置く。まわりを暗くするのは光らせる所の枠（tour-ring）の大きな影。
+   うしろは tour-catch がふさぎ、タブの手順だけ、光らせたタブの上の tour-hole を押せる */
+.tour { position: fixed; inset: 0; z-index: 2000; }
+.tour-catch { position: absolute; inset: 0; }
+.tour-ring { position: fixed; border-radius: 16px; pointer-events: none; box-shadow: 0 0 0 2px var(--pink), 0 0 0 200vmax rgb(var(--navy-rgb) / .62);
+  transition: left .3s ease, top .3s ease, width .3s ease, height .3s ease; }
+.tour-ring.go { animation: tour-pulse 1.4s ease-in-out infinite; }
+@keyframes tour-pulse { 50% { box-shadow: 0 0 0 5px var(--pink), 0 0 0 200vmax rgb(var(--navy-rgb) / .62); } }
+.tour-hole { position: fixed; padding: 0; border: none; border-radius: 16px; background: none; cursor: pointer; }
+.tour-hole:focus-visible { outline: 3px solid var(--pink); outline-offset: 4px; }
+.tour-bub { position: fixed; left: 16px; right: 16px; max-width: 360px; margin: 0 auto; padding: 14px 16px 10px; border-radius: 14px;
+  background: var(--paper); color: var(--navy); box-shadow: 0 10px 28px rgb(0 0 0 / .3); transition: top .3s ease; }
+.tour-text p { margin: 0 0 6px; font-size: 14px; font-weight: 700; line-height: 1.6; }
+.tour-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 4px; }
+.tour-n { font-family: var(--en); font-size: 15px; letter-spacing: .04em; opacity: .6; }
+.tour-btns { display: flex; align-items: center; gap: 14px; }
+@media (prefers-reduced-motion: reduce) { .tour-ring, .tour-bub { transition: none; } .tour-ring.go { animation: none; } }
 .login-box { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
 .login-box > p { margin: 0; }
 .login-box > .err:empty { display: none; }
