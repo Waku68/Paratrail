@@ -1651,6 +1651,7 @@ function fakeCapacitor() {
   window.Capacitor = {
     isNativePlatform: () => true,
     getPlatform: () => 'ios',
+    isPluginAvailable: (name) => name in (window.Capacitor.Plugins || {}),
     convertFileSrc: count('convertFileSrc', (uri) => {
       const m = /^file:\/\/\/([A-Z]+)\/(.+)$/.exec(uri), f = m && dirs[m[1]]?.[m[2]];
       return f ? `data:image/png;base64,${f.encoding === 'utf8' ? btoa(f.data) : f.data}` : 'data:,';
@@ -2008,6 +2009,10 @@ async function hapticsFlow(browser) {
     await page.goto(BASE); await page.waitForTimeout(900);
     await go(page, '#/more/settings'); await page.waitForTimeout(300);
     check(!(await page.locator('.haptics-chips').count()), 'ブラウザなのに、設定に振動の欄が出た');
+    await page.goto(`${BASE}check.html`); await page.waitForTimeout(600);
+    await page.locator('#haptics button[data-kind=done]').click(); await page.waitForTimeout(300);
+    const said = await page.locator('#haptics .results').textContent();
+    check(/振動を使えません/.test(said), `ブラウザの check.html で、振動を使えないと出ない（${said}）`);
     await ctx.close();
   }
   const { ctx, page } = await newPage(browser, 'demo', 'ja');
@@ -2071,6 +2076,18 @@ async function hapticsFlow(browser) {
   check(await pressed() === 'OFF', `開きなおすと OFF が残っていない（${await pressed()}）`);
   await page.locator('.haptics-chips .chip', { hasText: 'ON' }).click(); f = await felt();
   check(f === SELECT && await page.evaluate(() => window.__native.prefs['paratrail-haptics']) === 'on', `ON にしたときに、ためしの振動がない（${f}）`);
+  // check.html の「振動」：型ごとのボタンが、アプリと同じ道（haptic）でその型を呼ぶ。設定が OFF なら呼ばずに NG
+  await page.goto(`${BASE}check.html`); await page.waitForTimeout(800); await felt(0);
+  const results = () => page.locator('#haptics .results').textContent();
+  check(/振動のプラグイン（Haptics）：あり/.test(await results()) && /「振動」：ON/.test(await results()), `check.html の振動の様子がちがう（${await results()}）`);
+  for (const [kind, want] of [['select', SELECT], ['lift', 'impact:MEDIUM'], ['drop', 'impact:LIGHT'], ['done', DONE], ['fail', 'notification:ERROR']]) {
+    await page.locator(`#haptics button[data-kind=${kind}]`).click(); f = await felt();
+    check(f === want, `check.html の ${kind} の振動がちがう（${f}）`);
+  }
+  await page.locator('#haptics').scrollIntoViewIfNeeded(); await snap('check-page', 200);
+  await page.evaluate(() => localStorage.setItem('paratrail-haptics', 'off'));
+  await page.locator('#haptics button[data-kind=done]').click(); f = await felt();
+  check(f === '' && /「振動」が OFF/.test(await results()), `check.html で、設定が OFF なのに振動した・知らせない（${f}）`);
   await ctx.close();
 }
 

@@ -278,7 +278,33 @@ async function music() {
   } catch (e) { ng(id, `MusicKit JS：${errText(e)}`); console.error(e); }
 }
 
-/* ---------- 9. ログ ---------- */
+/* ---------- 9. 振動（設計書 §3.8） ----------
+   アプリと同じ道（native.js の haptic）で、型ごとに1回ふるわせる。手でふるえたかを確かめる。
+   native.js は押したときに読む（アプリのファイルがこわれていても、この画面のほかのところは動くように）。
+   呼んだあとの失敗は、native.js がログ（10.）に出す。iOS の「システムの触覚」がオフかどうかは、アプリからは読めない */
+const FEEL = { select: 'えらぶ（気分の5段階）', lift: '持ち上げる（ボードの長押し・動かしはじめ）', drop: '置く（ボードの写真を離した）',
+  done: 'できた（保存・送信・ふたりになれた・記念日）', fail: 'だめ（操作に失敗した）' };
+const nativeJs = () => import('./native.js');
+async function hapticsState() {
+  const id = 'haptics';
+  if (native) (Cap.isPluginAvailable?.('Haptics') ? ok : ng)(id, `振動のプラグイン（Haptics）：${Cap.isPluginAvailable?.('Haptics') ? 'あり' : 'なし'}`);
+  try {
+    const n = await nativeJs();
+    if (!n.haptics) { ng(id, '振動を使えません（ブラウザか、プラグインが入っていない）'); return; }
+    info(id, `アプリの設定の「振動」：${n.haptics.on() ? 'ON' : 'OFF'}`);
+  } catch (e) { ng(id, `native.js を読めない：${errText(e)}`); }
+}
+async function feel(b) {
+  const id = 'haptics', kind = b?.dataset.kind;
+  let n;
+  try { n = await nativeJs(); } catch (e) { ng(id, `native.js を読めない：${errText(e)}`); return; }
+  if (!n.haptics) { ng(id, '振動を使えません（ブラウザか、プラグインが入っていない）'); return; }
+  if (!n.haptics.on()) { ng(id, 'アプリの設定の「振動」が OFF です（設定 → 振動 → ON）'); return; }
+  n.haptic(kind);
+  info(id, `${kind}：${FEEL[kind] || '?'}。ふるえたかを手で確かめる`);
+}
+
+/* ---------- 10. ログ ---------- */
 const logView = $('#log .log-view');
 const paintLog = () => { logView.textContent = logText(); logView.scrollTop = logView.scrollHeight; };
 onLog(paintLog);
@@ -289,12 +315,12 @@ async function shareLog() {
 }
 
 /* ---------- ボタン ---------- */
-const RUN = { store, share, push, copyToken, inbox, map, music, copyLog, shareLog, clearLog };
+const RUN = { store, share, push, copyToken, inbox, map, music, feel, copyLog, shareLog, clearLog };
 document.addEventListener('click', async (ev) => {
   const b = ev.target.closest('button[data-run]');
   if (!b) return;
   b.disabled = true;
-  try { await RUN[b.dataset.run]?.(); } catch (e) { console.error(e); } finally { b.disabled = false; }
+  try { await RUN[b.dataset.run]?.(b); } catch (e) { console.error(e); } finally { b.disabled = false; }
 });
 // 共有シートから戻ってきたら、受け取り箱を読みなおす
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Inbox) inbox(); });
@@ -302,3 +328,4 @@ console.log(`[phase0] start native=${native}`);
 // 自作のプラグイン（受け取り箱）がネイティブ側に登録されているか
 if (native) console.log(`[inbox] -- 受け取り箱のプラグイン：${Cap.isPluginAvailable?.('Inbox') ? 'あり' : 'なし'}`);
 env();
+hapticsState();

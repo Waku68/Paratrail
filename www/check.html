@@ -71,8 +71,21 @@
     <div class="music-list"></div>
   </section>
 
+  <section id="haptics">
+    <h2>9. 振動</h2>
+    <p class="muted">アプリと同じ道（native.js の haptic）で、型ごとに1回ふるわせます（設計書 §3.8）。アプリの設定の「振動」が OFF のときと、iPhone の設定（サウンドと触覚）で「システムの触覚」がオフのときは、ふるえません。</p>
+    <div class="row">
+      <button data-run="feel" data-kind="select">SELECT</button>
+      <button data-run="feel" data-kind="lift">LIFT</button>
+      <button data-run="feel" data-kind="drop">DROP</button>
+      <button data-run="feel" data-kind="done">DONE</button>
+      <button data-run="feel" data-kind="fail">FAIL</button>
+    </div>
+    <ul class="results"></ul>
+  </section>
+
   <section id="log">
-    <h2>9. ログ</h2>
+    <h2>10. ログ</h2>
     <p class="muted">エラーと記録。おかしなことがあったら COPY して Claude に渡してください。</p>
     <div class="row"><button data-run="copyLog">COPY</button><button data-run="shareLog" class="ghost">SHARE</button><button data-run="clearLog" class="ghost">CLEAR</button></div>
     <pre class="log-view"></pre>

@@ -4,7 +4,7 @@
 
 GitHub Actions の Check（`.github/workflows/check.yml` の `screens`）でも、push のたびに `EXTRA=1` で流れる（Linux の Chrome。エラーがあれば落ちて、書き出しが Actions の画面に7日残る）。前後のくらべ（下）は手元でする。
 
-最後に、アプリの代役（`run.mjs` の `fakeCapacitor`。`window.Capacitor` と Preferences・Filesystem・Share・App をページの中だけで動かす）で、アプリの中でしか通らない道（`js/native.js`：消えない保存場所・共有・前に出た／裏に回った・見た写真の控え・まだ送っていない写真を読めなかったとき）も流します（書き出しは `native-*`）。振動（`haptic`）は `hapticsFlow`（書き出しは `haptics-*`）：代役の Haptics は呼ばれた型を `window.__native.haptics` に覚え、決めた場所で決めた型が出るか・設定の OFF で止まるか・ブラウザでは設定に出ないかを見る。代役の Filesystem のエラーは、本物と同じ番号つき（ない＝`OS-PLUG-FILE-0008`、読み書きの失敗＝`0013`。`window.__native.failRead` で、ある写真だけ読めなくできる）。本物の iPhone での動きは TestFlight で見ます。
+最後に、アプリの代役（`run.mjs` の `fakeCapacitor`。`window.Capacitor` と Preferences・Filesystem・Share・App をページの中だけで動かす）で、アプリの中でしか通らない道（`js/native.js`：消えない保存場所・共有・前に出た／裏に回った・見た写真の控え・まだ送っていない写真を読めなかったとき）も流します（書き出しは `native-*`）。振動（`haptic`）は `hapticsFlow`（書き出しは `haptics-*`）：代役の Haptics は呼ばれた型を `window.__native.haptics` に覚え、決めた場所で決めた型が出るか・設定の OFF で止まるか・ブラウザでは設定に出ないか・`check.html` の「9. 振動」のボタンを見る。代役の Filesystem のエラーは、本物と同じ番号つき（ない＝`OS-PLUG-FILE-0008`、読み書きの失敗＝`0013`。`window.__native.failRead` で、ある写真だけ読めなくできる）。本物の iPhone での動きは TestFlight で見ます。
 
 ```sh
 cd tests
