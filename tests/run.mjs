@@ -2111,22 +2111,32 @@ const ringAround = async (page, sel) => {
   const [l, t, r] = st.ring;
   return l <= box.x + 1 && r >= box.x + box.width - 1 && t <= Math.max(box.y, 8) + 1;
 };
+// 光らせる枠は動いて追いつく（スクロール・枠の動き）ので、囲むまで少し待つ（遅い機械でもぶれないように）
+const ringOn = async (page, sel, also = async () => true, ms = 5000) => {
+  for (const end = Date.now() + ms; ;) {
+    if (await ringAround(page, sel) && await also()) return true;
+    if (Date.now() > end) return false;
+    await page.waitForTimeout(150);
+  }
+};
 async function tourWalk(page, check, snap, { lang, last }) {
   const ja = lang === 'ja';
   const next = async () => { await page.locator('.tour-btns .btn').click(); await page.waitForTimeout(500); };
   const tapHole = async () => { const b = await page.locator('.tour-hole').boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await page.waitForTimeout(1000); };
   let st = await tourState(page);
   check(st?.n === '1 / 8' && st.text === (ja ? '写真の枠をタップすると、ふたりの写真を入れられます。' : 'Tap a photo frame to add a photo of the two of you.') && st.next === 'NEXT' && st.inert, `ツアーの1つ目がちがう（${JSON.stringify(st)}）`);
-  check(await ringAround(page, '.home .stage'), `1つ目で写真の台を光らせていない（${JSON.stringify(st?.ring)}）`);
+  check(await ringOn(page, '.home .stage'), `1つ目で写真の台を光らせていない（${JSON.stringify(st?.ring)}）`);
   // うしろの写真の枠は押せない（押しても何も開かない）
   const slot = await page.locator('.home .slot.a').boundingBox();
   await page.mouse.click(slot.x + slot.width / 2, slot.y + slot.height / 2); await page.waitForTimeout(400);
   check(!(await page.locator('dialog[open]').count()) && (await tourState(page))?.n === '1 / 8', 'ツアーのあいだに、うしろの写真の枠を押せた');
   await snap('tour-1');
-  await next(); await page.waitForTimeout(1000); st = await tourState(page);   // 年表までのスクロールと、光らせる枠が追いつくのを待つ
-  check(st?.n === '2 / 8' && await ringAround(page, '.home-tl') && await page.evaluate(() => window.scrollY) > 0, `2つ目で年表までスクロールして光らせていない（${JSON.stringify(st)}）`);
+  await next();
+  const tl = await ringOn(page, '.home-tl', async () => await page.evaluate(() => window.scrollY) > 0);   // 年表までスクロールして、枠が追いつくまで
+  st = await tourState(page);
+  check(st?.n === '2 / 8' && tl, `2つ目で年表までスクロールして光らせていない（${JSON.stringify(st)}）`);
   await next(); st = await tourState(page);
-  check(st?.n === '3 / 8' && st.next === null && st.text === (ja ? 'PLACES をタップしてみてください。' : 'Try tapping PLACES.') && await ringAround(page, '.tabbar a[href="#/map"]'), `3つ目で PLACES のタブを光らせていない・NEXT が出ている（${JSON.stringify(st)}）`);
+  check(st?.n === '3 / 8' && st.next === null && st.text === (ja ? 'PLACES をタップしてみてください。' : 'Try tapping PLACES.') && await ringOn(page, '.tabbar a[href="#/map"]'), `3つ目で PLACES のタブを光らせていない・NEXT が出ている（${JSON.stringify(st)}）`);
   check(await page.locator('.tour-hole').getAttribute('aria-label') === (ja ? 'Places を開く' : 'Open Places'), 'タブを押すボタンに読み上げの名前がない');
   await snap('tour-3');
   // 光っていないタブ（MOOD）は押せない
@@ -2134,12 +2144,12 @@ async function tourWalk(page, check, snap, { lang, last }) {
   await page.mouse.click(mood.x + mood.width / 2, mood.y + mood.height / 2); await page.waitForTimeout(400);
   check(await page.evaluate(() => location.hash) !== '#/mood', 'ツアーのあいだに、光っていないタブを押せた');
   await tapHole(); st = await tourState(page);
-  check(await page.evaluate(() => location.hash) === '#/map' && st?.n === '4 / 8' && await ringAround(page, '.places-top'), `PLACES のタブを押しても、地図の手順にならない（${JSON.stringify(st)}）`);
+  check(await page.evaluate(() => location.hash) === '#/map' && st?.n === '4 / 8' && await ringOn(page, '.places-top'), `PLACES のタブを押しても、地図の手順にならない（${JSON.stringify(st)}）`);
   await snap('tour-4', 600);
   await next(); await tapHole(); st = await tourState(page);
-  check(await page.evaluate(() => location.hash) === '#/mood' && st?.n === '6 / 8' && await ringAround(page, '.mood-top'), `MOOD のタブを押しても、グラフの手順にならない（${JSON.stringify(st)}）`);
+  check(await page.evaluate(() => location.hash) === '#/mood' && st?.n === '6 / 8' && await ringOn(page, '.mood-top'), `MOOD のタブを押しても、グラフの手順にならない（${JSON.stringify(st)}）`);
   await next(); await tapHole(); st = await tourState(page);
-  check(await page.evaluate(() => location.hash) === '#/more' && st?.n === '8 / 8' && st.next === 'DONE' && st.text.includes(last) && await ringAround(page, '.view .acc'), `MORE のタブを押しても、最後の手順にならない・文がちがう（${JSON.stringify(st)}）`);
+  check(await page.evaluate(() => location.hash) === '#/more' && st?.n === '8 / 8' && st.next === 'DONE' && st.text.includes(last) && await ringOn(page, '.view .acc'), `MORE のタブを押しても、最後の手順にならない・文がちがう（${JSON.stringify(st)}）`);
   await snap('tour-8');
   await next();
   check(await page.evaluate(() => location.hash) === '#/' && !(await tourState(page)) && !(await page.evaluate(() => document.getElementById('app').inert)), 'DONE で HOME にもどらない・ツアーが残る');
