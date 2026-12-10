@@ -10,6 +10,7 @@ import { openDetail, addEntry } from '../entries.js';
 import { todaysTapes, saveDays, cheer } from '../keepsake.js';
 import { startDateDialog } from './pair.js';
 import { haptic } from '../native.js';
+import { roomFor } from '../quota.js';
 
 // 記念日のテープ：写真の下のほうに、記念日1つにつき1本。＼ ／ ＼ と向きも字の流れもかわりばんこ（紙・紺・紙）。
 // 位置は写真の台の上から測るので、写真といっしょに動く。
@@ -347,6 +348,7 @@ function endCard(kind, recent = new Set()) {
 }
 
 async function setHero(k, e) {
+  if (!(await roomFor(1))) return;   // 写真の上限（設計書 D1）
   const blob = await pickPhoto({ aspect: k === 'a' ? '3:4' : '4:5' }); if (!blob) return;
   act(async () => {
     const photo = await store.uploadPhoto(blob);

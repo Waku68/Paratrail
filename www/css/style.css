@@ -894,6 +894,12 @@ dialog.ask.closing::backdrop { animation: fade .15s ease reverse forwards; }
 .sitem > h3 { margin: 0 0 8px; font-size: 15px; font-weight: 800; line-height: 1.4; }
 .sitem > .muted { margin: 8px 0 0; }
 .sitem > .check { margin-top: 0; }
+/* 写真の枚数と上限（設計書 D1） */
+.quota-count { margin: 0; font-family: var(--en); font-size: 22px; line-height: 1.2; }
+.quota-bar { height: 8px; margin-top: 8px; border: var(--line); border-radius: 3px; overflow: hidden; }
+.quota-bar > span { display: block; height: 100%; background: var(--navy); }
+.quota-bar.full > span { background: var(--accent); }
+.sitem .quota-btns { margin-top: 12px; }
 .sfold > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; list-style: none; font-size: 15px; font-weight: 800; }
 .sfold > summary::-webkit-details-marker { display: none; }
 .sfold > summary .chev { font-family: var(--en); font-size: 18px; transition: transform .25s; }

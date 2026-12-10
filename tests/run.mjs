@@ -51,6 +51,15 @@ function schemaFromMigrations() {
   return tables;
 }
 const SCHEMA = schemaFromMigrations();
+// 写真の上限（photo_quota.sql の photo_limits()）。代役（fake-supabase.js）は、ここから読んだ数で止める
+function limitsFromMigrations() {
+  const dir = path.join(here, '../supabase/migrations');
+  const sql = fs.readdirSync(dir).filter((n) => n.endsWith('.sql')).sort().map((n) => fs.readFileSync(path.join(dir, n), 'utf8')).join('\n');
+  const m = /function public\.photo_limits\(\)[\s\S]*?jsonb_build_object\('free', (\d+), 'paid', (\d+)\)/.exec(sql);
+  if (!m) throw new Error('マイグレーションに photo_limits() がない');
+  return { free: Number(m[1]), paid: Number(m[2]) };
+}
+const LIMITS = limitsFromMigrations();
 function seed(a, b, photo) {
   let n = 0; const id = () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`;
   const E = (section, author, o) => ({ id: id(), section, author, created_at: `2026-10-${String(10 + n).padStart(2, '0')}T03:00:00.000Z`, category: null, title: '', body: '', date: null, lat: null, lng: null, photo: null, ...o });
@@ -136,8 +145,8 @@ async function newPage(browser, mode, lang, { apple = true } = {}) {
   const live = { profiles: [{ id: U1, display_name: 'ao', notify: false }, { id: U2, display_name: 'haru', notify: false }],
     couples: [COUPLE], couple_members: [U1, U2].map((user_id) => ({ couple_id: C1, user_id, joined_at: COUPLE.created_at, left_at: null })),
     ...inCouple(seed(U1, U2, `${C1}/${U1}/p.jpg`)) };
-  await page.addInitScript(({ mode, lang, demo, live, schema }) => {
-    window.__schema = schema;
+  await page.addInitScript(({ mode, lang, demo, live, schema, limits }) => {
+    window.__schema = schema; window.__limits = limits;
     let n = 0; crypto.randomUUID = () => `99999999-0000-4000-8000-${String(++n).padStart(12, '0')}`;
     let s = 42; Math.random = () => { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296; };
     if (!sessionStorage.getItem('seeded')) {
@@ -146,7 +155,7 @@ async function newPage(browser, mode, lang, { apple = true } = {}) {
       if (mode === 'demo') localStorage.setItem('paratrail-demo', JSON.stringify(demo));
     }
     window.__seed = live;
-  }, { mode, lang, demo, live, schema: SCHEMA });
+  }, { mode, lang, demo, live, schema: SCHEMA, limits: LIMITS });
   if (mode === 'live' && apple) await page.addInitScript(appleStandIn);
   page.on('pageerror', (e) => errors.push(`[${mode}/${lang}] pageerror: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text())) errors.push(`[${mode}/${lang}] console: ${m.text()}`); });
@@ -1709,6 +1718,37 @@ function fakeCapacitor() {
         selectionEnd: () => { N.haptics.push('selectionEnd'); return later(); },
         vibrate: () => { N.haptics.push('vibrate'); return later(); },
       },
+      // アプリ内課金（StorePlugin.swift。設計書 D1）。window.__native.store の mode（ok・cancel・pending・fail）と restoreMode（ok・cancel）で答えを変える。
+      // 取引は、Apple の署名のかわりに「zqxapple」を付けた JWS の形（代役の Supabase の verify-purchase が読む）。
+      // owned：この Apple ID の購入（復元・entitlements で返す。読みこみなおしても残す）。approve()：保護者が承認した（アプリの外で決まった取引が届く）
+      Store: (() => {
+        const S = N.store = { mode: 'ok', restoreMode: 'ok', owned: JSON.parse(sessionStorage.getItem('__owned') || '[]'), finished: [], calls: [], listeners: [] };
+        const keepOwned = () => sessionStorage.setItem('__owned', JSON.stringify(S.owned));
+        const b64u = (o) => btoa(JSON.stringify(o)).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
+        const tx = (o = {}) => {
+          const n = S.owned.length + 1;
+          const t = { transactionId: `${7000 + n}`, originalTransactionId: `${9000 + n}`, bundleId: 'com.waku68.paratrail', productId: 'com.waku68.paratrail.photos',
+            purchaseDate: Date.now(), signedDate: Date.now(), inAppOwnershipType: 'PURCHASED', environment: 'Sandbox', appAccountToken: o.token };
+          const out = { jws: `${b64u({ alg: 'ES256' })}.${b64u(t)}.zqxapple`, transactionId: t.transactionId, productId: t.productId, revoked: false };
+          S.owned.push(out); keepOwned();
+          return out;
+        };
+        S.approve = () => { const t = tx(); S.listeners.forEach((f) => f(t)); return t; };
+        return {
+          products: ({ ids }) => later({ products: ids.filter((id) => id === 'com.waku68.paratrail.photos').map((id) => ({ id, displayPrice: '¥980', displayName: 'Photos' })) }),
+          purchase: ({ id, appAccountToken }) => {
+            S.calls.push({ id, appAccountToken });
+            if (S.mode === 'cancel') return later({ status: 'cancelled' });
+            if (S.mode === 'pending') return later({ status: 'pending' });
+            if (S.mode === 'fail') return fail('purchase failed (test)');
+            return later({ status: 'purchased', ...tx({ token: appAccountToken }) });
+          },
+          entitlements: () => later({ transactions: S.owned.filter((t) => !t.revoked) }),
+          restore: () => (S.restoreMode === 'cancel' ? failCode('CANCELED', 'canceled (test)') : later({ transactions: S.owned.filter((t) => !t.revoked) })),
+          finish: ({ transactionId }) => { S.finished.push(transactionId); return later(); },
+          addListener: (name, cb) => { if (name === 'transaction') S.listeners.push(cb); return later({ remove() {} }); },
+        };
+      })(),
       ...(apple && { AppleSignIn: apple }),
     },
   };
@@ -2002,6 +2042,126 @@ async function nativeFlow(browser) {
 
 // 振動（native.js の haptic。設計書 §3.8）：アプリの代役で、決めたところで決めた型を呼ぶか・設定の OFF で止まるか。
 // ブラウザ（代役なし）では振動の欄を出さない。テストの日（2026-11-28）は、お試しモードの付き合った日（2024-06-28）の月の記念日
+// 写真の上限と買い切り（設計書 D1）。ao（U1）と haru（U2）のふたり（C1）、アプリの代役で：
+//  設定に 0 / 100 枚 → 99 枚まで埋めて、100 枚目は置ける → 写真をえらぶ前に「いっぱい」と「上限を外す（¥980）」→ 上限をこえた写真は代役の Supabase が断り、わかる言葉で知らせる
+//  → 買うのをやめた → 買えたのにサーバーに届かない（取引は終えない）→ 前に出たとき送りなおして上限が外れる（取引を終える）→ 相手から見ても 5,000 枚
+//  → 返金で外れる → 復元しても古い取引では戻らない → 承認待ち → 承認されたら（アプリの外の取引）外れる → 相手のアカウントで復元すると「別のアカウントで使われています」
+//  ブラウザ（アプリでない）では買えないと出す
+async function quotaFlow(browser) {
+  const check = (ok, msg) => { if (!ok) errors.push(`[quota] ${msg}`); };
+  {   // ブラウザ
+    const { ctx, page } = await newPage(browser, 'live', 'ja');
+    await page.goto(BASE); await page.waitForTimeout(900); await signIn(page); await page.waitForTimeout(1200);
+    await go(page, '#/more/settings'); await page.waitForTimeout(800);
+    const t = (await page.locator('.quota-count').locator('..').textContent().catch(() => '')) || '';
+    check(t.includes('0 / 100 枚') && t.includes('iPhone のアプリから') && !(await page.locator('.quota-btns').count()), `ブラウザの設定の写真の枚数がちがう（${t.slice(0, 80)}）`);
+    await ctx.close();
+  }
+  const { ctx, page } = await newPage(browser, 'live', 'ja');
+  await page.addInitScript(fakeCapacitor);
+  const snap = snapper(page, 'quota');
+  const fake = (fn, arg) => page.evaluate(fn, arg);
+  const rpcAs = rpcAsOn(page);
+  const asked = () => page.locator('dialog.ask[open]');
+  const askText = async () => (await asked().textContent().catch(() => '')) || '';
+  const closeAsk = async () => { await asked().locator('.btn').last().click(); await page.waitForTimeout(400); };
+  const settings = async () => { await go(page, '#/'); await page.waitForTimeout(200); await go(page, '#/more/settings'); await page.waitForTimeout(800); };
+  const card = async () => (await page.locator('.quota-count').locator('..').textContent().catch(() => '')) || '';
+  const S = () => fake(() => ({ finished: window.__native.store.finished, calls: window.__native.store.calls, purchases: window.__fake.purchases }));
+  const upload = () => fake(async () => {
+    const { store } = await import('/js/state.js');
+    try { await store.uploadPhoto(new Blob([new Uint8Array(100)], { type: 'image/jpeg' })); return 'ok'; } catch (e) { return e.message; }
+  });
+  await page.goto(BASE); await page.waitForTimeout(900); await signIn(page); await page.waitForTimeout(1200);
+  await settings();
+  let c = await card();
+  check(c.includes('0 / 100 枚') && c.includes('100 枚まで無料'), `はじめの写真の枚数がちがう（${c.slice(0, 80)}）`);
+  check(await page.locator('.quota-btns .btn').textContent() === '上限を外す（¥980）' && await page.locator('.quota-btns .link').textContent() === '購入を復元', '上限を外す（値段つき）・購入を復元のボタンがない');
+  await page.locator('.quota-count').scrollIntoViewIfNeeded(); await snap('settings-free', 200);
+  // 99 枚まで埋める（相手の写真・自分だけの写真もまぜて）→ 100 枚目は置ける
+  await fake((c1) => { for (let i = 0; i < 99; i++) window.__fake.uploads.push(`${i % 4 ? '' : 'secret/'}${c1}/22222222-2222-4222-8222-222222222222/f${i}.jpg`); }, C1);
+  await settings();
+  check((await card()).includes('99 / 100 枚'), `99 枚の表示がちがう（${(await card()).slice(0, 40)}）`);
+  check(await upload() === 'ok', '100 枚目を置けない');
+  // 写真をえらぶ前に知らせる（えらぶ画面は開かない）
+  await go(page, '#/more/like'); await page.waitForTimeout(400);
+  await page.locator('.head .btn').click(); await page.waitForTimeout(400);
+  await page.locator('dialog.modal[open] .drop').click(); await page.waitForTimeout(600);
+  let a = await askText();
+  check(a.includes('写真がいっぱいです') && a.includes('100 枚まで') && a.includes('文字だけの記録') && a.includes('上限を外す（¥980）'), `いっぱいのお知らせがちがう（${a.slice(0, 120)}）`);
+  await snap('full-ask', 200);
+  await asked().locator('.btn.ghost').click(); await page.waitForTimeout(300);
+  await page.locator('dialog.modal[open] .x').click().catch(() => {}); await page.waitForTimeout(300);
+  // 先に知らせるのをすりぬけても、代役の Supabase（本物は置き場の決まり）が断る。わかる言葉で知らせ、送りなおさない
+  const over = await upload();
+  check(over.includes('上限'), `上限をこえた写真が断られない・知らせがちがう（${over}）`);
+  check(await fake(async () => (await import('/js/state.js')).store.pendingPhotos()) === 0, '断られた写真が、送るものに残っている');
+  // 買うのをやめた：何も出ない・上限のまま
+  await settings();
+  await fake(() => { window.__native.store.mode = 'cancel'; });
+  await page.locator('.quota-btns .btn').click(); await page.waitForTimeout(600);
+  check(!(await asked().count()) && (await S()).purchases.length === 0, '買うのをやめたのに何か起きた');
+  // 買えたのに、サーバーに届かない → 確かめられないと知らせ、取引は終えない
+  await fake(() => { window.__native.store.mode = 'ok'; window.__fake.failOnce = new Set(['verify-purchase']); });
+  await page.locator('.quota-btns .btn').click(); await page.waitForTimeout(800);
+  a = await askText();
+  let st = await S();
+  check(a.includes('購入を確かめられませんでした') && !st.finished.length && !st.purchases.length, `届かなかったときの知らせ・取引の扱いがちがう（${a.slice(0, 40)} 終えた ${st.finished.length}）`);
+  check(st.calls[st.calls.length - 1]?.appAccountToken === U1 && st.calls[st.calls.length - 1]?.id === 'com.waku68.paratrail.photos', `買うときに製品 ID・ログインした人の ID を渡していない（${JSON.stringify(st.calls)}）`);
+  await closeAsk();
+  // 前に出たとき（開きなおしたとき）、端末の購入を送りなおして上限が外れ、取引を終える
+  // （代役の Supabase は読みこみなおすと空になるので、読みこみなおさずに「前に出た」を送る）
+  await fake(() => window.__native.fire('resume')); await page.waitForTimeout(1200);
+  st = await S();
+  check(st.purchases.length === 1 && st.purchases[0].user_id === U1 && !st.purchases[0].revoked && st.finished.length === 1, `開きなおしても送りなおさない（${JSON.stringify(st)}）`);
+  await settings();
+  c = await card();
+  check(c.includes('100 / 5,000 枚') && c.includes('上限を外しました') && !(await page.locator('.quota-btns').count()), `買ったあとの設定がちがう（${c.slice(0, 80)}）`);
+  await page.locator('.quota-count').scrollIntoViewIfNeeded(); await snap('settings-paid', 200);
+  const theirs = await rpcAs(U2, 'photo_quota');
+  check(theirs?.limit === 5000 && theirs?.buyer === 'partner', `相手から見て上限が外れていない（${JSON.stringify(theirs)}）`);
+  check(await upload() === 'ok', '買ったあとに 101 枚目を置けない');
+  // 返金（本物は App Store の知らせ。返金のほうが新しい署名）→ 上限に戻る。前の写真は数えたまま、足すのは止まる
+  await fake(() => { const p = window.__fake.purchases[0]; p.revoked = true; p.signed += 1; });
+  await settings();
+  c = await card();
+  check(c.includes('101 / 100 枚') && await page.locator('.quota-bar.full').count() === 1 && await page.locator('.quota-btns').count() === 1, `返金のあとの設定がちがう（${c.slice(0, 60)}）`);
+  // 復元しても、端末に残っていた古い取引では戻らない
+  await page.locator('.quota-btns .link').click(); await page.waitForTimeout(800);
+  a = await askText();
+  check(a.includes('この購入は返金されています') && (await S()).purchases[0].revoked, `返金ずみの購入を復元したときがちがう（${a.slice(0, 40)}）`);
+  await closeAsk();
+  // 復元をやめた：何も出ない
+  await fake(() => { window.__native.store.restoreMode = 'cancel'; });
+  await page.locator('.quota-btns .link').click(); await page.waitForTimeout(600);
+  check(!(await asked().count()), '復元をやめたのに何か出た');
+  await fake(() => { window.__native.store.restoreMode = 'ok'; });
+  // 承認待ち → 承認された（アプリの外で決まった取引が届く）→ 外れる
+  await fake(() => { window.__native.store.mode = 'pending'; });
+  await page.locator('.quota-btns .btn').click(); await page.waitForTimeout(600);
+  a = await askText();
+  check(a.includes('購入の承認を待っています') && (await S()).purchases.length === 1, `承認待ちのときがちがう（${a.slice(0, 40)}）`);
+  await closeAsk();
+  await fake(() => window.__native.store.approve()); await page.waitForTimeout(800);
+  a = await askText();
+  st = await S();
+  check(a.includes('上限を外しました') && st.purchases.length === 2 && !st.purchases[1].revoked, `承認されたあとに外れない（${a.slice(0, 40)}）`);
+  await snap('thanks', 200);
+  await closeAsk();
+  // 相手のアカウント（同じ端末・同じ Apple ID）で復元：もう ao の購入なので「別のアカウントで使われています」。ふたりの上限も外れない
+  await fake(() => { for (const p of window.__fake.purchases) { p.revoked = true; p.signed += 1; } });
+  await page.locator('button', { hasText: 'LOG OUT' }).click(); await page.waitForTimeout(700);
+  await signIn(page, 'haru'); await page.waitForTimeout(1500);
+  await settings();
+  await page.locator('.quota-btns .link').click(); await page.waitForTimeout(800);
+  a = await askText();
+  st = await S();
+  check(a.includes('別のアカウントで使われています') && st.purchases.every((p) => p.user_id === U1), `相手のアカウントでの復元がちがう（${a.slice(0, 40)}）`);
+  await closeAsk();
+  check((await card()).includes('/ 100 枚'), '別のアカウントの購入で上限が外れた');
+  await ctx.close();
+}
+
 async function hapticsFlow(browser) {
   const check = (ok, msg) => { if (!ok) errors.push(`[haptics] ${msg}`); };
   {   // ブラウザ
@@ -2103,7 +2263,7 @@ try {
     pick('live', 'appleFlow', () => appleFlow(browser)), pick('live', 'welcomeFlow', () => welcomeFlow(browser)), pick('live', 'welcomeEnFlow', () => welcomeEnFlow(browser)),
     pick('live', 'pairFlow', () => pairFlow(browser)), pick('live', 'pairEnFlow', () => pairEnFlow(browser)), pick('live', 'dateLaterFlow', () => dateLaterFlow(browser)), pick('boot', 'bootFlow', () => bootFlow(browser)),
     pick('native', 'nativeFlow', () => nativeFlow(browser)), pick('native', 'nativeWelcomeFlow', () => nativeWelcomeFlow(browser)),
-    pick('native', 'hapticsFlow', () => hapticsFlow(browser))].filter(Boolean)) {
+    pick('native', 'hapticsFlow', () => hapticsFlow(browser)), pick('native', 'quotaFlow', () => quotaFlow(browser))].filter(Boolean)) {
     try { await f(); } catch (e) { errors.push(`FLOW FAILED: ${e.message.split('\n')[0]}`); if (process.env.STACK) console.log(e.stack); }
   }
 } finally {

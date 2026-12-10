@@ -11,8 +11,10 @@ import * as theme from '../theme.js';
 import { boardLook, setBoardLook } from '../cork.js';
 import { act, refresh, draw, pageNav, pageHead, start } from '../shell.js';
 import { scopeTag } from '../scope.js';
-import { shareFile, appIcon, haptics, haptic } from '../native.js';
+import { shareFile, appIcon, haptics, haptic, storeKit } from '../native.js';
 import { partnerItem, startItem, unpairParts, closedBlock, deleteParts } from './pair.js';
+import { readQuota, buy, restorePurchase, fmt } from '../quota.js';
+import { PRODUCT } from '../server.js';
 
 // アプリでは共有シート（「ファイルに保存」など）、ブラウザではダウンロード（native.js の shareFile）
 async function backup() {
@@ -106,15 +108,21 @@ async function restore() {
     return;
   }
   const count = T('settings.restoreCounts', { entries: myE.length, moods: lostM.length, comments: myC.length });
-  if (!(await ask(T('settings.restoreAsk'), { text: `${T('settings.restoreWill', { counts: count })}${othersNote ? ` ${othersNote}` : ''}`, ok: btnLabel(T('settings.restoreConfirm'), T('settings.restoreConfirmSub')) }))) return;
+  // 写真の上限（設計書 D1）：入りきらない分は、先に知らせて、その記録は写真なしで戻す（文字は全部戻す）
+  const photos = myE.reduce((n, e) => n + (e.photo ? 1 : 0) + morePhotos(e).length, 0);
+  const q = photos ? await readQuota() : null;
+  let room = q ? q.left : Infinity;
+  const limitNote = photos > room ? ` ${T('settings.restorePhotoLimit', { n: fmt(photos), left: fmt(room) })}` : '';
+  if (!(await ask(T('settings.restoreAsk'), { text: `${T('settings.restoreWill', { counts: count })}${othersNote ? ` ${othersNote}` : ''}${limitNote}`, ok: btnLabel(T('settings.restoreConfirm'), T('settings.restoreConfirmSub')) }))) return;
+  const upload = async (blob, opts) => { if (!blob || room <= 0) return null; room--; return store.uploadPhoto(blob, opts); };
   await act(async () => {
     for (const e of myE) {
       const blob = e.photo ? await photoOf(e.was ?? e.id) : null;   // zip の中は前の ID の名前
+      const photo = await upload(blob, { secret: e.section === 'secret' });
       // ほかの写真（zip の中の名前で入っている）。戻せたものだけ並べる。なければ欄ごと送らない
       const more = [];
-      for (const name of morePhotos(e)) { const b2 = await photoOf(name); if (b2) more.push(await store.uploadPhoto(b2)); }
-      await store.restore('entries', { ...only(e, ENTRY_COLS), photo: blob ? await store.uploadPhoto(blob, { secret: e.section === 'secret' }) : null,
-        ...(more.length ? { more_photos: more } : {}) });
+      for (const name of morePhotos(e)) { const p = await upload(await photoOf(name)); if (p) more.push(p); }
+      await store.restore('entries', { ...only(e, ENTRY_COLS), photo, ...(more.length ? { more_photos: more } : {}) });
     }
     for (const m of lostM) await store.restore('moods', only(m, MOOD_COLS));
     for (const c of myC) await store.restore('comments', only(c, COMMENT_COLS));
@@ -148,6 +156,7 @@ function settingsPage() {
           h('button', { class: 'btn', onclick: () => act(() => store.saveProfile({ display_name: name.value.trim() })) }, T('settings.saveName')))),
       live && partnerItem(),
       live && startItem(),
+      live && quotaItem(),
       live && fold('unpair', partner() ? T('pair.unpairTitle') : T('pair.closeTitle'), 'sitem sfold', ...unpairParts(backupButton()))),
     group(T('settings.groupDevice'), scopeTag('device'),
       h('p', { class: 'sg-lead' }, T('settings.changesHereDontAffectYour')),
@@ -171,6 +180,33 @@ function settingsPage() {
       store.mode === 'supabase' && fold('delete', T('pair.deleteTitle'), 'sitem sfold', ...deleteParts())),
     // 困ったときに見る画面（エラーと記録）。ふだんは使わないので、いちばん下に小さく
     h('div', { class: 'sfoot' }, h('a', { class: 'link', href: '#/more/settings/log' }, T('settings.openLog'))));
+}
+// 写真の枚数と上限（設計書 D1）：「37 / 100」とバー、上限を外す（値段は StoreKit から）・購入を復元。
+// 読みこむまでは「読みこみ中」。買えたら・復元できたら、描きなおす
+function quotaItem() {
+  const card = item(T('quota.title'), h('p', { class: 'muted' }, T('quota.loading')));
+  const paint = async () => {
+    const q = await readQuota();
+    if (!q) { card.replaceChildren(h('h3', {}, T('quota.title')), h('p', { class: 'muted' }, T('quota.couldntLoad'))); return; }
+    const used = q.used + q.pending;
+    const product = !q.paid && storeKit ? await storeKit.product(PRODUCT) : null;
+    const run = (fn) => async (ev) => { const b = ev.currentTarget; b.disabled = true; try { if (await fn()) await paint(); } finally { b.disabled = false; } };
+    const lead = !q.paid ? T('quota.leadFree', { free: fmt(q.free), paid: fmt(q.paid_limit) })
+      : q.buyer === 'me' ? T('quota.leadPaidMe', { paid: fmt(q.paid_limit) }) : T('quota.leadPaidPartner', { paid: fmt(q.paid_limit) });
+    card.replaceChildren(h('h3', {}, T('quota.title')),
+      h('p', { class: 'quota-count' }, T('quota.count', { used: fmt(used), limit: fmt(q.limit) })),
+      h('div', { class: `quota-bar${used >= q.limit ? ' full' : ''}`, role: 'progressbar', 'aria-label': T('quota.barLabel'),
+        'aria-valuemin': '0', 'aria-valuemax': String(q.limit), 'aria-valuenow': String(Math.min(used, q.limit)) },
+      h('span', { style: `width: ${Math.min(100, Math.round((used / q.limit) * 100))}%` })),
+      h('p', { class: 'muted' }, lead),
+      !q.paid && (storeKit
+        ? h('div', { class: 'row quota-btns' },
+          h('button', { class: 'btn', onclick: run(buy) }, product ? T('quota.unlockWithPrice', { price: product.displayPrice }) : T('quota.unlock')),
+          h('button', { class: 'link', onclick: run(restorePurchase) }, T('quota.restore')))
+        : h('p', { class: 'muted' }, T('quota.appOnly'))));
+  };
+  paint().catch((e) => console.warn('quota item:', e?.message || e));
+  return card;
 }
 function themeItem() {
   let cur = theme.load();

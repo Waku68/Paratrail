@@ -7,7 +7,11 @@
 //    一覧にあって、ここにまだ中身を書いていないものは、呼ぶとエラー（中身は、呼ぶ画面を作るときに書く。ペアの4つは Phase 2 の 12、
 //    付き合った日・解除・元に戻す・自分の分を保存・退会は 13）
 //  ・解除したふたり（30日のあいだ）の自分のフォルダの写真は、本人が読める（closing.sql の left_recently）
-const { RPC, FUNCTIONS, checkCall } = await import('/js/server.js').catch(() => ({}));
+//  ・写真は、ふたりで合わせて（secret も）無料なら 100 枚、どちらかが買っていれば 5,000 枚で置けなくなる（photo_quota.sql。数は run.mjs が
+//    マイグレーションの photo_limits() から読んで window.__limits に入れる）。記録の写真の列は、置き場の場所の形だけ
+//  ・買ったこと（verify-purchase）：代役の StoreKit（run.mjs の fakeCapacitor）が作る取引を、Apple の署名のかわりに「zqxapple」で確かめる。
+//    1つの購入を持てるのは1人だけ。返金された取引で外れる
+const { RPC, FUNCTIONS, PRODUCT, checkCall } = await import('/js/server.js').catch(() => ({}));
 const U1 = '11111111-1111-4111-8111-111111111111', U2 = '22222222-2222-4222-8222-222222222222';
 // Apple でサインインの代役（run.mjs の appleStandIn）が入れる sub → 今いる人
 const APPLE_USERS = { 'zqx-apple-ao': U1, 'zqx-apple-haru': U2 };
@@ -19,6 +23,7 @@ const db = window.__fake = {
   tables: { couples: [], couple_members: [], invites: [], ...seed },
   channels: [],
   uploads: [],   // 送れた写真の名前（アプリの代役のテストで見る）
+  purchases: [],   // 買ったこと { otid, user_id, revoked, signed }（photo_quota.sql の purchases）
   // 今いるふたり（本物の my_couple() と同じ：抜けていない・解除中でない）
   coupleOf(user) {
     const m = this.tables.couple_members.find((x) => x.user_id === user && !x.left_at
@@ -51,6 +56,22 @@ const db = window.__fake = {
 const fail = () => { if (db.offline) throw new TypeError('Failed to fetch'); };
 const me = () => db.session?.user.id;
 const mine = () => db.coupleOf(me());
+// 写真の上限（photo_quota.sql）：ふたりの写真の枚数（両方の置き場）・買っているか・上限
+const LIMITS = window.__limits || { free: 100, paid: 5000 };
+const photosUsed = (c) => db.uploads.filter((n) => n.replace(/^secret\//, '').startsWith(`${c}/`)).length;
+const hasPurchase = (who) => db.purchases.some((p) => p.user_id === who && !p.revoked);
+const couplePaid = (c) => db.tables.couple_members.some((m) => m.couple_id === c && !m.left_at && hasPurchase(m.user_id));
+const photoLimit = (c) => (couplePaid(c) ? LIMITS.paid : LIMITS.free);
+// 記録の写真の列は、置き場の場所の形だけ（entries_photo_path・entries_more_photos_path）
+const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+const PHOTO_PATH = new RegExp(`^(secret/)?${UUID}/${UUID}/[A-Za-z0-9_-]{1,64}\\.jpg$`);
+function badPhotoColumns(row) {
+  if ('photo' in row && row.photo !== null && !PHOTO_PATH.test(String(row.photo))) return 'entries_photo_path';
+  const more = row.more_photos;
+  if (more !== undefined && more !== null && !(Array.isArray(more) && more.length <= 50 && more.every((x) => typeof x === 'string' && PHOTO_PATH.test(x)))) return 'entries_more_photos_path';
+  return null;
+}
+const checkFail = (name) => ({ data: null, error: { code: '23514', message: `new row for relation "entries" violates check constraint "${name}"` }, status: 400 });
 const rls = (table) => ({ data: null, error: { message: `new row violates row-level security policy for table "${table}"`, code: '42501' }, status: 403 });
 
 // 本物の決まり（RLS）と同じ見え方
@@ -95,6 +116,7 @@ function query(table) {
       if (bad) return bad;
       if (rows.some((r) => r.id === q.row.id)) return { data: null, error: { message: 'duplicate', code: '23505' }, status: 409 };
       if (!insertable(table, q.row)) return rls(table);
+      if (table === 'entries' && badPhotoColumns(q.row)) return checkFail(badPhotoColumns(q.row));
       rows.push({ ...q.row }); db.emit(table, q.row);
       return { data: null, error: null, status: 201 };
     }
@@ -107,7 +129,10 @@ function query(table) {
       if (hit) Object.assign(hit, q.row); else rows.push({ id: crypto.randomUUID(), ...q.row });
       return { data: null, error: null, status: 200 };
     }
-    if (q.op === 'update') { const bad = badColumns(table, q.patch, false); if (bad) return bad; }
+    if (q.op === 'update') {
+      const bad = badColumns(table, q.patch, false); if (bad) return bad;
+      if (table === 'entries' && badPhotoColumns(q.patch)) return checkFail(badPhotoColumns(q.patch));
+    }
     // プロフィールを書きかえられるのは自分の分だけ（本物の profiles update own）
     const hits = rows.filter((r) => match(r) && (table !== 'profiles' || r.id === me()));
     if (q.op === 'update') hits.forEach((r) => { Object.assign(r, q.patch); db.emit(table, r, 'update'); });
@@ -274,6 +299,14 @@ const RPC_BODIES = {
       photos: db.uploads.map((n) => (n.startsWith('secret/') ? { bucket: 'secret', path: n.slice(7) } : { bucket: 'photos', path: n }))
         .filter((p) => p.path.startsWith(`${couple}/${who}/`)) });
   }),
+  // 写真の枚数と上限（photo_quota.sql の photo_quota）
+  photo_quota: signed((_, who) => {
+    const c = mine();
+    const me = hasPurchase(who);
+    const theirs = !!c && db.tables.couple_members.some((m) => m.couple_id === c && !m.left_at && m.user_id !== who && hasPurchase(m.user_id));
+    return ok({ used: c ? photosUsed(c) : 0, limit: me || theirs ? LIMITS.paid : LIMITS.free, free: LIMITS.free, paid_limit: LIMITS.paid,
+      paid: me || theirs, buyer: me ? 'me' : theirs ? 'partner' : null });
+  }),
 };
 // 退会（supabase/functions/delete-account と closing.sql の close_for_deletion と同じ順に）。
 // Apple の取り消しは、鍵が入る 15 までは本物も 'skipped'。アカウントを消すと、同じ Apple ID でサインインしたら新しい空のアカウントになる
@@ -294,7 +327,31 @@ const FUNCTION_BODIES = {
     db.tables.moods = (db.tables.moods || []).filter((r) => r.user_id !== who);
     for (const m of [APPLE_USERS, db.appleUsers || {}]) for (const [sub, id] of Object.entries(m)) if (id === who) delete m[sub];
     (db.deleted ||= []).push({ who, code: typeof args?.authorizationCode === 'string' && !!args.authorizationCode });
+    db.purchases = db.purchases.filter((p) => p.user_id !== who);   // 本物は on delete cascade（同じ Apple ID で作りなおしたら復元できる）
     return ok({ deleted: true, apple: 'skipped', photos: gone.length });
+  },
+  // 買ったことを記録する（supabase/functions/verify-purchase と apply_transaction と同じところで断る）。
+  // 本物は Apple の署名を確かめる。代役の StoreKit の取引は、署名のところが「zqxapple」
+  'verify-purchase': ({ jws }) => {
+    const who = me();
+    if (!who) return fnError(401, 'not_signed_in');
+    let tx;
+    try {
+      const [, body, sig] = String(jws).split('.');
+      if (sig !== 'zqxapple') throw new Error('sig');
+      tx = JSON.parse(atob(body.replace(/-/g, '+').replace(/_/g, '/')));
+    } catch { return fnError(400, 'bad_jws'); }
+    if (tx.bundleId !== 'com.waku68.paratrail') return fnError(400, 'wrong_app');
+    if (tx.productId !== PRODUCT) return fnError(400, 'wrong_product');
+    if (tx.inAppOwnershipType && tx.inAppOwnershipType !== 'PURCHASED') return fnError(400, 'not_purchaser');
+    if (!/^(production|sandbox)$/i.test(tx.environment || '')) return fnError(400, 'wrong_environment');
+    const otid = String(tx.originalTransactionId);
+    let row = db.purchases.find((p) => p.otid === otid);
+    if (row && row.user_id !== who) return ok({ status: 'taken' });
+    if (!row) db.purchases.push(row = { otid, user_id: who, revoked: !!tx.revocationDate, signed: tx.signedDate });
+    else if (tx.signedDate >= row.signed) Object.assign(row, { revoked: !!tx.revocationDate, signed: tx.signedDate });
+    (db.verified ||= []).push(otid);
+    return ok({ status: row.revoked ? 'revoked' : 'active' });
   },
 };
 for (const [bodies, list, what] of [[RPC_BODIES, RPC, 'RPC'], [FUNCTION_BODIES, FUNCTIONS, 'FUNCTIONS']]) {
@@ -376,12 +433,14 @@ export function createClient(url, key, opts) {
         },
         async upload(name) {
           try { fail(); } catch (e) { return { error: { message: e.message } }; }
-          if (!own(name)) return { error: { message: 'new row violates row-level security policy' } };
+          if (!own(name) || photosUsed(mine()) >= photoLimit(mine())) return { error: { message: 'new row violates row-level security policy' } };
           db.uploads.push(shown(name)); return { error: null };
         },
         async remove(names) {
           try { fail(); } catch (e) { return { error: { message: e.message } }; }
-          return { data: names.filter(own).map((name) => ({ name })), error: null };
+          const gone = names.filter(own);
+          db.uploads = db.uploads.filter((n) => !gone.map(shown).includes(n));
+          return { data: gone.map((name) => ({ name })), error: null };
         },
       };
     } },
