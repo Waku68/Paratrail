@@ -28,6 +28,9 @@ body {
 .apple-btn:disabled { opacity: .45; cursor: default; }
 .login-foot { margin-top: 28px; border-top: var(--line); padding-top: 4px; }
 .login-foot.row { justify-content: space-between; padding-top: 10px; }
+/* プライバシーポリシー・利用規約・問題を報告（links.js）。設定・最初の画面・ログインの画面のいちばん下 */
+.legal-links { display: flex; flex-wrap: wrap; column-gap: 18px; }
+.legal-links .link { letter-spacing: 0; }
 /* 最初の画面（pages/welcome.js） */
 .welcome-form, .welcome-choices { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
 .welcome-form > .btn, .welcome-choices > .btn { width: 100%; min-height: 56px; }

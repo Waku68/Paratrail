@@ -13,6 +13,7 @@ import { act, refresh, draw, pageNav, pageHead, start } from '../shell.js';
 import { scopeTag } from '../scope.js';
 import { shareFile, appIcon, haptics, haptic } from '../native.js';
 import { partnerItem, startItem, unpairParts, closedBlock, deleteParts } from './pair.js';
+import { legalLinks } from '../links.js';
 
 // アプリでは共有シート（「ファイルに保存」など）、ブラウザではダウンロード（native.js の shareFile）
 async function backup() {
@@ -169,8 +170,8 @@ function settingsPage() {
             h('button', { class: 'link', onclick: async () => { if (await ask(T('settings.deleteEverythingWrittenInDemo'), { ok: btnLabel(T('settings.deleteAllConfirm'), T('settings.deleteAllConfirmSub')), danger: true })) { localStorage.removeItem(localKey('paratrail-demo')); location.reload(); } } }, T('settings.clearDemo'))))
         : item(null, h('button', { class: 'btn ghost', onclick: async () => { await store.signOut(); location.hash = '#/'; start(); } }, T('settings.logOut'))),
       store.mode === 'supabase' && fold('delete', T('pair.deleteTitle'), 'sitem sfold', ...deleteParts())),
-    // 困ったときに見る画面（エラーと記録）。ふだんは使わないので、いちばん下に小さく
-    h('div', { class: 'sfoot' }, h('a', { class: 'link', href: '#/more/settings/log' }, T('settings.openLog'))));
+    // プライバシーポリシー・利用規約・問題を報告（links.js。審査 1.2）と、困ったときに見る画面（エラーと記録）。ふだんは使わないので、いちばん下に小さく
+    h('div', { class: 'sfoot' }, legalLinks(), h('a', { class: 'link', href: '#/more/settings/log' }, T('settings.openLog'))));
 }
 function themeItem() {
   let cur = theme.load();

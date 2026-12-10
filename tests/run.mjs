@@ -789,10 +789,22 @@ async function appleFlow(browser) {
   await ctx.close();
 }
 
+// プライバシーポリシー・利用規約・問題を報告のリンク（www/js/links.js）：その言語のページを、新しい窓（アプリでは Safari）で開く
+const SITE = 'https://waku68.github.io/Paratrail/';
+async function legalLinks(page, lang, where, check) {
+  const got = await page.locator('.legal-links a').evaluateAll((as) => as.map((a) => [a.getAttribute('href'), a.target, a.textContent]));
+  const want = lang === 'ja'
+    ? [['privacy.html', 'プライバシーポリシー'], ['terms.html', '利用規約'], ['support.html#report', '問題を報告']]
+    : [['privacy.html', 'Privacy Policy'], ['terms.html', 'Terms of Use'], ['support.html#report', 'Report a problem']];
+  check(got.length === 3 && want.every(([p, t], i) => got[i][0] === `${SITE}${lang}/${p}` && got[i][1] === '_blank' && got[i][2] === t),
+    `${where} のポリシー・規約・問題を報告のリンクがちがう（${JSON.stringify(got)}）`);
+}
+
 // 最初の画面（ログインあり・代役の Supabase。phase2.md の 12）：
 //  はじめての人：名前（Apple がくれた名前が入っている・空では進めない）→ 作る → 付き合いはじめた日（えらばないと進めない・先の日はえらべない）→
 //  ふたりの場所と招待コードができる → SHARE で、コードの入った文を送る → 描きなおしても、コードの画面のまま →
 //  START で、1人のまま書き始められる（どのタブも開ける）
+//  （はじめに、ログインの画面のポリシー・規約・問題を報告のリンク。英語の最初の画面と設定は welcomeEnFlow）
 //  もう一人：コードをまちがえると断られる → 小文字・ハイフンなしでも通る → 「◯◯さんとペアになりますか？」→ 入る → ふたりの画面
 //  まちがいが10回続くと、しばらく受けつけない。ログに招待コード・名前は出ない
 async function welcomeFlow(browser) {
@@ -813,6 +825,7 @@ async function welcomeFlow(browser) {
   // 共有シートのかわり：送ろうとした文を覚えておく
   await page.addInitScript(() => { Object.defineProperty(navigator, 'share', { configurable: true, value: async ({ text }) => { (window.__shared ||= []).push(text); } }); });
   await page.goto(BASE); await page.waitForTimeout(600);
+  await legalLinks(page, 'ja', 'ログインの画面', check);
 
   /* はじめての人：名前 */
   await signIn(page, 'aki', 'ok', APPLE_NAME); await page.waitForTimeout(1200);
@@ -976,7 +989,9 @@ async function welcomeEnFlow(browser) {
   const fits = async (step) => check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `英語の ${step} が横にはみ出す`);
   const next = async () => { await page.locator('.welcome-form button[type=submit]').click(); await page.waitForTimeout(800); };
   await page.goto(BASE); await page.waitForTimeout(600);
+  await legalLinks(page, 'en', '英語のログインの画面', check);
   await signIn(page, 'en1'); await page.waitForTimeout(1200);
+  await legalLinks(page, 'en', '英語の最初の画面', check);
   await page.locator('.welcome-form input').fill('zqxAki'); await snap('name', 100); await fits('name');
   await next(); await snap('choose', 100); await fits('choose');
   await page.locator('.welcome-choices .btn').first().click(); await page.waitForTimeout(400); await snap('create', 100); await fits('create');
@@ -986,6 +1001,7 @@ async function welcomeEnFlow(browser) {
   const code = await page.locator('.invite-code').textContent().catch(() => '');
   await page.locator('.welcome-go .btn', { hasText: 'START' }).click(); await page.waitForTimeout(1200);
   await go(page, '#/more/settings'); await page.waitForTimeout(300); await openFolds(page);
+  await legalLinks(page, 'en', '英語の設定', check); await fits('settings');
   await page.locator('button', { hasText: 'LOG OUT' }).click(); await page.waitForTimeout(700);
   await signIn(page, 'en2'); await page.waitForTimeout(1200);
   await page.locator('.welcome-form input').fill('zqxBo'); await next();

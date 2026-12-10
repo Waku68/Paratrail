@@ -17,6 +17,7 @@ import { btnLabel } from '../ask.js';
 import { shareText, haptic } from '../native.js';
 import { today, ymd, md } from '../dates.js';
 import { reason as why, isReason, closedBlock, deleteParts, showCode as shown, inviteText } from './pair.js';
+import { legalLinks } from '../links.js';
 
 const myName = () => data.profiles.find((p) => p.id === me())?.display_name || '';
 let st = null;
@@ -49,6 +50,8 @@ export function welcomePage() {
     h('div', { class: 'login-foot row' },
       h('button', { class: 'btn ghost small', onclick: async () => { await store.signOut(); location.hash = '#/'; start(); } }, T('settings.logOut')),
       h('a', { class: 'link', href: '#/more/settings/log' }, T('shell.loginOpenLog'))),
+    // プライバシーポリシー・利用規約・問題を報告（links.js。どのふたりにもいない人は設定を開けないので、ここにも置く）
+    legalLinks(),
     h('details', { class: 'sfold small welcome-delete' },
       h('summary', {}, h('span', {}, T('pair.deleteTitle')), h('span', { class: 'chev', 'aria-hidden': 'true' }, '↓')),
       h('div', { class: 'fold-body' }, deleteParts())));
