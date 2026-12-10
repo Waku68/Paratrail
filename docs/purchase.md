@@ -12,10 +12,13 @@
 
 課金のアイテムは、この契約が「有効（Active）」になるまで、TestFlight でも読みこめません（値段が出ず、「上限を外す」のボタンに値段がつきません）。
 
-1. [App Store Connect](https://appstoreconnect.apple.com) → **Business**（または **Agreements, Tax, and Banking**）
-2. **Paid Apps**（有料 App 契約）の **View and Agree to Terms** で同意します。
-3. 同じ画面で **Bank Accounts**（口座）と **Tax Forms**（税の書類。日本に住んでいる人も、アメリカの税の書類 W-8BEN をオンラインで書きます）を入れます。
-4. 契約の状態が **Active** になるまで、少し（数時間〜1日ほど）かかることがあります。
+日本語の画面では、**ビジネス → 契約** の表に「有料アプリ契約」が **新規** で出ています。
+
+1. [App Store Connect](https://appstoreconnect.apple.com) → **ビジネス**（英語の画面では **Business**）
+2. 先に、上の青いお知らせの **法人を編集** で、自分の情報（住所・電話など）をなおします。ここが済むまで、有料アプリ契約には署名できません。
+3. **契約** の表の **有料アプリ契約**（Paid Apps）の行を開き、規約を読んで同意します（英語の画面では **View and Agree to Terms**）。
+4. 続けて **口座**（Bank Accounts）と **税の書類**（Tax Forms。日本に住んでいる人も、アメリカの税の書類 W-8BEN をオンラインで書きます）を入れます。
+5. ステータスが **有効**（Active）になるまで、少し（数時間〜1日ほど）かかることがあります。
 
 ## 2. 課金のアイテムを作る
 
