@@ -112,7 +112,7 @@ create function public.join_review(who uuid, code text) returns jsonb
 language plpgsql volatile set search_path = '' as $$
 declare
   partner uuid := (select g.partner from public.review_config g);
-  days int := (select g.start_days_ago from public.review_config g);
+  back int := (select g.start_days_ago from public.review_config g);   -- 付き合いはじめた日を何日前にするか
   mine uuid;
   made uuid;
   ids jsonb := '{}';
@@ -131,7 +131,7 @@ begin
     delete from public.couples where id = mine;
   end if;
   begin
-    insert into public.couples (start_date) values (current_date - days) returning id into made;
+    insert into public.couples (start_date) values (current_date - back) returning id into made;
     insert into public.couple_members (couple_id, user_id) values (made, who);
     insert into public.couple_members (couple_id, user_id, review_partner) values (made, partner, true);
   exception when unique_violation then
