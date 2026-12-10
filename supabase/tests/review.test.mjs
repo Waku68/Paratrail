@@ -40,8 +40,8 @@ before(async () => {
   ok(await admin('/rest/v1/rpc/review_setup', { method: 'POST', body: { partner_id: P.partner.id, partner_name: 'テストの相手', start_days: 400 } }), '相手を決める');
   const es = ok(await admin('/rest/v1/review_entries', { method: 'POST', body: [
     { by_partner: true, days_ago: 30, data: { section: 'place', title: `サンプルの場所 ${run}`, body: '仮の本文', lat: 35.0, lng: 139.0, photo: SAMPLE_PHOTO } },
-    { by_partner: true, data: { section: 'wish', title: `行きたいところ ${run}` } },
-    { by_partner: false, data: { section: 'like', title: `自分の好きなもの ${run}` } },
+    { by_partner: true, days_ago: null, data: { section: 'wish', title: `行きたいところ ${run}` } },
+    { by_partner: false, days_ago: null, data: { section: 'like', title: `自分の好きなもの ${run}` } },
   ] }), 'サンプルの記録');
   ok(await admin('/rest/v1/review_comments', { method: 'POST', body: [{ entry: es[0].id, by_partner: true, body: `ひとこと ${run}` }] }), 'サンプルのひとこと');
   ok(await admin('/rest/v1/review_moods', { method: 'POST', body: [{ by_partner: true, days_ago: 1, level: 4, note: '', shared: true }] }), 'サンプルの気分');
