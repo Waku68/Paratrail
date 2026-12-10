@@ -142,6 +142,8 @@ begin
     e := jsonb_populate_record(null::public.entries, s.data);
     e.id := gen_random_uuid();
     e.couple_id := made;
+    e.title := coalesce(e.title, '');   -- 欄ごと入れるので、表の default（''）は効かない
+    e.body := coalesce(e.body, '');
     e.author := case when s.by_partner then partner else who end;
     e.created_at := clock_timestamp() - make_interval(days => coalesce(s.days_ago, 0));
     e.updated_at := e.created_at;

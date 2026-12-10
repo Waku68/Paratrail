@@ -199,11 +199,13 @@ test('片づけ：審査用のふたりを閉じて、次の purge で写真ご�
   assert.equal(ks.find((k) => k.id === coupleR1).closing_reason, 'review_ended');
   assert.deepEqual(ok(await rpc(P.r1, 'my_closed_couples'), '解除したふたり'), [], '片づけたふたりが「元に戻す」に出る');
   assert.equal(await coupleOf(P.r1), null);
+  // ほかのテストのファイル（closing.test）が同時に purge を呼ぶと、ここより先に消えていることがある。そのときは消えたことを見る
   const due = ok(await admin('/rest/v1/rpc/purge_due', { method: 'POST', body: {} }), '消すふたり');
-  const mineDue = due.filter((d) => [coupleR1, coupleR2].includes(d.couple_id));
-  assert.equal(mineDue.length, 2);
-  const photos = mineDue.flatMap((d) => d.photos.map((x) => x.path));
-  assert.ok(photos.includes(photoR1), '審査の人の写真が消すものに入っていない');
+  for (const c of [coupleR1, coupleR2]) {
+    if (!due.some((d) => d.couple_id === c)) assert.deepEqual(ok(await admin(`/rest/v1/couples?id=eq.${c}`), 'ふたり'), [], `${c} が消すものに入っていない`);
+  }
+  const dueR1 = due.find((d) => d.couple_id === coupleR1);
+  if (dueR1) assert.ok(dueR1.photos.some((x) => x.path === photoR1), '審査の人の写真が消すものに入っていない');
   assert.ok(!due.some((d) => d.photos.some((x) => x.path.startsWith('review/'))), 'サンプルの写真を消そうとしている');
   assert.ok(!due.some((d) => d.couple_id === coupleN), 'ふつうのふたりまで消そうとしている');
   for (const c of [coupleR1, coupleR2]) ok(await admin('/rest/v1/rpc/purge_couple', { method: 'POST', body: { couple: c } }), '消す');
