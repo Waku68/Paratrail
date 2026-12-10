@@ -208,7 +208,7 @@ test('買ったふたりは 5,000 枚で止まる', { skip: !hasPsql && !process
   const claims = JSON.stringify({ sub: P.a1.id, role: 'authenticated' });
   const sql = `
 begin;
-insert into storage.objects (bucket_id, name) select 'photos', '${coupleA}/${P.a1.id}/fill-' || g || '.jpg' from generate_series(1, 4999 - (select public.photos_used('${coupleA}')));
+insert into storage.objects (bucket_id, name) select 'photos', '${coupleA}/${P.a1.id}/fill-' || g || '.jpg' from generate_series(1, 4999 - (select public.photos_used('${coupleA}'))) as g;
 set local role authenticated;
 select set_config('request.jwt.claims', '${claims}', true);
 select public.photo_room('${coupleA}');
