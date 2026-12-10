@@ -178,6 +178,80 @@ select status_code, content from net._http_response order by id desc limit 1;
 
 **9-4.** TestFlight で、アカウントを削除して「ご利用ありがとうございました」と出ること、iPhone の **設定 → Apple アカウント → サインインとセキュリティ → Apple でサインイン** から Paratrail が消えていることを確かめます。
 
+## 10. 審査用のコード（TestFlight の外部テスト・App Store の審査）
+
+Apple の審査の人が「ふたり」の画面を見られるようにするためのものです（設計書 §5.3）。しくみは `20261210120000_review.sql` で入っています。8 のサインインまで確かめてから進めます。
+
+- 審査の人は自分の Apple ID でサインインし、「招待コードを入れる」に**審査用のコード**（12文字。`XXXX-XXXX-XXXX`）を入れます。入れるたびに新しいふたりができて、**審査用の相手**とサンプルの記録が入っています。何人・何回でも使えます。
+- コードの値・サンプルの中身・相手の ID は Supabase の中にだけ置きます。**リポジトリにも Claude にも渡さないでください。** コードは App Store Connect の審査メモにだけ書きます（下書きは `docs/app-store-connect.md`）。
+- 下の SQL は、**SQL Editor** で実行します。どの関数も、アプリからは呼べません。
+
+**10-1. 審査用の相手を作る。** **Authentication → Users → Add user → Create new user**：
+- Email：受け取れなくてよいアドレス（例：`review-partner@example.invalid`）。Password：長いでたらめな文字（控えなくてよい）。**Auto Confirm User** にチェック。
+- アプリのログインは Apple でサインインだけなので、このアカウントではだれも入れません（3 でメールのログインを切ってあること）。
+- できた人の **User UID** をコピーします。作れなかったときは、出たエラーを Claude に伝えてください（鍵が入っていたら消して）。
+
+**10-2. 相手を決める。** 名前は審査の人の画面に「◯◯さんとペアになりますか？」と出ます（審査の人の端末はたいてい英語なので、英語の名前がおすすめ）。最後の数字は、付き合いはじめた日を何日前にするかです：
+
+```sql
+select public.review_setup('<10-1 の User UID>', 'Alex', 400);
+```
+
+**10-3. サンプルの写真を置く。** **Storage → photos** に `review` というフォルダを作り、JPEG を 3〜6 枚上げます（長い辺 1600px くらい・10MB まで）。
+- 権利の心配のないものだけにします：自分で撮った、人の顔・車のナンバー・家の番地が写っていない風景や食べものの写真か、CC0（パブリックドメイン）の写真（どこから取ったかを控えておく）。ふたりの写真は使いません。
+- 自分で撮った写真は、位置情報を消してから上げます（iPhone の共有の「オプション」で「位置情報」を切る、など）。
+- このフォルダの写真は、審査用のふたりの人だけが読めます。審査の人は消せません。片づけ（10-7）でも消えません。
+
+**10-4. サンプルの記録を入れる。** `data` は記録の中身です。`section` は `place`（過ごした場所）・`wish`（行きたいところ）・`like`（好きなもの。`category` は `食べ物`・`飲み物`・`仕草`・`場所`・`曲`・`その他`）・`gift`（`category` は `given`・`received`）・`dislike`・`anniversary`・`hero` など。`photo` は 10-3 の `review/<ファイル名>`。`days_ago` を入れると、日付が「その日数前」になります。`by_partner` が `true` なら相手が書いたもの、`false` なら審査の人が書いたものになります（文は例です。書きかえてください）：
+
+```sql
+insert into public.review_entries (by_partner, days_ago, data) values
+  (true,  45, '{"section":"place","title":"Seaside aquarium","body":"The jellyfish were beautiful.","lat":35.3094,"lng":139.4801,"photo":"review/aquarium.jpg"}'),
+  (false, 20, '{"section":"place","title":"Morning market","body":"Fresh strawberries.","photo":"review/market.jpg"}'),
+  (true,  null, '{"section":"wish","title":"Hot spring trip","body":"Somewhere with an outdoor bath."}'),
+  (true,  null, '{"section":"like","category":"飲み物","title":"Matcha latte"}'),
+  (false, null, '{"section":"like","category":"食べ物","title":"Ramen"}');
+
+-- ひとこと（entry は上の行の id。select id, data->>'title' from public.review_entries; で見る）
+insert into public.review_comments (entry, by_partner, body) values (1, false, 'Let''s go again next summer!');
+
+-- 気分（相手の分は shared が true なら見える）
+insert into public.review_moods (by_partner, days_ago, level, note, shared) values (true, 1, 4, '', true), (true, 3, 5, '', true);
+```
+
+あとから直すときは、表を直すだけです（次に作るふたりから変わります。今あるふたりは変わりません）。
+
+**10-5. コードを作る。** 審査に出すたびに作るのがおすすめです。かっこの中はメモ（何の審査か）です：
+
+```sql
+select public.review_code_new('TestFlight 1.0 (1) external');
+```
+
+- `XXXX-XXXX-XXXX` が1回だけ出ます（データベースには、元に戻せない形でしか残りません。なくしたら作りなおします）。App Store Connect の審査メモに貼ります。
+- 期限をつけるときは `select public.review_code_new('メモ', interval '60 days');`。
+- 使われた回数は `select note, enabled, uses, last_used_at, expires_at, created_at from public.review_codes;` で見られます（コードの値は出ません）。
+- 自分のアカウントは今のふたりにいるので、自分では試せません（`already_in_couple`）。試すなら、ふたりのいない別の Apple ID で。
+
+**10-6. 止める。** 審査が通ったら止めます（審査に出しているあいだは止めない。外部テストの新しいビルドも審査があるので、そのたびに 10-5 で作る）：
+
+```sql
+select public.review_code_stop();                    -- 全部止める
+select public.review_code_stop('XXXX-XXXX-XXXX');    -- そのコードだけ
+```
+
+止めたコードは、ふつうのまちがったコードと同じに断られます。
+
+**10-7. 片づける。** 審査で作られたふたりを、審査の人が上げた写真ごと消します。**審査中のふたりも消えるので、審査が終わってから**：
+
+```sql
+select public.review_close();        -- 片づけたふたりの数が出る（ふたりは「すぐ消してよい」になる）
+select private.purge_now();          -- すぐ消す（しなくても、毎日 3 時の片づけで消える）
+```
+
+- `select count(*) from public.couple_members where review_partner and left_at is null;` が `0` なら、使っている審査用のふたりはもうありません。
+- 審査の人のアカウント（Apple ID でサインインした人）は、ふたりのいない人として残ります。気になるときは **Authentication → Users** から消してかまいません。
+- 審査用の相手のアカウントと、サンプル（表・`review` の写真）は残るので、次の審査でもそのまま使えます。
+
 ## 公開リポジトリなので気をつけること
 
 - `<project-ref>`・URL・鍵・データベースのパスワードを、リポジトリのファイルにも、コミットにも、Issue にも書かないでください。URL と Publishable key はアプリに入るので知られてかまわない値ですが、決まりとして GitHub の Secrets にだけ置きます。

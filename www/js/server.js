@@ -58,7 +58,8 @@ export async function readCouple(sb) {
   return res.data?.[0] ?? null;
 }
 
-// 写真の置き場所：<ふたり>/<ユーザー>/<ランダム>.jpg。自分だけの写真（secret）は、記録に頭の secret/ をつけて覚える
+// 写真の置き場所：<ふたり>/<ユーザー>/<ランダム>.jpg。自分だけの写真（secret）は、記録に頭の secret/ をつけて覚える。
+// 審査用のふたり（設計書 §5.3）のサンプルの写真だけは photos の review/…（読むだけ。だれのフォルダでもないので、消しにいかない）
 export const SECRET = 'secret/';
 export const photoPath = (couple, user, { secret = false } = {}) => `${secret ? SECRET : ''}${couple}/${user}/${crypto.randomUUID()}.jpg`;
 export const bucketOf = (path) => (path.startsWith(SECRET) ? ['secret', path.slice(SECRET.length)] : ['photos', path]);
