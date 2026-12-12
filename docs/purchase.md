@@ -23,7 +23,7 @@
 ## 2. 課金のアイテムを作る
 
 1. App Store Connect → **アプリ → Paratrail → 配信** の左の **収益化 → アプリ内購入** → **＋**（英語の画面では Apps → Paratrail → Monetization → In-App Purchases）
-   - すぐ上の **価格および配信状況** は、アプリそのものの値段です。Paratrail は **無料（¥0）** にします（買い切りはアプリ内購入で売る）。配信する国もここで決めます。
+   - すぐ上の **価格および配信状況** は、アプリそのものの値段です。Paratrail は **無料（¥0）** にします（買い切りはアプリ内購入で売る）。配信する国もここで決めます（EU の27か国ははずす。設計書の D7）。
 2. **Type**：**Non-Consumable**（非消耗型）
 3. **Reference Name**：`Remove photo limit`（自分用の名前。お客さんには見えません）
 4. **Product ID**：`com.waku68.paratrail.photos`（1字もちがえないこと。アプリと Edge Function がこの ID で探します）
