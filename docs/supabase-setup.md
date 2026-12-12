@@ -14,15 +14,21 @@
 
 1. [supabase.com/dashboard](https://supabase.com/dashboard) で **New organization**：
    - Name：`Paratrail`、Type：Personal、Plan：**Pro**（ここから支払いがはじまります）
-   - **Spend Cap**（使いすぎの上限）は**オンのまま**にします。プランに含まれる量をこえたときに、追加の料金がかかるかわりに、使える量が制限されます。
+   - **Spend Cap**（使いすぎの上限）は**オンのまま**にします（Pro では最初からオン）。プランに含まれる量をこえたときに、追加の料金がかかるかわりに、使える量が次の月まで止まります。ただし、コンピュート（プロジェクトの大きさ）などは上限の外で、えらんだ分だけかかります。
+   - 支払いは月 $25 から（前払い）。Compute credits（$10 ぶん）で、最初のプロジェクトの **Micro** の大きさがまかなわれます。プロジェクトを2つ以上作る・大きさを上げると、その分が足されます（2026-12-12 に料金のページで確かめた）。
 2. その組織で **New project**：
    - Name：`paratrail`
    - Database Password：**Generate a password** で作って、パスワード管理（iPhone のパスワードなど）に保存します。5 で使います。
    - Region：**Northeast Asia (Tokyo)**（2026-12-06 に決めた。あとから変えられません）
-   - Data API などの細かい設定が出たら、最初のままにします（アプリは Data API を使います）。
+   - Compute size（大きさ）が出たら、**Micro** のままにします。
+   - Data API などの細かい設定が出たら：
+     - **Data API は使う**（「Only Connection String」のような、Data API を使わない方はえらばない）。
+     - API に出す場所は **public**（「Use public schema」のような方。「dedicated API schema」のような別の場所はえらばない）。表と関数は `public` に作るので、別の場所にするとアプリから読めません。
+     - **Automatically expose new tables**（新しい表を自動で API に出す）のような欄は、どちらでもかまいません（マイグレーションが表ごとに権限をはっきり書いているため）。
+     - ほかは最初のままにします。
 3. できたら、プロジェクトの URL（`https://<project-ref>.supabase.co`）を控えます。**Project Settings → General** の **Project ID** が `<project-ref>` です。
 
-## 2. 鍵を確かめる（Project Settings → API Keys）
+## 2. 鍵を確かめる（Settings → API Keys）
 
 新しい形の鍵を使います（昔の形の `anon`・`service_role` の鍵は、2027年のはじめに廃止の予定です）。
 
@@ -86,7 +92,7 @@ npx supabase@3.5.0 link --project-ref <project-ref>
 > つなぐと `supabase\.temp\` にファイルができますが、`.gitignore` ではじいてあるので、リポジトリには入りません。
 > 「設定（config）がちがう」と出ても、**`supabase config push` はしないでください**（`supabase/config.jsonc` は、テスト用の手元の設定です。本物の設定は 3 で画面からしました）。
 
-**5-3.** 何が流れるかを先に見ます（まだ何も変えません）。`supabase/migrations/` の7つのファイル（`20261205120000_couples.sql` から `20261206130000_purge_daily.sql` まで）の名前が出れば正しいです。
+**5-3.** 何が流れるかを先に見ます（まだ何も変えません）。`supabase/migrations/` の8つのファイル（`20261205120000_couples.sql` から `20261210120000_photo_quota.sql` まで）の名前が出れば正しいです。
 
 ```powershell
 npx supabase@3.5.0 db push --dry-run
@@ -98,11 +104,13 @@ npx supabase@3.5.0 db push --dry-run
 npx supabase@3.5.0 db push
 ```
 
-**5-5.** 画面の **Table Editor** に `couples`・`couple_members`・`invites`・`profiles`・`entries`・`moods`・`comments` などが出ていれば、できています。**Storage** に `photos` と `secret` の2つの置き場ができていることも見ます。相手の更新の知らせ（Realtime）の決まりも、このとき入ります（届くかは 16 で確かめます）。
+**5-5.** 画面の **Table Editor** に `couples`・`couple_members`・`invites`・`profiles`・`entries`・`moods`・`comments`・`purchases` などが出ていれば、できています。写真の上限（1組 100 枚。買い切りで 5,000 枚。`docs/purchase.md`）も、このときから効きます。**Storage** に `photos` と `secret` の2つの置き場ができていることも見ます。相手の更新の知らせ（Realtime）の決まりも、このとき入ります（届くかは 16 で確かめます）。
 
-**5-6.** **Realtime → Settings** に **Allow public access**（だれでも入れるチャンネルを許す）があれば、**オフ**にして保存します。アプリは、ふたりだけが入れる非公開のチャンネルしか使いません。
+**5-6.** **Realtime** の **Settings** で **Allow public access**（だれでも入れるチャンネルを許す）を**オフ**にして保存します。アプリは、ふたりだけが入れる非公開のチャンネルしか使いません（Supabase のドキュメントも、非公開のチャンネルだけにするにはこれを切る、と書いています）。
 
 ## 6. Edge Functions を出す
+
+4つあります。1行ずつ実行します。
 
 ```powershell
 npx supabase@3.5.0 functions deploy delete-account
@@ -112,9 +120,26 @@ npx supabase@3.5.0 functions deploy delete-account
 npx supabase@3.5.0 functions deploy purge
 ```
 
+```powershell
+npx supabase@3.5.0 functions deploy verify-purchase
+```
+
+```powershell
+npx supabase@3.5.0 functions deploy appstore-notify
+```
+
 - 「Docker がない」と出たら、それぞれの最後に ` --use-api` をつけて、もう一度実行します。
-- 画面の **Edge Functions** に2つ出ていれば、できています。
-- 画面の **Edge Functions → purge** の設定（Details など）で **Verify JWT（Enforce JWT verification）がオフ**、**delete-account ではオン**になっていることを見ます（`supabase/config.jsonc` のとおりに出ます）。`purge` は JWT ではない Secret key で呼ばれるので、鍵は関数の中でくらべます。
+- 画面の **Edge Functions** に4つ出ていれば、できています。
+- それぞれの設定（Details など）の **Verify JWT（Enforce JWT verification）** を見ます（`supabase/config.jsonc` のとおりに出ます）：
+
+| 関数 | Verify JWT | わけ |
+|---|---|---|
+| `delete-account` | オン | ログインした本人が呼ぶ |
+| `verify-purchase` | オン | ログインした本人が呼ぶ（買ったことを記録する。`docs/purchase.md`） |
+| `purge` | **オフ** | 毎日の時計が JWT ではない Secret key で呼ぶ。鍵は関数の中でくらべる |
+| `appstore-notify` | **オフ** | 返金の知らせを Apple が呼ぶ。関数の中で Apple の署名を確かめる |
+
+- `verify-purchase` と `appstore-notify` は鍵を使いません。App Store Connect の準備（`docs/purchase.md` の 1・2・4）は、あとでかまいません（それまでは、買うボタンに値段が出ないだけです）。
 - 毎日の時計は、7 で Vault に鍵を入れるまで、`purge` を呼ばずに止まります（何も消しません）。
 
 ## 7. 毎日の片づけ
@@ -123,7 +148,7 @@ npx supabase@3.5.0 functions deploy purge
 
 ユーザーがすることは、URL と鍵を Vault に入れて、1回呼んで確かめることだけです。
 
-**7-1.** **Project Settings → Vault**（または **Integrations → Vault**）→ **Add new secret** で、次の2つを作ります（名前は、この字のとおりに）：
+**7-1.** **Integrations → Vault**（または **Project Settings → Vault**）→ **Add new secret** のようなボタンで、次の2つを作ります（名前は、この字のとおりに）：
 
 | Name | Secret（中身） |
 |---|---|
@@ -151,7 +176,7 @@ select status_code, content from net._http_response order by id desc limit 1;
 - 何も出ないときは、もう少し待ってから2つめをもう一度実行します。
 - 毎日の予定は **Integrations → Cron**（または **Database → Cron Jobs**）に `paratrail-purge`（`0 18 * * *`。時刻は UTC で、日本時間の 3:00）として見えます。
 
-**7-3.** 8 のサインインまで確かめられたら、**Project Settings → API Keys → Legacy API Keys** で、昔の形の鍵を止めて（**Disable**）かまいません。アプリは Publishable key、Edge Functions は Secret key だけを使います。止めたあとで、もう一度 7-2 とアプリのサインインを確かめます。
+**7-3.** 8 のサインインまで確かめられたら、**Settings → API Keys** の **Legacy API Keys** で、昔の形の鍵を止めて（**Disable**）かまいません。アプリは Publishable key、Edge Functions は Secret key だけを使います。止めたあとで、もう一度 7-2 とアプリのサインインを確かめます。
 
 ## 8. サインインを確かめる（TestFlight）
 
@@ -174,7 +199,7 @@ select status_code, content from net._http_response order by id desc limit 1;
 
 **9-2.**（Claude）`delete-account` に取り消しを作ります。
 
-**9-3.**（ユーザー）Supabase の **Edge Functions → Secrets**（Manage secrets）で、取り消しに使う値を入れます。名前は 9-2 で Claude が決めて、ここに書きます（予定：`APPLE_TEAM_ID`・`APPLE_SIWA_KEY_ID`・`APPLE_SIWA_KEY_P8`）。
+**9-3.**（ユーザー）Supabase の **Edge Functions → Secrets**（Edge Function Secrets。Key と Value を入れて Save）で、取り消しに使う値を入れます。名前は 9-2 で Claude が決めて、ここに書きます（予定：`APPLE_TEAM_ID`・`APPLE_SIWA_KEY_ID`・`APPLE_SIWA_KEY_P8`）。
 
 **9-4.** TestFlight で、アカウントを削除して「ご利用ありがとうございました」と出ること、iPhone の **設定 → Apple アカウント → サインインとセキュリティ → Apple でサインイン** から Paratrail が消えていることを確かめます。
 

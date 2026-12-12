@@ -217,6 +217,11 @@ Phase 1 と同じ。それに足して：
   - iPhone のアプリだけの Apple でサインインなら、Supabase の Apple の設定は Client IDs にバンドル ID（`com.waku68.paratrail`）を入れるだけで、OAuth の Secret Key は要らない（半年ごとの作り直しも要らない）。
 - （14）アプリの側に、つなぐ先をしぼる決まり（CSP・iOS の App-Bound Domains・ATS の例外）はない。Supabase は https と wss なので、そのままつながる（`index.html`・`capacitor.config.json`・`ios/` を見た）。
 - （15）手順書 `docs/supabase-setup.md` を書いた（2026-12-06。作るのはユーザー。始める前にもう一度 Claude と確かめる）。Claude の作業として残っているのは、Apple のトークンの取り消し（手順書の 9）。`purge` の鍵と毎日呼ぶしくみは済み（下）。プロジェクトの地域（あとから変えられない）は東京に決めた（2026-12-06）。手順書のうち、今日ドキュメントで確かめていないもの（Spend Cap の最初の値、Apple の「Allow users without an email」、Realtime の「Allow public access」、`functions deploy --use-api`、`db push --dry-run`、Vault の画面の場所）は、始める前の見なおしで確かめる。
+- （15）始める前の見なおし（2026-12-12。Supabase のドキュメントと料金のページで確かめた）：
+  - 手順書のあとに入った写真の上限・買い切り（`20261210120000_photo_quota.sql`、`verify-purchase`・`appstore-notify`）を手順書の 5・6 に足した。関数は4つとも 15 で出す（`docs/purchase.md` の 3 は、出しなおすときの手順にした）。
+  - 確かめられた：Pro の Spend Cap は最初からオン（コンピュートなどは上限の外）。月 $25 からで、最初のプロジェクトの Micro は Compute credits でまかなわれる。Realtime の設定の名前は「Allow public access」。鍵の場所は「Settings → API Keys」。本物の Edge Functions には `SUPABASE_SECRET_KEYS`（名前つきの JSON、`default`）が渡る。毎日の呼び出しは、ドキュメントのすすめも secret key を `apikey` の欄で送り、`verify_jwt` を切る形（今の作りと同じ）。
+  - 新しいプロジェクトは、新しい表を Data API に自動で出さない（opt-in）方向に変わりつつある（ドキュメント）。マイグレーションは表ごとに `grant` を書いていて、連番（sequence）も使っていないので、どちらでも動く。ただし API に出す場所は `public` をえらぶ（手順書の 1-2 に書いた）。
+  - ドキュメントで確かめられなかった（手順書は「〜のような欄」「または」のまま）：Apple の「メールのない人を受けいれる」の欄（Apple のページに書いていない。CLI の設定には `email_optional` がある）、作るときの Data API の欄の名前、Vault と Cron の画面の場所、`functions deploy --use-api`・`db push --dry-run`（CLI の説明のページが長くて読みきれなかった）。どれも、出てこなければ手順書の代わりのやり方か、エラーを Claude に伝える。
 - （15）始める前に決めて直したこと（2026-12-06。ユーザーが決めた）：
   - 付き合いはじめた日は、あとで入れてもよい。最初の画面に「日付はあとで入れる」（ADD THE DATE LATER）。日付がないあいだ、ホームは形を変えずに日数の場所だけを案内と SET にする（SINCE は場所だけ残して見せない・SAVE は出さない）。記念日（DAYS）は付き合いはじめた日の記念日を出さずに1行の案内、設定は「まだ入っていません」と SET。どちらが入れてもよく、入れたら相手には「◯◯さんが、付き合いはじめた日を入れました」と知らせる（なおしたときと同じしくみ）。お試しモードは今までどおり日付が入っている。
   - データベース：`create_couple` は前から日付なしで作れた。「空から入れた」と「前の日付に戻した」はどちらも `start_date_prev` が空になって見分けられないので、`couples.start_date_change`（`set`・`change`・`revert`）を足した（`20261206120000_start_date_change.sql`）。空から入れたあとは、戻す先がないので「前の日付に戻す」は出ない（`revert_unavailable`）。データベースのテストに1つ足した。

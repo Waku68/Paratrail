@@ -39,7 +39,7 @@
 
 ## 3. データベースと Edge Functions を出す
 
-`docs/supabase-setup.md` の 5・6 と同じやり方です（PowerShell で、リポジトリのフォルダから）。
+**`docs/supabase-setup.md` の 5・6 を済ませていれば、ここはもう済んでいます**（`db push` で上限と `purchases` が入り、6 で4つの関数を出しています）。この節は、あとからマイグレーションや関数を変えたときに出しなおす手順です（PowerShell で、リポジトリのフォルダから）。
 
 ```powershell
 npx supabase@3.5.0 db push
