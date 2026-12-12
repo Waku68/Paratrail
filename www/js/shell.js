@@ -7,6 +7,7 @@ import { store, data, setStore, setData } from './state.js';
 import { selfEdited, commitSeen, sectionNew, moodsNew, dropSeenObserver } from './seen.js';
 import { leaflet } from './places.js';
 import { onAppState, appleSignIn, haptic } from './native.js';
+import { legalLinks } from './links.js';
 import { setupStore } from './quota.js';
 import { hideSplash } from './splash.js';
 
@@ -176,8 +177,9 @@ function loginPage() {
     h('div', { class: 'head' }, h('h1', {}, T('shell.loginTitle')), h('p', { class: 'jp' }, T('shell.justForTheTwoOf'))),
     h('div', { class: 'login-box' }, btn,
       !appleSignIn && h('p', { class: 'muted' }, T('shell.appleSignInOnlyInApp')), err),
+    // サインインの前に読めるように、プライバシーポリシーと利用規約（links.js）。
     // ログインできないときも、この端末のログを見て問い合わせに添えられるように
-    h('div', { class: 'login-foot' }, h('a', { class: 'link', href: LOG_HASH }, T('shell.loginOpenLog'))));
+    h('div', { class: 'login-foot' }, legalLinks(), h('a', { class: 'link', href: LOG_HASH }, T('shell.loginOpenLog'))));
 }
 // ログインしていないとき：ふだんはログインの画面。LOG の場所（#/more/settings/log）なら、ログの画面（戻るとログインの画面）
 const LOG_HASH = '#/more/settings/log';
