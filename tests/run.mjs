@@ -982,6 +982,80 @@ async function welcomeFlow(browser) {
   await ctx.close();
 }
 
+// 審査用のコード（設計書 §5.3。supabase/migrations の review.sql）：ふつうの招待コードの欄に入れると、相手の名前を聞いて、
+// 相手とサンプルのある新しいふたりに入る。サンプルの写真（photos の review/…）が出る。何回でも使える・止めたら、ふつうのまちがい
+async function reviewFlow(browser) {
+  const { ctx, page } = await newPage(browser, 'live', 'ja');
+  const snap = snapper(page, 'live-review');
+  const check = (ok, msg) => { if (!ok) errors.push(`[live-review] ${msg}`); };
+  const fake = (fn, arg) => page.evaluate(fn, arg);
+  const err = async () => (await page.locator('.welcome > p.err').textContent().catch(() => '')) || '';
+  const input = () => page.locator('.welcome-form input');
+  const next = async (wait = 800) => { await page.locator('.welcome-form button[type=submit]').click(); await page.waitForTimeout(wait); };
+  const uid = () => fake(() => window.__fake.session?.user.id);
+  // コードは毎回ここで作る（本物の値ではない）。相手は代役の中だけの人
+  const CODE = 'QZXR7KMW4HTP', PARTNER = '55555555-5555-4555-8555-000000000001';
+  await page.goto(BASE); await page.waitForTimeout(600);
+  await fake(([code, partner]) => {
+    window.__fake.tables.profiles.push({ id: partner, display_name: 'zqx審査の相手' });
+    window.__fake.review = { code, partner, startDaysAgo: 400,
+      entries: [{ by_partner: true, days_ago: 30, data: { section: 'place', title: 'zqxサンプルの場所', body: '仮の本文', lat: 35.0, lng: 139.0, photo: 'review/sample-1.jpg' } },
+        { by_partner: true, data: { section: 'wish', title: 'zqx行きたいところ' } }, { by_partner: false, data: { section: 'like', title: 'zqx好きなもの', category: '食べ物' } }],
+      comments: [{ entry: 0, by_partner: true, body: 'zqxひとこと' }], moods: [{ by_partner: true, days_ago: 1, level: 4, shared: true }] };
+  }, [CODE, PARTNER]);
+  const enter = async (who, code) => {
+    await signIn(page, who); await page.waitForTimeout(1200);
+    await input().fill(`zqx${who}`); await next();
+    await page.locator('.welcome-choices .btn').nth(1).click(); await page.waitForTimeout(400);
+    await input().fill(code); await next();
+  };
+  const logOut = async () => {
+    await go(page, '#/more/settings'); await page.waitForTimeout(300); await openFolds(page);
+    await page.locator('button', { hasText: 'LOG OUT' }).click(); await page.waitForTimeout(700);
+  };
+
+  /* 1人目の審査の人：XXXX-XXXX-XXXX の形で入れる → 相手の名前で聞く → 入るとホーム */
+  await enter('gin', `${CODE.slice(0, 4)}-${CODE.slice(4, 8)}-${CODE.slice(8)}`.toLowerCase());
+  const q = await page.locator('.welcome-q').textContent().catch(() => '');
+  check(q === 'zqx審査の相手さんとペアになりますか？', `審査用のコードで、相手の名前を聞いていない（${q}・${await err()}）`);
+  await page.locator('.welcome-choices .btn').click(); await page.waitForTimeout(1500);
+  check(!(await page.locator('.welcome').count()) && await page.locator('.big.first').count() === 1, `審査用のコードで入ったあと、ふたりのホームにならない（${await err()}）`);
+  const gin = await uid();
+  const c1 = await fake((id) => window.__fake.coupleOf(id), gin);
+  const seen = await page.evaluate(async () => { const { data } = await import('/js/state.js'); return { entries: data.entries.map((e) => e.title).sort(), names: data.profiles.map((p) => p.display_name).sort() }; });
+  check(JSON.stringify(seen.entries) === JSON.stringify(['zqxサンプルの場所', 'zqx好きなもの', 'zqx行きたいところ'].sort()), `サンプルの記録が見えない（${seen.entries.join(',')}）`);
+  check(seen.names.includes('zqx審査の相手'), `相手の名前が読めていない（${seen.names.join(',')}）`);
+  await snap('home');
+  // サンプルの写真（review/…）が、記録の詳細で出る
+  await go(page, '#/map'); await page.waitForTimeout(1200);
+  await openRow(page, 'zqxサンプルの場所'); await page.waitForTimeout(800);
+  const shown = await page.locator('img[src*="review/sample-1.jpg"]').count();
+  check(shown > 0, `サンプルの写真が出ない（${await page.locator('img').evaluateAll((xs) => xs.map((x) => x.getAttribute('src')).join(' '))}）`);
+  await snap('sample-photo');
+  await page.locator('dialog[open] .x').click(); await page.waitForTimeout(300);
+  await logOut();
+
+  /* 2人目：同じコードで、別の新しいふたりに入る（1人目のふたりは見えない） */
+  await enter('hana', CODE);
+  await page.locator('.welcome-choices .btn').click(); await page.waitForTimeout(1500);
+  const hana = await uid();
+  const c2 = await fake((id) => window.__fake.coupleOf(id), hana);
+  check(!!c2 && c2 !== c1 && !(await page.locator('.welcome').count()), `2人目が、別の新しいふたりに入れていない（${c1} ${c2}）`);
+  const mine2 = await page.evaluate(async () => { const { data } = await import('/js/state.js'); return [...new Set(data.entries.map((e) => e.couple_id))]; });
+  check(JSON.stringify(mine2) === JSON.stringify([c2]), `2人目に、ほかのふたりの記録が見える（${mine2.join(',')}）`);
+  await logOut();
+
+  /* 止めたコードは、ふつうのまちがい */
+  await fake(() => { window.__fake.review.enabled = false; });
+  await enter('ivy', CODE);
+  check((await err()).includes('ちがうか'), `止めた審査用のコードで断られない（${await err()}）`);
+  check(await fake(() => (window.__fake.attempts || []).length) === 1, '止めた審査用のコードを、まちがいに数えていない');
+
+  const log = await page.evaluate(() => localStorage.getItem('paratrail-log') || '');
+  check(!log.toUpperCase().includes(CODE) && !/zqx/i.test(log), 'ログに審査用のコードや名前が出ている');
+  await ctx.close();
+}
+
 // 最初の画面の英語：書き出しで見た目を見る・横にはみ出さない（流れの確かめは live-welcome）
 async function welcomeEnFlow(browser) {
   const { ctx, page } = await newPage(browser, 'live', 'en');
@@ -2404,7 +2478,7 @@ try {
   const pick = (group, name, fn) => only.includes(group) && (!FLOWS || FLOWS.includes(name)) && fn;
   for (const f of [pick('ja', 'demoFlow', () => demoFlow(browser, 'ja')), pick('en', 'demoFlow', () => demoFlow(browser, 'en')),
     pick('live', 'liveFlow', () => liveFlow(browser)), pick('live', 'coupleFlow', () => coupleFlow(browser)), pick('live', 'liveLogFlow', () => liveLogFlow(browser)),
-    pick('live', 'appleFlow', () => appleFlow(browser)), pick('live', 'welcomeFlow', () => welcomeFlow(browser)), pick('live', 'welcomeEnFlow', () => welcomeEnFlow(browser)),
+    pick('live', 'appleFlow', () => appleFlow(browser)), pick('live', 'welcomeFlow', () => welcomeFlow(browser)), pick('live', 'welcomeEnFlow', () => welcomeEnFlow(browser)), pick('live', 'reviewFlow', () => reviewFlow(browser)),
     pick('live', 'pairFlow', () => pairFlow(browser)), pick('live', 'pairEnFlow', () => pairEnFlow(browser)), pick('live', 'dateLaterFlow', () => dateLaterFlow(browser)), pick('boot', 'bootFlow', () => bootFlow(browser)),
     pick('native', 'nativeFlow', () => nativeFlow(browser)), pick('native', 'nativeWelcomeFlow', () => nativeWelcomeFlow(browser)),
     pick('native', 'hapticsFlow', () => hapticsFlow(browser)), pick('native', 'quotaFlow', () => quotaFlow(browser)),

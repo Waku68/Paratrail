@@ -7,8 +7,9 @@
 //    一覧にあって、ここにまだ中身を書いていないものは、呼ぶとエラー（中身は、呼ぶ画面を作るときに書く。ペアの4つは Phase 2 の 12、
 //    付き合った日・解除・元に戻す・自分の分を保存・退会は 13）
 //  ・解除したふたり（30日のあいだ）の自分のフォルダの写真は、本人が読める（closing.sql の left_recently）
+//  ・審査用のコード（review.sql）：テストが db.review に入れたときだけ。入るたびに新しいふたりと相手・サンプル。サンプルの写真 review/… は審査用のふたりだけ読める
 //  ・写真は、ふたりで合わせて（secret も）無料なら 100 枚、どちらかが買っていれば 5,000 枚で置けなくなる（photo_quota.sql。数は run.mjs が
-//    マイグレーションの photo_limits() から読んで window.__limits に入れる）。記録の写真の列は、置き場の場所の形だけ
+//    マイグレーションの photo_limits() から読んで window.__limits に入れる）。記録の写真の列は、置き場の場所の形（と、審査用のサンプルの review/…）だけ
 //  ・買ったこと（verify-purchase）：代役の StoreKit（run.mjs の fakeCapacitor）が作る取引を、Apple の署名のかわりに「zqxapple」で確かめる。
 //    1つの購入を持てるのは1人だけ。返金された取引で外れる
 const { RPC, FUNCTIONS, PRODUCT, checkCall } = await import('/js/server.js').catch(() => ({}));
@@ -62,9 +63,10 @@ const photosUsed = (c) => db.uploads.filter((n) => n.replace(/^secret\//, '').st
 const hasPurchase = (who) => db.purchases.some((p) => p.user_id === who && !p.revoked);
 const couplePaid = (c) => db.tables.couple_members.some((m) => m.couple_id === c && !m.left_at && hasPurchase(m.user_id));
 const photoLimit = (c) => (couplePaid(c) ? LIMITS.paid : LIMITS.free);
-// 記録の写真の列は、置き場の場所の形だけ（entries_photo_path・entries_more_photos_path）
+// 記録の写真の列は、置き場の場所の形だけ（entries_photo_path・entries_more_photos_path）。
+// 審査用のふたりのサンプルの写真 review/<名前>.jpg も入れられる（review.sql が photo_path_ok に足した）
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
-const PHOTO_PATH = new RegExp(`^(secret/)?${UUID}/${UUID}/[A-Za-z0-9_-]{1,64}\\.jpg$`);
+const PHOTO_PATH = new RegExp(`^(?:(secret/)?${UUID}/${UUID}/[A-Za-z0-9_-]{1,64}|review/[A-Za-z0-9_-]{1,64})\\.jpg$`);
 function badPhotoColumns(row) {
   if ('photo' in row && row.photo !== null && !PHOTO_PATH.test(String(row.photo))) return 'entries_photo_path';
   const more = row.more_photos;
@@ -192,6 +194,37 @@ const fnError = (status, error) => ({ data: null, error: { message: 'Edge Functi
 const hasRecords = (c) => ['entries', 'comments', 'moods'].some((t) => (db.tables[t] || []).some((r) => r.couple_id === c))
   || db.uploads.some((n) => n.replace(/^secret\//, '').startsWith(`${c}/`));
 
+// 審査用のコード（20261210130000_review.sql）。テストが db.review に入れたときだけ動く：
+//  { code（12文字）, partner（相手の ID）, enabled, startDaysAgo, entries: [{ by_partner, days_ago, data }], comments: [{ entry（entries の何番目）, by_partner, body }],
+//    moods: [{ by_partner, days_ago, level, note, shared }] }。止めた・相手がいない・ちがう長さは、ふつうのまちがい
+const reviewOn = (code, who) => { const r = db.review; return !!r && r.enabled !== false && !!r.partner && r.partner !== who && code.length === 12 && code === cleanCode(r.code); };
+const inReviewCouple = () => db.tables.couple_members.some((m) => m.couple_id === mine() && m.review_partner && !m.left_at);
+const daysAgo = (n) => new Date(Date.now() - n * 864e5).toISOString().slice(0, 10);
+function joinReview(who) {
+  const r = db.review, own = memberOf(who);
+  if (own) {
+    if (active(own) >= 2) return ok({ error: 'already_in_couple' });
+    if (hasRecords(own)) return ok({ error: 'has_records' });
+    dropCouple(own);
+  }
+  const id = `c2c2c2c2-0000-4000-8000-${String(db.made = (db.made || 0) + 1).padStart(12, '0')}`, at = new Date().toISOString();
+  db.tables.couples.push({ id, start_date: daysAgo(r.startDaysAgo ?? 400), start_date_prev: null, start_date_changed_at: null, start_date_changed_by: null, start_date_change: null, created_at: at, closing_at: null, purge_after: null });
+  db.tables.couple_members.push({ couple_id: id, user_id: who, joined_at: at, left_at: null }, { couple_id: id, user_id: r.partner, joined_at: at, left_at: null, review_partner: true });
+  const by = (s) => (s.by_partner === false ? who : r.partner);
+  const ids = (r.entries || []).map((s, i) => {
+    const e = { category: null, title: '', body: '', date: null, lat: null, lng: null, photo: null, ...s.data, id: `e2e2e2e2-0000-4000-8000-${String(db.made * 100 + i).padStart(12, '0')}`,
+      couple_id: id, author: by(s), created_at: new Date(Date.now() - (s.days_ago || 0) * 864e5 + i).toISOString() };
+    if (s.days_ago != null) e.date = daysAgo(s.days_ago);
+    (db.tables.entries ||= []).push(e);
+    return e.id;
+  });
+  for (const [i, c] of (r.comments || []).entries()) (db.tables.comments ||= []).push({ id: `c3c3c3c3-0000-4000-8000-${String(db.made * 100 + i).padStart(12, '0')}`, couple_id: id, entry_id: ids[c.entry], body: c.body, author: by(c), created_at: stamp() });
+  for (const [i, m] of (r.moods || []).entries()) (db.tables.moods ||= []).push({ id: `d4d4d4d4-0000-4000-8000-${String(db.made * 100 + i).padStart(12, '0')}`, couple_id: id, user_id: by(m), date: daysAgo(m.days_ago || 0), level: m.level, note: m.note || '', shared: m.shared !== false, created_at: at });
+  r.uses = (r.uses || 0) + 1;
+  db.emit('couple_members', { id: who, couple_id: id });
+  return ok({ couple_id: id });
+}
+
 // データベースの関数と Edge Functions の中身（一覧の名前だけ。まだ書いていないものは、呼ぶとエラー）
 const RPC_BODIES = {
   create_couple: signed(({ first_date = null }, who) => {
@@ -218,6 +251,7 @@ const RPC_BODIES = {
   peek_invite: signed(({ invite_code }, who) => {
     if (tooMany(who)) return ok({ error: 'too_many_tries' });
     const inv = usable(cleanCode(invite_code));
+    if (!inv && reviewOn(cleanCode(invite_code), who)) return ok({ name: db.tables.profiles.find((p) => p.id === db.review.partner)?.display_name ?? null });
     if (!inv) return wrongTry(who);
     if (inv.couple_id === mine()) return ok({ error: 'own_couple' });
     if (active(inv.couple_id) >= 2) return ok({ error: 'couple_full' });
@@ -226,6 +260,7 @@ const RPC_BODIES = {
   join_couple: signed(({ invite_code }, who) => {
     if (tooMany(who)) return ok({ error: 'too_many_tries' });
     const inv = usable(cleanCode(invite_code));
+    if (!inv && reviewOn(cleanCode(invite_code), who)) return joinReview(who);
     if (!inv) return wrongTry(who);
     const own = memberOf(who);
     if (own === inv.couple_id) return ok({ error: 'own_couple' });
@@ -419,11 +454,12 @@ export function createClient(url, key, opts) {
     },
     storage: { from: (bucket) => {
       // 本物の決まり：置ける・消せるのは今のふたりの自分のフォルダ。読めるのは今のふたりの写真（secret は自分のフォルダ）と、
-      // 解除したふたり（30日のあいだ）の自分のフォルダ
+      // 解除したふたり（30日のあいだ）の自分のフォルダ。審査用のふたりなら、サンプルの写真（photos の review/…）も
       const own = (name) => name.startsWith(`${mine()}/${me()}/`);
       const readable = (name) => {
         const [folder, user] = name.split('/');
-        return (bucket === 'secret' ? own(name) : name.startsWith(`${mine()}/`)) || (user === me() && leftRecently(me(), folder));
+        return (bucket === 'secret' ? own(name) : name.startsWith(`${mine()}/`)) || (user === me() && leftRecently(me(), folder))
+          || (bucket === 'photos' && folder === 'review' && inReviewCouple());
       };
       const shown = (name) => `${bucket === 'secret' ? 'secret/' : ''}${name}`;
       return {
