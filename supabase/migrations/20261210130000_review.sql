@@ -43,14 +43,17 @@ create table public.review_codes (
 
 -- data は記録の欄（section・title・body・category・lat・lng・photo・more_photos・song・photo_credit など）。
 -- id・couple_id・author・created_at は写すときに決める。days_ago があれば date は「今日の days_ago 日前」。
--- 写真は review/ の下だけ（ふたりのフォルダの写真は、ほかのふたりから読めない）
+-- 写真は review/<名前>.jpg だけ（ふたりのフォルダの写真は、ほかのふたりから読めない）。名前は英数字・-・_ で 64 字まで。
+-- 記録の表の写真の決まり（photo_path_ok。下の 5 で review/ を足す）と同じ形にして、まちがった名前はここで止める
+-- （審査の人がコードを入れたときに止まらないように）
 create table public.review_entries (
   id int generated always as identity primary key,
   by_partner boolean not null default true,
   days_ago int check (days_ago >= 0),
   data jsonb not null check (jsonb_typeof(data) = 'object'
-    and coalesce(data ->> 'photo', 'review/') like 'review/%'
-    and not jsonb_path_exists(data, '$.more_photos[*] ? (!(@ like_regex "^review/"))'))
+    and coalesce(data ->> 'photo', 'review/x.jpg') ~ '^review/[A-Za-z0-9_-]{1,64}\.jpg$'
+    and coalesce(jsonb_typeof(data -> 'more_photos'), 'null') in ('array', 'null')
+    and not jsonb_path_exists(data, '$.more_photos[*] ? (@.type() != "string" || !(@ like_regex "^review/[A-Za-z0-9_-]{1,64}[.]jpg$"))'))
 );
 
 create table public.review_comments (
@@ -250,6 +253,16 @@ create policy "photos read review samples" on storage.objects for select to auth
          and (storage.foldername(name))[1] = 'review'
          and exists (select 1 from public.couple_members m
                      where m.couple_id = (select public.my_couple()) and m.review_partner and m.left_at is null));
+
+-- 記録の表の写真の決まり（20261210120000_photo_quota.sql の photo_path_ok。entries_photo_path・entries_more_photos_path が使う）に、
+-- サンプルの写真 review/<名前>.jpg を足す（join_review がサンプルの記録をそのまま写すため）。
+-- review/ に置けるのは何でもできる鍵だけで、読めるのは審査用のふたりの人だけ。ほかの人が記録に書いても、写真は出ない。
+-- create or replace なので、権限（authenticated に与えたもの）はそのまま
+create or replace function public.photo_path_ok(p text) returns boolean
+language sql immutable set search_path = '' as $$
+  select p ~ '^(secret/)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[A-Za-z0-9_-]{1,64}\.jpg$'
+      or p ~ '^review/[A-Za-z0-9_-]{1,64}\.jpg$'
+$$;
 
 -- 6) 手入れ用（service と SQL Editor だけ。docs/supabase-setup.md の 10） ----------------------------
 

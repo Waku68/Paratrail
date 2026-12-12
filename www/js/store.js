@@ -295,6 +295,9 @@ async function supaStore() {
   const retryable = (e) => !navigator.onLine || e?.status === 0 || e?.status >= 500 || e?.name === 'AuthRetryableFetchError'
     || /fetch|load failed|network|abort|timed? ?out|jwt/i.test(String(e?.message || e));
 
+  // 置き場の決まりで断られた写真は、ふたりの写真の上限に届いていたことが多い（設計書 D1。前のふたりの分は、送る前に捨てている）。
+  // 送りなおしても通らないので、わかる言葉にして知らせる（記録は写真なしで残る）
+  const overLimit = (e) => (/row-level security/i.test(e?.message || '') ? Object.assign(new Error(T('store.photoOverLimit')), { status: 403 }) : e);
   // まだ送っていない写真を端末から読めなかったとき、何回まで「あとでもう一度」にするか（送るのは書いたとき・前に出たとき・つながったとき・30 秒ごと）
   const READ_TRIES = 5;
   async function send(op) {
@@ -316,7 +319,7 @@ async function supaStore() {
       if (blob) {
         const [bucket, name] = where(op.path);
         const { error } = await sb.storage.from(bucket).upload(name, blob, { contentType: 'image/jpeg' });
-        if (error && !/exist|duplicate/i.test(error.message)) throw error;
+        if (error && !/exist|duplicate/i.test(error.message)) throw overLimit(error);
         photoCache?.put(op.path, blob).catch(() => {});   // 送った写真は、そのまま控えにも（取りなおさなくていいように）
       } else console.warn('send upload: photo not found');   // 端末にない（送れるものがない。前に送って消したあとのこともある）
       forgetPhoto(op.path);
@@ -423,6 +426,8 @@ async function supaStore() {
     mode: 'supabase',
     onChange: null, onSync: null,
     pending: () => outbox.filter((o) => o.uid === uid()).length,
+    // まだ送っていない、今のふたりの写真の数（写真の上限の残りから引く。quota.js）
+    pendingPhotos: () => outbox.filter((o) => o.uid === uid() && o.kind === 'upload' && o.couple === coupleId()).length,
     flush: () => flush(true),
     watch(cb) {
       watcher = cb;
@@ -526,7 +531,8 @@ async function supaStore() {
       try { await box.put(path, blob); }
       catch {
         const [bucket, name] = where(path);
-        ok(await sb.storage.from(bucket).upload(name, blob, { contentType: 'image/jpeg' }));
+        try { ok(await sb.storage.from(bucket).upload(name, blob, { contentType: 'image/jpeg' })); }
+        catch (e) { throw overLimit(e); }
         return path;
       }
       pendingPhotos.add(path);

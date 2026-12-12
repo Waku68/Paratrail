@@ -1,4 +1,4 @@
-// 審査用のコードのテスト（設計書 §5.3・§9.1 の 2.1。20261210120000_review.sql）。上から順に流れる（前のテストの状態を使う）。
+// 審査用のコードのテスト（設計書 §5.3・§9.1 の 2.1。20261210130000_review.sql）。上から順に流れる（前のテストの状態を使う）。
 // 審査用のコードは何回でも使えて、使うたびに新しいふたり（審査の人と審査用の相手・サンプルの記録）ができる。ほかのふたりは見えない。
 // コードは毎回 review_code_new で作る（決まった値をここに書かない）。サンプルの中身もテスト用の仮のもの。
 import { test, before, after } from 'node:test';
@@ -72,6 +72,20 @@ test('審査用の表と手入れ用の関数は、ログインしていない�
   for (const [f, args] of Object.entries(fns)) {
     denied(await rpc(null, f, args), `ログインなしで ${f}`);
     denied(await rpc(P.n1, f, args), `ふつうの人が ${f}`);
+  }
+});
+
+test('サンプルの写真は review/<名前>.jpg だけ。まちがった名前は、入れるときに止まる（審査の人がコードを入れたときではなく）', async () => {
+  for (const [data, what] of [
+    [{ section: 'place', title: 'x', photo: 'review/a b.jpg' }, '名前に空白'],
+    [{ section: 'place', title: 'x', photo: 'review/sub/a.jpg' }, 'review/ の下のフォルダ'],
+    [{ section: 'place', title: 'x', photo: 'review/a.png' }, 'JPEG でない名前'],
+    [{ section: 'place', title: 'x', photo: `${coupleN}/${P.n1.id}/a.jpg` }, 'ふたりのフォルダの写真'],
+    [{ section: 'place', title: 'x', more_photos: ['review/a.jpg', 'review/../a.jpg'] }, 'ほかの写真に、まちがった名前'],
+    [{ section: 'place', title: 'x', more_photos: 'review/a.jpg' }, 'ほかの写真が配列でない'],
+  ]) {
+    const r = await admin('/rest/v1/review_entries', { method: 'POST', body: [{ by_partner: true, days_ago: null, data }] });
+    assert.ok(r.status >= 400 && /review_entries_data_check/.test(r.json?.message ?? ''), `${what}：止まるはずが ${show(r)}`);
   }
 });
 

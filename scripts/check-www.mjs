@@ -47,7 +47,7 @@ for (const f of files.filter((p) => /[\\/]www[\\/]js[\\/].*\.js$/.test(p) && !/[
 // アプリが呼べる関数の一覧（www/js/server.js）と、データベース・Edge Functions がそろっているか（Phase 2 の 8）。
 // マイグレーションを順に読み、ログインした人（authenticated）に EXECUTE を与えた関数の名前・引数の名前・型を、一覧（RPC と INTERNAL_RPC）とくらべる
 {
-  const { RPC, INTERNAL_RPC, FUNCTIONS } = await import(new URL('../www/js/server.js', import.meta.url));
+  const { RPC, INTERNAL_RPC, FUNCTIONS, PRODUCT } = await import(new URL('../www/js/server.js', import.meta.url));
   const dir = join(root, 'supabase/migrations');
   const sql = readdirSync(dir).filter((n) => n.endsWith('.sql')).sort().map((n) => readFileSync(join(dir, n), 'utf8').replace(/--[^\n]*/g, '')).join('\n');
   const defs = {};   // 名前 → { 引数の名前: 型 }（あとの定義が勝つ）
@@ -70,6 +70,9 @@ for (const f of files.filter((p) => /[\\/]www[\\/]js[\\/].*\.js$/.test(p) && !/[
     try { code = readFileSync(join(root, 'supabase/functions', name, 'index.ts'), 'utf8'); } catch { bad++; console.error(`server.js の一覧の Edge Function がない：supabase/functions/${name}`); continue; }
     for (const k of Object.keys(body)) if (!code.includes(`body?.${k}`)) { bad++; console.error(`Edge Function ${name} が本文の ${k} を読んでいない`); }
   }
+  // 写真の上限を外す製品 ID（設計書 D1）：アプリ（server.js の PRODUCT）と、Apple の取引を確かめる Edge Functions の部品が同じか
+  const jws = readFileSync(join(root, 'supabase/functions/_shared/apple-jws.js'), 'utf8');
+  if (!jws.includes(`export const PRODUCT_ID = '${PRODUCT}';`)) { bad++; console.error(`製品 ID が server.js（${PRODUCT}）と supabase/functions/_shared/apple-jws.js でちがう`); }
 }
 console.log(bad ? `${bad} 件の問題` : `OK（${files.length} ファイル）`);
 process.exit(bad ? 1 : 0);

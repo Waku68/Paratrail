@@ -469,7 +469,10 @@
   "functions": {
     // 毎日の片づけは、データベースの時計が secret key（apikey の欄）で呼ぶ。鍵は JWT ではないので入口では確かめず、関数の中でくらべる
     "purge": { "verify_jwt": false },
-    "delete-account": { "verify_jwt": true }
+    "delete-account": { "verify_jwt": true },
+    // 買ったことを記録する（ログインした本人が呼ぶ）。返金の知らせは Apple が呼ぶので入口では確かめず、関数の中で Apple の署名を確かめる
+    "verify-purchase": { "verify_jwt": true },
+    "appstore-notify": { "verify_jwt": false }
   },
 
   "analytics": {

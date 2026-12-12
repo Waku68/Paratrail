@@ -16,11 +16,17 @@ export const RPC = {
   my_closed_couples: {},
   restore_couple: { couple: 'uuid' },
   export_mine: { couple: 'uuid' },
+  photo_quota: {},   // 写真の枚数と上限（{ used, limit, free, paid_limit, paid, buyer }。数は SQL の photo_limits() の1か所）
 };
 // ログインした人に与えているが、決まり（RLS）の中で使うだけのもの。アプリからは呼ばない
-export const INTERNAL_RPC = { my_couple: {}, left_recently: { folder: 'text' } };
+export const INTERNAL_RPC = { my_couple: {}, left_recently: { folder: 'text' },
+  photo_room: { folder: 'text' }, photo_path_ok: { p: 'text' }, photo_paths_ok: { list: 'jsonb' } };
 // アプリが呼べる Edge Functions と、本文の欄
-export const FUNCTIONS = { 'delete-account': { authorizationCode: 'text' } };
+export const FUNCTIONS = { 'delete-account': { authorizationCode: 'text' }, 'verify-purchase': { jws: 'text' } };
+
+// 写真の上限を外す買い切り（設計書 D1。App Store Connect の非消耗型の製品 ID）。
+// Edge Functions（verify-purchase・appstore-notify）は _shared/apple-jws.js に同じ値を書く（check-www.mjs がくらべる）
+export const PRODUCT = 'com.waku68.paratrail.photos';
 
 // 名前と引数が一覧どおりか（ちがえば止める。サーバーに送る前に気づくように）
 export function checkCall(list, name, args = {}) {

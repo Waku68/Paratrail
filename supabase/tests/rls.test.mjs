@@ -132,12 +132,12 @@ test('行きたいところ → 行った！：相手は種類・日付・本文
   const [w] = ok(await as(A1, '/rest/v1/entries', { method: 'POST', body: { section: 'wish', title: '行きたい', body: 'メモ', lat: 35, lng: 139, couple_id: coupleA } }), 'A1 が行きたいところを足す');
   nothing(await as(B1, `/rest/v1/entries?id=eq.${w.id}`, { method: 'PATCH', body: { section: 'place' } }), 'となりの組が「行った！」にする');
   const [went] = ok(await as(A2, `/rest/v1/entries?id=eq.${w.id}`, {
-    method: 'PATCH', body: { section: 'place', date: '2026-11-01', body: '行った', photo: 'p.jpg', title: '名前も変える', lat: 0 },
+    method: 'PATCH', body: { section: 'place', date: '2026-11-01', body: '行った', photo: `${coupleA}/${A2.id}/p.jpg`, title: '名前も変える', lat: 0 },
   }), 'A2 が「行った！」にする');
   assert.equal(went.section, 'place');
   assert.equal(went.date, '2026-11-01');
   assert.equal(went.body, '行った');
-  assert.equal(went.photo, 'p.jpg');
+  assert.equal(went.photo, `${coupleA}/${A2.id}/p.jpg`);
   assert.equal(went.title, '行きたい', '名前は元のまま');
   assert.equal(went.lat, 35, '位置は元のまま');
   assert.equal(went.author, A1.id, '書いた人は元のまま');
