@@ -73,13 +73,15 @@
 
 PowerShell で、1行ずつ実行します。Docker は要りません。
 
+> **`db push` には必ず `--remote` をつけます。** CLI 3.5.0 の `db push` は、つけないと手元（このパソコン）のデータベースに流そうとします（`--help` で確かめた。2026-12-12）。
+
 **5-1.** Supabase の CLI にログインします（ブラウザが開きます。トークンはこのパソコンの中に保存され、リポジトリには入りません）。
 
 ```powershell
 npx supabase@3.5.0 login
 ```
 
-**5-2.** リポジトリのフォルダで、本物のプロジェクトとつなぎます。データベースのパスワード（1-2）を聞かれます。
+**5-2.** リポジトリのフォルダで、本物のプロジェクトとつなぎます。データベースのパスワード（1-2）を聞かれたら入れます（5-1 のログインで足りて、聞かれないこともあります）。
 
 ```powershell
 Set-Location C:\Paratrail
@@ -95,13 +97,13 @@ npx supabase@3.5.0 link --project-ref <project-ref>
 **5-3.** 何が流れるかを先に見ます（まだ何も変えません）。`supabase/migrations/` の8つのファイル（`20261205120000_couples.sql` から `20261210120000_photo_quota.sql` まで）の名前が出れば正しいです。
 
 ```powershell
-npx supabase@3.5.0 db push --dry-run
+npx supabase@3.5.0 db push --remote --dry-run
 ```
 
-**5-4.** 流します。
+**5-4.** 流します。「本当に流すか」と聞かれたら `y` で答えます。
 
 ```powershell
-npx supabase@3.5.0 db push
+npx supabase@3.5.0 db push --remote
 ```
 
 **5-5.** 画面の **Table Editor** に `couples`・`couple_members`・`invites`・`profiles`・`entries`・`moods`・`comments`・`purchases` などが出ていれば、できています。写真の上限（1組 100 枚。買い切りで 5,000 枚。`docs/purchase.md`）も、このときから効きます。**Storage** に `photos` と `secret` の2つの置き場ができていることも見ます。相手の更新の知らせ（Realtime）の決まりも、このとき入ります（届くかは 16 で確かめます）。
@@ -110,25 +112,24 @@ npx supabase@3.5.0 db push
 
 ## 6. Edge Functions を出す
 
-4つあります。1行ずつ実行します。
+4つあります。1行ずつ実行します。`--use-api` は、Docker を使わずに Supabase の側で組み立てるためのものです（このパソコンには Docker がないので、はじめからつけます）。
 
 ```powershell
-npx supabase@3.5.0 functions deploy delete-account
+npx supabase@3.5.0 functions deploy delete-account --use-api
 ```
 
 ```powershell
-npx supabase@3.5.0 functions deploy purge
+npx supabase@3.5.0 functions deploy purge --use-api
 ```
 
 ```powershell
-npx supabase@3.5.0 functions deploy verify-purchase
+npx supabase@3.5.0 functions deploy verify-purchase --use-api
 ```
 
 ```powershell
-npx supabase@3.5.0 functions deploy appstore-notify
+npx supabase@3.5.0 functions deploy appstore-notify --use-api
 ```
 
-- 「Docker がない」と出たら、それぞれの最後に ` --use-api` をつけて、もう一度実行します。
 - 画面の **Edge Functions** に4つ出ていれば、できています。
 - それぞれの設定（Details など）の **Verify JWT（Enforce JWT verification）** を見ます（`supabase/config.jsonc` のとおりに出ます）：
 
