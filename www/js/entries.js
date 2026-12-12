@@ -12,6 +12,7 @@ import { showDialog, closeDialog, openForm, F } from './forms.js';
 import { act } from './shell.js';
 import { scopeTag } from './scope.js';
 import { haptic } from './native.js';
+import { roomFor } from './quota.js';
 
 // Likes のしぼりこみ（えらんでいる種類）と、ひらいているひとこと欄
 let likeFilter = '';
@@ -84,6 +85,7 @@ function entryCard(e, key) {
   const meta = entryMeta(e);
   const edit = () => entryEdit(e);
   const addPhoto = async () => {
+    if (!(await roomFor(1))) return;   // 写真の上限（設計書 D1）
     const blob = await pickPhoto(); if (!blob) return;
     act(async () => store.saveEntry({ id: e.id, photo: await store.uploadPhoto(blob, { secret: !!S.own }) }));
   };

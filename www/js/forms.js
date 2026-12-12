@@ -12,6 +12,7 @@ import { SONG_CAT, catLabel } from './cats.js';
 import { refresh } from './shell.js';
 import { scopeTag } from './scope.js';
 import { haptic } from './native.js';
+import { roomFor, readQuota } from './quota.js';
 
 // ほかの写真の欄に入れられる枚数（表紙の1枚は別）
 const MAX_MORE = 12;
@@ -201,6 +202,7 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = T('for
         refresh();
       };
       async function choose() {
+        if (!(await roomFor(1))) return;   // 写真の上限（設計書 D1）：えらぶ前に知らせる
         const file = await pickFile(); if (!file) return;
         const out = await editPhoto(file, { maxSide: maxSide(), withState: true });
         if (out) { seq++; show(out.blob, { file, state: out.state }); mine = true; auto = false; picked = -1; paintStrip(); say(''); }
@@ -220,7 +222,10 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = T('for
       } }, T('forms.removePhotoButton'));
       const ed = h('button', { type: 'button', class: 'btn ghost small', hidden: !v.photo, onclick: reedit }, T('forms.editPhoto'));
       const drop = h('button', { type: 'button', class: v.photo ? 'drop' : 'drop is-empty', onclick: choose }, img, txt);
-      return field(f, h('div', { class: 'photo-field' }, drop, credit, strip, h('div', { class: 'row' }, ed, rm)));
+      // 写真の上限の残りが少ないときだけ「あと◯枚」（設計書 D1）
+      const left = h('span', { class: 'hint quota-left', hidden: true });
+      readQuota().then((q) => { if (q && q.left <= 10) { left.hidden = false; left.textContent = T('quota.left', { left: q.left }); } }).catch(() => {});
+      return field(f, h('div', { class: 'photo-field' }, drop, credit, left, strip, h('div', { class: 'row' }, ed, rm)));
     }
     if (f.type === 'photos') {
       // ほかの写真（何枚でも）。上の「写真」が表紙で、ここはその後ろに並ぶ写真。消すのは保存したときに決まる
@@ -228,6 +233,7 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = T('for
       const grid = h('div', { class: 'mphotos' });
       const count = h('span', { class: 'hint' });
       const add = h('button', { type: 'button', class: 'mph-add', onclick: async () => {
+        if (!(await roomFor(1 + extras.filter((it) => !it.path).length))) return;   // 写真の上限（設計書 D1）
         const files = (await pickFiles()).slice(0, MAX_MORE - extras.length);
         if (!files.length) return;
         // 1枚なら編集画面を通す（表紙と同じ）。何枚かまとめてえらんだら、大きさだけそろえて並べる
@@ -312,6 +318,10 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = T('for
       }
     }
     submit.disabled = true;
+    // 写真の上限（設計書 D1）：足す写真が入りきらなければ、知らせて保存しない（フォームはそのまま）
+    if (extras) await extrasLoading;
+    const need = (newPhoto ? 1 : 0) + (extras ? extras.filter((it) => !it.path).length : 0);
+    if (need && !(await roomFor(need))) { submit.disabled = false; return; }
     try {
       if (newPhoto) { v.photo = await store.uploadPhoto(newPhoto, { secret: fields.some((f) => f.type === 'photo' && f.secret) }); newPhoto = null; }
       if (extras) {

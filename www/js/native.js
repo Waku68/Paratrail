@@ -200,6 +200,43 @@ export const appIcon = iconPlugin && {
   },
 };
 
+/* ---------- アプリ内課金（設計書 D1。docs/purchase.md） ----------
+   アプリでは自作のプラグイン（ios/App/App/StorePlugin.swift。StoreKit 2）。呼び方は Apple でサインインと同じ。
+   ブラウザでは買えないので null（画面は「iPhone のアプリで」と出す）。画面のテストだけは、代役の window.Capacitor.Plugins.Store を使う。
+   取引は { jws, transactionId, productId, revoked }。jws（Apple の署名つきの中身）はサーバー（verify-purchase）に渡すだけで、ログに出さない。
+   買うときと復元はシートを開いたまま考えていることがあるので、すぐには見切らない */
+const storePlugin = isApp
+  ? (P.Store ?? {
+    products: (o) => Cap.nativePromise('Store', 'products', o), purchase: (o) => Cap.nativePromise('Store', 'purchase', o),
+    entitlements: () => Cap.nativePromise('Store', 'entitlements', {}), restore: () => Cap.nativePromise('Store', 'restore', {}),
+    finish: (o) => Cap.nativePromise('Store', 'finish', o),
+    // 知らせ（イベント）は nativeCallback で聞く（届かなくても、開いたときに entitlements でもう一度送るので困らない）
+    addListener: (eventName, cb) => Cap.nativeCallback?.('Store', 'addListener', { eventName }, cb),
+  })
+  : (Cap?.Plugins?.Store ?? null);
+export const storeKit = storePlugin && {
+  // 値段など（{ id, displayPrice, displayName }）。読めなければ null
+  async product(id) {
+    try { return (await within(storePlugin.products({ ids: [id] }), 15000, 'store products'))?.products?.[0] ?? null; }
+    catch (e) { console.warn('store products:', msg(e)); return null; }
+  },
+  // { status: 'purchased', jws, transactionId, productId } ／ { status: 'cancelled' } ／ { status: 'pending' }。失敗したら投げる
+  purchase: (id, appAccountToken) => within(storePlugin.purchase({ id, appAccountToken }), 10 * 60000, 'store purchase'),
+  // 今持っている購入（サインインを聞かない）。読めなければ空
+  async entitlements() {
+    try { return (await within(storePlugin.entitlements(), 15000, 'store entitlements'))?.transactions ?? []; }
+    catch (e) { console.warn('store entitlements:', msg(e)); return []; }
+  },
+  // 購入を復元（App Store と合わせてから、今持っている購入）。やめたら null。失敗したら投げる
+  async restore() {
+    try { return (await within(storePlugin.restore(), 10 * 60000, 'store restore'))?.transactions ?? []; }
+    catch (e) { if (e?.code === 'CANCELED') return null; throw e; }
+  },
+  finish: (transactionId) => within(storePlugin.finish({ transactionId }), 15000, 'store finish').catch((e) => console.warn('store finish:', msg(e))),
+  // アプリの外で決まった取引（保護者の承認・途中で止まった購入）を受けとる
+  onTransaction(cb) { storePlugin.addListener?.('transaction', cb); },
+};
+
 /* ---------- 振動（設計書 §3.8。効果音はつけない） ----------
    Apple の用意した型だけを使う。haptic(型)：
    select＝えらんだ（気分の5段階）、lift＝ボードの写真の長押し・動かしはじめ、drop＝ボードの写真を置いた、

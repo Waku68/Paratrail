@@ -8,6 +8,8 @@ import { selfEdited, commitSeen, sectionNew, moodsNew, dropSeenObserver } from '
 import { leaflet } from './places.js';
 import { onAppState, appleSignIn, haptic } from './native.js';
 import { legalLinks } from './links.js';
+import { setupStore } from './quota.js';
+import { hideSplash } from './splash.js';
 
 const app = document.getElementById('app');
 
@@ -124,6 +126,7 @@ function draw() {
   const view = h('main', { class: 'view' }, r.page());
   app.replaceChildren(view, tabBar(r.tab));
   if (dir && !reduceMotion()) view.classList.add(dir > 0 ? 'in-r' : 'in-l');
+  pages.tour?.maybe();   // 初めてふだんの画面を描いたら、ツアー（tour.js。見たことがあれば何もしない）
 }
 window.addEventListener('hashchange', () => {
   if (store?.user()) draw(); else if (store) loggedOut(); else return;
@@ -223,6 +226,7 @@ async function start() {
     await refresh();
     setupSync();
     setupLive();
+    setupStore();   // 写真の上限を外す買い切り：買えたのに届かなかった取引を送る・アプリの外で決まった取引を受けとる（quota.js）
     // 地図の部品は、最初の画面が出たあと手があいたときに先に読みこんでおく
     (window.requestIdleCallback || ((f) => setTimeout(f, 2500)))(() => leaflet().catch(() => {}));
   } catch (e) {
@@ -230,6 +234,8 @@ async function start() {
     // ここでは設定の LOG に行けないので、確かめ用の画面（ログも見られる）へのリンクを置く
     app.replaceChildren(h('p', { class: 'empty' }, T('shell.loadFailed', { error: e.message || e })),
       h('p', {}, h('a', { class: 'link', href: 'check.html' }, T('log.checkPage'))));
+  } finally {
+    hideSplash();   // 最初の画面（どれでも）を描いたら、ロード画面を消す（index.html の #splash。2回目からは何もしない）
   }
 }
 

@@ -51,6 +51,15 @@ function schemaFromMigrations() {
   return tables;
 }
 const SCHEMA = schemaFromMigrations();
+// 写真の上限（photo_quota.sql の photo_limits()）。代役（fake-supabase.js）は、ここから読んだ数で止める
+function limitsFromMigrations() {
+  const dir = path.join(here, '../supabase/migrations');
+  const sql = fs.readdirSync(dir).filter((n) => n.endsWith('.sql')).sort().map((n) => fs.readFileSync(path.join(dir, n), 'utf8')).join('\n');
+  const m = /function public\.photo_limits\(\)[\s\S]*?jsonb_build_object\('free', (\d+), 'paid', (\d+)\)/.exec(sql);
+  if (!m) throw new Error('マイグレーションに photo_limits() がない');
+  return { free: Number(m[1]), paid: Number(m[2]) };
+}
+const LIMITS = limitsFromMigrations();
 function seed(a, b, photo) {
   let n = 0; const id = () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`;
   const E = (section, author, o) => ({ id: id(), section, author, created_at: `2026-10-${String(10 + n).padStart(2, '0')}T03:00:00.000Z`, category: null, title: '', body: '', date: null, lat: null, lng: null, photo: null, ...o });
@@ -128,7 +137,8 @@ async function signIn(page, who = 'ao', mode = 'ok', name = null) {
 const APPLE_NAME = { givenName: 'Zqxgiven', familyName: 'Zqxfamily', fullName: 'Zqxgiven Zqxfamily' };
 const loginErr = (page) => page.locator('.login-box .err').textContent().catch(() => '');
 
-async function newPage(browser, mode, lang, { apple = true } = {}) {
+// tour：初めての人へのツアー（www/js/tour.js）を出す。ふだんは見たことにしておく（ほかの流れの邪魔をしない。ツアーは tourFlow で見る）
+async function newPage(browser, mode, lang, { apple = true, tour = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, timezoneId: 'Asia/Tokyo', locale: 'ja-JP', serviceWorkers: 'block' });
   const page = await ctx.newPage();
   await page.clock.setFixedTime(new Date('2026-11-28T10:00:00+09:00'));
@@ -136,17 +146,18 @@ async function newPage(browser, mode, lang, { apple = true } = {}) {
   const live = { profiles: [{ id: U1, display_name: 'ao', notify: false }, { id: U2, display_name: 'haru', notify: false }],
     couples: [COUPLE], couple_members: [U1, U2].map((user_id) => ({ couple_id: C1, user_id, joined_at: COUPLE.created_at, left_at: null })),
     ...inCouple(seed(U1, U2, `${C1}/${U1}/p.jpg`)) };
-  await page.addInitScript(({ mode, lang, demo, live, schema }) => {
-    window.__schema = schema;
+  await page.addInitScript(({ mode, lang, demo, live, schema, limits, tour }) => {
+    window.__schema = schema; window.__limits = limits;
     let n = 0; crypto.randomUUID = () => `99999999-0000-4000-8000-${String(++n).padStart(12, '0')}`;
     let s = 42; Math.random = () => { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296; };
     if (!sessionStorage.getItem('seeded')) {
       sessionStorage.setItem('seeded', '1');
       if (lang === 'en') localStorage.setItem('paratrail-lang', 'en');
       if (mode === 'demo') localStorage.setItem('paratrail-demo', JSON.stringify(demo));
+      if (!tour) localStorage.setItem('paratrail-tour', 'done');
     }
     window.__seed = live;
-  }, { mode, lang, demo, live, schema: SCHEMA });
+  }, { mode, lang, demo, live, schema: SCHEMA, limits: LIMITS, tour });
   if (mode === 'live' && apple) await page.addInitScript(appleStandIn);
   page.on('pageerror', (e) => errors.push(`[${mode}/${lang}] pageerror: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text())) errors.push(`[${mode}/${lang}] console: ${m.text()}`); });
@@ -192,8 +203,11 @@ function snapper(page, prefix) {
   let i = 0;
   return async (name, wait = 450) => {
     await page.waitForTimeout(wait);
+    // ロード画面（#splash）は、消えるまで待つ（円がひらく途中の形は毎回ちがう）。開けずに止まったときは残るので、待ちすぎない
+    await page.waitForFunction(() => !document.getElementById('splash'), null, { timeout: 3000 }).catch(() => {});
     const html = await page.evaluate(() => {
       const c = document.body.cloneNode(true);
+      c.querySelector('#splash')?.removeAttribute('style');
       c.querySelectorAll('.leaflet-tile-pane').forEach((e) => e.replaceChildren());
       return `<!-- hash=${location.hash} htmlclass=${document.documentElement.className} htmlstyle=${document.documentElement.getAttribute('style') || ''} lang=${document.documentElement.lang} -->\n${c.innerHTML}`;
     });
@@ -1725,6 +1739,37 @@ function fakeCapacitor() {
         selectionEnd: () => { N.haptics.push('selectionEnd'); return later(); },
         vibrate: () => { N.haptics.push('vibrate'); return later(); },
       },
+      // アプリ内課金（StorePlugin.swift。設計書 D1）。window.__native.store の mode（ok・cancel・pending・fail）と restoreMode（ok・cancel）で答えを変える。
+      // 取引は、Apple の署名のかわりに「zqxapple」を付けた JWS の形（代役の Supabase の verify-purchase が読む）。
+      // owned：この Apple ID の購入（復元・entitlements で返す。読みこみなおしても残す）。approve()：保護者が承認した（アプリの外で決まった取引が届く）
+      Store: (() => {
+        const S = N.store = { mode: 'ok', restoreMode: 'ok', owned: JSON.parse(sessionStorage.getItem('__owned') || '[]'), finished: [], calls: [], listeners: [] };
+        const keepOwned = () => sessionStorage.setItem('__owned', JSON.stringify(S.owned));
+        const b64u = (o) => btoa(JSON.stringify(o)).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
+        const tx = (o = {}) => {
+          const n = S.owned.length + 1;
+          const t = { transactionId: `${7000 + n}`, originalTransactionId: `${9000 + n}`, bundleId: 'com.waku68.paratrail', productId: 'com.waku68.paratrail.photos',
+            purchaseDate: Date.now(), signedDate: Date.now(), inAppOwnershipType: 'PURCHASED', environment: 'Sandbox', appAccountToken: o.token };
+          const out = { jws: `${b64u({ alg: 'ES256' })}.${b64u(t)}.zqxapple`, transactionId: t.transactionId, productId: t.productId, revoked: false };
+          S.owned.push(out); keepOwned();
+          return out;
+        };
+        S.approve = () => { const t = tx(); S.listeners.forEach((f) => f(t)); return t; };
+        return {
+          products: ({ ids }) => later({ products: ids.filter((id) => id === 'com.waku68.paratrail.photos').map((id) => ({ id, displayPrice: '¥980', displayName: 'Photos' })) }),
+          purchase: ({ id, appAccountToken }) => {
+            S.calls.push({ id, appAccountToken });
+            if (S.mode === 'cancel') return later({ status: 'cancelled' });
+            if (S.mode === 'pending') return later({ status: 'pending' });
+            if (S.mode === 'fail') return fail('purchase failed (test)');
+            return later({ status: 'purchased', ...tx({ token: appAccountToken }) });
+          },
+          entitlements: () => later({ transactions: S.owned.filter((t) => !t.revoked) }),
+          restore: () => (S.restoreMode === 'cancel' ? failCode('CANCELED', 'canceled (test)') : later({ transactions: S.owned.filter((t) => !t.revoked) })),
+          finish: ({ transactionId }) => { S.finished.push(transactionId); return later(); },
+          addListener: (name, cb) => { if (name === 'transaction') S.listeners.push(cb); return later({ remove() {} }); },
+        };
+      })(),
       ...(apple && { AppleSignIn: apple }),
     },
   };
@@ -2018,6 +2063,152 @@ async function nativeFlow(browser) {
 
 // 振動（native.js の haptic。設計書 §3.8）：アプリの代役で、決めたところで決めた型を呼ぶか・設定の OFF で止まるか。
 // ブラウザ（代役なし）では振動の欄を出さない。テストの日（2026-11-28）は、お試しモードの付き合った日（2024-06-28）の月の記念日
+// 写真の上限と買い切り（設計書 D1）。ao（U1）と haru（U2）のふたり（C1）、アプリの代役で：
+//  設定に 0 / 100 枚 → バックアップから戻すとき、入りきらない写真は先に知らせて写真なしで戻す → 99 枚まで埋めて、100 枚目は置ける → 写真をえらぶ前に「いっぱい」と「上限を外す（¥980）」→ 上限をこえた写真は代役の Supabase が断り、わかる言葉で知らせる
+//  → 買うのをやめた → 買えたのにサーバーに届かない（取引は終えない）→ 前に出たとき送りなおして上限が外れる（取引を終える）→ 相手から見ても 5,000 枚
+//  → 返金で外れる → 復元しても古い取引では戻らない → 承認待ち → 承認されたら（アプリの外の取引）外れる → 相手のアカウントで復元すると「別のアカウントで使われています」
+//  ブラウザ（アプリでない）では買えないと出す
+async function quotaFlow(browser) {
+  const check = (ok, msg) => { if (!ok) errors.push(`[quota] ${msg}`); };
+  {   // ブラウザ
+    const { ctx, page } = await newPage(browser, 'live', 'ja');
+    await page.goto(BASE); await page.waitForTimeout(900); await signIn(page); await page.waitForTimeout(1200);
+    await go(page, '#/more/settings'); await page.waitForTimeout(800);
+    const t = (await page.locator('.quota-count').locator('..').textContent().catch(() => '')) || '';
+    check(t.includes('0 / 100 枚') && t.includes('iPhone のアプリから') && !(await page.locator('.quota-btns').count()), `ブラウザの設定の写真の枚数がちがう（${t.slice(0, 80)}）`);
+    await ctx.close();
+  }
+  const { ctx, page } = await newPage(browser, 'live', 'ja');
+  await page.addInitScript(fakeCapacitor);
+  const snap = snapper(page, 'quota');
+  const fake = (fn, arg) => page.evaluate(fn, arg);
+  const rpcAs = rpcAsOn(page);
+  const asked = () => page.locator('dialog.ask[open]');
+  const askText = async () => (await asked().textContent().catch(() => '')) || '';
+  const closeAsk = async () => { await asked().locator('.btn').last().click(); await page.waitForTimeout(400); };
+  const settings = async () => { await go(page, '#/'); await page.waitForTimeout(200); await go(page, '#/more/settings'); await page.waitForTimeout(800); };
+  const card = async () => (await page.locator('.quota-count').locator('..').textContent().catch(() => '')) || '';
+  const S = () => fake(() => ({ finished: window.__native.store.finished, calls: window.__native.store.calls, purchases: window.__fake.purchases }));
+  const upload = () => fake(async () => {
+    const { store } = await import('/js/state.js');
+    try { await store.uploadPhoto(new Blob([new Uint8Array(100)], { type: 'image/jpeg' })); return 'ok'; } catch (e) { return e.message; }
+  });
+  await page.goto(BASE); await page.waitForTimeout(900); await signIn(page); await page.waitForTimeout(1200);
+  await settings();
+  let c = await card();
+  check(c.includes('0 / 100 枚') && c.includes('100 枚まで無料'), `はじめの写真の枚数がちがう（${c.slice(0, 80)}）`);
+  check(await page.locator('.quota-btns .btn').textContent() === '上限を外す（¥980）' && await page.locator('.quota-btns .link').textContent() === '購入を復元', '上限を外す（値段つき）・購入を復元のボタンがない');
+  await page.locator('.quota-count').scrollIntoViewIfNeeded(); await snap('settings-free', 200);
+  // バックアップから戻すとき、写真が上限に入りきらない：先に知らせて、文字は全部戻し、入りきらない写真の記録は写真なしで戻す
+  {
+    await openFolds(page); await page.waitForTimeout(100);
+    // アプリでは zip を Cache に書いて共有シートに渡す（そこから取り出す）
+    await page.locator('.fold-body button', { hasText: 'SAVE BACKUP' }).last().click(); await page.waitForTimeout(1500);
+    if (await asked().count()) await closeAsk();   // 読めなかった写真の知らせ
+    const zipPath = path.join(out, 'quota-backup.zip');
+    fs.writeFileSync(zipPath, Buffer.from(await page.evaluate(() => Object.entries(window.__native.dirs.CACHE).find(([k]) => k.endsWith('.zip'))?.[1].data || ''), 'base64'));
+    const mineWithPhotos = (c1, u1) => window.__fake.tables.entries.filter((e) => e.couple_id === c1 && e.author === u1 && e.photo);
+    const gone = await fake(([c1, u1, f]) => { const ids = new Set(eval(f)(c1, u1).map((e) => e.id));
+      window.__fake.tables.entries = window.__fake.tables.entries.filter((e) => !ids.has(e.id)); return ids.size; }, [C1, U1, mineWithPhotos.toString()]);
+    await fake((c1) => { for (let i = 0; i < 99; i++) window.__fake.uploads.push(`${c1}/22222222-2222-4222-8222-222222222222/b${i}.jpg`); }, C1);
+    await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await page.waitForTimeout(1200);
+    await settings(); await openFolds(page); await page.waitForTimeout(100);
+    const fc = page.waitForEvent('filechooser'); await page.getByRole('button', { name: 'RESTORE', exact: true }).click(); await (await fc).setFiles(zipPath); await page.waitForTimeout(900);
+    const ra = await askText();
+    check(gone >= 2 && /写真は \d+ 枚ですが、写真の上限まであと 1 枚です/.test(ra), `戻す写真が上限に入りきらないのに、先に知らせない（${gone}・${ra.slice(0, 160)}）`);
+    await snap('restore-over-limit', 200);
+    await asked().locator('.btn').first().click(); await page.waitForTimeout(2500);
+    const back = await fake(([c1, u1, f]) => eval(f)(c1, u1).length, [C1, U1, mineWithPhotos.toString()]);
+    const all = await fake(([c1, u1]) => window.__fake.tables.entries.filter((e) => e.couple_id === c1 && e.author === u1).length, [C1, U1]);
+    const used = await fake((c1) => window.__fake.uploads.filter((n) => n.replace(/^secret\//, '').startsWith(`${c1}/`)).length, C1);
+    check(back === 1 && used === 100, `上限をこえて写真を戻した・1枚も戻さない（写真つき ${back}・置き場 ${used}）`);
+    check(await fake(([c1, u1]) => window.__fake.tables.entries.filter((e) => e.couple_id === c1 && e.author === u1 && !e.photo).length, [C1, U1]) >= gone - 1 && all > 0, '入りきらない写真の記録が、写真なしで戻っていない');
+    await fake(() => { window.__fake.uploads = []; });
+  }
+  // 99 枚まで埋める（相手の写真・自分だけの写真もまぜて）→ 100 枚目は置ける
+  await fake((c1) => { for (let i = 0; i < 99; i++) window.__fake.uploads.push(`${i % 4 ? '' : 'secret/'}${c1}/22222222-2222-4222-8222-222222222222/f${i}.jpg`); }, C1);
+  await settings();
+  check((await card()).includes('99 / 100 枚'), `99 枚の表示がちがう（${(await card()).slice(0, 40)}）`);
+  check(await upload() === 'ok', '100 枚目を置けない');
+  // 写真をえらぶ前に知らせる（えらぶ画面は開かない）
+  await go(page, '#/more/like'); await page.waitForTimeout(400);
+  await page.locator('.head .btn').click(); await page.waitForTimeout(400);
+  await page.locator('dialog.modal[open] .drop').click(); await page.waitForTimeout(600);
+  let a = await askText();
+  check(a.includes('写真がいっぱいです') && a.includes('100 枚まで') && a.includes('文字だけの記録') && a.includes('上限を外す（¥980）'), `いっぱいのお知らせがちがう（${a.slice(0, 120)}）`);
+  await snap('full-ask', 200);
+  await asked().locator('.btn.ghost').click(); await page.waitForTimeout(300);
+  await page.locator('dialog.modal[open] .x').click().catch(() => {}); await page.waitForTimeout(300);
+  // 先に知らせるのをすりぬけても、代役の Supabase（本物は置き場の決まり）が断る。わかる言葉で知らせ、送りなおさない
+  const over = await upload();
+  check(over.includes('上限'), `上限をこえた写真が断られない・知らせがちがう（${over}）`);
+  check(await fake(async () => (await import('/js/state.js')).store.pendingPhotos()) === 0, '断られた写真が、送るものに残っている');
+  // 買うのをやめた：何も出ない・上限のまま
+  await settings();
+  await fake(() => { window.__native.store.mode = 'cancel'; });
+  await page.locator('.quota-btns .btn').click(); await page.waitForTimeout(600);
+  check(!(await asked().count()) && (await S()).purchases.length === 0, '買うのをやめたのに何か起きた');
+  // 買えたのに、サーバーに届かない → 確かめられないと知らせ、取引は終えない
+  await fake(() => { window.__native.store.mode = 'ok'; window.__fake.failOnce = new Set(['verify-purchase']); });
+  await page.locator('.quota-btns .btn').click(); await page.waitForTimeout(800);
+  a = await askText();
+  let st = await S();
+  check(a.includes('購入を確かめられませんでした') && !st.finished.length && !st.purchases.length, `届かなかったときの知らせ・取引の扱いがちがう（${a.slice(0, 40)} 終えた ${st.finished.length}）`);
+  check(st.calls[st.calls.length - 1]?.appAccountToken === U1 && st.calls[st.calls.length - 1]?.id === 'com.waku68.paratrail.photos', `買うときに製品 ID・ログインした人の ID を渡していない（${JSON.stringify(st.calls)}）`);
+  await closeAsk();
+  // 前に出たとき（開きなおしたとき）、端末の購入を送りなおして上限が外れ、取引を終える
+  // （代役の Supabase は読みこみなおすと空になるので、読みこみなおさずに「前に出た」を送る）
+  await fake(() => window.__native.fire('resume')); await page.waitForTimeout(1200);
+  st = await S();
+  check(st.purchases.length === 1 && st.purchases[0].user_id === U1 && !st.purchases[0].revoked && st.finished.length === 1, `開きなおしても送りなおさない（${JSON.stringify(st)}）`);
+  await settings();
+  c = await card();
+  check(c.includes('100 / 5,000 枚') && c.includes('上限を外しました') && !(await page.locator('.quota-btns').count()), `買ったあとの設定がちがう（${c.slice(0, 80)}）`);
+  await page.locator('.quota-count').scrollIntoViewIfNeeded(); await snap('settings-paid', 200);
+  const theirs = await rpcAs(U2, 'photo_quota');
+  check(theirs?.limit === 5000 && theirs?.buyer === 'partner', `相手から見て上限が外れていない（${JSON.stringify(theirs)}）`);
+  check(await upload() === 'ok', '買ったあとに 101 枚目を置けない');
+  // 返金（本物は App Store の知らせ。返金のほうが新しい署名）→ 上限に戻る。前の写真は数えたまま、足すのは止まる
+  await fake(() => { const p = window.__fake.purchases[0]; p.revoked = true; p.signed += 1; });
+  await settings();
+  c = await card();
+  check(c.includes('101 / 100 枚') && await page.locator('.quota-bar.full').count() === 1 && await page.locator('.quota-btns').count() === 1, `返金のあとの設定がちがう（${c.slice(0, 60)}）`);
+  // 復元しても、端末に残っていた古い取引では戻らない
+  await page.locator('.quota-btns .link').click(); await page.waitForTimeout(800);
+  a = await askText();
+  check(a.includes('この購入は返金されています') && (await S()).purchases[0].revoked, `返金ずみの購入を復元したときがちがう（${a.slice(0, 40)}）`);
+  await closeAsk();
+  // 復元をやめた：何も出ない
+  await fake(() => { window.__native.store.restoreMode = 'cancel'; });
+  await page.locator('.quota-btns .link').click(); await page.waitForTimeout(600);
+  check(!(await asked().count()), '復元をやめたのに何か出た');
+  await fake(() => { window.__native.store.restoreMode = 'ok'; });
+  // 承認待ち → 承認された（アプリの外で決まった取引が届く）→ 外れる
+  await fake(() => { window.__native.store.mode = 'pending'; });
+  await page.locator('.quota-btns .btn').click(); await page.waitForTimeout(600);
+  a = await askText();
+  check(a.includes('購入の承認を待っています') && (await S()).purchases.length === 1, `承認待ちのときがちがう（${a.slice(0, 40)}）`);
+  await closeAsk();
+  await fake(() => window.__native.store.approve()); await page.waitForTimeout(800);
+  a = await askText();
+  st = await S();
+  check(a.includes('上限を外しました') && st.purchases.length === 2 && !st.purchases[1].revoked, `承認されたあとに外れない（${a.slice(0, 40)}）`);
+  await snap('thanks', 200);
+  await closeAsk();
+  // 相手のアカウント（同じ端末・同じ Apple ID）で復元：もう ao の購入なので「別のアカウントで使われています」。ふたりの上限も外れない
+  await fake(() => { for (const p of window.__fake.purchases) { p.revoked = true; p.signed += 1; } });
+  await page.locator('button', { hasText: 'LOG OUT' }).click(); await page.waitForTimeout(700);
+  await signIn(page, 'haru'); await page.waitForTimeout(1500);
+  await settings();
+  await page.locator('.quota-btns .link').click(); await page.waitForTimeout(800);
+  a = await askText();
+  st = await S();
+  check(a.includes('別のアカウントで使われています') && st.purchases.every((p) => p.user_id === U1), `相手のアカウントでの復元がちがう（${a.slice(0, 40)}）`);
+  await closeAsk();
+  check((await card()).includes('/ 100 枚'), '別のアカウントの購入で上限が外れた');
+  await ctx.close();
+}
+
 async function hapticsFlow(browser) {
   const check = (ok, msg) => { if (!ok) errors.push(`[haptics] ${msg}`); };
   {   // ブラウザ
@@ -2106,6 +2297,119 @@ async function hapticsFlow(browser) {
   check(f === '' && /「振動」が OFF/.test(await results()), `check.html で、設定が OFF なのに振動した・知らせない（${f}）`);
   await ctx.close();
 }
+// 初めての人へのツアー（www/js/tour.js）と、ロード画面（index.html の #splash・js/splash.js）：
+//  開くとロード画面 → 消えてからツアー。HOME の写真 → 年表 → PLACES のタブを押す → 地図 → MOOD のタブ → グラフ → MORE のタブ → 一覧（DONE で HOME）。
+//  うしろの画面は押せない。光らせたタブだけ押せる。終える・飛ばすと二度と出ない。設定の GUIDE の TAKE THE TOUR で、もう一度（Esc・SKIP で閉じる）
+const tourState = (page) => page.evaluate(() => {
+  const t = document.querySelector('.tour'), ring = t?.querySelector('.tour-ring')?.getBoundingClientRect();
+  return t && { n: t.querySelector('.tour-n').textContent, text: t.querySelector('.tour-text').textContent,
+    next: t.querySelector('.tour-btns .btn').hidden ? null : t.querySelector('.tour-btns .btn').textContent,
+    ring: ring && [ring.left, ring.top, ring.right, ring.bottom].map(Math.round), inert: document.getElementById('app').inert };
+});
+// 光らせた所が、その要素（の見えている上のほう）を囲んでいるか
+const ringAround = async (page, sel) => {
+  const [st, box] = await Promise.all([tourState(page), page.locator(sel).first().boundingBox()]);
+  if (!st?.ring || !box) return false;
+  const [l, t, r] = st.ring;
+  return l <= box.x + 1 && r >= box.x + box.width - 1 && t <= Math.max(box.y, 8) + 1;
+};
+// 光らせる枠は動いて追いつく（スクロール・枠の動き）ので、囲むまで少し待つ（遅い機械でもぶれないように）
+const ringOn = async (page, sel, also = async () => true, ms = 5000) => {
+  for (const end = Date.now() + ms; ;) {
+    if (await ringAround(page, sel) && await also()) return true;
+    if (Date.now() > end) return false;
+    await page.waitForTimeout(150);
+  }
+};
+async function tourWalk(page, check, snap, { lang, last }) {
+  const ja = lang === 'ja';
+  const next = async () => { await page.locator('.tour-btns .btn').click(); await page.waitForTimeout(500); };
+  const tapHole = async () => { const b = await page.locator('.tour-hole').boundingBox(); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await page.waitForTimeout(1000); };
+  let st = await tourState(page);
+  check(st?.n === '1 / 8' && st.text === (ja ? '写真の枠をタップすると、ふたりの写真を入れられます。' : 'Tap a photo frame to add a photo of the two of you.') && st.next === 'NEXT' && st.inert, `ツアーの1つ目がちがう（${JSON.stringify(st)}）`);
+  check(await ringOn(page, '.home .stage'), `1つ目で写真の台を光らせていない（${JSON.stringify(st?.ring)}）`);
+  // うしろの写真の枠は押せない（押しても何も開かない）
+  const slot = await page.locator('.home .slot.a').boundingBox();
+  await page.mouse.click(slot.x + slot.width / 2, slot.y + slot.height / 2); await page.waitForTimeout(400);
+  check(!(await page.locator('dialog[open]').count()) && (await tourState(page))?.n === '1 / 8', 'ツアーのあいだに、うしろの写真の枠を押せた');
+  await snap('tour-1');
+  await next();
+  const tl = await ringOn(page, '.home-tl', async () => await page.evaluate(() => window.scrollY) > 0);   // 年表までスクロールして、枠が追いつくまで
+  st = await tourState(page);
+  check(st?.n === '2 / 8' && tl, `2つ目で年表までスクロールして光らせていない（${JSON.stringify(st)}）`);
+  await next(); st = await tourState(page);
+  check(st?.n === '3 / 8' && st.next === null && st.text === (ja ? 'PLACES をタップしてみてください。' : 'Try tapping PLACES.') && await ringOn(page, '.tabbar a[href="#/map"]'), `3つ目で PLACES のタブを光らせていない・NEXT が出ている（${JSON.stringify(st)}）`);
+  check(await page.locator('.tour-hole').getAttribute('aria-label') === (ja ? 'Places を開く' : 'Open Places'), 'タブを押すボタンに読み上げの名前がない');
+  await snap('tour-3');
+  // 光っていないタブ（MOOD）は押せない
+  const mood = await page.locator('.tabbar a[href="#/mood"]').boundingBox();
+  await page.mouse.click(mood.x + mood.width / 2, mood.y + mood.height / 2); await page.waitForTimeout(400);
+  check(await page.evaluate(() => location.hash) !== '#/mood', 'ツアーのあいだに、光っていないタブを押せた');
+  await tapHole(); st = await tourState(page);
+  check(await page.evaluate(() => location.hash) === '#/map' && st?.n === '4 / 8' && await ringOn(page, '.places-top'), `PLACES のタブを押しても、地図の手順にならない（${JSON.stringify(st)}）`);
+  await snap('tour-4', 600);
+  await next(); await tapHole(); st = await tourState(page);
+  check(await page.evaluate(() => location.hash) === '#/mood' && st?.n === '6 / 8' && await ringOn(page, '.mood-top'), `MOOD のタブを押しても、グラフの手順にならない（${JSON.stringify(st)}）`);
+  await next(); await tapHole(); st = await tourState(page);
+  check(await page.evaluate(() => location.hash) === '#/more' && st?.n === '8 / 8' && st.next === 'DONE' && st.text.includes(last) && await ringOn(page, '.view .acc'), `MORE のタブを押しても、最後の手順にならない・文がちがう（${JSON.stringify(st)}）`);
+  await snap('tour-8');
+  await next();
+  check(await page.evaluate(() => location.hash) === '#/' && !(await tourState(page)) && !(await page.evaluate(() => document.getElementById('app').inert)), 'DONE で HOME にもどらない・ツアーが残る');
+  check(await page.evaluate(() => localStorage.getItem('paratrail-tour')) === 'done', 'DONE のあと、見た印がない');
+}
+async function tourFlow(browser, lang) {
+  const { ctx, page } = await newPage(browser, 'demo', lang, { tour: true });
+  const snap = snapper(page, `tour-${lang}`);
+  const check = (ok, msg) => { if (!ok) errors.push(`[tour/${lang}] ${msg}`); };
+  const ja = lang === 'ja';
+  // 開いたすぐはロード画面（紺の地に飛行機と名前）。最初の画面を描いたら消えて、それからツアー
+  await page.goto(BASE, { waitUntil: 'commit' });
+  const splash = await page.waitForSelector('#splash', { state: 'attached', timeout: 5000 }).then(() => page.evaluate(() => ({
+    bg: getComputedStyle(document.getElementById('splash')).backgroundColor, plane: document.querySelector('#splash .splash-plane')?.getAttribute('src'),
+    word: document.querySelector('#splash .splash-word')?.textContent, hidden: document.getElementById('splash').getAttribute('aria-hidden') }))).catch(() => null);
+  check(splash?.bg === 'rgb(22, 32, 79)' && splash.plane === 'assets/plane.svg' && splash.word === 'Paratrail' && splash.hidden === 'true', `開いたすぐにロード画面がない（${JSON.stringify(splash)}）`);
+  await page.waitForSelector('.tour', { timeout: 8000 }).catch(() => null);
+  check(!(await page.locator('#splash').count()), 'ツアーが出たのに、ロード画面が残っている');
+  await tourWalk(page, check, snap, { lang, last: ja ? '相手が書いたもの・なおしたものには NEW! がつきます。' : 'Anything your partner adds or changes gets a NEW! mark.' });
+  // 開きなおしても、もう出ない
+  await page.reload(); await page.waitForTimeout(2000);
+  check(!(await tourState(page)) && await page.locator('.tabbar').count() === 1, '終えたのに、開きなおすとまたツアーが出る');
+  // 設定の GUIDE から、もう一度（HOME にもどって、はじめから）。Esc で閉じる
+  const again = async () => { await go(page, '#/more/settings'); await page.waitForTimeout(500); await page.locator('button', { hasText: 'TAKE THE TOUR' }).click(); await page.waitForTimeout(600); };
+  await go(page, '#/more/settings'); await page.waitForTimeout(500);
+  check(await page.locator('.sgroup h2', { hasText: /^Guide$/ }).count() === 1, '設定に GUIDE がない');
+  await snap('settings-guide');
+  await again();
+  let st = await tourState(page);
+  check(await page.evaluate(() => location.hash) === '#/' && st?.n === '1 / 8', `TAKE THE TOUR で、HOME のはじめからにならない（${JSON.stringify(st)}）`);
+  await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+  check(!(await tourState(page)) && !(await page.evaluate(() => document.getElementById('app').inert)), 'Esc でツアーが閉じない');
+  // SKIP でも閉じる（途中の画面のまま）
+  await again(); await page.locator('.tour-btns .btn').click(); await page.waitForTimeout(400);
+  await page.locator('.tour-btns .link', { hasText: 'SKIP' }).click(); await page.waitForTimeout(300);
+  check(!(await tourState(page)) && await page.evaluate(() => location.hash) === '#/', 'SKIP でツアーが閉じない');
+  await ctx.close();
+}
+// ログインあり：最初の画面（名前・ふたりの場所を作る・招待コード）のあいだは出さない。START でふだんの画面になったら出る。
+// 相手がまだいないので、最後の文は招待コードの場所（SETTINGS）
+async function tourLiveFlow(browser) {
+  const { ctx, page } = await newPage(browser, 'live', 'ja', { tour: true });
+  const snap = snapper(page, 'tour-live');
+  const check = (ok, msg) => { if (!ok) errors.push(`[tour/live] ${msg}`); };
+  await page.addInitScript(() => { Object.defineProperty(navigator, 'share', { configurable: true, value: async () => {} }); });
+  await page.goto(BASE); await page.waitForTimeout(1500);
+  check(!(await tourState(page)) && await page.locator('.apple-btn').count() === 1, 'ログインの画面で、ツアーが出た');
+  await signIn(page, 'zqxsolo', 'ok', APPLE_NAME); await page.waitForTimeout(1200);
+  await page.locator('.welcome-form input').fill('zqxそろ'); await page.locator('.welcome-form button[type=submit]').click(); await page.waitForTimeout(800);
+  await page.locator('.welcome-choices .btn').first().click(); await page.waitForTimeout(400);
+  await page.locator('.welcome input.month-native').fill('2024-06-28'); await page.waitForTimeout(200);
+  await page.locator('.welcome-go .btn').click(); await page.waitForTimeout(1200);
+  check(!(await tourState(page)) && await page.locator('.invite-code').count() === 1, '招待コードの画面で、ツアーが出た');
+  await page.locator('.welcome-go .btn', { hasText: 'START' }).click(); await page.waitForTimeout(1500);
+  check(!(await page.locator('.welcome').count()), 'START を押しても、最初の画面のまま');
+  await tourWalk(page, check, snap, { lang: 'ja', last: '招待コードは SETTINGS からいつでも送れます。' });
+  await ctx.close();
+}
 
 const browser = await chromium.launch({ executablePath: CHROME, headless: true });
 let closed = true;
@@ -2119,7 +2423,8 @@ try {
     pick('live', 'appleFlow', () => appleFlow(browser)), pick('live', 'welcomeFlow', () => welcomeFlow(browser)), pick('live', 'welcomeEnFlow', () => welcomeEnFlow(browser)),
     pick('live', 'pairFlow', () => pairFlow(browser)), pick('live', 'pairEnFlow', () => pairEnFlow(browser)), pick('live', 'dateLaterFlow', () => dateLaterFlow(browser)), pick('boot', 'bootFlow', () => bootFlow(browser)),
     pick('native', 'nativeFlow', () => nativeFlow(browser)), pick('native', 'nativeWelcomeFlow', () => nativeWelcomeFlow(browser)),
-    pick('native', 'hapticsFlow', () => hapticsFlow(browser))].filter(Boolean)) {
+    pick('native', 'hapticsFlow', () => hapticsFlow(browser)), pick('native', 'quotaFlow', () => quotaFlow(browser)),
+    pick('ja', 'tourFlow', () => tourFlow(browser, 'ja')), pick('en', 'tourFlow', () => tourFlow(browser, 'en')), pick('live', 'tourLiveFlow', () => tourLiveFlow(browser))].filter(Boolean)) {
     try { await f(); } catch (e) { errors.push(`FLOW FAILED: ${e.message.split('\n')[0]}`); if (process.env.STACK) console.log(e.stack); }
   }
 } finally {

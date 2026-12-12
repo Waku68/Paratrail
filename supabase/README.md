@@ -7,7 +7,7 @@ Paratrail のデータベース（Phase 2 から。`docs/phase2.md`）。
 | `config.jsonc` | 手元（CI の中）の Supabase の設定。`supabase init`（CLI 3.5.0）で作って、名前と seed だけ変えた |
 | `migrations/` | データベースの変更。番号順の SQL。SQL Editor に貼らない |
 | `tests/` | データベースのテスト（`node --test`、ライブラリなし）。`env.mjs` が URL と鍵を読む。`client.test.mjs` だけは、アプリに入れた supabase-js（`www/vendor/supabase.js`）とアプリの約束ごと（`www/js/server.js`）をそのまま使う |
-| `functions/` | Edge Functions（`purge`・`delete-account`）。`supabase start` がそのまま出す |
+| `functions/` | Edge Functions（`purge`・`delete-account`・`verify-purchase`・`appstore-notify`）。`supabase start` がそのまま出す |
 
 ## 確かめ方
 
