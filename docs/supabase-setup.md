@@ -153,6 +153,7 @@ npx supabase@3.5.0 functions deploy appstore-notify
 | `purge_key` | 2 の Secret key（`sb_secret_…`） |
 
 - **SQL Editor に鍵を書かないでください。** SQL Editor は書いたものを保存します。Vault の画面から入れます。
+- 入れまちがえたとき：Vault の画面に編集のボタンが見当たらないことがあります（2026-12-21）。`project_url` は秘密ではないので、SQL Editor で直してかまいません：`select vault.update_secret((select id from vault.secrets where name = 'project_url'), 'https://<project-ref>.supabase.co');`（`<project-ref>` を置きかえる）。`purge_key` はこのやり方で直さず、Secret key を作りなおして入れなおします。
 - 時計が `purge` を呼ぶとき、鍵は Supabase のプロジェクトの中だけを通ります（データベースの送り待ちの表 `net.http_request_queue` に一度書かれてから、https で `purge` に送られます）。
 
 **7-2.** 1回呼んで確かめます。**SQL Editor** で次を実行します（鍵は書いていません。Vault から読みます）：

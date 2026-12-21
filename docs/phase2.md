@@ -229,6 +229,12 @@ Phase 1 と同じ。それに足して：
   - データベースのテスト：鍵のない人・ふつうの人・公開の鍵（昔と新しい形）・昔の形の service の鍵・でたらめな JWT・でたらめな secret key では呼べず、secret key（apikey だけ）で呼べる。時計の予定と、Vault に手元の値を入れて `purge_now()` を呼ぶと pg_net が `purge` に届いて 200 が返ること（psql で直接見る）。
   - 昔の形の鍵（Legacy API keys）は、手順書の 7 と 8 を確かめたあとなら止めてよい（アプリは publishable key、Edge Functions は secret key だけを使う）。
   - CI で確かめたのは手元の Supabase（CLI 3.5.0）だけ。本物で確かめていないもの：`db push` で pg_cron・pg_net・`cron.schedule` が入るか、本物の Edge Functions に `SUPABASE_SECRET_KEYS` が渡るか、`functions deploy` で `purge` の `verify_jwt` が切れるか、Vault から呼んで 200 が返るか（どれも手順書の 6・7 で見る）。
+- （15）本物のプロジェクトを作って、手順書の 1〜7-2 まで進めた（2026-12-21。ユーザーがした）：
+  - 組織 `Paratrail`（Pro）とプロジェクト `paratrail`（東京・MICRO）。作る画面の新しい欄（GitHub とつなぐ・Compute size・Data access）は手順書に足した。Data access の「新しい表に自動で権限をつける」はオンのまま（マイグレーションが表ごとに `revoke all` してからつけなおすので、どちらでも同じ。CI と同じ条件にした）。
+  - CLI 3.5.0 の `db push` は、何もつけないと手元（Docker）に流そうとする。本物には `--remote` が要る（手順書を直した）。`functions deploy` は何もつけなくても本物に出る（CLI の説明で確かめた）。
+  - 本物で確かめられたこと：`db push --remote` でマイグレーション8つが通った（pg_cron・pg_net・`cron.schedule` も入った）。Edge Functions 4つを出して、Verify JWT は `config.jsonc` のとおり（`purge`・`appstore-notify` はオフ）。Vault から `purge_now()` を呼んで `200`・`{"purged":[],"photos":0}`（本物の Edge Functions に `SUPABASE_SECRET_KEYS` が渡り、`apikey` の secret key でくらべられた）。
+  - つまずいたところ：Vault の `project_url` に、手順書の見本 `<project-ref>` がそのまま入って `Bad hostname`。Vault の画面には編集・削除のボタンが見当たらず、SQL Editor の `vault.update_secret` で直した（URL は秘密ではないので SQL Editor に書いてよい。`purge_key` は書かない）。手順書に足した。
+  - 残り：8（TestFlight でサインイン）、7-3（8 のあとに昔の形の鍵を止める）、9（Apple のトークンの取り消し）。
 
 ### 8 から先に持ちこすこと
 
