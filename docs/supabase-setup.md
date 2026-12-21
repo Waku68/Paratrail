@@ -86,7 +86,7 @@ npx supabase@3.5.0 link --project-ref <project-ref>
 > つなぐと `supabase\.temp\` にファイルができますが、`.gitignore` ではじいてあるので、リポジトリには入りません。
 > 「設定（config）がちがう」と出ても、**`supabase config push` はしないでください**（`supabase/config.jsonc` は、テスト用の手元の設定です。本物の設定は 3 で画面からしました）。
 
-**5-3.** 何が流れるかを先に見ます（まだ何も変えません）。`supabase/migrations/` の7つのファイル（`20261205120000_couples.sql` から `20261206130000_purge_daily.sql` まで）の名前が出れば正しいです。
+**5-3.** 何が流れるかを先に見ます（まだ何も変えません）。`supabase/migrations/` の8つのファイル（`20261205120000_couples.sql` から `20261210120000_photo_quota.sql` まで）の名前が出れば正しいです。
 
 ```powershell
 npx supabase@3.5.0 db push --dry-run
@@ -98,7 +98,7 @@ npx supabase@3.5.0 db push --dry-run
 npx supabase@3.5.0 db push
 ```
 
-**5-5.** 画面の **Table Editor** に `couples`・`couple_members`・`invites`・`profiles`・`entries`・`moods`・`comments` などが出ていれば、できています。**Storage** に `photos` と `secret` の2つの置き場ができていることも見ます。相手の更新の知らせ（Realtime）の決まりも、このとき入ります（届くかは 16 で確かめます）。
+**5-5.** 画面の **Table Editor** に `couples`・`couple_members`・`invites`・`profiles`・`entries`・`moods`・`comments`・`purchases` などが出ていれば、できています。**Storage** に `photos` と `secret` の2つの置き場ができていることも見ます。相手の更新の知らせ（Realtime）の決まりも、このとき入ります（届くかは 16 で確かめます）。
 
 **5-6.** **Realtime → Settings** に **Allow public access**（だれでも入れるチャンネルを許す）があれば、**オフ**にして保存します。アプリは、ふたりだけが入れる非公開のチャンネルしか使いません。
 
@@ -112,9 +112,26 @@ npx supabase@3.5.0 functions deploy delete-account
 npx supabase@3.5.0 functions deploy purge
 ```
 
+```powershell
+npx supabase@3.5.0 functions deploy verify-purchase
+```
+
+```powershell
+npx supabase@3.5.0 functions deploy appstore-notify
+```
+
 - 「Docker がない」と出たら、それぞれの最後に ` --use-api` をつけて、もう一度実行します。
-- 画面の **Edge Functions** に2つ出ていれば、できています。
-- 画面の **Edge Functions → purge** の設定（Details など）で **Verify JWT（Enforce JWT verification）がオフ**、**delete-account ではオン**になっていることを見ます（`supabase/config.jsonc` のとおりに出ます）。`purge` は JWT ではない Secret key で呼ばれるので、鍵は関数の中でくらべます。
+- 画面の **Edge Functions** に4つ出ていれば、できています。
+- それぞれの設定（Details など）の **Verify JWT（Enforce JWT verification）** を見ます（`supabase/config.jsonc` のとおりに出ます）：
+
+  | 関数 | Verify JWT | だれが呼ぶか |
+  |---|---|---|
+  | `delete-account` | オン | ログインした本人（アプリ） |
+  | `purge` | **オフ** | データベースの時計（7）。JWT ではない Secret key で呼ぶので、鍵は関数の中でくらべます |
+  | `verify-purchase` | オン | ログインした本人（アプリで買ったとき） |
+  | `appstore-notify` | **オフ** | Apple（返金の知らせ）。関数の中で Apple の署名を確かめます |
+
+- `verify-purchase`・`appstore-notify` に入れる鍵はありません。返金の知らせの URL を App Store Connect に入れるのは、`docs/purchase.md` の 4 でします。
 - 毎日の時計は、7 で Vault に鍵を入れるまで、`purge` を呼ばずに止まります（何も消しません）。
 
 ## 7. 毎日の片づけ

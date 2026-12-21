@@ -39,7 +39,7 @@
 
 ## 3. データベースと Edge Functions を出す
 
-`docs/supabase-setup.md` の 5・6 と同じやり方です（PowerShell で、リポジトリのフォルダから）。
+`docs/supabase-setup.md` の 5・6 と同じやり方です（PowerShell で、リポジトリのフォルダから）。**`docs/supabase-setup.md` の 5・6 を済ませていれば、ここはもう済んでいます**（8つのマイグレーションと4つの関数を出しているため）。下の確かめ（Verify JWT）だけ見てください。
 
 ```powershell
 npx supabase@3.5.0 db push
