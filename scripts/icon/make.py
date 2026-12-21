@@ -20,7 +20,7 @@ Windows では CHROME に Chrome の場所を入れる（tests と同じ）。
 """
 import sys, os, json, subprocess, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
-from shapely.geometry import box
+from shapely.geometry import box, Polygon
 from shapely import affinity
 from lib import path_d
 from vwing import vwing3, fitc
@@ -43,14 +43,34 @@ SHAPE = dict(span=440, rise=130, t0=100, t1=36, f=0.5, r=100, drop=1.0, hole=0.5
 def plane():   # tools/icon の g_E（一番でかい＝翼の先がはみ出す）
     return fitc(vwing3(**SHAPE), target=1180) & CLIP
 
+# iOS がアイコンの角を丸める形（なめらかな角＝continuous corner。円の角丸ではない）。r は 1024 の 22.37%。
+# 角1つぶんを3本のベジェで描く（UIBezierPath の continuous corner の係数）。辺から 1.5287r のところで曲がりはじめる
+MASK_R = 0.2237 * 1024
+CORNER = [((1.52866483, 0), (1.08849296, 0), (0.86840694, 0), (0.63149399, 0.07491100)),
+          ((0.63149399, 0.07491100), (0.37282392, 0.16905899), (0.16905899, 0.37282392), (0.07491100, 0.63149399)),
+          ((0.07491100, 0.63149399), (0, 0.86840694), (0, 1.08849296), (0, 1.52866483))]
+def ios_mask(size=1024, r=MASK_R, n=64):
+    def corner(to_xy):   # 左上の角を (u, v)＝角からの距離で描き、to_xy で4つの角に置く
+        pts = []
+        for p0, p1, p2, p3 in CORNER:
+            for i in range(n):
+                t = i / n; a, b, c, d = (1-t)**3, 3*(1-t)**2*t, 3*(1-t)*t**2, t**3
+                pts.append(to_xy(r * (a*p0[0] + b*p1[0] + c*p2[0] + d*p3[0]), r * (a*p0[1] + b*p1[1] + c*p2[1] + d*p3[1])))
+        return pts
+    s = size
+    return Polygon(corner(lambda u, v: (s - u, v)) + corner(lambda u, v: (s - v, s - u))
+                   + corner(lambda u, v: (u, s - v)) + corner(lambda u, v: (v, u)))
+
 def svg(top):
     e = plane(); edge = e.buffer(EDGE, quad_segs=32) & CLIP
-    # 枠の外（四角の角）も白にする。iOS の角の丸め（なめらかな角）は円の角丸と少しちがうので、グラデが残ると角に色のすじが出る
+    # 枠の内側は、iOS の角の丸めを FRAME だけ内に寄せた形（円の角丸だと、角のところで枠の太さが変わって見える）
+    inner = ios_mask().buffer(-FRAME, quad_segs=32)
+    # 枠の外（四角の角）も白にする。グラデが残ると角に色のすじが出る
     return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">'
             f'<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="1024"><stop offset="0" stop-color="{top}"/>'
             f'<stop offset="1" stop-color="{SKY}"/></linearGradient></defs>'
             f'<rect width="1024" height="1024" fill="{WHITE}"/>'
-            f'<rect x="{FRAME}" y="{FRAME}" width="{1024-2*FRAME}" height="{1024-2*FRAME}" rx="{230-FRAME}" fill="url(#g)"/>'
+            f'<path d="{path_d(inner)}" fill="url(#g)"/>'
             f'<path d="{path_d(edge)}" fill="{WHITE}" fill-rule="evenodd"/>'
             f'<path d="{path_d(e)}" fill="{NAVY}" fill-rule="evenodd"/></svg>')
 
