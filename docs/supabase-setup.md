@@ -17,9 +17,12 @@
    - **Spend Cap**（使いすぎの上限）は**オンのまま**にします。プランに含まれる量をこえたときに、追加の料金がかかるかわりに、使える量が制限されます。
 2. その組織で **New project**：
    - Name：`paratrail`
+   - GitHub (optional)：**つながない**（空のまま）。データベースの変更は 5 で CLI から流します。つなぐと push のたびに Supabase も変更を流して、道が2つになります
+   - Compute size：**MICRO のまま**（Pro についてくる毎月のコンピュートの割引の中に収まります）
    - Database Password：**Generate a password** で作って、パスワード管理（iPhone のパスワードなど）に保存します。5 で使います。
    - Region：**Northeast Asia (Tokyo)**（2026-12-06 に決めた。あとから変えられません）
-   - Data API などの細かい設定が出たら、最初のままにします（アプリは Data API を使います）。
+   - Data access：**最初のまま**（Enable Data API：オン、Grant API access to new tables automatically：オン、Enable RLS on new tables automatically：オフ）。画面は「自動で権限をつけない」ほうをすすめていますが、マイグレーションが表ごとに権限を外してからつけなおし、RLS も自分でオンにしているので、どちらでも同じです。CI の手元の Supabase と同じ条件にするため、最初のままにします（2026-12-21 に確かめた）
+   - ADVANCED CONFIGURATION：開かない
 3. できたら、プロジェクトの URL（`https://<project-ref>.supabase.co`）を控えます。**Project Settings → General** の **Project ID** が `<project-ref>` です。
 
 ## 2. 鍵を確かめる（Project Settings → API Keys）
