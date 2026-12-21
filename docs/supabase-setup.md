@@ -149,7 +149,7 @@ npx supabase@3.5.0 functions deploy appstore-notify
 
 | Name | Secret（中身） |
 |---|---|
-| `project_url` | `https://<project-ref>.supabase.co` |
+| `project_url` | `https://<project-ref>.supabase.co`（`<project-ref>` は 1-3 の Project ID に置きかえる。`<` `>` も消す。`Bad hostname` と出たらここ） |
 | `purge_key` | 2 の Secret key（`sb_secret_…`） |
 
 - **SQL Editor に鍵を書かないでください。** SQL Editor は書いたものを保存します。Vault の画面から入れます。
