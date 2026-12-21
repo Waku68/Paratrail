@@ -234,7 +234,9 @@ Phase 1 と同じ。それに足して：
   - CLI 3.5.0 の `db push` は、何もつけないと手元（Docker）に流そうとする。本物には `--remote` が要る（手順書を直した）。`functions deploy` は何もつけなくても本物に出る（CLI の説明で確かめた）。
   - 本物で確かめられたこと：`db push --remote` でマイグレーション8つが通った（pg_cron・pg_net・`cron.schedule` も入った）。Edge Functions 4つを出して、Verify JWT は `config.jsonc` のとおり（`purge`・`appstore-notify` はオフ）。Vault から `purge_now()` を呼んで `200`・`{"purged":[],"photos":0}`（本物の Edge Functions に `SUPABASE_SECRET_KEYS` が渡り、`apikey` の secret key でくらべられた）。
   - つまずいたところ：Vault の `project_url` に、手順書の見本 `<project-ref>` がそのまま入って `Bad hostname`。Vault の画面には編集・削除のボタンが見当たらず、SQL Editor の `vault.update_secret` で直した（URL は秘密ではないので SQL Editor に書いてよい。`purge_key` は書かない）。手順書に足した。
-  - 残り：8（TestFlight でサインイン）、7-3（8 のあとに昔の形の鍵を止める）、9（Apple のトークンの取り消し）。
+  - 8 のサインインも通った（2026-12-21、ビルド 11）。**メールなしの Apple のトークンを Supabase は受けつける**（Allow users without an email をオンにすれば）。なので、Apple の非公開のリレーのアドレスはもらわないまま。nonce のくらべ方も本物で通った。
+  - 8 でつまずいたところ（どれも Supabase の Apple の設定。手順書に足した）：保存できていなくて `Provider … is not enabled`。Secret Key の欄に何か入っていると「Secret key should be a JWT」で保存できない（完全に空にすると保存できる）。Allow users without an email は最初オフ。Client IDs がちがうと `Unacceptable audience in id_token`。あいだに Apple のシートの「接続できませんでした」（`AuthorizationError 1000`）が1回出たが、もう一度で通った。
+  - 残り：7-3（昔の形の鍵を止めて、7-2 とサインインをもう一度）、9（Apple のトークンの取り消し）、16（ふたりで試す）。
 
 ### 8 から先に持ちこすこと
 

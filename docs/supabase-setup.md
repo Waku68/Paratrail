@@ -44,9 +44,10 @@
 1. **Email**：**Enable Email provider をオフ**にして保存します（メールとパスワードのログインを切る）。
 2. **Apple**：
    - **Enable Sign in with Apple**：オン
-   - **Client IDs**：`com.waku68.paratrail`（アプリのバンドル ID。これだけ）
-   - **Secret Key (for OAuth)**：**空のまま**（iPhone のアプリの中だけでサインインするので、要りません。半年ごとの作り直しも要りません）
-   - **Allow users without an email**（メールのない人を受けいれる）のような欄があれば、**オン**にします。アプリは名前だけをもらって、メールはもらいません。
+   - **Client IDs**：`com.waku68.paratrail`（アプリのバンドル ID。これだけ。前後に空白などを入れない。ちがうと、サインインで `Unacceptable audience in id_token` と出ます）
+   - **Secret Key (for OAuth)**：**空のまま**（iPhone のアプリの中だけでサインインするので、要りません。半年ごとの作り直しも要りません）。何か入っていると「Secret key should be a JWT」と出て保存できないので、Ctrl+A → Delete で完全に空にします
+   - **Allow users without an email**（メールのない人を受けいれる）：**オン**にします（最初はオフです）。アプリは名前だけをもらって、メールはもらいません。
+   - 保存したら、一覧で Apple が **Enabled** になっているかを見ます（なっていないと、サインインで `Provider (issuer "https://appleid.apple.com") is not enabled` と出ます）。
    - 保存します。
 3. 同じ画面の上のほう（または **Authentication → Settings**）で：
    - **Allow new users to sign up**：オンのまま（はじめてサインインした人のアカウントを作るため）
