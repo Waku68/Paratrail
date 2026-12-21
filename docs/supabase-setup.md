@@ -188,7 +188,9 @@ select status_code, content from net._http_response order by id desc limit 1;
 
 ## 9. Apple のトークンの取り消し（公開の前に必ず。Phase 6 より前）
 
-アカウントを削除したときに、Apple の「Apple でサインイン」の結びつきも消す（Apple の決まり）ためのものです。今の `delete-account` は、まだ取り消しをしていません（いつも「iPhone の設定から外してください」と案内が出ます）。
+アカウントを削除したときに、Apple の「Apple でサインイン」の結びつきも消す（Apple の決まり）ためのものです。退会のときにもう一度 Apple でサインインしてもらい、そのとき受けとったコードを `delete-account` が Apple のトークンに引きかえて、すぐ取り消します（トークンはどこにも保存しません）。中身は `supabase/functions/_shared/apple-revoke.js`、テストは `supabase/tests/apple-revoke.test.mjs`。
+
+鍵が入るまでは、取り消しをせずに削除だけします（いつも「iPhone の設定から外してください」と案内が出ます）。
 
 **9-1.**（ユーザー）Apple の **Certificates, Identifiers & Profiles → Keys → ＋**：
    - 名前：`Paratrail Sign in with Apple`
@@ -196,11 +198,29 @@ select status_code, content from net._http_response order by id desc limit 1;
    - **Download** で `.p8` を `$HOME\Documents\paratrail-keys` に保存します（1回だけ）。**Key ID** を控えます。
    - `docs/apple-setup.md` の 2 の鍵（通知・地図・音楽）とは**別の鍵**にします。Supabase に入れる鍵で、通知などができないようにするためです。
 
-**9-2.**（Claude）`delete-account` に取り消しを作ります。
+**9-2.**（Claude）`delete-account` に取り消しを作った（2026-12-21）。
 
-**9-3.**（ユーザー）Supabase の **Edge Functions → Secrets**（Manage secrets）で、取り消しに使う値を入れます。名前は 9-2 で Claude が決めて、ここに書きます（予定：`APPLE_TEAM_ID`・`APPLE_SIWA_KEY_ID`・`APPLE_SIWA_KEY_P8`）。
+**9-3.**（ユーザー）Supabase の **Edge Functions → Secrets**（Manage secrets）で、次の3つを入れます（名前はこの字のとおり）：
 
-**9-4.** TestFlight で、アカウントを削除して「ご利用ありがとうございました」と出ること、iPhone の **設定 → Apple アカウント → サインインとセキュリティ → Apple でサインイン** から Paratrail が消えていることを確かめます。
+| Name | 中身 |
+|---|---|
+| `APPLE_TEAM_ID` | Apple の Team ID（10文字。Apple Developer の **Membership details** にあります） |
+| `APPLE_SIWA_KEY_ID` | 9-1 の Key ID（10文字） |
+| `APPLE_SIWA_KEY_P8` | 9-1 の `.p8` をメモ帳で開いた中身を全部（`-----BEGIN PRIVATE KEY-----` から `-----END PRIVATE KEY-----` まで。改行ごと貼ってかまいません） |
+
+- `.p8` は、Supabase の画面にだけ貼ります。GitHub・リポジトリのフォルダ・Claude には入れません。
+- 入れたら、すぐ効きます（関数を出しなおす必要はありません）。
+
+**9-4.**（ユーザー）取り消しの入った `delete-account` を出しなおします（PowerShell で、リポジトリのフォルダから。先に `git pull` で今のコードにします）：
+
+```powershell
+npx supabase@3.5.0 functions deploy delete-account
+```
+
+**9-5.** TestFlight で確かめます。**このアカウントは本当に消えます**（もう一度 Apple でサインインすれば、新しいアカウントとして始められます）。
+1. 設定 → アカウントを削除 → もう一度の Apple でサインイン → 削除
+2. 「ご利用ありがとうございました」と出れば、取り消しができています。「iPhone の設定から外してください」と出たら、取り消しはできていません（削除はできています）。Supabase の **Edge Functions → delete-account → Logs** に `delete-account apple failed …` の行が出ているので、`failed` のあとの理由（`token 400 invalid_client` など。鍵の値は出ません）を Claude に伝えてください。
+3. iPhone の **設定 → Apple アカウント → サインインとセキュリティ → Apple でサインイン** から Paratrail が消えていることを見ます（消えるまで少しかかることがあります）。
 
 ## 公開リポジトリなので気をつけること
 

@@ -236,7 +236,9 @@ Phase 1 と同じ。それに足して：
   - つまずいたところ：Vault の `project_url` に、手順書の見本 `<project-ref>` がそのまま入って `Bad hostname`。Vault の画面には編集・削除のボタンが見当たらず、SQL Editor の `vault.update_secret` で直した（URL は秘密ではないので SQL Editor に書いてよい。`purge_key` は書かない）。手順書に足した。
   - 8 のサインインも通った（2026-12-21、ビルド 11）。**メールなしの Apple のトークンを Supabase は受けつける**（Allow users without an email をオンにすれば）。なので、Apple の非公開のリレーのアドレスはもらわないまま。nonce のくらべ方も本物で通った。
   - 8 でつまずいたところ（どれも Supabase の Apple の設定。手順書に足した）：保存できていなくて `Provider … is not enabled`。Secret Key の欄に何か入っていると「Secret key should be a JWT」で保存できない（完全に空にすると保存できる）。Allow users without an email は最初オフ。Client IDs がちがうと `Unacceptable audience in id_token`。あいだに Apple のシートの「接続できませんでした」（`AuthorizationError 1000`）が1回出たが、もう一度で通った。
-  - 残り：7-3（昔の形の鍵を止めて、7-2 とサインインをもう一度）、9（Apple のトークンの取り消し）、16（ふたりで試す）。
+  - 7-3 も済んだ（2026-12-21）：昔の形の鍵（Legacy API keys）を止めたあとも、`purge_now()` は 200、サインインも通った。
+  - Apple のトークンの取り消しを作った（手順書の 9-2。2026-12-21）：`supabase/functions/_shared/apple-revoke.js`。退会のときにもらった `authorizationCode` を Apple の `/auth/token` で引きかえ、返ってきた `id_token` の `sub`（と `aud`）が退会する人の Apple の `sub`（Supabase の identities の apple）と同じときだけ、`/auth/revoke` で refresh_token（なければ access_token）を取り消す。client_secret は .p8 で ES256 の JWT をそのたびに作る（5分）。鍵は Edge Functions の Secrets（`APPLE_TEAM_ID`・`APPLE_SIWA_KEY_ID`・`APPLE_SIWA_KEY_P8`）。鍵・コード・Apple の sub がなければ Apple を呼ばずに `skipped`、Apple が断った・つながらない（10 秒）・ちがう人なら `failed`。どれでも削除は続ける。ログに出すのは結果と短い理由（Apple の error の種類）だけ。テスト `apple-revoke.test.mjs`（データベースを使わない。自分で作った P-256 の鍵と Apple の代役で、署名・送る中身・ちがう人・断られたとき・値がもれないことを見る）。CI には鍵がないので、`closing.test` の退会はこれまでどおり `skipped`。
+  - 残り：9-1・9-3〜9-5（ユーザー：鍵を作って Secrets に入れ、`delete-account` を出しなおして TestFlight で退会）、16（ふたりで試す）。
 
 ### 8 から先に持ちこすこと
 
