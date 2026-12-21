@@ -4,7 +4,7 @@
 
 - **始める前に、Claude に「15 を始める」と伝えてください。** この手順書と今のコードがずれていないかを、Claude が見なおしてから進めます。Supabase の Pro にすると、そこから毎月の支払いがはじまります。
 - **鍵・パスワード・トークンの中身は、Claude に見せたり送ったりしないでください。** Claude が受けとってよいのは「できた」「このエラーが出た」だけです。エラーの文に鍵が入っていたら、そこは消してから渡してください。
-- 鍵は、Supabase の画面（Vault・Edge Functions の Secrets）と、GitHub の Secrets にだけ入れます。リポジトリのフォルダ（`C:\Paratrail`）の中のファイルには書きません。
+- 鍵は、Supabase の画面（Vault・Edge Functions の Secrets）と、GitHub の Secrets にだけ入れます。リポジトリのフォルダ（`C:\dev\Paratrail`）の中のファイルには書きません。
 - 下の `<project-ref>` は、プロジェクトの URL（`https://<project-ref>.supabase.co`）の、英小文字と数字の部分です。コマンドに入れるときは、`<` と `>` も消して置きかえてください。
 - 書いてある画面の名前は、2026年12月時点の英語の画面のものです。変わっていたら、近い名前のところを探してください。
 
@@ -79,7 +79,7 @@ npx supabase@3.5.0 login
 **5-2.** リポジトリのフォルダで、本物のプロジェクトとつなぎます。データベースのパスワード（1-2）を聞かれます。
 
 ```powershell
-Set-Location C:\Paratrail
+Set-Location C:\dev\Paratrail
 ```
 
 ```powershell
@@ -92,13 +92,15 @@ npx supabase@3.5.0 link --project-ref <project-ref>
 **5-3.** 何が流れるかを先に見ます（まだ何も変えません）。`supabase/migrations/` の8つのファイル（`20261205120000_couples.sql` から `20261210120000_photo_quota.sql` まで）の名前が出れば正しいです。
 
 ```powershell
-npx supabase@3.5.0 db push --dry-run
+npx supabase@3.5.0 db push --remote --dry-run
 ```
+
+> CLI 3.5.0 の `db push` は、何もつけないと手元（Docker）のデータベースに流そうとします。本物に流すため、`--remote` を必ずつけます（`--remote` だけなら、5-2 でつないだプロジェクトに流れます）。`functions deploy`（6）は、何もつけなくても本物に出ます。
 
 **5-4.** 流します。
 
 ```powershell
-npx supabase@3.5.0 db push
+npx supabase@3.5.0 db push --remote
 ```
 
 **5-5.** 画面の **Table Editor** に `couples`・`couple_members`・`invites`・`profiles`・`entries`・`moods`・`comments`・`purchases` などが出ていれば、できています。**Storage** に `photos` と `secret` の2つの置き場ができていることも見ます。相手の更新の知らせ（Realtime）の決まりも、このとき入ります（届くかは 16 で確かめます）。

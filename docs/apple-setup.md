@@ -126,4 +126,4 @@ Get-Content -Raw "$HOME\Documents\paratrail-keys\AuthKey_YYYYYYYYYY.p8" | Set-Cl
 ## 公開リポジトリなので気をつけること
 
 - Actions のログはだれでも見られます。ログに出るのは、署名の名前（本名）、Team ID、ビルド番号くらいです。鍵とトークンは出しません。
-- 鍵・証明書・プロファイルのファイルを、リポジトリのフォルダ（`C:\Paratrail`）に置かないでください（`.gitignore` でもはじいてあります）。
+- 鍵・証明書・プロファイルのファイルを、リポジトリのフォルダ（`C:\dev\Paratrail`）に置かないでください（`.gitignore` でもはじいてあります）。
