@@ -639,7 +639,7 @@ Bさん：Apple でサインイン → 名前 → 「招待コードを入れる
 
 | 今 | 新しい作り | ひとこと |
 |---|---|---|
-| 地図の絵：tile.openstreetmap.org（Leaflet） | **MapKit JS**（Apple の地図。アプリの中の WebView で） | 未確認（§8.2） |
+| 地図の絵：tile.openstreetmap.org（Leaflet） | **MapKit JS 6**（Apple の地図。アプリの中の WebView で） | 作った（2026-12-22。§8.2） |
 | 場所さがし：Nominatim、国土地理院の検索 | **Apple Maps Server API**（Edge Function `maps` を通す） | 地図と合わせて1日 地図の表示 25 万回・検索など 2.5 万回まで無料（Apple の案内。開発者のアカウント全体で） |
 | 場所の写真：Wikipedia・Commons（作者とライセンスなし） | Wikipedia・Commons のまま。**`pilicense=free` と `extmetadata` で作者とライセンスを取って、写真といっしょに保存・表示** | §8.5 |
 | 曲：iTunes Search（JSONP・`songs` 関数）、予備の Deezer、ジャケットを写真として保存 | **Apple Music API**（Edge Function `music` を通す）。ジャケットは曲の表示の中だけ。Deezer とジャケットの保存はやめる | §8.4 |
@@ -650,7 +650,8 @@ Bさん：Apple でサインイン → 名前 → 「招待コードを入れる
 ### 8.2 地図（MapKit JS）
 
 - トークン：MapKit JS は、Apple の鍵で署名したトークンが要る。トークンには「使ってよいサイト（origin）」を書くのがふつうだが、`capacitor://localhost` は書けないという報告がある（未確認）。そこで、MapKit JS の `authorizationCallback` で、Edge Function `maps-token` から短い期限のトークンを毎回もらう作りにして、Phase 0 でアプリの中で動くかを確かめる。
-- **書き直す量**：Leaflet を使っている `places.js`（場所えらびの地図）と `pages/map.js`（PLACES の地図・写真のピン・吹き出し・一覧）で、およそ 300 行。左右につなげる `wrapPins`、引きすぎない `limitMap`、指の感度 `MAP_FEEL`、写真つきのピン、吹き出しの位置の計算を、MapKit JS の作り（Annotation、カメラの範囲、座標と画面の位置の変換）で作り直す。MapKit JS で左右のつながり方がどうなるかは未確認。
+- **作った形**（2026-12-22）：読みこみ・トークン・ピンは `www/js/mapkit.js`、場所えらびと Place ID を引くのは `places.js`、PLACES は `pages/map.js`。左右のつながりと引きすぎないことは MapKit がするので、`wrapPins`・`limitMap`・`MAP_FEEL` はなくした。本物で確かめたことは `docs/phase3.md`。
+- **書き直す量**（始める前の見積もり）：Leaflet を使っている `places.js`（場所えらびの地図）と `pages/map.js`（PLACES の地図・写真のピン・吹き出し・一覧）で、およそ 300 行。左右につなげる `wrapPins`、引きすぎない `limitMap`、指の感度 `MAP_FEEL`、写真つきのピン、吹き出しの位置の計算を、MapKit JS の作り（Annotation、カメラの範囲、座標と画面の位置の変換）で作り直す。MapKit JS で左右のつながり方がどうなるかは未確認。
 - テスト：ヘッドレス Chrome では Apple の地図を読めないので、MapKit の代役を作る。
 - **だめだったときの代わり**：
   1. 地図だけネイティブ（MKMapView を WebView の後ろに置くプラグイン）。吹き出しやダイアログとの重なりの手間が増える。
@@ -660,6 +661,8 @@ Bさん：Apple でサインイン → 名前 → 「招待コードを入れる
 
 - **さがした場所の座標は保存しない**（2026-12-22 に規約の原文を確認。Attachment 6 の 2.5）。保存するのは Place ID（`entries.place_id`。保存してよいと Apple が書いている）で、見るときに引く。地図をタップして自分で置いたピンは座標のまま。くわしくは `docs/phase3.md`。
 - Edge Function `maps`：名前でさがす（`search`）、位置から住所（`reverseGeocode`）。アプリの言語と、地図で見ている場所を渡す。
+- 候補は番号つきで下と地図に出し、えらんでもらう（いちばん上を勝手にえらばない）。Place ID のない場所（住所など）は、地図を動かすだけ。
+- Apple からもらった座標は、写真さがし（Wikipedia）などほかへ送らない。
 - 今と同じく Enter を押したときだけさがす（打つたびにさがさない。回数の節約）。
 - 1人あたりの回数に上限をつける（Apple の無料の回数を守る）。
 

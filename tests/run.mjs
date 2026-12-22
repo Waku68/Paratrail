@@ -96,9 +96,6 @@ function seed(a, b, photo) {
 const ITUNES = { results: [
   { trackId: 1, trackName: 'Wonderwall', artistName: 'Oasis', previewUrl: 'https://audio.example/1.m4a', artworkUrl100: 'https://img.example/a/100x100bb.jpg', trackViewUrl: 'https://music.apple.com/1' },
   { trackId: 2, trackName: 'Wonderwall (Live)', artistName: 'Oasis', previewUrl: 'https://audio.example/2.m4a', artworkUrl100: 'https://img.example/b/100x100bb.jpg', trackViewUrl: 'https://music.apple.com/2' }] };
-const NOMINATIM = [
-  { lat: '35.6586', lon: '139.7454', name: '東京タワー', display_name: '東京タワー, 芝公園, 港区, 東京都, 日本', extratags: { wikipedia: 'ja:東京タワー' } },
-  { lat: '35.6600', lon: '139.7300', name: '東京タワー前', display_name: '東京タワー前, 港区, 東京都, 日本', extratags: {} }];
 
 const errors = [];
 // 流れが途中で落ちると、その先で待っていたもの（ダウンロード待ちなど）があとで時間切れになる。ここで落ちると結果が出ないので、エラーとして残して続ける
@@ -183,16 +180,14 @@ async function newPage(browser, mode, lang, { apple = true, tour = false } = {})
     // ここから下の esm.sh・unpkg は、前の版（ライブラリを CDN から読んでいたころ）をくらべる元として流すときのため
     if (url.hostname === 'esm.sh' && url.pathname.includes('supabase')) return route.fulfill({ status: 200, contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: fs.readFileSync(path.join(here, 'fake-supabase.js'), 'utf8') });
     if (process.env.EXTRA && url.hostname === 'esm.sh' && url.pathname.includes('jszip')) return route.fulfill({ status: 200, contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: fs.readFileSync(path.join(here, 'node_modules/jszip/dist/jszip.min.js'), 'utf8') + '\nexport default window.JSZip;' });
-    if (url.hostname === 'unpkg.com' && url.pathname.includes('/leaflet@')) {
-      const f = path.join(here, 'node_modules/leaflet/dist', url.pathname.split('/dist/')[1]);
-      return route.fulfill({ status: 200, contentType: MIME[path.extname(f)] || 'application/octet-stream', body: fs.readFileSync(f) });
-    }
-    if (url.hostname === 'tile.openstreetmap.org' || url.hostname === 'fake.supabase.co' || url.hostname === 'img.example') return route.fulfill({ status: 200, contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: PX });
+    // Apple の地図（MapKit JS）は、代役（fake-mapkit.js）。MAPKIT_TOKEN があるときだけ本物（realMapFlow。scripts/mapkit-check.mjs から）
+    if (process.env.MAPKIT_TOKEN && /\.(apple-mapkit|apple)\.com$/.test(url.hostname) && url.hostname !== 'itunes.apple.com') return route.continue();
+    if (url.href === 'https://cdn.apple-mapkit.com/mk/6/mapkit.core.js') return route.fulfill({ status: 200, contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: fs.readFileSync(path.join(here, 'fake-mapkit.js'), 'utf8') });
+    if (url.hostname === 'fake.supabase.co' || url.hostname === 'img.example') return route.fulfill({ status: 200, contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: PX });
     if (url.hostname === 'itunes.apple.com') {
       const cb = url.searchParams.get('callback');
       return cb ? route.fulfill({ status: 200, contentType: 'text/javascript', body: `${cb}(${JSON.stringify(ITUNES)})` }) : json(ITUNES);
     }
-    if (url.hostname === 'nominatim.openstreetmap.org') return json(url.pathname.includes('reverse') ? { extratags: {} } : NOMINATIM);
     if (/wikipedia\.org|wikimedia\.org/.test(url.hostname)) return json({});
     return route.abort();
   });
@@ -209,7 +204,6 @@ function snapper(page, prefix) {
     const html = await page.evaluate(() => {
       const c = document.body.cloneNode(true);
       c.querySelector('#splash')?.removeAttribute('style');
-      c.querySelectorAll('.leaflet-tile-pane').forEach((e) => e.replaceChildren());
       return `<!-- hash=${location.hash} htmlclass=${document.documentElement.className} htmlstyle=${document.documentElement.getAttribute('style') || ''} lang=${document.documentElement.lang} -->\n${c.innerHTML}`;
     });
     fs.writeFileSync(path.join(out, `${prefix}-${String(++i).padStart(2, '0')}-${name}.html`), norm(html));
@@ -318,7 +312,7 @@ async function demoFlow(browser, lang) {
   await go(page, '#/map'); await page.waitForTimeout(1200);
   await page.locator('.chips .chip.wish').click(); await snap('map-wish', 900);
   await page.locator('.chips .chip.all').click(); await page.waitForTimeout(900);
-  await page.locator('.leaflet-marker-icon').first().click({ force: true }); await snap('map-bubble');
+  await page.locator('.big-map .pin-box').first().click({ force: true }); await snap('map-bubble');
   await page.locator('.mpop-more').click(); await snap('map-detail');
   await page.locator('dialog[open] .x').click(); await page.waitForTimeout(300);
   await openRow(page, '富士急ハイランド'); await snap('wish-detail');
@@ -327,8 +321,8 @@ async function demoFlow(browser, lang) {
   await page.locator('dialog[open] .x').click().catch(() => {}); await page.waitForTimeout(300);
   await page.locator('.addbox .seg button').nth(1).click(); await snap('map-add-wish');
   await page.locator('.addbox .field input[type=text]').first().fill('東京タワー');
-  await page.locator('.addbox button', { hasText: 'PICK ON MAP' }).click(); await snap('map-add-geo', 1800);
-  await page.locator('.addbox .geo-hit').nth(1).click(); await snap('map-add-geo2', 600);
+  await page.locator('.addbox button', { hasText: 'PICK ON MAP' }).click(); await snap('map-add-geo', 900);
+  await page.locator('.addbox .map.pick').click({ position: { x: 120, y: 90 } }); await snap('map-add-geo2', 600);
   await page.locator('.addbox button[type=submit]').click(); await snap('map-added', 1300);
   // MOOD：点 → 吹き出し → 編集 → 保存 → 拡大 → 削除
   await go(page, '#/mood'); await page.waitForTimeout(500);
@@ -632,7 +626,7 @@ async function creditFlow(browser, lang) {
     'File:Tower.jpg': { descriptionurl: 'https://commons.wikimedia.org/wiki/File:Tower.jpg', extmetadata: meta({
       Artist: '<a href="//commons.wikimedia.org/wiki/User:Zqx" onclick="window.__hit=1">Zqx <b>Photo</b></a><img src=x onerror="window.__hit=1">', LicenseShortName: 'CC BY-SA 4.0', LicenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0' }) },
     'File:Plain.jpg': { descriptionurl: 'https://commons.wikimedia.org/wiki/File:Plain.jpg', extmetadata: meta({ LicenseShortName: 'Public domain', LicenseUrl: 'javascript:alert(1)' }) } };
-  await ctx.route(/wikipedia\.org|wikimedia\.org|nominatim/, async (route) => {
+  await ctx.route(/wikipedia\.org|wikimedia\.org/, async (route) => {
     const url = new URL(route.request().url()), q = url.searchParams;
     asked.push({ host: url.hostname, q: Object.fromEntries(q) });
     if (url.hostname === 'upload.wikimedia.org') return route.fulfill({ status: 200, contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: PX });
@@ -2631,6 +2625,210 @@ async function tabsFlow(browser) {
   await live.ctx.close();
 }
 
+// PLACES と場所えらび（mapkit.js・places.js・pages/map.js）。地図は代役（fake-mapkit.js）。
+// さがしてえらんだ場所は Place ID だけを保存し、座標はどこにも残さない（Apple の規約。docs/phase3.md）
+async function mapFlow(browser, lang) {
+  const { ctx, page } = await newPage(browser, 'live', lang);
+  const snap = snapper(page, `places-${lang}`);
+  const check = (ok, msg) => { if (!ok) errors.push(`[places ${lang}] ${msg}`); };
+  const L = (ja, en) => (lang === 'en' ? en : ja);
+  const PLACES = [
+    { id: 'PZQXTOWER1', name: 'タワー', sub: '港区', lat: 35.658611, lng: 139.745411 }, { id: 'PZQXTOWER2', name: 'タワー前', sub: '港区', lat: 35.661222, lng: 139.731122 },
+    { id: null, name: 'タワー通り1丁目', sub: '港区', lat: 35.671133, lng: 139.761133 }, { id: 'PZQXFAR', name: '遠い海', sub: 'LA', lat: 34.011344, lng: -118.491344 }];
+  await page.addInitScript((p) => { window.__places = p; }, PLACES);
+  const asked = () => page.evaluate(() => (window.__mapsAsked || []).splice(0));
+  const maps = () => page.evaluate(() => (window.mapkit?.maps || []).length);
+  const view = () => page.evaluate(() => { const m = window.mapkit.maps.at(-1); return [m.center.latitude, m.center.longitude, m.cameraDistance].map((x) => +x.toFixed(3)).join(); });
+  const pins = () => page.locator('.big-map .pin-box').count();
+  const row = (title) => page.evaluate((t) => window.__fake.tables.entries.find((e) => e.title === t), title);
+  const places = async () => { await go(page, '#/'); await page.waitForTimeout(250); await go(page, '#/map'); await page.waitForTimeout(700); };
+  await page.goto(BASE); await page.waitForTimeout(900); await signIn(page); await page.waitForSelector('.tabbar', { timeout: 8000 });
+  check(!(await page.evaluate(() => !!window.mapkit)), '地図をひらく前から、Apple の地図を読んでいる');
+
+  /* トークンがとれないときは知らせて、次にひらいたら出る */
+  await page.evaluate(() => { window.__fake.failOnce = new Set(['maps-token']); });
+  await go(page, '#/map'); await page.waitForTimeout(700);
+  check((await page.locator('.big-map').textContent()).includes(L('地図を読みこめませんでした', "Couldn't load the map")), 'トークンがとれないとき、地図が出ないわけが出ない');
+  await places();
+  const first = await pins();
+  check(first > 0 && await maps() === 1, `次にひらいても、地図が出ない（ピン ${first}）`);
+  check(!(await asked()).length, 'Place ID の記録がないのに、場所を引いている');
+
+  /* 相手がさがしてえらんだ場所（Place ID だけ）：まとめて1回で引いて、ピンを出す。なくなった場所は「地図なし」 */
+  for (const [i, place_id] of ['PZQXTOWER1', 'PZQXFAR', 'PZQXGONE'].entries()) {
+    await page.evaluate((r) => window.__fake.partnerInsert('entries', r), { id: `dddddddd-0000-4000-8000-00000000000${i}`, couple_id: C1, section: 'place', category: null, title: `ID の場所${i}`, body: '', date: null, lat: null, lng: null, place_id, photo: null, author: U2, created_at: `2026-11-28T00:3${i}:00.000Z` });
+  }
+  await page.waitForTimeout(1500); await places();
+  let a = (await asked()).filter((x) => x.ids);
+  check(a.length === 1 && a[0].ids.length === 3 && a[0].lang === lang, `Place ID を、まとめて1回で引いていない（${JSON.stringify(a)}）`);
+  check(await pins() === first + 2, `引いた場所のピンが出ない（${await pins()}）`);
+  const small = (t) => page.locator('.lrow', { hasText: t }).locator('small').textContent();
+  check((await small('ID の場所2')).includes(L('地図なし', 'no pin')) && !(await small('ID の場所0')).includes(L('地図なし', 'no pin')), 'なくなった場所だけに「地図なし」が出ていない');
+  await snap('pins', 300);
+  await places(); check(!(await asked()).length, 'ひらくたびに、同じ場所を引いている');
+  // Apple のロゴとボタンは、見出しにも凡例にもかからない（隠さない決まり）
+  const box = (s) => page.locator(s).first().boundingBox();
+  const [logo, zoom, leg, chips] = [await box('.big-map .mk-logo'), await box('.big-map .mk-zoom-control'), await box('.legend'), await box('.places-top > .chips')];
+  check(logo.y + logo.height <= leg.y && zoom.y + zoom.height <= leg.y && zoom.y >= chips.y + chips.height, 'Apple のロゴかボタンが、凡例や見出しにかかっている');
+
+  /* ピンの吹き出し：ピンの上に出て、引っぱっている途中もついてくる。地図か同じピンをタップすると閉じる */
+  await page.locator('.places-top > .chips .chip.wish').click(); await page.waitForTimeout(700);
+  const pin = page.locator('.big-map .pin-box').first(), pop = page.locator('.mpop-bubble');
+  const gap = async () => { const p = await pin.boundingBox(), b = await pop.boundingBox(); return [Math.round(p.x - b.x), Math.round(p.y - b.y)].join(); };
+  await pin.click(); await page.waitForTimeout(400);
+  check(await pop.isVisible(), 'ピンをタップしても、吹き出しが出ない');
+  const g0 = await gap(), m = await box('.big-map'), y = leg.y - 60;
+  await page.mouse.move(m.x + 250, y); await page.mouse.down(); await page.mouse.move(m.x + 235, y - 12, { steps: 4 }); await page.waitForTimeout(80);
+  check(await gap() === g0, `引っぱっている途中、吹き出しがピンからずれる（${g0} → ${await gap()}）`);
+  await page.mouse.up(); await page.waitForTimeout(200);
+  check(await pop.isVisible(), '地図を動かしただけで、吹き出しが閉じた');
+  await page.mouse.click(m.x + 60, y); await page.waitForTimeout(150); check(!(await pop.isVisible()), '地図をタップしても、吹き出しが閉じない');
+  await pin.focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(150); check(await pop.isVisible(), 'ピンを Enter で押せない');
+  await pin.click(); await page.waitForTimeout(150); check(!(await pop.isVisible()), '同じピンをもう一度タップしても、閉じない');
+  // 動かしたあとは、はなれて戻っても同じところ。はなれたら地図をかたづける
+  const v0 = await view(); await go(page, '#/more'); await page.waitForTimeout(400);
+  check(await maps() === 0, `画面をはなれても、地図が残っている（${await maps()}）`);
+  await go(page, '#/map'); await page.waitForTimeout(700);
+  check(await view() === v0 && await maps() === 1, `はなれて戻ると、見ていたところが変わる（${v0} → ${await view()}）`);
+  await page.locator('.places-top > .chips .chip').first().click(); await page.waitForTimeout(500);
+
+  /* 場所えらび：書いた名前でさがす。勝手にはえらばない。えらぶと Place ID だけを保存する */
+  const add = page.locator('.addbox'), status = add.locator('[role=status]'), hit = add.locator('.geo-hit');
+  const title = async (t) => { await add.locator('.field input[type=text]').first().fill(t); };
+  const pick = async () => { await add.locator('button', { hasText: 'PICK ON MAP' }).click(); await page.waitForTimeout(700); };
+  const save = async () => { await add.locator('button[type=submit]').click(); await page.waitForTimeout(1200); };
+  const SET = L('場所をえらんであります', 'Location set');
+  await asked(); await title('タワー'); await pick();
+  a = await asked();
+  check(a.length === 1 && a[0].q === 'タワー' && !a[0].near, `書いた名前でさがしていない・広く見ているのに近くを送っている（${JSON.stringify(a)}）`);
+  check(await hit.count() === 3 && await add.locator('.pin-num').count() === 3 && await add.locator('.geo-hit.on').count() === 0 && !(await status.textContent()).includes(SET), 'さがしただけで、勝手にえらんでいる（か、候補が出ない）');
+  await snap('search', 200);
+  await add.locator('.pin-num').nth(1).click({ force: true }); await page.waitForTimeout(300);
+  check(await hit.nth(1).getAttribute('aria-pressed') === 'true' && (await status.textContent()).includes(SET), '地図の番号のピンで、えらべない');
+  await snap('picked', 200); await title('タワーの思い出'); await save();
+  let r = await row('タワーの思い出');
+  check(r?.place_id === 'PZQXTOWER2' && r.lat === null && r.lng === null, `Place ID だけを保存していない（${JSON.stringify(r)}）`);
+  check(!(await asked()).filter((x) => x.ids).length, 'えらんだばかりの場所を、もう一度引いている');
+  check(await page.locator('.big-map .pin-box', { hasText: 'タワーの思い出' }).count() === 1, 'えらんだ場所のピンが、PLACES に出ない');
+
+  /* 保存できない場所（Place ID なし）は動くだけ。タップして置くと座標を保存する。2回目は、見ているところの近くをさがす */
+  await title('自分のピン'); await pick();
+  check((await status.textContent()).includes(L('見つかりませんでした', 'Not found')), '見つからないときの文が出ない');
+  await asked(); await add.locator('.search-row input').fill('タワー通り'); await add.locator('.search-row button').click(); await page.waitForTimeout(400);
+  await hit.first().click(); await page.waitForTimeout(300);
+  check((await status.textContent()).includes(L('保存できません', "can't be saved")), 'Place ID のない場所をえらんだのに、わけが出ない');
+  await asked(); await add.locator('.search-row input').fill('タワー'); await add.locator('.search-row input').press('Enter'); await page.waitForTimeout(400);
+  a = await asked(); check(Math.abs(a[0]?.near?.lat - 35.671) < 0.05, `見ているところの近くを送っていない（${JSON.stringify(a)}）`);
+  await add.locator('.map.pick').click({ position: { x: 60, y: 60 } }); await page.waitForTimeout(300);
+  check(await add.locator('.geo-hit.on, .pin-num.on').count() === 0 && await add.locator('.pin.place').count() === 1 && (await status.textContent()).includes(SET), '地図をタップしても、置けない（か、前にえらんだ印が残る）');
+  await save(); r = await row('自分のピン');
+  check(r?.place_id === null && Math.abs(r.lat - 35.66) < 0.05 && Math.abs(r.lng - 139.745) < 0.05, `タップした場所の座標が保存されない（${JSON.stringify([r?.lat, r?.lng, r?.place_id])}）`);
+
+  /* なおす：前の場所が出て、CLEAR で消せる。1日の上限に届いたら、そう出る */
+  await openRow(page, 'タワーの思い出'); await page.waitForTimeout(400); await page.locator('dialog.detail[open] button', { hasText: 'EDIT' }).first().click(); await page.waitForTimeout(400);
+  const dlg = page.locator('dialog.modal[open]').last();
+  check((await dlg.locator('[role=status]').first().textContent()).includes(SET), 'なおす画面で、場所がえらんであることが出ない');
+  await dlg.locator('button', { hasText: 'PICK ON MAP' }).click(); await page.waitForTimeout(500);
+  check(await dlg.locator('.map.pick .pin.place').count() === 1, 'なおす画面の地図に、今の場所のピンが出ない');
+  await page.evaluate(() => { window.__mapsFull = true; });
+  await dlg.locator('.search-row input').fill('海'); await dlg.locator('.search-row button').click(); await page.waitForTimeout(300);
+  check((await dlg.locator('[role=status]').first().textContent()).includes(L('回数をこえました', 'search limit')), '上限に届いたことが出ない');
+  await page.evaluate(() => { window.__mapsFull = false; });
+  await dlg.locator('button', { hasText: 'CLEAR' }).click(); await submit(page); await page.waitForTimeout(1200);
+  r = await row('タワーの思い出'); check(r.place_id === null && r.lat === null, `CLEAR しても、場所が消えない（${JSON.stringify([r.place_id, r.lat])}）`);
+
+  /* バックアップの中の Place ID も戻る */
+  await page.locator('dialog[open] .x').click(); await page.waitForTimeout(300);
+  await go(page, '#/more/settings'); await page.waitForTimeout(400); await openSet(page, 'backup');
+  const file = page.waitForEvent('filechooser'); await page.locator('.lowsheet button', { hasText: 'RESTORE' }).click();
+  await (await file).setFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ moods: [], comments: [], entries: [
+    { id: 'eeeeeeee-0000-4000-8000-000000000001', couple_id: C1, author: U1, section: 'place', title: '戻した場所', body: '', date: null, category: null, lat: null, lng: null, place_id: 'PZQXTOWER1', photo: null, created_at: '2026-10-01T00:00:00.000Z' }] })) });
+  await page.waitForTimeout(500); await page.locator('dialog.ask[open] .btn').first().click(); await page.waitForTimeout(1200);
+  r = await row('戻した場所'); check(r?.place_id === 'PZQXTOWER1', `バックアップから、Place ID が戻らない（${JSON.stringify(r)}）`);
+
+  /* さがした場所の座標・住所は、端末のどこにも残さない */
+  const kept = await page.evaluate(async () => {
+    const out = [JSON.stringify({ ...localStorage }), JSON.stringify({ ...sessionStorage })];
+    for (const { name } of await indexedDB.databases()) {
+      const db = await new Promise((ok) => { const q = indexedDB.open(name); q.onsuccess = () => ok(q.result); });
+      for (const s of db.objectStoreNames) out.push(JSON.stringify(await new Promise((ok) => { const q = db.transaction(s).objectStore(s).getAll(); q.onsuccess = () => ok(q.result); })));
+      db.close();
+    }
+    return out.join(' ');
+  });
+  check(!/35\.6586|139\.7454|35\.6612|139\.7311|34\.0113|118\.4913|遠い海|zqxmaptoken/.test(kept), 'さがした場所の座標か名前（かトークン）が、端末に残っている');
+  // 出したあとで Apple に断られたら、わけを出す
+  await places(); await page.evaluate(() => window.mapkit.refuse()); await page.waitForTimeout(100);
+  check((await page.locator('.big-map').textContent()).includes(L('地図を読みこめませんでした', "Couldn't load the map")), 'Apple に断られたのに、わけが出ない');
+  await ctx.close();
+}
+
+// アプリの画面を、本物の Apple の地図で動かす（GitHub Actions の「Music check」から。ONLY=map）。
+// MAPKIT_TOKEN がなければ代役で流れるので、代役と本物が同じようにふるまうかも分かる。
+// 記録・場所さがしは代役のデータ。トークンは出さない
+async function realMapFlow(browser) {
+  const { ctx, page } = await newPage(browser, 'live', 'ja');
+  const snap = snapper(page, 'realmap');
+  const say = (s) => console.log(`[map] ${s}`);
+  const check = (ok, msg) => { say(`${ok ? 'OK' : 'NG'} ${msg}`); if (!ok) errors.push(`[map] ${msg}`); };
+  const settle = process.env.MAPKIT_TOKEN ? 3500 : 300;
+  await page.addInitScript(({ t, p }) => { window.__mapToken = t; window.__places = p; }, { t: process.env.MAPKIT_TOKEN || '', p: [
+    { id: 'PZQXTOWER1', name: 'タワー', sub: '港区', lat: 35.658611, lng: 139.745411 }, { id: 'PZQXTOWER2', name: 'タワー前', sub: '港区', lat: 35.661222, lng: 139.731122 },
+    { id: 'PZQXFAR', name: '遠い海', sub: 'LA', lat: 34.011344, lng: -118.491344 }] });
+  await page.goto(BASE); await page.waitForTimeout(900); await signIn(page); await page.waitForSelector('.tabbar', { timeout: 8000 });
+  await page.evaluate((r) => window.__fake.partnerInsert('entries', r), { id: 'dddddddd-0000-4000-8000-000000000000', couple_id: C1, section: 'place', category: null, title: 'ID の場所', body: '', date: null, lat: null, lng: null, place_id: 'PZQXFAR', photo: null, author: U2, created_at: '2026-11-28T00:30:00.000Z' });
+  await page.waitForTimeout(1200);
+  const box = (s) => page.locator(s).first().boundingBox();
+  // ピンの足もとが、地図のいう場所にあるか（いちばん大きいずれ、px）
+  const off = () => page.evaluate(() => { const m = window.mapkit.maps.at(-1); return Math.max(...m.annotations.map((a) => {
+    const r = a.element.getBoundingClientRect(), p = m.convertCoordinateToPointOnPage(a.coordinate), middle = r.height < 40;
+    return Math.hypot(r.left + r.width / 2 + scrollX - p.x, (middle ? r.top + r.height / 2 : r.bottom) + scrollY - p.y);
+  })); });
+  const inside = () => page.evaluate(() => { const b = document.querySelector('.big-map').getBoundingClientRect(), leg = document.querySelector('.legend').getBoundingClientRect().top, chips = document.querySelector('.places-top > .chips').getBoundingClientRect().bottom;
+    const r = [...document.querySelectorAll('.big-map .pin-box')].map((e) => e.getBoundingClientRect()); return [r.length, r.filter((x) => x.left >= b.left && x.right <= b.right && x.top >= chips - 1 && x.bottom <= leg + 1).length]; });
+  await go(page, '#/map'); await page.waitForSelector('.big-map .pin-box', { timeout: 20000 }); await page.waitForTimeout(settle);
+  const [n, seen] = await inside();
+  check(n > 2 && seen === n, `ピンが全部、見えるところに入る（日本とロサンゼルス。${seen}/${n}）`);
+  check(await off() < 2, `ピンの足もとが場所と合う（ずれ ${(await off()).toFixed(1)}px）`);
+  // ロゴ・規約のリンク・ズームボタンは、この入れ物の中に出る（中身は外から読めない）。見出しにも凡例にもかからないか
+  const leg = await box('.legend'), top = await box('.places-top > .chips'), ctl = await box('.big-map .mk-controls-container');
+  check(ctl.height > 100 && ctl.y >= top.y + top.height - 1 && ctl.y + ctl.height <= leg.y + 1, `ロゴとボタンの入れ物が、見出しと凡例のあいだに入る（${Math.round(ctl.y)}〜${Math.round(ctl.y + ctl.height)}／${Math.round(top.y + top.height)}〜${Math.round(leg.y)}）`);
+  await snap('all');
+  // しぼりこむと1つの場所に寄る → 吹き出し → 引っぱってもついてくる
+  await page.locator('.places-top > .chips .chip.wish').click(); await page.waitForTimeout(settle);
+  const pin = page.locator('.big-map .pin-box').first(), pop = page.locator('.mpop-bubble');
+  const gap = async () => page.evaluate(() => { const p = document.querySelector('.big-map .pin-box').getBoundingClientRect(), b = document.querySelector('.mpop-bubble').getBoundingClientRect(); return [p.x - b.x, p.y - b.y].map(Math.round); });
+  const pb = await pin.boundingBox();
+  await page.mouse.click(pb.x + pb.width / 2, pb.y + pb.height / 2); await page.waitForTimeout(500);
+  check(await pop.isVisible(), 'ピンをタップすると、吹き出しが出る');
+  await snap('bubble');
+  const g0 = await gap(), y = leg.y - 60;
+  await page.mouse.move(250, y); await page.mouse.down(); await page.mouse.move(235, y - 14, { steps: 6 }); await page.waitForTimeout(120);
+  const g1 = await gap(); check(Math.hypot(g0[0] - g1[0], g0[1] - g1[1]) <= 3 && (await pin.boundingBox()).x !== pb.x, `引っぱっている途中も、吹き出しがついてくる（${g0} → ${g1}）`);
+  await page.mouse.up(); await page.waitForTimeout(settle);
+  await page.mouse.click(60, y); await page.waitForTimeout(700); check(!(await pop.isVisible()), '地図をタップすると閉じる');
+  const view = () => page.evaluate(() => { const m = window.mapkit.maps.at(-1); return [m.center.latitude, m.center.longitude, m.cameraDistance]; });
+  const v0 = await view(); await go(page, '#/more'); await page.waitForTimeout(500);
+  check(await page.evaluate(() => window.mapkit.maps.length) === 0, '画面をはなれると、地図がかたづく');
+  await go(page, '#/map'); await page.waitForTimeout(settle); const v1 = await view();
+  check(Math.abs(v0[0] - v1[0]) < 0.002 && Math.abs(v0[1] - v1[1]) < 0.002 && Math.abs(v0[2] / v1[2] - 1) < 0.02, `戻ると、見ていたところのまま（${v0.map((x) => x.toFixed(3))} → ${v1.map((x) => x.toFixed(3))}）`);
+  // 場所えらび
+  const add = page.locator('.addbox'), status = add.locator('[role=status]');
+  await add.locator('.field input[type=text]').first().fill('タワー'); await add.locator('button', { hasText: 'PICK ON MAP' }).click(); await page.waitForTimeout(settle);
+  await add.locator('.map.pick').scrollIntoViewIfNeeded(); await page.waitForTimeout(200);
+  check(await add.locator('.pin-num').count() === 2 && await off() < 2, `候補の番号が、場所の上に出る（ずれ ${(await off()).toFixed(1)}px）`);
+  const nb = await add.locator('.pin-num').nth(1).boundingBox(); await page.mouse.click(nb.x + 13, nb.y + 13); await page.waitForTimeout(settle);
+  check((await status.textContent()).includes('場所をえらんであります') && await add.locator('.geo-hit.on').count() === 1, '番号をタップしてえらべる');
+  await snap('pick');
+  const mb = await add.locator('.map.pick').boundingBox();
+  await page.evaluate(() => { const m = window.mapkit.maps.at(-1); window.__seen = []; for (const n of ['single-tap', 'double-tap', 'long-press', 'select', 'deselect']) m.addEventListener(n, () => window.__seen.push(n)); });
+  await page.mouse.click(mb.x + 70, mb.y + 50); await page.waitForTimeout(settle);
+  say(`タップの知らせ：${await page.evaluate(() => window.__seen.join())}・${await status.textContent()}・触ったもの ${await page.evaluate(([x, y]) => document.elementsFromPoint(x, y).slice(0, 6).map((e) => `${e.tagName}.${e.className?.baseVal ?? e.className}`).join(' < '), [mb.x + 70, mb.y + 50])}`);
+  const put = await page.evaluate(() => { const e = document.querySelector('.map.pick .pin.place'); if (!e) return null; const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+  check(put && Math.hypot(put[0] - mb.x - 70, put[1] - mb.y - 50) < 2 && await add.locator('.geo-hit.on').count() === 0, `タップしたところにピンが置ける（${put?.map((x) => x.toFixed(1))}／${[mb.x + 70, mb.y + 50]}）`);
+  await ctx.close();
+}
+
 // HOME の写真を大きく見る画面：見る・変える・消す。相手の写真は消せず、変えても残る
 async function heroFlow(browser, lang) {
   const { ctx, page } = await newPage(browser, 'live', lang);
@@ -2730,10 +2928,10 @@ async function cardsFlow(browser) {
   await ctx.close();
 }
 
-const browser = await chromium.launch({ executablePath: CHROME, headless: true });
+const browser = await chromium.launch({ executablePath: CHROME, headless: true, args: process.env.MAPKIT_TOKEN ? ['--enable-unsafe-swiftshader'] : [] });
 let closed = true;
 try {
-  const only = process.env.ONLY || 'ja,en,live,native,boot';
+  const only = process.env.ONLY || 'ja,en,live,native,boot';   // map：地図だけ。本物の Apple の地図でも流せる（realMapFlow）
   // FLOWS=pairFlow,welcomeFlow：名前の流れだけ（ONLY のなかで）。わざと壊したコードで1つだけ流すときに
   const FLOWS = process.env.FLOWS?.split(',');
   const pick = (group, name, fn) => only.includes(group) && (!FLOWS || FLOWS.includes(name)) && fn;
@@ -2745,7 +2943,9 @@ try {
     pick('native', 'hapticsFlow', () => hapticsFlow(browser)), pick('native', 'quotaFlow', () => quotaFlow(browser)), pick('native', 'tabsFlow', () => tabsFlow(browser)),
     pick('ja', 'creditFlow', () => creditFlow(browser, 'ja')), pick('en', 'creditFlow', () => creditFlow(browser, 'en')),
     pick('ja', 'tourFlow', () => tourFlow(browser, 'ja')), pick('en', 'tourFlow', () => tourFlow(browser, 'en')), pick('live', 'tourLiveFlow', () => tourLiveFlow(browser)),
-    pick('live', 'errorTextFlow', () => errorTextFlow(browser)), pick('live', 'cardsFlow', () => cardsFlow(browser)), pick('live', 'heroFlow', () => heroFlow(browser, 'ja')), pick('live', 'heroFlow', () => heroFlow(browser, 'en'))].filter(Boolean)) {
+    pick('live', 'errorTextFlow', () => errorTextFlow(browser)), pick('live', 'cardsFlow', () => cardsFlow(browser)), pick('live', 'heroFlow', () => heroFlow(browser, 'ja')), pick('live', 'heroFlow', () => heroFlow(browser, 'en')),
+    pick('map', 'realMapFlow', () => realMapFlow(browser)),
+    pick('live', 'mapFlow', () => mapFlow(browser, 'ja')), pick('live', 'mapFlow', () => mapFlow(browser, 'en'))].filter(Boolean)) {
     try { await f(); } catch (e) { errors.push(`FLOW FAILED: ${e.message.split('\n')[0]}`); if (process.env.STACK) console.log(e.stack); }
   }
 } finally {

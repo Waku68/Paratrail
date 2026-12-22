@@ -38,6 +38,12 @@ for (const f of files.filter((p) => /[\\/]www[\\/]js[\\/].*\.js$/.test(p))) {
     if (/\btr\(/.test(line)) { bad++; console.error(`tr( が残っています（T('キー') で書く）：${f}:${i + 1}`); }
   });
 }
+// やめた通信先（地図・場所さがし・CDN。規約で公開するアプリに使えない・アプリに入れることにした）が戻っていないか（docs/phase3.md の 10）
+for (const f of files.filter((p) => /[\\/]www[\\/]/.test(p) && !/[\\/]vendor[\\/]/.test(p) && /\.(js|css|html)$/.test(p))) {
+  readFileSync(f, 'utf8').split('\n').forEach((line, i) => {
+    if (/openstreetmap\.org|gsi\.go\.jp|unpkg\.com|esm\.sh|jsdelivr|cdnjs|fonts\.(googleapis|gstatic)\.com/.test(line)) { bad++; console.error(`使わないことにした通信先があります：${f}:${i + 1}`); }
+  });
+}
 // ネイティブのプラグインは js/native.js を通して呼ぶ（ブラウザ用の代わりもそこにある。設計書 §3.5）。確かめ用の画面（check.js）はのぞく
 for (const f of files.filter((p) => /[\\/]www[\\/]js[\\/].*\.js$/.test(p) && !/[\\/]www[\\/]js[\\/](native|check)\.js$/.test(p))) {
   readFileSync(f, 'utf8').split('\n').forEach((line, i) => {

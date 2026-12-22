@@ -5,18 +5,19 @@ import { dots } from '../dates.js';
 import { store, data } from '../state.js';
 import { newMark, entryNew } from '../seen.js';
 import { photoImg, allPhotos } from '../photos.js';
-import { leaflet, TILE, ATTR, MAP_FEEL, limitMap, wrapPins } from '../places.js';
+import { mapkit, makeMap, makePin, regionOf, pointIn } from '../mapkit.js';
+import { START, hasPlace, posOf, isGone, locate } from '../places.js';
 import { inlineForm } from '../forms.js';
 import { SECTIONS, fromLabel, newEntryRow, openDetail } from '../entries.js';
 import { draw, backFrom, pageNav, pageHead } from '../shell.js';
 
 let mapFilter = 'all';
-let mapView = null;
+let mapView = null;   // 前に見ていたところ（中心と、カメラの高さ）
 let addKind = 'place';
 // 地図の下の一覧は、最近足したものから LIST_SHORT 件だけ出す。MORE で全部ひらく（ひらいたままにしておく）
 const LIST_SHORT = 5;
 let listOpen = false;
-function pinIcon(L, e) {
+function pinFor(mk, e, onTap) {
   const el = h('div', { class: `pin ${e.section}${e.photo ? ' ph' : ''}` });
   if (e.photo) {
     const img = h('img', { alt: '' });
@@ -24,22 +25,20 @@ function pinIcon(L, e) {
     store.photoUrl(e.photo).then((u) => { img.src = u; }).catch(() => {});
   }
   const box = h('div', { class: `pin-box${e.photo ? ' ph' : ''}` }, el, h('span', { class: 'pin-label' }, e.title));
-  return e.photo
-    ? L.divIcon({ html: box, className: 'pin-wrap', iconSize: [50, 58], iconAnchor: [25, 58] })
-    : L.divIcon({ html: box, className: 'pin-wrap', iconSize: [24, 24], iconAnchor: [12, 12] });
+  return makePin(mk, posOf(e), box, { ...(e.photo ? { w: 50, h: 58 } : { w: 24, h: 24, middle: true }), label: e.title, onTap });
 }
 // ピンをタップしたときの吹き出し。地図は動かさず、ピンの上に出す（上に入りきらないときは下に出す。ピンは隠さない）
-function mapBubble(L, map, mapEl, topInset = () => 0) {
+function mapBubble(mk, map, mapEl, topInset = () => 0) {
   const pop = h('div', { class: 'mpop-bubble', hidden: true, role: 'dialog' });
   mapEl.append(pop);
-  L.DomEvent.disableClickPropagation(pop);
-  L.DomEvent.disableScrollPropagation(pop);
-  let cur = null, curLng = null;   // curLng はタップしたピンの経度（左右につなげた地図で、どの世界のピンか）
+  let cur = null, last = '', following = false;
   const place = () => {
-    if (!cur) return;
-    const { x: w, y: hgt } = map.getSize();
-    const p = map.latLngToContainerPoint([cur.lat, curLng]);
+    const w = mapEl.clientWidth, hgt = mapEl.clientHeight;
+    const p = pointIn(mk, map, mapEl, posOf(cur));
     const bw = pop.offsetWidth, bh = pop.offsetHeight;
+    const key = [p.x, p.y, w, hgt, bw, bh].map(Math.round).join();
+    if (key === last) return;
+    last = key;
     const left = Math.min(Math.max(p.x - bw / 2, 10), w - bw - 10);
     const head = p.y - (cur.photo ? 64 : 18);   // ピンの頭の少し上
     const foot = p.y + (cur.photo ? 6 : 14);    // ピンの少し下
@@ -50,10 +49,12 @@ function mapBubble(L, map, mapEl, topInset = () => 0) {
     pop.style.top = `${below ? foot : head}px`;
     pop.style.setProperty('--tail', `${Math.min(Math.max(p.x - left, 16), bw - 16)}px`);
   };
+  // 開いているあいだは、地図を動かしている途中もピンについていく（MapKit は、動いている途中を知らせない）
+  const follow = () => { following = !!cur && mapEl.isConnected; if (following) { place(); requestAnimationFrame(follow); } };
   const hide = () => { cur = null; pop.hidden = true; };
-  const show = (e, lng = e.lng) => {
-    if (cur?.id === e.id && curLng === lng) { hide(); return; }
-    cur = e; curLng = lng;
+  const show = (e) => {
+    if (cur?.id === e.id) { hide(); return; }
+    cur = e; last = '';
     const wish = e.section === 'wish';
     const meta = [wish ? T('map.wantToGo') : T('map.beenThere'), e.date && dots(e.date), fromLabel(e)].filter(Boolean).join(' ・ ');
     pop.className = `mpop-bubble ${e.section}`;
@@ -68,18 +69,16 @@ function mapBubble(L, map, mapEl, topInset = () => 0) {
             : h('p', { class: 'none' }, wish ? T('map.noReasonWrittenYet') : T('map.noNoteYet')))),
       h('button', { type: 'button', class: 'mpop-more', onclick: () => openDetail(e.id) }, T('map.details')));
     pop.hidden = false;
-    place();
+    if (following) place(); else follow();
     pop.classList.remove('pop-in'); void pop.offsetWidth; pop.classList.add('pop-in');
   };
-  map.on('move zoom resize', place);
-  map.on('click', hide);
+  map.addEventListener('single-tap', hide);   // ピンの上のタップでは来ない
   return { show, hide };
 }
 function mapPage() {
   const all = data.entries.filter((e) => e.section === 'place' || e.section === 'wish')
     .sort((a, b) => ((b.date || b.created_at) < (a.date || a.created_at) ? -1 : 1));
   const shownList = all.filter((e) => mapFilter === 'all' || e.section === mapFilter);
-  const pts = shownList.filter((e) => e.lat != null);
   const count = (k) => all.filter((e) => e.section === k).length;
   const chips = h('div', { class: 'chips' }, [['all', T('map.chipAll', { n: all.length })], ['place', T('map.chipPlaces', { n: count('place') })], ['wish', T('map.chipWishes', { n: count('wish') })]].map(([k, label]) =>
     h('button', { class: `chip ${k}${mapFilter === k ? ' on' : ''}`, onclick: () => { mapFilter = k; draw(); } }, label)));
@@ -107,39 +106,48 @@ function mapPage() {
     mapEl.style.setProperty('--inset', `${topInset()}px`); mapEl.style.setProperty('--leg', `${botInset()}px`);
     mapEl.style.setProperty('--fstart', `${fadeStart()}px`);
   };
-  leaflet().then((L) => {
-    const map = L.map(mapEl, { ...MAP_FEEL, zoomControl: false });
-    const refit = limitMap(L, map, mapEl);
-    L.control.zoom({ position: 'bottomright' }).addTo(map);
-    L.tileLayer(TILE, { attribution: ATTR, maxZoom: 19 }).addTo(map);
+  const failed = () => { mapEl.textContent = T('map.couldntLoadTheMap'); };
+  const openMap = async () => {
+    // さがしてえらんだ場所の位置は、まとめて引く。引けるのを待たずに、地図とほかのピンを先に出す
+    const rest = shownList.filter((e) => hasPlace(e) && !posOf(e) && !isGone(e));
+    const more = rest.length ? locate(rest).catch((e) => console.warn('maps:', e?.message || e)) : null;
+    const mk = await mapkit();
+    if (!mapEl.isConnected) return;
     syncInset();
-    map.on('resize', syncInset);
-    const bubble = mapBubble(L, map, mapEl, topInset);
-    const fit = { paddingTopLeft: [40, topInset() + 40], paddingBottomRight: [40, botInset() + 40] };
-    if (mapView) map.setView(mapView.c, mapView.z);
-    else if (pts.length === 1) map.fitBounds([[pts[0].lat, pts[0].lng], [pts[0].lat, pts[0].lng]], { ...fit, maxZoom: 13 });
-    else if (pts.length) map.fitBounds(pts.map((e) => [e.lat, e.lng]), { ...fit, maxZoom: 14 });
-    else map.setView([36.2, 138.2], 5);
-    // 地図は左右につながっているので、ピンも見えている世界ごとにくり返して出す
-    wrapPins(map, pts, (e, lng) => L.marker([e.lat, lng], { icon: pinIcon(L, e), title: e.title, keyboard: true }).on('click', () => bubble.show(e, lng)));
-    map.on('moveend', () => { mapView = { c: map.getCenter(), z: map.getZoom() }; });
-    // 日本全体が見えるくらい引いたときは、名前が重なるので出さない
-    const labels = () => mapEl.classList.toggle('labels-off', map.getZoom() < 7);
-    map.on('zoomend', labels); labels();
-    // 見出しのフォントが後から読みこまれるなどして地図の大きさが変わったら、すぐに測り直す（地図は動かさない）。
-    // 放っておくと、スマホで最初に触ったときの画面サイズの通知でまとめて測り直され、地図がずれて見える
-    let lastSize = '';
-    const fitSize = () => {
-      const key = `${mapEl.clientWidth}x${mapEl.clientHeight}`;
-      if (key === lastSize || !mapEl.clientWidth) return;
-      lastSize = key;
-      map.invalidateSize({ pan: false });
-      refit();
-      syncInset();
+    const pad = () => new mk.Padding(topInset(), 0, botInset(), 0);   // ロゴとボタンは、見出しと凡例にかからないところに入る
+    const map = makeMap(mk, mapEl, { padding: pad(), ...(mapView ? { center: mapView.c, cameraDistance: mapView.d } : { region: regionOf(mk, START.at, START.span) }) }, failed);
+    const bubble = mapBubble(mk, map, mapEl, topInset);
+    const pins = [];
+    const add = (list) => { const p = list.filter(posOf).map((e) => pinFor(mk, e, () => bubble.show(e))); pins.push(...p); map.addAnnotations(p); };
+    // はじめは、ピンが全部入るところ。前に見ていたところがあるとき・自分で動かしたあとは、勝手に動かさない
+    let mine = !!mapView;
+    const frame = () => {
+      if (mine || !pins.length) return;
+      const min = pins.length === 1 ? 0.06 : 0.03;
+      map.showItems(pins, { animate: false, padding: new mk.Padding(24, 40, 24, 40), minimumSpan: new mk.CoordinateSpan(min, min) });
     };
-    if ('ResizeObserver' in window) new ResizeObserver(fitSize).observe(mapEl);
-    setTimeout(fitSize, 380);
-  }).catch(() => { mapEl.textContent = T('map.couldntLoadTheMap'); });
+    for (const n of ['scroll-start', 'zoom-start']) map.addEventListener(n, () => { mine = true; });
+    // 日本全体が見えるくらい引いたときは、名前が重なるので出さない
+    const labels = () => mapEl.classList.toggle('labels-off', map.region.span.longitudeDelta > 4.3);
+    map.addEventListener('region-change-end', () => { labels(); if (mine) mapView = { c: map.center, d: map.cameraDistance }; });
+    add(shownList.filter(posOf)); frame(); labels();
+    // 見出しのフォントが後から読みこまれるなどして大きさが変わったら、余白を合わせなおす
+    let last = `${topInset()} ${botInset()}`;
+    const fitSize = () => {
+      if (!mapEl.isConnected) { watch.disconnect(); return; }
+      syncInset();
+      const key = `${topInset()} ${botInset()}`;
+      if (key !== last) { last = key; map.padding = pad(); frame(); }
+    };
+    const watch = new ResizeObserver(fitSize);
+    watch.observe(mapEl);
+    if (!more) return;
+    await more;
+    if (!mapEl.isConnected) return;
+    add(rest); frame(); labels();
+    if (rest.some(isGone)) paintList();
+  };
+  openMap().catch(failed);
 
   // 写真が何枚かあるときは、3枚まで少しずつ傾けて重ねる（いちばん上が表紙）
   const thumbOf = (e) => {
@@ -151,7 +159,7 @@ function mapPage() {
   const row = (e) => newMark(h('button', { class: 'lrow', type: 'button', onclick: () => openDetail(e.id) },
     thumbOf(e),
     h('span', { class: 'ltext' }, h('b', {}, e.title),
-      h('small', {}, [e.section === 'place' ? T('map.placesLabel') : T('map.wishesLabel'), e.date && dots(e.date), e.lat == null && T('map.noPin')].filter(Boolean).join(' ・ '))),
+      h('small', {}, [e.section === 'place' ? T('map.placesLabel') : T('map.wishesLabel'), e.date && dots(e.date), (!hasPlace(e) || isGone(e)) && T('map.noPin')].filter(Boolean).join(' ・ '))),
     h('span', { 'aria-hidden': 'true' }, '›')), entryNew(e));
 
   // 一覧は足した順（新しいものが上）。地図のピンは shownList のまま全部
