@@ -574,6 +574,72 @@ async function placesMorePhotos(page, snap, lang, IMG, choose, ed) {
   }
 }
 
+// Wikipedia・Commons の写真：作者とライセンスを保存して、詳細とカードに出す（設計書 §8.5）。
+// 代役の Wikimedia：ライセンスのない写真・自由でない写真は使わない／作者の欄の HTML は文字だけにする／リンクは http(s) だけ
+async function creditFlow(browser, lang) {
+  const { ctx, page } = await newPage(browser, 'demo', lang);
+  const snap = snapper(page, `credit-${lang}`);
+  const check = (ok, msg) => { if (!ok) errors.push(`[credit/${lang}] ${msg}`); };
+  const asked = [];
+  const meta = (o) => Object.fromEntries(Object.entries(o).map(([k, value]) => [k, { value }]));
+  const INFO = {
+    'File:NoLicense.jpg': { extmetadata: meta({ Artist: 'だれか' }) },
+    'File:NonFree.jpg': { extmetadata: meta({ Artist: 'だれか', LicenseShortName: 'Fair use', NonFree: 'true' }) },
+    'File:Tower.jpg': { descriptionurl: 'https://commons.wikimedia.org/wiki/File:Tower.jpg', extmetadata: meta({
+      Artist: '<a href="//commons.wikimedia.org/wiki/User:Zqx" onclick="window.__hit=1">Zqx <b>Photo</b></a><img src=x onerror="window.__hit=1">', LicenseShortName: 'CC BY-SA 4.0', LicenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0' }) },
+    'File:Plain.jpg': { descriptionurl: 'https://commons.wikimedia.org/wiki/File:Plain.jpg', extmetadata: meta({ LicenseShortName: 'Public domain', LicenseUrl: 'javascript:alert(1)' }) } };
+  await ctx.route(/wikipedia\.org|wikimedia\.org|nominatim/, async (route) => {
+    const url = new URL(route.request().url()), q = url.searchParams;
+    asked.push({ host: url.hostname, q: Object.fromEntries(q) });
+    if (url.hostname === 'upload.wikimedia.org') return route.fulfill({ status: 200, contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: PX });
+    const json = (o) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: JSON.stringify(o) });
+    if (q.get('titles')) return json({ query: { pages: { 1: { title: q.get('titles'), imagerepository: 'shared', imageinfo: [INFO[q.get('titles')] || {}] } } } });
+    if (q.get('prop') === 'pageimages') return json({ query: { pages: Object.fromEntries(['NoLicense', 'NonFree', 'Tower'].map((n, i) => [i + 1, { index: i, title: n, pageimage: `${n}.jpg`, thumbnail: { source: `https://upload.wikimedia.org/${n}/1280px-${n}.jpg` } }])) } });
+    return json({ query: { pages: { 9: { index: 1, title: 'File:Plain.jpg', imageinfo: [{ mime: 'image/jpeg', thumburl: 'https://upload.wikimedia.org/Plain/1280px-Plain.jpg' }] } } } });
+  });
+  const row = () => page.evaluate(() => JSON.parse(localStorage.getItem('paratrail-demo')).entries.find((e) => e.title === 'タワー'));
+  const line = () => page.locator('.card', { hasText: 'タワー' }).locator('.pcredit');
+  const edit = async () => { await page.locator('.card', { hasText: 'タワー' }).locator('button', { hasText: 'EDIT' }).click(); await page.waitForTimeout(500); };
+  await page.goto(BASE); await page.waitForTimeout(900);
+  await go(page, '#/more/gift'); await page.waitForTimeout(300);
+  await page.locator('.head .btn').click(); await page.waitForTimeout(300);
+  await fillForm(page, { title: 'タワー' }); await snap('picked', 2500);
+  check(await page.locator('dialog.modal[open] .cand:not(.dev)').count() === 2, 'ライセンスのわからない写真・自由でない写真が、候補から外れない');
+  await submit(page); await page.waitForTimeout(900);
+  let c = (await row())?.photo_credit;
+  check(JSON.stringify(c) === JSON.stringify({ by: 'Zqx Photo', license: 'CC BY-SA 4.0', license_url: 'https://creativecommons.org/licenses/by-sa/4.0', url: 'https://commons.wikimedia.org/wiki/File:Tower.jpg', from: 'Wikimedia Commons' }), `保存した作者がちがう（${JSON.stringify(c)}）`);
+  const want = lang === 'ja' ? '写真：Zqx Photo／CC BY-SA 4.0（Wikimedia Commons）' : 'Photo: Zqx Photo / CC BY-SA 4.0 (Wikimedia Commons)';
+  check(await line().textContent() === want && await line().locator('a').count() === 2, `カードの作者の表示がちがう（${await line().textContent()}）`);
+  check(!(await page.evaluate(() => window.__hit)), '作者の欄の HTML が動いた');
+  await snap('card');
+  // 飾りつけをしたら「加工あり」
+  await edit(); await page.locator('dialog.modal[open] button', { hasText: 'EDIT PHOTO' }).click(); await page.waitForTimeout(900);
+  await page.locator('dialog[open]').last().locator('button', { hasText: 'DONE' }).click(); await page.waitForTimeout(600);
+  await submit(page); await page.waitForTimeout(900);
+  c = (await row())?.photo_credit;
+  check(c?.edited === true && c.by === 'Zqx Photo' && (await line().textContent()) === want + (lang === 'ja' ? ' ・ 加工あり' : ' ・ edited'), `「加工あり」にならない（${JSON.stringify(c)}）`);
+  // 作者の書いていない写真（Commons）。http(s) でないリンクは出さない
+  await edit(); await page.locator('dialog.modal[open] button', { hasText: 'REMOVE PHOTO' }).click();
+  await page.locator('dialog.modal[open] .field input[type=text]').last().fill('タワ'); await page.locator('dialog.modal[open] .field input[type=text]').last().fill('タワー'); await page.waitForTimeout(2500);
+  await page.locator('dialog.modal[open] .cand:not(.dev)').last().click(); await page.waitForTimeout(700);
+  await submit(page); await page.waitForTimeout(900);
+  c = (await row())?.photo_credit;
+  check(c?.by === null && c.license === 'Public domain' && c.license_url === null && await line().locator('a').count() === 1, `作者のない写真の保存がちがう（${JSON.stringify(c)}）`);
+  await snap('no-author');
+  // 自分の写真にかえたら、作者の表示は消える
+  await edit();
+  const fc = page.waitForEvent('filechooser'); await page.locator('dialog.modal[open] .drop').click(); await (await fc).setFiles(path.join(root, 'assets/tulip-pink.webp')); await page.waitForTimeout(900);
+  await page.locator('dialog[open]').last().locator('button', { hasText: 'DONE' }).click(); await page.waitForTimeout(600);
+  await submit(page); await page.waitForTimeout(900);
+  const last = await row();
+  check(last?.photo && last.photo_credit === null && await line().count() === 0, `自分の写真にかえても、前の作者が残る（${JSON.stringify(last?.photo_credit)}）`);
+  // 聞く先：アプリの言語の Wikipedia と Commons だけ。記事の写真は、自由なライセンスのものだけをたのむ
+  const hosts = [...new Set(asked.map((a) => a.host))].sort().join();
+  check(hosts === ['commons.wikimedia.org', `${lang}.wikipedia.org`, 'upload.wikimedia.org'].sort().join(), `聞く先がちがう（${hosts}）`);
+  check(asked.filter((a) => a.q.prop === 'pageimages').every((a) => a.q.pilicense === 'free'), 'pilicense=free をつけていない');
+  await ctx.close();
+}
+
 async function liveFlow(browser) {
   const { ctx, page } = await newPage(browser, 'live', 'ja');
   const snap = snapper(page, 'live');
@@ -2408,6 +2474,7 @@ try {
     pick('live', 'pairFlow', () => pairFlow(browser)), pick('live', 'pairEnFlow', () => pairEnFlow(browser)), pick('live', 'dateLaterFlow', () => dateLaterFlow(browser)), pick('boot', 'bootFlow', () => bootFlow(browser)),
     pick('native', 'nativeFlow', () => nativeFlow(browser)), pick('native', 'nativeWelcomeFlow', () => nativeWelcomeFlow(browser)),
     pick('native', 'hapticsFlow', () => hapticsFlow(browser)), pick('native', 'quotaFlow', () => quotaFlow(browser)),
+    pick('ja', 'creditFlow', () => creditFlow(browser, 'ja')), pick('en', 'creditFlow', () => creditFlow(browser, 'en')),
     pick('ja', 'tourFlow', () => tourFlow(browser, 'ja')), pick('en', 'tourFlow', () => tourFlow(browser, 'en')), pick('live', 'tourLiveFlow', () => tourLiveFlow(browser))].filter(Boolean)) {
     try { await f(); } catch (e) { errors.push(`FLOW FAILED: ${e.message.split('\n')[0]}`); if (process.env.STACK) console.log(e.stack); }
   }

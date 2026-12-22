@@ -716,6 +716,9 @@ dialog.keep .sheet { display: flex; flex-direction: column; max-height: min(88vh
 .pin-box.ph .pin-label { top: 25px; }
 .labels-off .pin-label { display: none; }
 .photo-credit { line-height: 1.5; }
+/* 写真の作者とライセンス */
+.pcredit { margin: 4px 0 0; font-size: 11px; line-height: 1.5; opacity: .75; overflow-wrap: anywhere; }
+.pcredit a { color: inherit; }
 /* 拾ってきた写真の候補 */
 .cands { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 6px; scrollbar-width: none; }
 .cands::-webkit-scrollbar { display: none; }

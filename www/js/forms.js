@@ -6,7 +6,7 @@ import { store } from './state.js';
 import { ask, notice, btnLabel } from './ask.js';
 import { editPhoto } from './photo-editor.js';
 import { photoImg, pickFile, pickFiles, maxSide, fitImage, morePhotos } from './photos.js';
-import { geoField, placePhoto, namePhotos, smallThumb } from './places.js';
+import { geoField, placePhoto, namePhotos, photoCredit, smallThumb } from './places.js';
 import { songPhotos, songPicker, songRow } from './songs.js';
 import { SONG_CAT, catLabel } from './cats.js';
 import { refresh } from './shell.js';
@@ -127,7 +127,7 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = T('for
         img.src = URL.createObjectURL(blob); img.hidden = false; txt.hidden = true; rm.hidden = false; ed.hidden = false; drop.classList.remove('is-empty'); touch();
       };
       const clearPhoto = () => {
-        newPhoto = null; draft = null; v.photo = null; img.hidden = true; img.removeAttribute('src'); txt.hidden = false; rm.hidden = true; ed.hidden = true; drop.classList.add('is-empty');
+        newPhoto = null; draft = null; v.photo = null; v.photo_credit = null; img.hidden = true; img.removeAttribute('src'); txt.hidden = false; rm.hidden = true; ed.hidden = true; drop.classList.add('is-empty');
       };
       // 拾ってきた写真の候補。地図の場所から見つけたもの（いちばん確か）を先頭に、名前で探したものを後ろに並べる
       // 自分で写真をえらんだら（mine）、自動では置きかえない。候補の列はそのまま出しておくので、あとから選べる
@@ -146,13 +146,15 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = T('for
           'aria-label': T('forms.option', { num: i + 1, title: c.title }), 'aria-pressed': String(i === picked), onclick: () => pick(i, true) },
           h('img', { src: smallThumb(c.url), alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }))), fromDevice);
       };
-      const creditOf = (c) => T('forms.addedAPhotoFromYou', { from: c.from, title: c.title });
+      const pickedNote = (c) => T('forms.addedAPhotoFromYou', { from: c.from, title: c.title });
       async function pick(i, byHand) {
         const c = cands[i]; if (!c) return;
         const my = ++seq;
         picked = i; paintStrip(); say(T('forms.loadingPhoto'));
-        let blob = null;
-        try { blob = await fitImage(await (await fetch(c.url)).blob()); } catch { blob = null; }
+        let blob = null, by = null;
+        // Wikipedia などの写真は、作者とライセンスがわかったものだけ使う
+        try { [blob, by] = await Promise.all([fetch(c.url).then((r) => r.blob()).then(fitImage), c.file ? photoCredit(c) : null]); } catch { blob = null; }
+        if (c.file && !by) blob = null;
         if (my !== seq) return;
         if (!blob) {   // 読めなかった候補は外して、次へ
           cands.splice(i, 1); picked = -1; paintStrip();
@@ -161,8 +163,8 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = T('for
           say(cands.length ? '' : T('forms.noPhotoFound'));
           return;
         }
-        show(blob, { file: blob }); auto = true; mine = false;
-        say(creditOf(c));
+        show(blob, { file: blob }); v.photo_credit = by; auto = true; mine = false;
+        say(pickedNote(c));
       }
       const refresh = () => {
         const seen = new Set();
@@ -205,7 +207,7 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = T('for
         if (!(await roomFor(1))) return;   // 写真の上限（設計書 D1）：えらぶ前に知らせる
         const file = await pickFile(); if (!file) return;
         const out = await editPhoto(file, { maxSide: maxSide(), withState: true });
-        if (out) { seq++; show(out.blob, { file, state: out.state }); mine = true; auto = false; picked = -1; paintStrip(); say(''); }
+        if (out) { seq++; show(out.blob, { file, state: out.state }); v.photo_credit = null; mine = true; auto = false; picked = -1; paintStrip(); say(''); }
       }
       // 今の写真をもう一度ひらいて直す
       const reedit = async () => {
@@ -215,7 +217,7 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = T('for
         }
         if (!src) return;
         const out = await editPhoto(src, { maxSide: maxSide(), withState: true, state });
-        if (out) { show(out.blob, { file: src, state: out.state }); mine = true; auto = false; }
+        if (out) { show(out.blob, { file: src, state: out.state }); if (v.photo_credit) v.photo_credit = { ...v.photo_credit, edited: true }; mine = true; auto = false; }
       };
       const rm = h('button', { type: 'button', class: 'link', hidden: !v.photo, onclick: () => {
         seq++; clearPhoto(); touch(); mine = false; auto = false; picked = -1; paintStrip(); say('');
@@ -333,7 +335,7 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = T('for
         // 前にためして保存に失敗していたら、そのときの入れかえをいったんもどしてからやり直す
         if (promoted && v.photo === promoted) v.photo = null;
         promoted = null;
-        if (!v.photo && v.more_photos.length) { [v.photo, ...v.more_photos] = v.more_photos; promoted = v.photo; }
+        if (!v.photo && v.more_photos.length) { [v.photo, ...v.more_photos] = v.more_photos; promoted = v.photo; v.photo_credit = null; }
       }
       for (const f of fields) if (f.type === 'date' && !v[f.name]) v[f.name] = null;
       await onSubmit(v);

@@ -1,11 +1,11 @@
 // ひとつの記録（場所・好きなもの・贈りもの など）の欄の決まり、カード、詳細、足す・なおす・消す。
 import { h } from './dom.js';
-import { T } from './i18n.js';
+import { T, Tn } from './i18n.js';
 import { dots, today } from './dates.js';
 import { store, data, me, nameOf, byCreated } from './state.js';
 import { entryNew, newMark, markSeenNow } from './seen.js';
 import { ask, btnLabel } from './ask.js';
-import { photoImg, pickPhoto, morePhotos, allPhotos, moreOf } from './photos.js';
+import { photoImg, pickPhoto, morePhotos, allPhotos, moreOf, creditOf } from './photos.js';
 import { catLabel, likeCats, isSong, SONG_CAT } from './cats.js';
 import { songPlayer } from './songs.js';
 import { showDialog, closeDialog, openForm, F } from './forms.js';
@@ -59,10 +59,20 @@ const entryMeta = (e) => [e.date && dots(e.date), catText(e), SECTIONS[e.section
 const talkable = (e) => !SECTIONS[e.section]?.own;
 // フォームに書いた内容から、新しい記録を作る
 const newEntryRow = (section, v) => ({ section, title: v.title || '', body: v.body || '', date: v.date || null, category: v.category || null,
-  lat: v.lat ?? null, lng: v.lng ?? null, photo: v.photo || null, ...moreOf(v), ...songOf(v) });
+  lat: v.lat ?? null, lng: v.lng ?? null, photo: v.photo || null, ...moreOf(v), ...creditOf(v), ...songOf(v) });
 // えらんだ曲（種類が「曲」のときだけ）。曲でない記録には song を送らない
 const songOf = (v, before = null) => (v.category === SONG_CAT && v.song ? { song: v.song } : before?.song ? { song: null } : {});
 
+// 表紙が Wikipedia などの写真のとき：作者・ライセンス・ファイルのページ（設計書 §8.5）。
+// 相手やバックアップから来た値なので、リンクは http(s) のものだけにする
+function creditLine(e) {
+  const c = e.photo && e.photo_credit;
+  if (!c?.license) return null;
+  const link = (text, url) => (/^https?:\/\//i.test(url || '') ? h('a', { href: url, target: '_blank', rel: 'noopener' }, text) : text);
+  const license = link(String(c.license), c.license_url), from = link(String(c.from || 'Wikimedia Commons'), c.url);
+  return h('p', { class: 'pcredit' }, c.by ? Tn('entries.photoBy', { by: String(c.by), license, from }) : Tn('entries.photoNoAuthor', { license, from }),
+    c.edited && T('entries.photoEdited'));
+}
 function talk(e, fresh = new Set()) {
   const list = data.comments.filter((c) => c.entry_id === e.id).sort(byCreated);
   const anyNew = list.some((c) => fresh.has(`c:${c.id}`));
@@ -91,7 +101,7 @@ function entryCard(e, key) {
   };
   const went = () => entryWent(e);
   return newMark(h('article', { class: 'card' },
-    e.photo && photoImg(e.photo),
+    e.photo && photoImg(e.photo), creditLine(e),
     e.title && h('h2', {}, e.title), h('div', { class: 'meta' }, meta),
     e.body && h('p', {}, e.body),
     isSong(e) ? songPlayer(e) : null,
@@ -114,12 +124,12 @@ function addEntry(key, extra = {}) {
 function entryEdit(e) {
   const S = SECTIONS[e.section];
   openForm({ title: T('entries.editTitle'), en: T(S.name), scope: S.own && 'me', fields: S.fields(), initial: editInitial(e),
-    onSubmit: (v) => store.saveEntry({ id: e.id, title: v.title, body: v.body, date: v.date, category: v.category, lat: v.lat, lng: v.lng, photo: v.photo, ...moreOf(v, e), ...songOf(v, e) }) });
+    onSubmit: (v) => store.saveEntry({ id: e.id, title: v.title, body: v.body, date: v.date, category: v.category, lat: v.lat, lng: v.lng, photo: v.photo, ...moreOf(v, e), ...creditOf(v, e), ...songOf(v, e) }) });
 }
 function entryWent(e) {
   openForm({ title: T('entries.beenThereTitle'), en: T('name.places'), lead: T('entries.whenDidWeGoTo', { title: e.title }), initial: { ...e, date: today() },
     fields: [F.date(T('entries.dateVisited')), F.body, ...(e.lat == null ? [F.geo] : []), F.photo, F.morePhotos],
-    onSubmit: (v) => store.saveEntry({ id: e.id, section: 'place', date: v.date, body: v.body, photo: v.photo, ...moreOf(v, e), lat: v.lat ?? null, lng: v.lng ?? null }) });
+    onSubmit: (v) => store.saveEntry({ id: e.id, section: 'place', date: v.date, body: v.body, photo: v.photo, ...moreOf(v, e), ...creditOf(v, e), lat: v.lat ?? null, lng: v.lng ?? null }) });
 }
 // 写真が何枚かあるとき：横にめくって見る。下の数字と点で、いま何枚目か分かる（点をタップするとその写真へ）
 function photoGallery(paths) {
@@ -154,7 +164,7 @@ function openDetail(id) {
         h('div', {}, SECTIONS[e.section] && h('div', { class: `tag ${e.section}` }, T(SECTIONS[e.section].name)), SECTIONS[e.section]?.own && scopeTag('me'), h('h2', { class: 'dtitle' }, e.title), h('p', { class: 'lead' }, meta)),
         h('button', { type: 'button', class: 'x', 'aria-label': T('ui.close'), onclick: () => closeDialog(dlg) }, '×')),
       h('div', { class: 'mbody' },
-        morePhotos(e).length ? photoGallery(allPhotos(e)) : e.photo && photoImg(e.photo, 'dphoto'),
+        morePhotos(e).length ? photoGallery(allPhotos(e)) : e.photo && photoImg(e.photo, 'dphoto'), creditLine(e),
         e.body ? h('p', { class: 'dbody' }, e.body) : null,
         isSong(e) ? songPlayer(e) : null,
         e.section === 'wish' && h('button', { class: 'btn', onclick: () => entryWent(e) }, T('entries.beenTherePlaces')),

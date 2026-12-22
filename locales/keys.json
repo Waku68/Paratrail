@@ -125,6 +125,24 @@
       "num": "何枚目か"
     }
   },
+  "entries.photoBy": {
+    "desc": "記録の詳細とカード：Wikipedia などから入れた写真の下に出す、作者とライセンスの表示",
+    "params": {
+      "by": "作者の名前（Wikimedia に書いてあるまま）",
+      "license": "ライセンスの名前（CC BY-SA 4.0 など。訳さない。リンクになる）",
+      "from": "写真の出どころ（Wikimedia Commons か Wikipedia。訳さない。リンクになる）"
+    }
+  },
+  "entries.photoNoAuthor": {
+    "desc": "entries.photoBy と同じところ。作者の名前が書かれていない写真のとき",
+    "params": {
+      "license": "ライセンスの名前（CC BY-SA 4.0 など。訳さない。リンクになる）",
+      "from": "写真の出どころ（Wikimedia Commons か Wikipedia。訳さない。リンクになる）"
+    }
+  },
+  "entries.photoEdited": {
+    "desc": "entries.photoBy・entries.photoNoAuthor のすぐ後ろにつづけて出す。切り抜きや飾りつけをした写真のとき。頭の「 ・ 」は区切り"
+  },
   "entries.details": {
     "desc": "読み上げの名前：記録の詳細の画面"
   },

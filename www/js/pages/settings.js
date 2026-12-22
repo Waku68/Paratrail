@@ -48,7 +48,7 @@ async function backup() {
 }
 // バックアップのファイル（.zip か .json）から、なくなった記録を戻す。いまある記録は変えない。
 // 戻せるのは自分が書いた分だけ（相手の分は、相手の端末から戻す）。
-const ENTRY_COLS = ['id', 'section', 'category', 'title', 'body', 'date', 'lat', 'lng', 'song', 'author', 'created_at'];
+const ENTRY_COLS = ['id', 'section', 'category', 'title', 'body', 'date', 'lat', 'lng', 'song', 'photo_credit', 'author', 'created_at'];
 const MOOD_COLS = ['id', 'user_id', 'date', 'level', 'note', 'shared', 'created_at'];
 const COMMENT_COLS = ['id', 'entry_id', 'body', 'author', 'created_at'];
 const only = (row, cols) => Object.fromEntries(cols.filter((c) => row[c] !== undefined).map((c) => [c, row[c]]));
@@ -123,7 +123,7 @@ async function restore() {
       // ほかの写真（zip の中の名前で入っている）。戻せたものだけ並べる。なければ欄ごと送らない
       const more = [];
       for (const name of morePhotos(e)) { const p = await upload(await photoOf(name)); if (p) more.push(p); }
-      await store.restore('entries', { ...only(e, ENTRY_COLS), photo, ...(more.length ? { more_photos: more } : {}) });
+      await store.restore('entries', { ...only(e, ENTRY_COLS), photo, ...(photo || !e.photo_credit ? {} : { photo_credit: null }), ...(more.length ? { more_photos: more } : {}) });
     }
     for (const m of lostM) await store.restore('moods', only(m, MOOD_COLS));
     for (const c of myC) await store.restore('comments', only(c, COMMENT_COLS));

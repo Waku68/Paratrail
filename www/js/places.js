@@ -56,44 +56,61 @@ function wrapPins(map, items, make) {
 const pin = (L, lat, lng, fill = TH.navy) =>
   L.circleMarker([lat, lng], { radius: 9, color: TH.navy, weight: 2, fillColor: fill, fillOpacity: 1 });
 
-/* ---------- 場所から写真をさがす（Wikipedia の記事の写真） ---------- */
-async function wikiThumb(lc, title) {
-  const u = `https://${lc}.wikipedia.org/w/api.php?action=query&format=json&origin=*&redirects=1&prop=pageimages&piprop=thumbnail&pithumbsize=1280&titles=${encodeURIComponent(title)}`;
-  const pg = Object.values((await (await fetch(u)).json()).query?.pages || {})[0];
-  return pg?.thumbnail?.source ? { url: pg.thumbnail.source, title: pg.title } : null;
+/* ---------- 写真をさがす（Wikipedia の記事の写真と Wikimedia Commons） ----------
+   使えるのは自由なライセンスの写真だけ。作者とライセンスを、写真といっしょに保存して見せる（設計書 §8.5）。
+   候補は { url, title, from, host, file }。作者は、えらんだときに photoCredit で聞く */
+const COMMONS = 'commons.wikimedia.org';
+const wikiHost = (lc = lang) => `${lc}.wikipedia.org`;
+async function wikiApi(host, params) {
+  const q = new URLSearchParams({ action: 'query', format: 'json', origin: '*', ...params });
+  // Wikimedia の決まり：どのアプリからかを名乗る（ブラウザでは User-Agent を変えられないので、この名前で）
+  const r = await fetch(`https://${host}/w/api.php?${q}`, { headers: { 'Api-User-Agent': 'Paratrail (iOS app)' } });
+  if (!r.ok) throw new Error(`${host}: ${r.status}`);
+  return (await r.json()).query || {};
 }
-const wikiTag = (tag) => { const i = tag.indexOf(':'); return i > 0 && i < 4 ? [tag.slice(0, i), tag.slice(i + 1)] : ['ja', tag]; };
+const pagesOf = (q) => Object.values(q.pages || {}).sort((a, b) => (a.index ?? 0) - (b.index ?? 0));
+// 記事の表紙の写真（pilicense=free：自由なライセンスのものだけ）
+const PAGE_IMAGE = { prop: 'pageimages', piprop: 'thumbnail|name', pithumbsize: 1280, pilicense: 'free' };
+const pageCand = (host, p) => (p?.thumbnail?.source && p.pageimage
+  ? { url: p.thumbnail.source, title: p.title, from: 'Wikipedia', host, file: `File:${p.pageimage}` } : null);
+// 作者とライセンス。作者の欄は HTML で来るので、文字だけにする。ライセンスがわからない・自由でないものは null（その写真は使わない）
+const plain = (html) => (new DOMParser().parseFromString(html || '', 'text/html').body.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+const webUrl = (u) => (/^https?:\/\//i.test(u || '') ? u : /^\/\//.test(u || '') ? `https:${u}` : null);
+async function photoCredit({ host, file }) {
+  const page = pagesOf(await wikiApi(host, { prop: 'imageinfo', iiprop: 'url|extmetadata', iiextmetadatalanguage: lang, titles: file }))[0];
+  const info = page?.imageinfo?.[0], m = info?.extmetadata || {};
+  const license = plain(m.LicenseShortName?.value);
+  if (!license || /^(true|1)$/i.test(String(m.NonFree?.value ?? ''))) return null;
+  return { by: plain(m.Attribution?.value) || plain(m.Artist?.value) || null, license, license_url: webUrl(m.LicenseUrl?.value),
+    url: webUrl(info.descriptionurl), from: host === COMMONS || page.imagerepository === 'shared' ? 'Wikimedia Commons' : 'Wikipedia' };
+}
+async function wikiThumb(lc, title) {
+  return pageCand(wikiHost(lc), pagesOf(await wikiApi(wikiHost(lc), { ...PAGE_IMAGE, redirects: 1, titles: title }))[0]);
+}
+const wikiTag = (tag) => { const i = tag.indexOf(':'); return i > 0 && i < 4 ? [tag.slice(0, i), tag.slice(i + 1)] : [lang, tag]; };
 async function wikiNear(lat, lng, name) {
-  const u = `https://ja.wikipedia.org/w/api.php?action=query&format=json&origin=*&list=geosearch&gscoord=${lat}|${lng}&gsradius=1000&gslimit=20`;
-  const list = (await (await fetch(u)).json()).query?.geosearch || [];
+  const list = (await wikiApi(wikiHost(), { list: 'geosearch', gscoord: `${lat}|${lng}`, gsradius: 1000, gslimit: 20 })).geosearch || [];
   const norm = (x) => x.replace(/[\s　・()（）「」]/g, '').toLowerCase();
   const n = name ? norm(name) : '';
   // 書いた名前と記事名が重なるものを優先。なければ、すぐそば（150m以内）の記事
   const cands = [...(n ? list.filter((g) => { const t = norm(g.title); return t.length > 1 && (n.includes(t) || t.includes(n)); }) : []),
     ...list.filter((g) => g.dist <= 150)];
-  for (const g of cands) { const t = await wikiThumb('ja', g.title); if (t) return t; }
+  for (const g of cands) { const t = await wikiThumb(lang, g.title); if (t) return t; }
   return null;
 }
 async function placePhoto({ lat, lng, wiki, name }) {
   try {
-    if (!wiki && lat != null) {
-      const r = await (await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&zoom=18&extratags=1&lat=${lat}&lon=${lng}`)).json();
-      wiki = r?.extratags?.wikipedia;
-    }
     if (wiki) { const t = await wikiThumb(...wikiTag(wiki)); if (t) return t; }
     return lat != null ? await wikiNear(lat, lng, name) : null;
   } catch { return null; }
 }
-// 名前から写真をさがす：日本語版Wikipediaの記事の写真＋Wikimedia Commonsの写真
+// 名前から写真をさがす：アプリの言語の Wikipedia の記事の写真＋Wikimedia Commons の写真
 async function namePhotos(q) {
-  const enc = encodeURIComponent(q);
-  const wiki = fetch(`https://ja.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrsearch=${enc}&gsrlimit=6&prop=pageimages&piprop=thumbnail&pithumbsize=1280`)
-    .then((r) => r.json()).then((j) => Object.values(j.query?.pages || {}).sort((a, b) => a.index - b.index)
-      .filter((p) => p.thumbnail?.source).map((p) => ({ url: p.thumbnail.source, title: p.title, from: 'Wikipedia' }))).catch(() => []);
-  const commons = fetch(`https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(`${q} filetype:bitmap`)}&gsrlimit=8&prop=imageinfo&iiprop=url|mime&iiurlwidth=1280`)
-    .then((r) => r.json()).then((j) => Object.values(j.query?.pages || {}).sort((a, b) => a.index - b.index)
-      .map((p) => ({ i: p.imageinfo?.[0], t: p.title })).filter(({ i }) => i && /jpeg|png|webp/.test(i.mime || ''))
-      .map(({ i, t }) => ({ url: i.thumburl || i.url, title: t.replace(/^File:/, '').replace(/\.[a-z]+$/i, ''), from: 'Wikimedia Commons' }))).catch(() => []);
+  const wiki = wikiApi(wikiHost(), { ...PAGE_IMAGE, generator: 'search', gsrsearch: q, gsrlimit: 6 })
+    .then((r) => pagesOf(r).map((p) => pageCand(wikiHost(), p)).filter(Boolean)).catch(() => []);
+  const commons = wikiApi(COMMONS, { generator: 'search', gsrnamespace: 6, gsrsearch: `${q} filetype:bitmap`, gsrlimit: 8, prop: 'imageinfo', iiprop: 'url|mime', iiurlwidth: 1280 })
+    .then((r) => pagesOf(r).map((p) => ({ i: p.imageinfo?.[0], t: p.title })).filter(({ i }) => i && /jpeg|png|webp/.test(i.mime || ''))
+      .map(({ i, t }) => ({ url: i.thumburl || i.url, title: t.replace(/^File:/, '').replace(/\.[a-z]+$/i, ''), from: 'Wikimedia Commons', host: COMMONS, file: t }))).catch(() => []);
   const [a, b] = await Promise.all([wiki, commons]);
   return [...a, ...b];
 }
@@ -183,4 +200,4 @@ function geoField(v, onSet = () => {}) {
     box);
 }
 
-export { leaflet, TILE, ATTR, MAP_FEEL, limitMap, wrapPins, placePhoto, namePhotos, smallThumb, geoField };
+export { leaflet, TILE, ATTR, MAP_FEEL, limitMap, wrapPins, placePhoto, namePhotos, photoCredit, smallThumb, geoField };
