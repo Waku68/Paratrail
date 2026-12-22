@@ -1,7 +1,9 @@
-// SETTINGS：SHARED（名前。ログインありなら、相手・招待コード・付き合いはじめた日・ペアを解除）／DEVICE（言語、色のテーマ、アイコン、ボード、振動）／GUIDE（ツアーをもう一度）／
-// ACCOUNT（解除したふたり、バックアップ、ログアウト、アカウントを削除）。いちばん下に LOG の画面へのリンク。ペアのまわりは pages/pair.js
+// SETTINGS：ふたりのカード（名前。ログインありなら、付き合いはじめた日・写真の枚数）／相手がいないときの招待コード・解除したふたり／
+// この端末だけの設定（下のタブ・色のテーマ・アイコン・ボード・言語・振動）／バックアップ・ツアーをもう一度・ログアウト。
+// いちばん下にペアを解除・アカウントを削除と、LOG の画面へのリンク。ペアのまわりは pages/pair.js
 import { h } from '../dom.js';
 import { lang, setLang, T, Tn } from '../i18n.js';
+import { why } from '../errors.js';
 import { today } from '../dates.js';
 import { store, data, me, nameOf, partner, startDate } from '../state.js';
 import { ask, notice, btnLabel } from '../ask.js';
@@ -9,10 +11,12 @@ import { localKey } from '../store.js';
 import { morePhotos } from '../photos.js';
 import * as theme from '../theme.js';
 import { boardLook, setBoardLook } from '../cork.js';
-import { act, refresh, draw, pageNav, pageHead, start } from '../shell.js';
+import { act, refresh, draw, drawTabs, tabIcon, pageNav, pageHead, start } from '../shell.js';
+import { CHOICES, isTab, midTabs, pickTab } from '../tabs.js';
 import { scopeTag } from '../scope.js';
+import { openSheet, closeSheet } from '../sheet.js';
 import { shareFile, appIcon, haptics, haptic, storeKit } from '../native.js';
-import { partnerItem, startItem, unpairParts, closedBlock, deleteParts } from './pair.js';
+import { inviteItem, startCell, startUndo, unpairParts, closedBlock, deleteParts } from './pair.js';
 import { readQuota, buy, restorePurchase, fmt } from '../quota.js';
 import { PRODUCT } from '../server.js';
 import { startTour } from '../tour.js';
@@ -43,12 +47,12 @@ async function backup() {
   try {
     if (zipped) { await shareFile(zipped, `paratrail-${stamp}.zip`); return; }
     await shareFile(new Blob([json], { type: 'application/json' }), `paratrail-${stamp}.json`);
-  } catch (e) { console.warn('backup:', e?.message || e); notice(T('shell.somethingWentWrong'), { text: e.message || String(e) }); return; }
+  } catch (e) { console.warn('backup:', e?.message || e); notice(T('shell.somethingWentWrong'), { text: why(e) }); return; }
   notice(T('settings.couldntBundleThePhotosSo'));
 }
 // バックアップのファイル（.zip か .json）から、なくなった記録を戻す。いまある記録は変えない。
 // 戻せるのは自分が書いた分だけ（相手の分は、相手の端末から戻す）。
-const ENTRY_COLS = ['id', 'section', 'category', 'title', 'body', 'date', 'lat', 'lng', 'song', 'author', 'created_at'];
+const ENTRY_COLS = ['id', 'section', 'category', 'title', 'body', 'date', 'lat', 'lng', 'song', 'photo_credit', 'author', 'created_at'];
 const MOOD_COLS = ['id', 'user_id', 'date', 'level', 'note', 'shared', 'created_at'];
 const COMMENT_COLS = ['id', 'entry_id', 'body', 'author', 'created_at'];
 const only = (row, cols) => Object.fromEntries(cols.filter((c) => row[c] !== undefined).map((c) => [c, row[c]]));
@@ -116,90 +120,103 @@ async function restore() {
   const limitNote = photos > room ? ` ${T('settings.restorePhotoLimit', { n: fmt(photos), left: fmt(room) })}` : '';
   if (!(await ask(T('settings.restoreAsk'), { text: `${T('settings.restoreWill', { counts: count })}${othersNote ? ` ${othersNote}` : ''}${limitNote}`, ok: btnLabel(T('settings.restoreConfirm'), T('settings.restoreConfirmSub')) }))) return;
   const upload = async (blob, opts) => { if (!blob || room <= 0) return null; room--; return store.uploadPhoto(blob, opts); };
-  await act(async () => {
+  const ok = await act(async () => {
     for (const e of myE) {
       const blob = e.photo ? await photoOf(e.was ?? e.id) : null;   // zip の中は前の ID の名前
       const photo = await upload(blob, { secret: e.section === 'secret' });
       // ほかの写真（zip の中の名前で入っている）。戻せたものだけ並べる。なければ欄ごと送らない
       const more = [];
       for (const name of morePhotos(e)) { const p = await upload(await photoOf(name)); if (p) more.push(p); }
-      await store.restore('entries', { ...only(e, ENTRY_COLS), photo, ...(more.length ? { more_photos: more } : {}) });
+      await store.restore('entries', { ...only(e, ENTRY_COLS), photo, ...(photo || !e.photo_credit ? {} : { photo_credit: null }), ...(more.length ? { more_photos: more } : {}) });
     }
     for (const m of lostM) await store.restore('moods', only(m, MOOD_COLS));
     for (const c of myC) await store.restore('comments', only(c, COMMENT_COLS));
   });
+  if (ok) closeSheet();   // 戻し終えたら閉じる（開いているあいだは、相手の更新を取りこまない）
 }
-/* 画面の組み立て：見える範囲ごとに3つに分ける（SHARED ふたりで共有／DEVICE この端末だけ／ACCOUNT）。
-   たまにしか使わないもの（パスワード・バックアップ・色のこまかい調整）はたたんでおく */
-const folds = new Set();   // 開いているたたみ（相手の更新などで描きなおしても、開いたまま）
-const group = (en, sub, ...kids) => h('section', { class: 'sgroup' }, h('div', { class: 'sg-head' }, h('h2', {}, en), sub), kids);
+/* 画面の組み立て：上にふたりのカード（名前・付き合いはじめた日・写真の枚数）、その下に「題と今の値」の行のカード。
+   行を押すと、中身（選択肢・説明）が下からシートで出る（sheet.js）。一覧はずれない。開かなくても今の設定が見わたせるように */
+const sheets = new Map();   // 行のシートの中身。画面を描くたびに作りなおす（開いているシートは、読みなおしたあと新しい中身に入れかわる）
+const define = (key, title, tag, ...body) => { sheets.set(key, { title, tag, body }); return () => openSheet(key, () => sheets.get(key)); };
+const card = (label, ...kids) => h('section', { class: 'sg-card', 'aria-label': label }, kids);
 const item = (label, ...kids) => h('div', { class: 'sitem' }, label && h('h3', {}, label), kids);
-function fold(key, summary, cls, ...kids) {
-  const d = h('details', { class: cls, open: folds.has(key) },
-    h('summary', {}, h('span', {}, summary), h('span', { class: 'chev', 'aria-hidden': 'true' }, '↓')), h('div', { class: 'fold-body' }, kids));
-  d.addEventListener('toggle', () => { if (d.open) folds.add(key); else folds.delete(key); });
-  return d;
-}
+const sval = (...kids) => h('span', { class: 'sval' }, kids);   // 行の右に出す、今の値
+const chev = () => { const c = h('span', { class: 'schev', 'aria-hidden': 'true' }); c.innerHTML = '<svg viewBox="0 0 9 15"><path d="M1.5 1.5l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'; return c; };
+const row = (key, label, value, tag, ...body) => h('button', { type: 'button', class: 'sitem srow', 'data-row': key, onclick: define(key, label, tag, ...body) },
+  h('span', { class: 'slabel' }, label), value, chev());
+const deviceRow = (key, label, value, ...body) => row(key, label, value, scopeTag('device'), ...body);
+// 押したらすぐ動く行（ツアー・ログアウト）
+const doRow = (label, onclick) => h('button', { type: 'button', class: 'sitem srow', onclick }, h('span', { class: 'slabel' }, label));
+const dangerLink = (key, label, ...body) => h('button', { type: 'button', class: 'sdanger', 'data-row': key, onclick: define(key, label, null, ...body) }, label);
+
 function settingsPage() {
-  const my = data.profiles.find((p) => p.id === me()) || {};
-  const name = h('input', { type: 'text', value: my.display_name || '', 'aria-label': T('settings.name') });
-  const backupButton = () => { const b = h('button', { class: 'btn ghost', onclick: async () => { b.disabled = true; try { await backup(); } finally { b.disabled = false; } } }, T('settings.saveBackup')); return b; };
-  const backupBtn = backupButton();
+  sheets.clear();
+  const busy = (label, fn) => { const b = h('button', { class: 'btn ghost', onclick: async () => { b.disabled = true; try { await fn(); } finally { b.disabled = false; } } }, label); return b; };
+  const backupButton = () => busy(T('settings.saveBackup'), backup);
   // ふたりのまわり（ログインありで、今のふたりがいるとき）と、解除したふたり（30日のあいだ）
   const live = store.mode === 'supabase' && !!data.couple;
   const closed = store.mode === 'supabase' ? closedBlock() : null;
-  const restoreBtn = h('button', { class: 'btn ghost', onclick: async () => { restoreBtn.disabled = true; try { await restore(); } finally { restoreBtn.disabled = false; } } }, T('settings.restore'));
-  return h('div', {}, pageNav(true), pageHead(T('name.settings')),
-    group(T('settings.groupShared'), h('span', { class: 'sg-sub' }, T('settings.seenByBothOfYou')),
-      h('p', { class: 'sg-lead' }, Tn('settings.sharedLead', { tag: scopeTag('me') })),
-      item(T('settings.name'),
-        h('div', { class: 'row', style: 'flex-wrap: nowrap' }, name,
-          h('button', { class: 'btn', onclick: () => act(() => store.saveProfile({ display_name: name.value.trim() })) }, T('settings.saveName')))),
-      live && partnerItem(),
-      live && startItem(),
-      live && quotaItem(),
-      live && fold('unpair', partner() ? T('pair.unpairTitle') : T('pair.closeTitle'), 'sitem sfold', ...unpairParts(backupButton()))),
-    group(T('settings.groupDevice'), scopeTag('device'),
-      h('p', { class: 'sg-lead' }, T('settings.changesHereDontAffectYour')),
-      langItem(),
+  const invite = live && inviteItem();   // 相手がまだいないとき。見落とさないように、シートに入れずに出しておく
+  return h('div', { class: 'settings' }, pageNav(true), pageHead(T('name.settings')),
+    coupleCard(live),
+    invite && card(T('pair.partner'), invite),
+    closed && card(T('pair.closedTitle'), item(T('pair.closedTitle'), closed)),
+    card(T('scope.thisDevice'),
+      tabsItem(),
       themeItem(),
       appIcon && appIconItem(),
       boardItem(),
+      langItem(),
       haptics && hapticsItem()),
-    // 初めに出たツアー（tour.js）を、もう一度
-    group(T('settings.groupGuide'), null,
-      item(null, h('p', { class: 'muted' }, T('settings.guideLead')),
-        h('div', { class: 'row' }, h('button', { class: 'btn ghost', onclick: startTour }, T('settings.takeTour'))))),
-    group(T('settings.groupAccount'), h('span', { class: 'sg-sub' }, T('settings.loginBackup')),
-      closed && item(T('pair.closedTitle'), closed),
-      fold('backup', T('settings.backupRestore'), 'sitem sfold',
+    card(T('settings.loginBackup'),
+      row('backup', T('settings.backupRestore'), null, null,
         h('p', { class: 'muted' }, T('settings.savesEverythingYouWroteAnd')),
-        h('div', { class: 'row' }, backupBtn, restoreBtn)),
-      store.mode === 'demo'
-        ? item(T('settings.demoMode'),
-          h('p', { class: 'muted' }, T('settings.youreViewingAs', { name: nameOf(me()) })),
-          h('div', { class: 'row' },
-            h('button', { class: 'btn ghost', onclick: () => { store.switchUser(); refresh(); } }, T('settings.switchTo', { name: partner() ? nameOf(partner().id) : T('settings.partnerFallback') })),
-            h('button', { class: 'link', onclick: async () => { if (await ask(T('settings.deleteEverythingWrittenInDemo'), { ok: btnLabel(T('settings.deleteAllConfirm'), T('settings.deleteAllConfirmSub')), danger: true })) { localStorage.removeItem(localKey('paratrail-demo')); location.reload(); } } }, T('settings.clearDemo'))))
-        : item(null, h('button', { class: 'btn ghost', onclick: async () => { await store.signOut(); location.hash = '#/'; start(); } }, T('settings.logOut'))),
-      store.mode === 'supabase' && fold('delete', T('pair.deleteTitle'), 'sitem sfold', ...deleteParts())),
-    // 困ったときに見る画面（エラーと記録）。ふだんは使わないので、いちばん下に小さく
-    h('div', { class: 'sfoot' }, h('a', { class: 'link', href: '#/more/settings/log' }, T('settings.openLog'))));
+        h('div', { class: 'row' }, backupButton(), busy(T('settings.restore'), restore))),
+      doRow(T('settings.takeTour'), startTour),   // 初めに出たツアー（tour.js）を、もう一度
+      store.mode !== 'demo' && doRow(T('settings.logOut'), async () => { await store.signOut(); location.hash = '#/'; start(); }),
+      store.mode === 'demo' && item(T('settings.demoMode'),
+        h('p', { class: 'muted' }, T('settings.youreViewingAs', { name: nameOf(me()) })),
+        h('div', { class: 'row' },
+          h('button', { class: 'btn ghost', onclick: () => { store.switchUser(); refresh(); } }, T('settings.switchTo', { name: partner() ? nameOf(partner().id) : T('settings.partnerFallback') })),
+          h('button', { class: 'link', onclick: async () => { if (await ask(T('settings.deleteEverythingWrittenInDemo'), { ok: btnLabel(T('settings.deleteAllConfirm'), T('settings.deleteAllConfirmSub')), danger: true })) { localStorage.removeItem(localKey('paratrail-demo')); location.reload(); } } }, T('settings.clearDemo'))))),
+    // いちばん下：解除・削除（赤い字）と、困ったときに見る画面（エラーと記録）
+    h('div', { class: 'sfoot' },
+      live && dangerLink('unpair', partner() ? T('pair.unpairTitle') : T('pair.closeTitle'), ...unpairParts(backupButton())),
+      store.mode === 'supabase' && dangerLink('delete', T('pair.deleteTitle'), ...deleteParts()),
+      h('a', { class: 'link', href: '#/more/settings/log' }, T('settings.openLog'))));
+}
+// ふたりのカード：自分の名前（押すとなおす）と相手の名前、付き合いはじめた日・写真の枚数（ログインありのとき）
+function coupleCard(live) {
+  const my = data.profiles.find((p) => p.id === me()) || {}, p = partner();
+  const input = h('input', { type: 'text', value: my.display_name || '', 'aria-label': T('settings.name') });
+  const openName = define('name', T('settings.name'), null,
+    h('form', { class: 'row name-form', onsubmit: async (ev) => { ev.preventDefault(); if (await act(() => store.saveProfile({ display_name: input.value.trim() }))) closeSheet(); } },
+      input, h('button', { class: 'btn', type: 'submit' }, T('settings.saveName'))),
+    h('p', { class: 'muted' }, Tn('settings.sharedLead', { tag: scopeTag('me') })));
+  return h('section', { class: 'set-couple', 'aria-label': T('settings.seenByBothOfYou') },
+    h('div', { class: 'set-names' },
+      h('button', { type: 'button', class: 'set-me', 'data-row': 'name', 'aria-label': `${T('settings.name')}: ${nameOf(me())}`, onclick: openName }, nameOf(me())),
+      h('span', { class: 'set-plane', 'aria-hidden': 'true' }),
+      p ? h('span', { class: 'pair-name' }, nameOf(p.id)) : h('span', { class: 'set-nobody', 'aria-hidden': 'true' }, '?')),
+    live && h('div', { class: 'set-cells' }, startCell(chev()), quotaCell()),
+    live && startUndo());
 }
 // 写真の枚数と上限（設計書 D1）：「37 / 100」とバー、上限を外す（値段は StoreKit から）・購入を復元。
 // 読みこむまでは「読みこみ中」。買えたら・復元できたら、描きなおす
-function quotaItem() {
-  const card = item(T('quota.title'), h('p', { class: 'muted' }, T('quota.loading')));
+function quotaCell() {
+  const count = h('span', { class: 'quota-count' }, T('quota.loading'));
+  const body = h('div', { class: 'quota-body' });
   const paint = async () => {
     const q = await readQuota();
-    if (!q) { card.replaceChildren(h('h3', {}, T('quota.title')), h('p', { class: 'muted' }, T('quota.couldntLoad'))); return; }
+    if (!q) { count.textContent = '—'; body.replaceChildren(h('p', { class: 'muted' }, T('quota.couldntLoad'))); return; }
     const used = q.used + q.pending;
     const product = !q.paid && storeKit ? await storeKit.product(PRODUCT) : null;
     const run = (fn) => async (ev) => { const b = ev.currentTarget; b.disabled = true; try { if (await fn()) await paint(); } finally { b.disabled = false; } };
     const lead = !q.paid ? T('quota.leadFree', { free: fmt(q.free), paid: fmt(q.paid_limit) })
       : q.buyer === 'me' ? T('quota.leadPaidMe', { paid: fmt(q.paid_limit) }) : T('quota.leadPaidPartner', { paid: fmt(q.paid_limit) });
-    card.replaceChildren(h('h3', {}, T('quota.title')),
-      h('p', { class: 'quota-count' }, T('quota.count', { used: fmt(used), limit: fmt(q.limit) })),
+    count.textContent = `${fmt(used)} / ${fmt(q.limit)}`;
+    body.replaceChildren(...[
+      h('p', { class: 'quota-now' }, T('quota.count', { used: fmt(used), limit: fmt(q.limit) })),
       h('div', { class: `quota-bar${used >= q.limit ? ' full' : ''}`, role: 'progressbar', 'aria-label': T('quota.barLabel'),
         'aria-valuemin': '0', 'aria-valuemax': String(q.limit), 'aria-valuenow': String(Math.min(used, q.limit)) },
       h('span', { style: `width: ${Math.min(100, Math.round((used / q.limit) * 100))}%` })),
@@ -208,49 +225,69 @@ function quotaItem() {
         ? h('div', { class: 'row quota-btns' },
           h('button', { class: 'btn', onclick: run(buy) }, product ? T('quota.unlockWithPrice', { price: product.displayPrice }) : T('quota.unlock')),
           h('button', { class: 'link', onclick: run(restorePurchase) }, T('quota.restore')))
-        : h('p', { class: 'muted' }, T('quota.appOnly'))));
+        : h('p', { class: 'muted' }, T('quota.appOnly'))),
+    ].filter(Boolean));
   };
   paint().catch((e) => console.warn('quota item:', e?.message || e));
-  return card;
+  return h('button', { type: 'button', class: 'set-cell', 'data-row': 'quota', onclick: define('quota', T('quota.title'), null, body) },
+    h('span', { class: 'set-label' }, T('quota.title')), h('span', { class: 'set-value' }, count, chev()));
 }
+// 下のタブのまんなかの2つ（tabs.js）。押すと、下のタブがその場で変わる
+function tabsItem() {
+  const now = sval();
+  const chips = CHOICES.map((c) => h('button', { type: 'button', class: 'chip', onclick: () => { pickTab(c.id); paint(); drawTabs(); } }, tabIcon(c.icon), T(c.name).toUpperCase()));
+  const paint = () => {
+    chips.forEach((b, i) => { const on = isTab(CHOICES[i].id); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+    now.textContent = midTabs().map((id) => T(CHOICES.find((c) => c.id === id).name).toUpperCase()).join('・');
+  };
+  paint();
+  return deviceRow('tabs', T('settings.tabs'), now, h('div', { class: 'chips tab-chips' }, chips), h('p', { class: 'muted' }, T('settings.tabsLead')));
+}
+// 色のテーマ：6色のボタンと、色相のスライダー。どちらでえらんでも、画面の色がその場で変わる
 function themeItem() {
   let cur = theme.load();
-  const swatch = (t) => { const c = theme.colors(t); return h('span', { class: 'sw', style: `background:${c.pink};box-shadow:inset 0 0 0 6px ${c.paper}, 0 0 0 1.5px ${c.navy}` }); };
-  const chips = h('div', { class: 'chips theme-chips' });
+  const now = sval(), name = h('p', { class: 'pick-name', role: 'status' });
+  const swatches = h('div', { class: 'picks theme-picks' });
   const slider = h('input', { type: 'range', min: '0', max: '359', step: '1', class: 'hue', 'aria-label': T('settings.hue') });
   const ink = h('input', { type: 'checkbox' });
+  const buttons = theme.PRESETS.map((p) => h('button', { type: 'button', class: 'pick', 'data-pick': p.id, 'aria-label': T(p.label), onclick: () => set({ hue: p.hue, ink: cur.ink }, true) }));
+  swatches.append(...buttons);
   const set = (t, save) => {
     cur = { hue: Math.round(t.hue) % 360, ink: !!t.ink };
-    theme.apply(cur, save);
+    const c = theme.apply(cur, save);
     slider.value = String(cur.hue); ink.checked = cur.ink;
-    chips.replaceChildren(...theme.PRESETS.map((p) => {
-      const on = p.hue === cur.hue;
-      return h('button', { type: 'button', class: `chip${on ? ' on' : ''}`, 'aria-pressed': String(on), onclick: () => set({ hue: p.hue, ink: cur.ink }, true) },
-        swatch({ hue: p.hue, ink: cur.ink }), T(p.label));
-    }));
+    theme.PRESETS.forEach((p, i) => {
+      buttons[i].setAttribute('aria-pressed', String(p.hue === cur.hue));
+      buttons[i].style.background = theme.colors({ hue: p.hue, ink: cur.ink }).pink;
+    });
+    const preset = theme.PRESETS.find((p) => p.hue === cur.hue);   // スライダーでえらんだ、6色のどれでもない色なら CUSTOM
+    name.textContent = preset ? T(preset.label) : T('settings.customColor');
+    now.replaceChildren(h('span', { class: 'sw', style: `background:${c.pink}` }), name.textContent);
   };
   slider.addEventListener('input', () => set({ hue: +slider.value, ink: cur.ink }, false));
   slider.addEventListener('change', () => set({ hue: +slider.value, ink: cur.ink }, true));
   ink.addEventListener('change', () => set({ hue: cur.hue, ink: ink.checked }, true));
   set(cur, false);
-  return item(T('settings.colorTheme'),
-    chips,
-    fold('hue', T('settings.fineTune'), 'sfold small',
-      h('label', { class: 'hue-row' }, T('settings.hue'), slider),
-      h('label', { class: 'check' }, ink, T('settings.shiftTheNavyTextColor')),
-      h('div', { class: 'row' }, h('button', { type: 'button', class: 'link', onclick: () => set({ hue: theme.PRESETS[0].hue, ink: false }, true) }, T('settings.resetTheme')))),
+  return deviceRow('theme', T('settings.colorTheme'), now,
+    swatches, name,
+    h('label', { class: 'hue-row' }, T('settings.hue'), slider),
+    h('div', { class: 'ink-row' }, h('label', { class: 'check' }, ink, T('settings.shiftTheNavyTextColor')),
+      h('button', { type: 'button', class: 'link', onclick: () => set({ hue: theme.PRESETS[0].hue, ink: false }, true) }, T('settings.resetTheme'))),
     h('p', { class: 'muted' }, T('settings.photosFlowersAndBoardsKeep')));
 }
 // ホーム画面のアイコン（アプリの中だけ。ブラウザでは appIcon が null で出さない）。色はテーマと同じ6つ（絵は scripts/icon/make.py）。
 // テーマとは別にえらぶ：切りかえるたびに iOS が知らせを出すので、ここでタップしたときだけ変える。今のアイコンは iOS に聞く（この端末の設定には書かない）
 function appIconItem() {
   let cur = null, busy = false;
-  const chips = h('div', { class: 'chips icon-chips' });
-  const render = () => chips.replaceChildren(...theme.PRESETS.map((p) => {
-    const on = p.id === cur;
-    return h('button', { type: 'button', class: `chip${on ? ' on' : ''}`, 'aria-pressed': String(on), onclick: () => pick(p.id) },
-      h('img', { src: `assets/app-icon/${p.id}.png`, alt: '', class: 'app-icon' }), T(p.label));
-  }));
+  const now = sval(), name = h('p', { class: 'pick-name', role: 'status' });
+  const face = (p) => h('img', { src: `assets/app-icon/${p.id}.png`, alt: '', class: 'app-icon' });
+  const buttons = theme.PRESETS.map((p) => h('button', { type: 'button', class: 'pick', 'data-pick': p.id, 'aria-label': T(p.label), onclick: () => pick(p.id) }, face(p)));
+  const render = () => {
+    theme.PRESETS.forEach((p, i) => buttons[i].setAttribute('aria-pressed', String(p.id === cur)));
+    const p = theme.PRESETS.find((x) => x.id === cur);
+    name.textContent = p ? T(p.label) : '';
+    now.replaceChildren(...(p ? [face(p), T(p.label)] : []));
+  };
   const pick = async (id) => {
     if (busy || id === cur) return;
     busy = true;
@@ -259,41 +296,36 @@ function appIconItem() {
     finally { busy = false; }
   };
   render();
-  const card = item(T('settings.appIcon'), chips, h('p', { class: 'muted' }, T('settings.appIconLead')));
-  appIcon.get().then((id) => { if (id === null) card.remove(); else { cur = id; render(); } });
-  return card;
+  const r = deviceRow('icon', T('settings.appIcon'), now, h('div', { class: 'picks icon-picks' }, buttons), name, h('p', { class: 'muted' }, T('settings.appIconLead')));
+  appIcon.get().then((id) => { if (id === null) r.remove(); else { cur = id; render(); } });
+  return r;
 }
 // ボード（LIKES などのコルクボード）の見た目。ぜんぶのボード共通・この端末だけ。大きさは MORE の各ボードの SIZE で
 function boardItem() {
-  const card = item(T('settings.boards'));
+  const now = sval(), chips = h('div', { class: 'chips' });
   const render = () => {
     const look = boardLook();
     const opt = (v, label) => h('button', { type: 'button', class: `chip${look === v ? ' on' : ''}`, 'aria-pressed': String(look === v), onclick: () => { setBoardLook(v); render(); } }, label);
-    card.replaceChildren(h('h3', {}, T('settings.boards')),
-      h('div', { class: 'chips' }, opt('cork', T('settings.corkPins')), opt('white', T('settings.whiteboardMagnets'))),
-      h('p', { class: 'muted' }, T('settings.changeEachBoardsSizeWith')));
+    chips.replaceChildren(opt('cork', T('settings.corkPins')), opt('white', T('settings.whiteboardMagnets')));
+    now.textContent = look === 'white' ? T('settings.whiteboardMagnets') : T('settings.corkPins');
   };
   render();
-  return card;
+  return deviceRow('board', T('settings.boards'), now, chips, h('p', { class: 'muted' }, T('settings.changeEachBoardsSizeWith')));
 }
 // 振動（アプリの中だけ。ブラウザでは haptics が null で出さない。設計書 §3.8）。この端末だけ。はじめはオン。
 // オンにしたときは、どんな振動か分かるように1回ふるわせる。iOS の「システムの触覚」がオフなら、ここがオンでも出ない
 function hapticsItem() {
-  const card = item(T('settings.haptics'));
-  const render = () => {
-    const on = haptics.on();
-    const opt = (v, label) => h('button', { type: 'button', class: `chip${on === v ? ' on' : ''}`, 'aria-pressed': String(on === v),
-      onclick: () => { haptics.set(v); if (v) haptic('select'); render(); } }, label);
-    card.replaceChildren(h('h3', {}, T('settings.haptics')),
-      h('div', { class: 'chips haptics-chips' }, opt(true, T('settings.hapticsOn')), opt(false, T('settings.hapticsOff'))),
-      h('p', { class: 'muted' }, T('settings.hapticsLead')));
-  };
+  const sw = h('button', { type: 'button', class: 'srow haptics-switch', role: 'switch', onclick: () => {
+    const v = !haptics.on(); haptics.set(v); if (v) haptic('select'); render();
+  } }, h('span', { class: 'slabel' }, T('settings.haptics')), h('span', { class: 'switch', 'aria-hidden': 'true' }));
+  const render = () => sw.setAttribute('aria-checked', String(haptics.on()));
   render();
-  return card;
+  return h('div', { class: 'sitem srow-note' }, sw, h('p', { class: 'muted' }, T('settings.hapticsLead')));
 }
+// 言語を変えると画面を描きなおすので、開いているシートも新しい言語の中身に入れかえる
 function langItem() {
-  const opt = (v, label) => h('button', { type: 'button', class: `chip${lang === v ? ' on' : ''}`, 'aria-pressed': String(lang === v), onclick: () => { setLang(v); draw(); } }, label);
-  return item(T('settings.language'),
+  const opt = (v, label) => h('button', { type: 'button', class: `chip${lang === v ? ' on' : ''}`, 'aria-pressed': String(lang === v), onclick: () => { setLang(v); draw(); document.querySelector('dialog.lowsheet[open]')?.refresh(); } }, label);
+  return deviceRow('lang', T('settings.language'), sval(lang === 'en' ? T('settings.langEnglish') : T('settings.langJpEn')),
     h('div', { class: 'chips' }, opt('ja', T('settings.langJpEn')), opt('en', T('settings.langEnglish'))),
     h('p', { class: 'muted' }, T('settings.jpEnJapaneseTextEnglish')));
 }

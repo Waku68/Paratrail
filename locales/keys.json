@@ -125,6 +125,24 @@
       "num": "何枚目か"
     }
   },
+  "entries.photoBy": {
+    "desc": "記録の詳細：Wikipedia などから入れた写真の下に出す、作者とライセンスの表示",
+    "params": {
+      "by": "作者の名前（Wikimedia に書いてあるまま）",
+      "license": "ライセンスの名前（CC BY-SA 4.0 など。訳さない。リンクになる）",
+      "from": "写真の出どころ（Wikimedia Commons か Wikipedia。訳さない。リンクになる）"
+    }
+  },
+  "entries.photoNoAuthor": {
+    "desc": "entries.photoBy と同じところ。作者の名前が書かれていない写真のとき",
+    "params": {
+      "license": "ライセンスの名前（CC BY-SA 4.0 など。訳さない。リンクになる）",
+      "from": "写真の出どころ（Wikimedia Commons か Wikipedia。訳さない。リンクになる）"
+    }
+  },
+  "entries.photoEdited": {
+    "desc": "entries.photoBy・entries.photoNoAuthor のすぐ後ろにつづけて出す。切り抜きや飾りつけをした写真のとき。頭の「 ・ 」は区切り"
+  },
   "entries.details": {
     "desc": "読み上げの名前：記録の詳細の画面"
   },
@@ -299,7 +317,7 @@
     }
   },
   "anniv.countedEveryYearWithA": {
-    "desc": "DAYS：記念日を足すフォームの説明（毎年数えて、当日の朝に通知）"
+    "desc": "DAYS：記念日を足すフォームの説明（毎年数える。通知ができたら（Phase 4）、当日の朝に知らせることも書く）"
   },
   "anniv.todayIsOurAnniversary": {
     "desc": "DAYS：記念日の当日に出る字",
@@ -482,13 +500,10 @@
     "desc": "設定：自分の名前の欄の名前（読み上げの名前にも使う）"
   },
   "settings.seenByBothOfYou": {
-    "desc": "設定：ふたりで共有する設定のまとまりの小さな説明"
-  },
-  "settings.changesHereDontAffectYour": {
-    "desc": "設定：この端末だけの設定のまとまりの説明"
+    "desc": "読み上げの名前：設定のふたりのカード（名前・付き合いはじめた日・写真の枚数。ふたりで共有）"
   },
   "settings.loginBackup": {
-    "desc": "設定：アカウントのまとまりの小さな説明"
+    "desc": "読み上げの名前：設定の、バックアップ・ツアー・ログアウトのカード"
   },
   "settings.backupRestore": {
     "desc": "設定：バックアップと復元の欄（押すとひらく）の題"
@@ -532,6 +547,12 @@
   "settings.boards": {
     "desc": "設定：MORE のボードの見た目の欄の題"
   },
+  "settings.tabs": {
+    "desc": "設定：画面の下のタブのうち、まんなかの2つに何を出すかをえらぶ欄の題"
+  },
+  "settings.tabsLead": {
+    "desc": "設定：下のタブの欄の説明（えらべるのは PLACES・MOOD・LIKES・VALUES から2つ。MORE はいちばん右のタブの名前）"
+  },
   "settings.corkPins": {
     "desc": "設定：ボードの見た目の選択肢（コルクと画鋲）"
   },
@@ -544,16 +565,8 @@
   "settings.haptics": {
     "desc": "設定（DEVICE）：振動のオン・オフの欄の題。アプリの中だけに出る（設計書 §3.8。効果音はない）"
   },
-  "settings.hapticsOn": {
-    "desc": "設定：振動の欄の選択肢「オン」（保存・送信などで iPhone が軽く振動する）",
-    "english": true
-  },
-  "settings.hapticsOff": {
-    "desc": "設定：振動の欄の選択肢「オフ」（このアプリでは振動しない）",
-    "english": true
-  },
   "settings.hapticsLead": {
-    "desc": "設定：振動の欄の下の説明。いつ振動するか（保存・送信・気分をえらぶなど）と、iPhone（iOS）の設定「サウンドと触覚」の「システムの触覚」がオフなら、ここがオンでも振動しないこと。「サウンドと触覚」「システムの触覚」は、その言語の iOS の設定の画面の名前にする"
+    "desc": "設定：振動のスイッチの下の説明。iPhone（iOS）の設定「サウンドと触覚」の「システムの触覚」がオフなら、ここがオンでも振動しないこと。「サウンドと触覚」「システムの触覚」は、その言語の iOS の設定の画面の名前にする"
   },
   "settings.language": {
     "desc": "設定：表示の言語の欄の題"
@@ -667,7 +680,10 @@
     "desc": "見える範囲の印：この端末だけの設定"
   },
   "shell.somethingWentWrong": {
-    "desc": "どの画面でも：操作に失敗したときのお知らせの見出し（説明にエラーの文が入る）"
+    "desc": "どの画面でも：操作に失敗したときのお知らせの見出し（説明に、わかっている理由か shell.tryAgain が入る）"
+  },
+  "shell.tryAgain": {
+    "desc": "どの画面でも：操作に失敗したけれど、理由がわからないときの説明（見出しは「うまくいきませんでした」など。入力の画面では、これだけが出る）"
   },
   "shell.justForTheTwoOf": {
     "desc": "ログインの画面：見出しの下の字"
@@ -695,6 +711,9 @@
   },
   "shell.someEntriesCouldntBeSent": {
     "desc": "同期：送れなかった記録があったときのお知らせ"
+  },
+  "shell.changesNotSaved": {
+    "desc": "同期：送れなかった記録があったときの説明（理由がわからないとき。書いた・なおした・消した分は残っていない）"
   },
   "songs.play": {
     "desc": "読み上げの名前：好きな曲のカードの再生ボタン",
@@ -854,10 +873,7 @@
     }
   },
   "keepsake.imageFailed": {
-    "desc": "日数の画像（SAVE）：画像を作れなかったときのエラー",
-    "params": {
-      "error": "エラーの中身"
-    }
+    "desc": "日数の画像（SAVE）：画像を作れなかったときのエラー"
   },
   "moodChart.level1": {
     "desc": "気分のグラフ：気分の段階 1（1 がいちばんつらい、5 がいちばんいい）。グラフの縦の目盛りで、2行に折る"
@@ -1017,6 +1033,12 @@
   "more.sub.secret": {
     "desc": "MORE（その他の一覧）：「Secret」の行の下の小さな字"
   },
+  "more.sub.map": {
+    "desc": "MORE（その他の一覧）：「Places」の行の下の小さな字（行った場所と行きたいところの地図。下のタブに PLACES を出していないときだけ出る）"
+  },
+  "more.sub.mood": {
+    "desc": "MORE（その他の一覧）：「Mood」の行の下の小さな字（下のタブに MOOD を出していないときだけ出る）"
+  },
   "more.sub.settings": {
     "desc": "MORE（その他の一覧）：「Settings」の行の下の小さな字（英語では出さない）"
   },
@@ -1044,7 +1066,7 @@
     }
   },
   "settings.sharedLead": {
-    "desc": "設定：SHARED の説明。{tag} には「自分だけ」の印（小さな札）が入る",
+    "desc": "設定：名前のシートの説明。{tag} には「自分だけ」の印（小さな札）が入る",
     "params": {
       "tag": "「自分だけ」の印（画面の部品）"
     }
@@ -1146,10 +1168,7 @@
     "desc": "VALUES（価値観）：お題の例（えらぶと、えらんだときの言語のままお題の名前として保存される）"
   },
   "shell.loadFailed": {
-    "desc": "全体：起動のときに読みこめなかったときのエラー",
-    "params": {
-      "error": "エラーの中身"
-    }
+    "desc": "全体：起動のときに読みこめなかったときのエラー（下に CHECK PAGE へのリンク）"
   },
   "unit.months": {
     "desc": "月数（「1年3ヶ月」などの文に入れる）",
@@ -1334,20 +1353,16 @@
   "entries.deleteConfirmSub": {
     "desc": "記録・ひとことを消す確認の画面：消すボタン（DELETE）の下に小さく添える字。英語だけの画面では出さない"
   },
-  "entries.beenThere": {
-    "desc": "行きたい場所のカード：「行った」にして Places に移すボタン",
-    "english": true
-  },
   "entries.addPhoto": {
-    "desc": "記録のカード：写真のない記録に写真を足すボタン",
+    "desc": "記録の詳細：写真のない記録に写真を足すボタン",
     "english": true
   },
   "entries.edit": {
-    "desc": "記録のカード・詳細：記録を直すボタン",
+    "desc": "記録の詳細：記録を直すボタン",
     "english": true
   },
   "entries.delete": {
-    "desc": "記録のカード・詳細：記録を消すボタン（このあと確認が出る）",
+    "desc": "記録の詳細・HOME の写真を大きく見る画面：消すボタン（このあと確認が出る）",
     "english": true
   },
   "entries.addTitle": {
@@ -1633,20 +1648,8 @@
     "desc": "設定：バックアップのファイルから、なくなった記録を戻すボタン（ファイルをえらぶ）",
     "english": true
   },
-  "settings.groupShared": {
-    "desc": "設定：ふたりで共有する設定のまとまりの見出し",
-    "english": true
-  },
   "settings.saveName": {
     "desc": "設定：名前を保存するボタン",
-    "english": true
-  },
-  "settings.groupDevice": {
-    "desc": "設定：この端末だけの設定のまとまりの見出し",
-    "english": true
-  },
-  "settings.groupAccount": {
-    "desc": "設定：ログインとバックアップのまとまりの見出し",
     "english": true
   },
   "settings.switchTo": {
@@ -1673,10 +1676,6 @@
   },
   "settings.logOut": {
     "desc": "設定：ログアウトするボタン",
-    "english": true
-  },
-  "settings.fineTune": {
-    "desc": "設定：色のテーマを細かく調整する欄をひらく見出し",
     "english": true
   },
   "settings.resetTheme": {
@@ -1902,6 +1901,13 @@
   },
   "shell.backToMore": {
     "desc": "上のナビ：MORE の一覧にもどるリンク",
+    "english": true
+  },
+  "shell.backToTab": {
+    "desc": "上のナビ：下のタブにした LIKES・VALUES のボードの画面にもどるリンク",
+    "params": {
+      "tab": "タブの名前（英語の大文字。LIKES）"
+    },
     "english": true
   },
   "shell.loginTitle": {
@@ -2288,10 +2294,6 @@
   "pair.noStartDate": {
     "desc": "設定：付き合いはじめた日がまだないとき"
   },
-  "pair.change": {
-    "desc": "設定・付き合いはじめた日：なおすダイアログを開くボタン",
-    "english": true
-  },
   "pair.set": {
     "desc": "ホーム・設定（付き合いはじめた日がまだないとき）：日付をえらぶダイアログを開くボタン。入れる確認のボタンの大きな字も同じ",
     "english": true
@@ -2568,6 +2570,12 @@
   "tour.mood": {
     "desc": "ツアー 6/8：MOOD のグラフを光らせて出す説明（その日の気分の記録。自分にしか見えない）"
   },
+  "tour.moodSwap": {
+    "desc": "ツアー 6/8：MOOD の説明の次の行。MOOD を使わない人に、設定で下のタブを変えられることを知らせる",
+    "params": {
+      "settings": "設定の画面の名前（英語の大文字。SETTINGS）"
+    }
+  },
   "tour.tapMore": {
     "desc": "ツアー 7/8：下のタブの MORE を光らせて、押してもらう最後のお願い",
     "params": {
@@ -2604,18 +2612,11 @@
     "english": true
   },
   "tour.skip": {
-    "desc": "ツアー：ツアーを飛ばして閉じるボタン（設定の GUIDE からもう一度見られる）",
+    "desc": "ツアー：ツアーを飛ばして閉じるボタン（設定の TAKE THE TOUR からもう一度見られる）",
     "english": true
-  },
-  "settings.groupGuide": {
-    "desc": "設定：初めての人へのツアーをもう一度見るまとまりの見出し",
-    "english": true
-  },
-  "settings.guideLead": {
-    "desc": "設定の GUIDE：まとまりの説明（初めに出たツアーをもう一度見られる）"
   },
   "settings.takeTour": {
-    "desc": "設定の GUIDE：ツアーをはじめからもう一度見るボタン（HOME にもどってはじまる）",
+    "desc": "設定：ツアーをはじめからもう一度見るボタン（HOME にもどってはじまる）",
     "english": true
   },
   "quota.title": {
@@ -2758,5 +2759,40 @@
       "n": "バックアップの中の、戻す写真の枚数（区切りつき）",
       "left": "置ける残りの枚数（区切りつき）"
     }
+  },
+  "home.photoBy": {
+    "desc": "HOME の写真を大きく見る画面：写真の下に、だれが入れたか",
+    "params": {
+      "name": "入れた人の名前"
+    }
+  },
+  "home.photoNotYours": {
+    "desc": "HOME の写真を大きく見る画面：相手が入れた写真のとき、ボタンの下の説明（消すボタンがないわけ。自分の写真に変えても、相手の写真は消えない）",
+    "params": {
+      "name": "写真を入れた相手の名前"
+    }
+  },
+  "home.deletePhoto": {
+    "desc": "HOME の写真を消す確認の画面の質問"
+  },
+  "home.deletePhotoBack": {
+    "desc": "HOME の写真を消す確認の画面の説明：下に相手の写真が残っていて、消すとそれがまた出るとき（ないときは entries.thisCantBeUndone）",
+    "params": {
+      "name": "残っている写真を入れた相手の名前"
+    }
+  },
+  "home.changePhoto": {
+    "desc": "HOME の写真を大きく見る画面：別の写真に変えるボタン（すぐ写真選びになる）",
+    "english": true
+  },
+  "entries.commentsSay": {
+    "desc": "読み上げの名前：一覧のカードの、ひとことの数（吹き出しの絵と数字）",
+    "params": {
+      "n": "ひとことの数"
+    }
+  },
+  "settings.customColor": {
+    "desc": "設定：色のテーマの今の値。スライダーでえらんだ色が、用意した6色のどれでもないとき",
+    "english": true
   }
 }

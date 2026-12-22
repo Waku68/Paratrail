@@ -8,7 +8,7 @@ import { photoImg, allPhotos } from '../photos.js';
 import { leaflet, TILE, ATTR, MAP_FEEL, limitMap, wrapPins } from '../places.js';
 import { inlineForm } from '../forms.js';
 import { SECTIONS, fromLabel, newEntryRow, openDetail } from '../entries.js';
-import { draw, pageNav, pageHead } from '../shell.js';
+import { draw, backFrom, pageNav, pageHead } from '../shell.js';
 
 let mapFilter = 'all';
 let mapView = null;
@@ -183,7 +183,7 @@ function mapPage() {
   };
   renderAdd();
 
-  return h('div', {}, pageNav(),
+  return h('div', {}, pageNav(backFrom('map')),
     h('div', { class: 'places-top' }, head, chips, mapEl, shield, h('div', { class: 'places-spacer' }), legend),
     shownList.length ? list : h('p', { class: 'empty' }, T('map.nothingHereYetAddThe')),
     h('section', { class: 'madd', id: 'place-add' },

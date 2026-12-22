@@ -330,6 +330,19 @@ const FUNCTION_BODIES = {
     db.purchases = db.purchases.filter((p) => p.user_id !== who);   // 本物は on delete cascade（同じ Apple ID で作りなおしたら復元できる）
     return ok({ deleted: true, apple: 'skipped', photos: gone.length });
   },
+  // 地図（supabase/functions/maps・maps-token と同じところで断る。1日の上限は数えない）。画面がまだ呼ばないので、
+  // 場所はページの中の window.__places（[{ id, name, sub, lat, lng }]）から返す
+  'maps-token': () => (me() ? ok({ token: 'zqxmaptoken' }) : fnError(401, 'not_signed_in')),
+  maps: ({ q, ids } = {}) => {
+    if (!me()) return fnError(401, 'not_signed_in');
+    const all = window.__places || [];
+    if (ids !== undefined) {
+      if (!Array.isArray(ids) || !ids.length || ids.length > 50) return fnError(400, 'bad_request');
+      return ok({ places: ids.flatMap((id) => all.filter((p) => p.id === id).map((p) => ({ ...p, asked: id }))) });
+    }
+    if (typeof q !== 'string' || !q.trim() || q.length > 200) return fnError(400, 'bad_request');
+    return ok({ places: all.filter((p) => p.name.includes(q.trim())) });
+  },
   // 買ったことを記録する（supabase/functions/verify-purchase と apply_transaction と同じところで断る）。
   // 本物は Apple の署名を確かめる。代役の StoreKit の取引は、署名のところが「zqxapple」
   'verify-purchase': ({ jws }) => {

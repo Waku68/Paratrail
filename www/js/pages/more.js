@@ -1,14 +1,16 @@
 // MORE：Likes・Gifts・Values・Dislikes・Days をコルクボードで見せる一覧と、それぞれの「VIEW ALL」のページ。
+// タブ（tabs.js）にしたものはここの一覧から出て、LIKES・VALUES はボードの画面（boardPage）になる。タブにない PLACES・MOOD はここに入る。
 import { h } from '../dom.js';
 import { T } from '../i18n.js';
 import { md, dots } from '../dates.js';
 import { data, nameOf } from '../state.js';
 import { entryNew, newMark, sectionNew } from '../seen.js';
+import { CHOICES, isTab } from '../tabs.js';
 import { photoImg } from '../photos.js';
 import { catLabel, likeCats, isSong } from '../cats.js';
 import { songBadge } from '../songs.js';
 import { SECTIONS, fromLabel, catText, likeFilter, setLikeFilter, entryCard, addEntry, openDetail } from '../entries.js';
-import { draw, pageNav, pageHead } from '../shell.js';
+import { draw, backFrom, pageNav, pageHead } from '../shell.js';
 import { scopeTag } from '../scope.js';
 import { writeValue } from './values.js';
 import { annivLines, addAnniv } from './anniv.js';
@@ -28,11 +30,11 @@ function sectionPage(key) {
       h('button', { class: `chip${likeFilter === c ? ' on' : ''}`, onclick: () => { setLikeFilter(c); draw(); } }, c ? catLabel(c) : T('more.all'))));
     if (likeFilter) items = items.filter((e) => e.category === likeFilter);
   }
-  return h('div', {}, pageNav(true),
+  return h('div', {}, pageNav(backFrom(key)),
     pageHead(T(S.name), S.own && scopeTag('me'), h('button', { class: 'btn', onclick: add }, T('more.add'))),
     S.own && h('p', { class: 'muted' }, S.lead()),
     chips,
-    items.length ? h('div', { class: 'cards' }, items.map((e) => entryCard(e, key)))
+    items.length ? h('div', { class: 'cards' }, items.map((e) => entryCard(e)))
       : h('p', { class: 'empty' }, T('more.nothingHereYetTapAdd')));
 }
 
@@ -44,10 +46,14 @@ const MORE = [
   { key: 'dislike', name: 'name.dislikes', sub: 'more.sub.dislike' },
   { key: 'anniv', name: 'name.anniv', sub: 'more.sub.anniv' },
   { key: 'secret', name: 'name.secret', sub: 'more.sub.secret', scope: 'me' },
-  { key: 'settings', name: 'name.settings', sub: 'more.sub.settings', link: true },
+  // タブにないときだけ出る（その画面へ行くだけの行）
+  { key: 'map', name: 'name.places', sub: 'more.sub.map', link: '#/map' },
+  { key: 'mood', name: 'name.mood', sub: 'more.sub.mood', link: '#/mood', scope: 'me' },
+  { key: 'settings', name: 'name.settings', sub: 'more.sub.settings', link: '#/more/settings' },
 ];
 
 const moreOpen = new Set();
+
 const GEAR = '<svg viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M19.96 10.02 L22.89 10.45 L22.89 13.55 L19.96 13.98 L19.03 16.23 L20.80 18.60 L18.60 20.80 L16.23 19.03 L13.98 19.96 L13.55 22.89 L10.45 22.89 L10.02 19.96 L7.77 19.03 L5.40 20.80 L3.20 18.60 L4.97 16.23 L4.04 13.98 L1.11 13.55 L1.11 10.45 L4.04 10.02 L4.97 7.77 L3.20 5.40 L5.40 3.20 L7.77 4.97 L10.02 4.04 L10.45 1.11 L13.55 1.11 L13.98 4.04 L16.23 4.97 L18.60 3.20 L20.80 5.40 L19.03 7.77Z M15.6 12a3.6 3.6 0 1 0-7.2 0a3.6 3.6 0 1 0 7.2 0Z"/></svg>';
 const gearIcon = () => { const i = h('span', { class: 'gear', 'aria-hidden': 'true' }); i.innerHTML = GEAR; return i; };
 
@@ -170,13 +176,29 @@ function morePreview(key) {
       : [catText(e), e.section === 'gift' ? fromLabel(e) : nameOf(e.author)].filter(Boolean).join('・'),
   })), () => addEntry(key));
 }
+
+// ボードと、その下のボタン（MORE の開いた行と、タブのボードの画面で同じ）
+const boardBody = (key, p) => [
+  p.items.length ? p.items : h('p', { class: 'muted' }, T('more.nothingHereYet')),
+  h('div', { class: 'row' },
+    h('button', { class: 'btn small', type: 'button', onclick: p.add }, T('more.add')),
+    h('a', { class: 'btn ghost small acc-all', href: `#/more/${key}` }, T('more.viewAll', { n: p.n })), p.tidy, p.size),
+  p.panel];
+// タブにした LIKES・VALUES の画面（#/board/◯◯）：ボードを開いたまま。一覧は VIEW ALL から
+function boardPage(key) {
+  const m = MORE.find((x) => x.key === key), p = morePreview(key);
+  return h('div', {}, pageNav(), pageHead(T(m.name), h('p', { class: 'jp' }, `${T(m.sub)}・${p.n}`)),
+    h('div', { class: 'acc-inner board-tab' }, boardBody(key, p)));
+}
+const newChip = (on) => (on ? h('span', { class: 'newchip' }, T('more.newChip')) : null);
 function morePage() {
   return h('div', {}, pageNav(), pageHead(T('name.more')),
-    h('ul', { class: 'acc' }, MORE.map((m) => {
+    h('ul', { class: 'acc' }, MORE.filter((m) => !isTab(m.key)).map((m) => {
       const sub = T(m.sub);
       if (m.link) {
-        return h('li', {}, h('a', { class: 'acc-head', href: `#/more/${m.key}` },
-          h('span', { class: 'en' }, T(m.name)), h('span', { class: 'jp' }, sub), h('span', { class: 'chev', 'aria-hidden': 'true' }, '→')));
+        return h('li', {}, h('a', { class: 'acc-head', href: m.link },
+          h('span', { class: 'en' }, T(m.name)), h('span', { class: 'jp' }, sub, newChip(CHOICES.find((c) => c.id === m.key)?.isNew()), m.scope && scopeTag(m.scope)),
+          h('span', { class: 'chev', 'aria-hidden': 'true' }, '→')));
       }
       const p = morePreview(m.key);
       const open = moreOpen.has(m.key);
@@ -188,15 +210,11 @@ function morePage() {
         li.classList.add('moving'); clearTimeout(li.movingTimer);
         li.movingTimer = setTimeout(() => li.classList.remove('moving'), 450);
         if (now) moreOpen.add(m.key); else moreOpen.delete(m.key);
-      } }, h('span', { class: 'en' }, T(m.name)), h('span', { class: 'jp' }, `${sub}・${p.n}`, MORE_SECTIONS[m.key] && sectionNew(MORE_SECTIONS[m.key]) ? h('span', { class: 'newchip' }, T('more.newChip')) : null, m.scope && scopeTag(m.scope)), gearIcon());
-      li.append(head, h('div', { class: 'acc-panel' }, h('div', { class: 'acc-inner' },
-        p.items.length ? p.items : h('p', { class: 'muted' }, T('more.nothingHereYet')),
-        h('div', { class: 'row' },
-          h('button', { class: 'btn small', type: 'button', onclick: p.add }, T('more.add')),
-          h('a', { class: 'btn ghost small acc-all', href: `#/more/${m.key}` }, T('more.viewAll', { n: p.n })), p.tidy, p.size),
-        p.panel)));
+      } }, h('span', { class: 'en' }, T(m.name)),
+      h('span', { class: 'jp' }, `${sub}・${p.n}`, newChip(MORE_SECTIONS[m.key] && sectionNew(MORE_SECTIONS[m.key])), m.scope && scopeTag(m.scope)), gearIcon());
+      li.append(head, h('div', { class: 'acc-panel' }, h('div', { class: 'acc-inner' }, boardBody(m.key, p))));
       return li;
     })));
 }
 
-export { morePage, sectionPage };
+export { morePage, boardPage, sectionPage };

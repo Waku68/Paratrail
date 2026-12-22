@@ -247,6 +247,9 @@ Phase 1 と同じ。それに足して：
   - Apple のトークンの取り消しを作った（手順書の 9-2。2026-12-21）：`supabase/functions/_shared/apple-revoke.js`。退会のときにもらった `authorizationCode` を Apple の `/auth/token` で引きかえ、返ってきた `id_token` の `sub`（と `aud`）が退会する人の Apple の `sub`（Supabase の identities の apple）と同じときだけ、`/auth/revoke` で refresh_token（なければ access_token）を取り消す。client_secret は .p8 で ES256 の JWT をそのたびに作る（5分）。鍵は Edge Functions の Secrets（`APPLE_TEAM_ID`・`APPLE_SIWA_KEY_ID`・`APPLE_SIWA_KEY_P8`）。鍵・コード・Apple の sub がなければ Apple を呼ばずに `skipped`、Apple が断った・つながらない（10 秒）・ちがう人なら `failed`。どれでも削除は続ける。ログに出すのは結果と短い理由（Apple の error の種類）だけ。テスト `apple-revoke.test.mjs`（データベースを使わない。自分で作った P-256 の鍵と Apple の代役で、署名・送る中身・ちがう人・断られたとき・値がもれないことを見る）。CI には鍵がないので、`closing.test` の退会はこれまでどおり `skipped`。
   - 9 も済んだ（2026-12-22）：Sign in with Apple だけの鍵を作り、Edge Functions の Secrets に3つ入れて `delete-account` を出しなおした。TestFlight で退会して「ご利用ありがとうございました」（`apple: revoked`）。本物の Apple で、コードの引きかえ・sub のくらべ方・取り消しが通った。
   - 15 はこれで済み。次は 16（ふたりで試す）。
+- （16）TestFlight で、2台の iPhone で試した（2026-12-22。ユーザーから「全部ためせた」）：
+  - 試したこと：サインイン・ふたりの場所を作る・招待コードで入る・写真つきの記録とひとことが相手に届く・自分だけの写真が相手に見えない・機内モードで書いてあとで届く・付き合いはじめた日をなおす・開きなおしてもサインインしたまま・バックアップの保存・解除・ふたりで元に戻す。
+  - まだ聞いていないこと：3 MB をこえるバックアップ、写真の多い一覧の初めての開き方、付き合いはじめた日を前の日付に戻す、解除中の「自分の分を保存」（とじたふたりの写真が本物の Storage で読めるか）、相手がいるときの退会。
 
 ### 8 から先に持ちこすこと
 

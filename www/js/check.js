@@ -225,12 +225,41 @@ async function map() {
     const s = new mk.Search({ language: 'ja' });
     s.search('江ノ島水族館', (err, data) => {
       if (err) ng(id, `場所さがし：${errText(err)}`);
-      else ok(id, `場所さがし：${data.places.length} 件（${data.places[0]?.name || ''}）`);
+      else {
+        ok(id, `場所さがし：${data.places.length} 件（${data.places[0]?.name || ''}）`);
+        placeAgain(mk, id, data.places[0]);
+      }
     });
   } catch (e) { ng(id, `場所さがし：${errText(e)}`); }
 }
 
+// Place ID（docs/phase3.md の 2）：さがした場所の ID だけから、もう一度同じ場所を引けるか。
+// Apple の規約で、さがした場所の座標は長く保存できない（ID は保存してよい）ので、本番は ID を保存して、見るときに引く
+function placeAgain(mk, id, first) {
+  if (!first?.id) { ng(id, 'Place ID：さがした場所に ID がない'); return; }
+  if (!mk.PlaceLookup) { ng(id, 'Place ID：PlaceLookup がない（MapKit JS の版が古い）'); return; }
+  const t0 = performance.now();
+  new mk.PlaceLookup({ language: 'ja' }).getPlace(first.id, (err, place) => {
+    if (err || !place) { ng(id, `Place ID から引けない：${errText(err)}`); return; }
+    const near = Math.abs(place.coordinate.latitude - first.coordinate.latitude) < 0.001 && Math.abs(place.coordinate.longitude - first.coordinate.longitude) < 0.001;
+    (near ? ok : ng)(id, `Place ID から引けた：${place.name}（${near ? '同じ場所' : 'ちがう場所'}・${Math.round(performance.now() - t0)} ミリ秒）`);
+  });
+}
+
 /* ---------- 8. 曲（Apple Music） ---------- */
+// Apple Music にログイン（docs/phase3.md の 2）：契約している人が、アプリの中で全部聴けるようになるか。
+// 規約で、再生を付けるなら契約者には全曲を流せるようにする決まり。トークンはログに出さない
+async function musicLogin() {
+  const id = 'music';
+  if (!musicReady) { ng(id, '先に SEARCH を押してください'); return; }
+  try {
+    const mk = await musicReady;
+    if (mk.isAuthorized) { info(id, `もうログインしている（試聴だけ：${mk.previewOnly}）`); return; }
+    info(id, 'ログインの画面を待っています（出なければ、そのことを教えてください）');
+    await mk.authorize();
+    (mk.isAuthorized ? ok : ng)(id, `Apple Music のログイン：${mk.isAuthorized ? 'できた' : 'できていない'}（試聴だけ：${mk.previewOnly}）。曲を ▶ で流して、30秒をこえて続くかを見る`);
+  } catch (e) { ng(id, `Apple Music のログイン：${errText(e)}`); }
+}
 let musicReady = null;
 async function music() {
   const id = 'music';
@@ -315,7 +344,7 @@ async function shareLog() {
 }
 
 /* ---------- ボタン ---------- */
-const RUN = { store, share, push, copyToken, inbox, map, music, feel, copyLog, shareLog, clearLog };
+const RUN = { store, share, push, copyToken, inbox, map, music, musicLogin, feel, copyLog, shareLog, clearLog };
 document.addEventListener('click', async (ev) => {
   const b = ev.target.closest('button[data-run]');
   if (!b) return;

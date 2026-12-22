@@ -1,11 +1,11 @@
 // ひとつの記録（場所・好きなもの・贈りもの など）の欄の決まり、カード、詳細、足す・なおす・消す。
-import { h } from './dom.js';
-import { T } from './i18n.js';
+import { h, svgIcon } from './dom.js';
+import { T, Tn } from './i18n.js';
 import { dots, today } from './dates.js';
 import { store, data, me, nameOf, byCreated } from './state.js';
 import { entryNew, newMark, markSeenNow } from './seen.js';
 import { ask, btnLabel } from './ask.js';
-import { photoImg, pickPhoto, morePhotos, allPhotos, moreOf } from './photos.js';
+import { photoImg, pickPhoto, morePhotos, allPhotos, moreOf, creditOf } from './photos.js';
 import { catLabel, likeCats, isSong, SONG_CAT } from './cats.js';
 import { songPlayer } from './songs.js';
 import { showDialog, closeDialog, openForm, F } from './forms.js';
@@ -59,10 +59,20 @@ const entryMeta = (e) => [e.date && dots(e.date), catText(e), SECTIONS[e.section
 const talkable = (e) => !SECTIONS[e.section]?.own;
 // フォームに書いた内容から、新しい記録を作る
 const newEntryRow = (section, v) => ({ section, title: v.title || '', body: v.body || '', date: v.date || null, category: v.category || null,
-  lat: v.lat ?? null, lng: v.lng ?? null, photo: v.photo || null, ...moreOf(v), ...songOf(v) });
+  lat: v.lat ?? null, lng: v.lng ?? null, photo: v.photo || null, ...moreOf(v), ...creditOf(v), ...songOf(v) });
 // えらんだ曲（種類が「曲」のときだけ）。曲でない記録には song を送らない
 const songOf = (v, before = null) => (v.category === SONG_CAT && v.song ? { song: v.song } : before?.song ? { song: null } : {});
 
+// 表紙が Wikipedia などの写真のとき：作者・ライセンス・ファイルのページ（設計書 §8.5）。
+// 相手やバックアップから来た値なので、リンクは http(s) のものだけにする
+function creditLine(e) {
+  const c = e.photo && e.photo_credit;
+  if (!c?.license) return null;
+  const link = (text, url) => (/^https?:\/\//i.test(url || '') ? h('a', { href: url, target: '_blank', rel: 'noopener' }, text) : text);
+  const license = link(String(c.license), c.license_url), from = link(String(c.from || 'Wikimedia Commons'), c.url);
+  return h('p', { class: 'pcredit' }, c.by ? Tn('entries.photoBy', { by: String(c.by), license, from }) : Tn('entries.photoNoAuthor', { license, from }),
+    c.edited && T('entries.photoEdited'));
+}
 function talk(e, fresh = new Set()) {
   const list = data.comments.filter((c) => c.entry_id === e.id).sort(byCreated);
   const anyNew = list.some((c) => fresh.has(`c:${c.id}`));
@@ -79,28 +89,24 @@ async function removeEntry(e) {
   if (!(await ask(T('entries.deleteThis'), { text: T('entries.thisCantBeUndone'), ok: btnLabel(T('entries.deleteConfirm'), T('entries.deleteConfirmSub')), danger: true }))) return;
   act(async () => { await store.removeEntry(e.id); for (const p of allPhotos(e)) await store.removePhoto(p); });
 }
-function entryCard(e, key) {
-  const S = SECTIONS[key];
-  const ok = canEdit(e);
-  const meta = entryMeta(e);
-  const edit = () => entryEdit(e);
-  const addPhoto = async () => {
-    if (!(await roomFor(1))) return;   // 写真の上限（設計書 D1）
-    const blob = await pickPhoto(); if (!blob) return;
-    act(async () => store.saveEntry({ id: e.id, photo: await store.uploadPhoto(blob, { secret: !!S.own }) }));
-  };
-  const went = () => entryWent(e);
-  return newMark(h('article', { class: 'card' },
+// あとから写真を足す（写真のない記録の詳細のボタン）
+async function addPhotoTo(e) {
+  if (!(await roomFor(1))) return;   // 写真の上限（設計書 D1）
+  const blob = await pickPhoto(); if (!blob) return;
+  act(async () => store.saveEntry({ id: e.id, photo: await store.uploadPhoto(blob, { secret: !!SECTIONS[e.section].own }) }));
+}
+const TALK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11h-8l-4.5 4v-4H4z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>';
+// 一覧のカード：写真・名前・ひとことだけ。押すと詳細がひらく（直す・消す・コメントはその中。設計書 §3.11）。
+// 押す所はカード全体に重ねたボタン1つ（曲の再生はその上に置いて、別に押せる）
+function entryCard(e) {
+  const n = talkable(e) ? data.comments.filter((c) => c.entry_id === e.id).length : 0;
+  return newMark(h('article', { class: 'card tap' },
+    h('button', { type: 'button', class: 'card-open', 'aria-label': e.title || T('entries.details'), onclick: () => openDetail(e.id) }),
     e.photo && photoImg(e.photo),
-    e.title && h('h2', {}, e.title), h('div', { class: 'meta' }, meta),
+    e.title && h('h2', {}, e.title), h('div', { class: 'meta' }, entryMeta(e)),
     e.body && h('p', {}, e.body),
     isSong(e) ? songPlayer(e) : null,
-    h('div', { class: 'row' },
-      key === 'wish' && h('button', { class: 'btn small', onclick: went }, T('entries.beenThere')),
-      ok && !e.photo && S.fields().some((f) => f.type === 'photo') && h('button', { class: 'btn ghost small', onclick: addPhoto }, T('entries.addPhoto')),
-      ok && h('button', { class: 'link', onclick: edit }, T('entries.edit')),
-      ok && h('button', { class: 'link', onclick: () => removeEntry(e) }, T('entries.delete'))),
-    talkable(e) && talk(e)), entryNew(e));
+    n > 0 && svgIcon(h('div', { class: 'card-talk', role: 'img', 'aria-label': T('entries.commentsSay', { n }) }), `${TALK_ICON}${n}`)), entryNew(e));
 }
 // extra：はじめから入れておく値（年表の「足す枠」は、その頃の日付を入れてひらく）
 function addEntry(key, extra = {}) {
@@ -114,12 +120,12 @@ function addEntry(key, extra = {}) {
 function entryEdit(e) {
   const S = SECTIONS[e.section];
   openForm({ title: T('entries.editTitle'), en: T(S.name), scope: S.own && 'me', fields: S.fields(), initial: editInitial(e),
-    onSubmit: (v) => store.saveEntry({ id: e.id, title: v.title, body: v.body, date: v.date, category: v.category, lat: v.lat, lng: v.lng, photo: v.photo, ...moreOf(v, e), ...songOf(v, e) }) });
+    onSubmit: (v) => store.saveEntry({ id: e.id, title: v.title, body: v.body, date: v.date, category: v.category, lat: v.lat, lng: v.lng, photo: v.photo, ...moreOf(v, e), ...creditOf(v, e), ...songOf(v, e) }) });
 }
 function entryWent(e) {
   openForm({ title: T('entries.beenThereTitle'), en: T('name.places'), lead: T('entries.whenDidWeGoTo', { title: e.title }), initial: { ...e, date: today() },
     fields: [F.date(T('entries.dateVisited')), F.body, ...(e.lat == null ? [F.geo] : []), F.photo, F.morePhotos],
-    onSubmit: (v) => store.saveEntry({ id: e.id, section: 'place', date: v.date, body: v.body, photo: v.photo, ...moreOf(v, e), lat: v.lat ?? null, lng: v.lng ?? null }) });
+    onSubmit: (v) => store.saveEntry({ id: e.id, section: 'place', date: v.date, body: v.body, photo: v.photo, ...moreOf(v, e), ...creditOf(v, e), lat: v.lat ?? null, lng: v.lng ?? null }) });
 }
 // 写真が何枚かあるとき：横にめくって見る。下の数字と点で、いま何枚目か分かる（点をタップするとその写真へ）
 function photoGallery(paths) {
@@ -143,6 +149,7 @@ function openDetail(id) {
   const dlg = h('dialog', { class: 'modal detail', 'aria-label': T('entries.details') });
   // 開いた時点の NEW を覚えておいて、ひとことに印をつける。開いたら「見た」ことにする
   const fresh = new Set(entryNew(data.entries.find((x) => x.id === id)).map(([k]) => k));
+  openTalks.add(id);   // ひとことは、はじめからひらいておく
   const render = () => {
     const e = data.entries.find((x) => x.id === id);
     if (!e) { closeDialog(dlg, true); return; }
@@ -151,14 +158,15 @@ function openDetail(id) {
     const meta = entryMeta(e);
     dlg.replaceChildren(h('div', { class: 'sheet' },
       h('div', { class: 'mhead' },
-        h('div', {}, SECTIONS[e.section] && h('div', { class: `tag ${e.section}` }, T(SECTIONS[e.section].name)), SECTIONS[e.section]?.own && scopeTag('me'), h('h2', { class: 'dtitle' }, e.title), h('p', { class: 'lead' }, meta)),
+        h('div', {}, SECTIONS[e.section] && h('div', { class: `tag ${e.section}` }, T(SECTIONS[e.section].name)), SECTIONS[e.section]?.own && scopeTag('me'), e.title && h('h2', { class: 'dtitle' }, e.title), h('p', { class: 'lead' }, meta)),
         h('button', { type: 'button', class: 'x', 'aria-label': T('ui.close'), onclick: () => closeDialog(dlg) }, '×')),
       h('div', { class: 'mbody' },
-        morePhotos(e).length ? photoGallery(allPhotos(e)) : e.photo && photoImg(e.photo, 'dphoto'),
+        morePhotos(e).length ? photoGallery(allPhotos(e)) : e.photo && photoImg(e.photo, 'dphoto'), creditLine(e),
         e.body ? h('p', { class: 'dbody' }, e.body) : null,
         isSong(e) ? songPlayer(e) : null,
         e.section === 'wish' && h('button', { class: 'btn', onclick: () => entryWent(e) }, T('entries.beenTherePlaces')),
         ok && h('div', { class: 'row' },
+          !e.photo && SECTIONS[e.section]?.fields().some((f) => f.type === 'photo') && h('button', { class: 'btn ghost small', onclick: () => addPhotoTo(e) }, T('entries.addPhoto')),
           h('button', { class: 'btn ghost small', onclick: () => entryEdit(e) }, T('entries.edit')),
           h('button', { class: 'link', onclick: () => removeEntry(e) }, T('entries.delete'))),
         talkable(e) && talk(e, fresh))));

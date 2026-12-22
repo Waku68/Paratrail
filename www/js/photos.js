@@ -34,6 +34,8 @@ const moreOf = (v, before = null) => {
   const list = morePhotos(v);
   return list.length ? { more_photos: list } : morePhotos(before).length ? { more_photos: null } : {};
 };
+// 表紙が Wikipedia などの写真なら、作者とライセンス（photo_credit）もいっしょに保存する。表紙を自分の写真に変えたら空にする
+const creditOf = (v, before = null) => (v.photo && v.photo_credit ? { photo_credit: v.photo_credit } : before?.photo_credit ? { photo_credit: null } : {});
 const maxSide = () => (store.mode === 'demo' ? 900 : 1600);
 // 写真をえらんで、切り取り・回転・飾りつけをしてから使う。やめたら null。
 async function pickPhoto(opts = {}) {
@@ -60,4 +62,4 @@ async function fitImage(blob) {
   return new Promise((r) => c.toBlob(r, 'image/jpeg', 0.85));
 }
 
-export { photoImg, pickFile, pickFiles, maxSide, pickPhoto, fitImage, morePhotos, allPhotos, moreOf };
+export { photoImg, pickFile, pickFiles, maxSide, pickPhoto, fitImage, morePhotos, allPhotos, moreOf, creditOf };

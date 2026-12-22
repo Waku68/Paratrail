@@ -49,7 +49,7 @@ export function welcomePage() {
     h('div', { class: 'login-foot row' },
       h('button', { class: 'btn ghost small', onclick: async () => { await store.signOut(); location.hash = '#/'; start(); } }, T('settings.logOut')),
       h('a', { class: 'link', href: '#/more/settings/log' }, T('shell.loginOpenLog'))),
-    h('details', { class: 'sfold small welcome-delete' },
+    h('details', { class: 'sfold welcome-delete' },
       h('summary', {}, h('span', {}, T('pair.deleteTitle')), h('span', { class: 'chev', 'aria-hidden': 'true' }, '↓')),
       h('div', { class: 'fold-body' }, deleteParts())));
 
