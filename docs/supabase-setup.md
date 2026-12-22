@@ -4,7 +4,7 @@
 
 - **始める前に、Claude に「15 を始める」と伝えてください。** この手順書と今のコードがずれていないかを、Claude が見なおしてから進めます。Supabase の Pro にすると、そこから毎月の支払いがはじまります。
 - **鍵・パスワード・トークンの中身は、Claude に見せたり送ったりしないでください。** Claude が受けとってよいのは「できた」「このエラーが出た」だけです。エラーの文に鍵が入っていたら、そこは消してから渡してください。
-- 鍵は、Supabase の画面（Vault・Edge Functions の Secrets）と、GitHub の Secrets にだけ入れます。リポジトリのフォルダ（`C:\Paratrail`）の中のファイルには書きません。
+- 鍵は、Supabase の画面（Vault・Edge Functions の Secrets）と、GitHub の Secrets にだけ入れます。リポジトリのフォルダ（`C:\dev\Paratrail`）の中のファイルには書きません。
 - 下の `<project-ref>` は、プロジェクトの URL（`https://<project-ref>.supabase.co`）の、英小文字と数字の部分です。コマンドに入れるときは、`<` と `>` も消して置きかえてください。
 - 書いてある画面の名前は、2026年12月時点の英語の画面のものです。変わっていたら、近い名前のところを探してください。
 
@@ -17,9 +17,12 @@
    - **Spend Cap**（使いすぎの上限）は**オンのまま**にします。プランに含まれる量をこえたときに、追加の料金がかかるかわりに、使える量が制限されます。
 2. その組織で **New project**：
    - Name：`paratrail`
+   - GitHub (optional)：**つながない**（空のまま）。データベースの変更は 5 で CLI から流します。つなぐと push のたびに Supabase も変更を流して、道が2つになります
+   - Compute size：**MICRO のまま**（Pro についてくる毎月のコンピュートの割引の中に収まります）
    - Database Password：**Generate a password** で作って、パスワード管理（iPhone のパスワードなど）に保存します。5 で使います。
    - Region：**Northeast Asia (Tokyo)**（2026-12-06 に決めた。あとから変えられません）
-   - Data API などの細かい設定が出たら、最初のままにします（アプリは Data API を使います）。
+   - Data access：**最初のまま**（Enable Data API：オン、Grant API access to new tables automatically：オン、Enable RLS on new tables automatically：オフ）。画面は「自動で権限をつけない」ほうをすすめていますが、マイグレーションが表ごとに権限を外してからつけなおし、RLS も自分でオンにしているので、どちらでも同じです。CI の手元の Supabase と同じ条件にするため、最初のままにします（2026-12-21 に確かめた）
+   - ADVANCED CONFIGURATION：開かない
 3. できたら、プロジェクトの URL（`https://<project-ref>.supabase.co`）を控えます。**Project Settings → General** の **Project ID** が `<project-ref>` です。
 
 ## 2. 鍵を確かめる（Project Settings → API Keys）
@@ -41,9 +44,10 @@
 1. **Email**：**Enable Email provider をオフ**にして保存します（メールとパスワードのログインを切る）。
 2. **Apple**：
    - **Enable Sign in with Apple**：オン
-   - **Client IDs**：`com.waku68.paratrail`（アプリのバンドル ID。これだけ）
-   - **Secret Key (for OAuth)**：**空のまま**（iPhone のアプリの中だけでサインインするので、要りません。半年ごとの作り直しも要りません）
-   - **Allow users without an email**（メールのない人を受けいれる）のような欄があれば、**オン**にします。アプリは名前だけをもらって、メールはもらいません。
+   - **Client IDs**：`com.waku68.paratrail`（アプリのバンドル ID。これだけ。前後に空白などを入れない。ちがうと、サインインで `Unacceptable audience in id_token` と出ます）
+   - **Secret Key (for OAuth)**：**空のまま**（iPhone のアプリの中だけでサインインするので、要りません。半年ごとの作り直しも要りません）。何か入っていると「Secret key should be a JWT」と出て保存できないので、Ctrl+A → Delete で完全に空にします
+   - **Allow users without an email**（メールのない人を受けいれる）：**オン**にします（最初はオフです）。アプリは名前だけをもらって、メールはもらいません。
+   - 保存したら、一覧で Apple が **Enabled** になっているかを見ます（なっていないと、サインインで `Provider (issuer "https://appleid.apple.com") is not enabled` と出ます）。
    - 保存します。
 3. 同じ画面の上のほう（または **Authentication → Settings**）で：
    - **Allow new users to sign up**：オンのまま（はじめてサインインした人のアカウントを作るため）
@@ -76,7 +80,7 @@ npx supabase@3.5.0 login
 **5-2.** リポジトリのフォルダで、本物のプロジェクトとつなぎます。データベースのパスワード（1-2）を聞かれます。
 
 ```powershell
-Set-Location C:\Paratrail
+Set-Location C:\dev\Paratrail
 ```
 
 ```powershell
@@ -86,19 +90,21 @@ npx supabase@3.5.0 link --project-ref <project-ref>
 > つなぐと `supabase\.temp\` にファイルができますが、`.gitignore` ではじいてあるので、リポジトリには入りません。
 > 「設定（config）がちがう」と出ても、**`supabase config push` はしないでください**（`supabase/config.jsonc` は、テスト用の手元の設定です。本物の設定は 3 で画面からしました）。
 
-**5-3.** 何が流れるかを先に見ます（まだ何も変えません）。`supabase/migrations/` の7つのファイル（`20261205120000_couples.sql` から `20261206130000_purge_daily.sql` まで）の名前が出れば正しいです。
+**5-3.** 何が流れるかを先に見ます（まだ何も変えません）。`supabase/migrations/` の8つのファイル（`20261205120000_couples.sql` から `20261210120000_photo_quota.sql` まで）の名前が出れば正しいです。
 
 ```powershell
-npx supabase@3.5.0 db push --dry-run
+npx supabase@3.5.0 db push --remote --dry-run
 ```
+
+> CLI 3.5.0 の `db push` は、何もつけないと手元（Docker）のデータベースに流そうとします。本物に流すため、`--remote` を必ずつけます（`--remote` だけなら、5-2 でつないだプロジェクトに流れます）。`functions deploy`（6）は、何もつけなくても本物に出ます。
 
 **5-4.** 流します。
 
 ```powershell
-npx supabase@3.5.0 db push
+npx supabase@3.5.0 db push --remote
 ```
 
-**5-5.** 画面の **Table Editor** に `couples`・`couple_members`・`invites`・`profiles`・`entries`・`moods`・`comments` などが出ていれば、できています。**Storage** に `photos` と `secret` の2つの置き場ができていることも見ます。相手の更新の知らせ（Realtime）の決まりも、このとき入ります（届くかは 16 で確かめます）。
+**5-5.** 画面の **Table Editor** に `couples`・`couple_members`・`invites`・`profiles`・`entries`・`moods`・`comments`・`purchases` などが出ていれば、できています。**Storage** に `photos` と `secret` の2つの置き場ができていることも見ます。相手の更新の知らせ（Realtime）の決まりも、このとき入ります（届くかは 16 で確かめます）。
 
 **5-6.** **Realtime → Settings** に **Allow public access**（だれでも入れるチャンネルを許す）があれば、**オフ**にして保存します。アプリは、ふたりだけが入れる非公開のチャンネルしか使いません。
 
@@ -112,9 +118,26 @@ npx supabase@3.5.0 functions deploy delete-account
 npx supabase@3.5.0 functions deploy purge
 ```
 
+```powershell
+npx supabase@3.5.0 functions deploy verify-purchase
+```
+
+```powershell
+npx supabase@3.5.0 functions deploy appstore-notify
+```
+
 - 「Docker がない」と出たら、それぞれの最後に ` --use-api` をつけて、もう一度実行します。
-- 画面の **Edge Functions** に2つ出ていれば、できています。
-- 画面の **Edge Functions → purge** の設定（Details など）で **Verify JWT（Enforce JWT verification）がオフ**、**delete-account ではオン**になっていることを見ます（`supabase/config.jsonc` のとおりに出ます）。`purge` は JWT ではない Secret key で呼ばれるので、鍵は関数の中でくらべます。
+- 画面の **Edge Functions** に4つ出ていれば、できています。
+- それぞれの設定（Details など）の **Verify JWT（Enforce JWT verification）** を見ます（`supabase/config.jsonc` のとおりに出ます）：
+
+  | 関数 | Verify JWT | だれが呼ぶか |
+  |---|---|---|
+  | `delete-account` | オン | ログインした本人（アプリ） |
+  | `purge` | **オフ** | データベースの時計（7）。JWT ではない Secret key で呼ぶので、鍵は関数の中でくらべます |
+  | `verify-purchase` | オン | ログインした本人（アプリで買ったとき） |
+  | `appstore-notify` | **オフ** | Apple（返金の知らせ）。関数の中で Apple の署名を確かめます |
+
+- `verify-purchase`・`appstore-notify` に入れる鍵はありません。返金の知らせの URL を App Store Connect に入れるのは、`docs/purchase.md` の 4 でします。
 - 毎日の時計は、7 で Vault に鍵を入れるまで、`purge` を呼ばずに止まります（何も消しません）。
 
 ## 7. 毎日の片づけ
@@ -127,10 +150,11 @@ npx supabase@3.5.0 functions deploy purge
 
 | Name | Secret（中身） |
 |---|---|
-| `project_url` | `https://<project-ref>.supabase.co` |
+| `project_url` | `https://<project-ref>.supabase.co`（`<project-ref>` は 1-3 の Project ID に置きかえる。`<` `>` も消す。`Bad hostname` と出たらここ） |
 | `purge_key` | 2 の Secret key（`sb_secret_…`） |
 
 - **SQL Editor に鍵を書かないでください。** SQL Editor は書いたものを保存します。Vault の画面から入れます。
+- 入れまちがえたとき：Vault の画面に編集のボタンが見当たらないことがあります（2026-12-21）。`project_url` は秘密ではないので、SQL Editor で直してかまいません：`select vault.update_secret((select id from vault.secrets where name = 'project_url'), 'https://<project-ref>.supabase.co');`（`<project-ref>` を置きかえる）。`purge_key` はこのやり方で直さず、Secret key を作りなおして入れなおします。
 - 時計が `purge` を呼ぶとき、鍵は Supabase のプロジェクトの中だけを通ります（データベースの送り待ちの表 `net.http_request_queue` に一度書かれてから、https で `purge` に送られます）。
 
 **7-2.** 1回呼んで確かめます。**SQL Editor** で次を実行します（鍵は書いていません。Vault から読みます）：
@@ -164,7 +188,9 @@ select status_code, content from net._http_response order by id desc limit 1;
 
 ## 9. Apple のトークンの取り消し（公開の前に必ず。Phase 6 より前）
 
-アカウントを削除したときに、Apple の「Apple でサインイン」の結びつきも消す（Apple の決まり）ためのものです。今の `delete-account` は、まだ取り消しをしていません（いつも「iPhone の設定から外してください」と案内が出ます）。
+アカウントを削除したときに、Apple の「Apple でサインイン」の結びつきも消す（Apple の決まり）ためのものです。退会のときにもう一度 Apple でサインインしてもらい、そのとき受けとったコードを `delete-account` が Apple のトークンに引きかえて、すぐ取り消します（トークンはどこにも保存しません）。中身は `supabase/functions/_shared/apple-revoke.js`、テストは `supabase/tests/apple-revoke.test.mjs`。
+
+鍵が入るまでは、取り消しをせずに削除だけします（いつも「iPhone の設定から外してください」と案内が出ます）。
 
 **9-1.**（ユーザー）Apple の **Certificates, Identifiers & Profiles → Keys → ＋**：
    - 名前：`Paratrail Sign in with Apple`
@@ -172,11 +198,29 @@ select status_code, content from net._http_response order by id desc limit 1;
    - **Download** で `.p8` を `$HOME\Documents\paratrail-keys` に保存します（1回だけ）。**Key ID** を控えます。
    - `docs/apple-setup.md` の 2 の鍵（通知・地図・音楽）とは**別の鍵**にします。Supabase に入れる鍵で、通知などができないようにするためです。
 
-**9-2.**（Claude）`delete-account` に取り消しを作ります。
+**9-2.**（Claude）`delete-account` に取り消しを作った（2026-12-21）。
 
-**9-3.**（ユーザー）Supabase の **Edge Functions → Secrets**（Manage secrets）で、取り消しに使う値を入れます。名前は 9-2 で Claude が決めて、ここに書きます（予定：`APPLE_TEAM_ID`・`APPLE_SIWA_KEY_ID`・`APPLE_SIWA_KEY_P8`）。
+**9-3.**（ユーザー）Supabase の **Edge Functions → Secrets**（Manage secrets）で、次の3つを入れます（名前はこの字のとおり）：
 
-**9-4.** TestFlight で、アカウントを削除して「ご利用ありがとうございました」と出ること、iPhone の **設定 → Apple アカウント → サインインとセキュリティ → Apple でサインイン** から Paratrail が消えていることを確かめます。
+| Name | 中身 |
+|---|---|
+| `APPLE_TEAM_ID` | Apple の Team ID（10文字。Apple Developer の **Membership details** にあります） |
+| `APPLE_SIWA_KEY_ID` | 9-1 の Key ID（10文字） |
+| `APPLE_SIWA_KEY_P8` | 9-1 の `.p8` をメモ帳で開いた中身を全部（`-----BEGIN PRIVATE KEY-----` から `-----END PRIVATE KEY-----` まで。改行ごと貼ってかまいません） |
+
+- `.p8` は、Supabase の画面にだけ貼ります。GitHub・リポジトリのフォルダ・Claude には入れません。
+- 入れたら、すぐ効きます（関数を出しなおす必要はありません）。
+
+**9-4.**（ユーザー）取り消しの入った `delete-account` を出しなおします（PowerShell で、リポジトリのフォルダから。先に `git pull` で今のコードにします）：
+
+```powershell
+npx supabase@3.5.0 functions deploy delete-account
+```
+
+**9-5.** TestFlight で確かめます。**このアカウントは本当に消えます**（もう一度 Apple でサインインすれば、新しいアカウントとして始められます）。
+1. 設定 → アカウントを削除 → もう一度の Apple でサインイン → 削除
+2. 「ご利用ありがとうございました」と出れば、取り消しができています。「iPhone の設定から外してください」と出たら、取り消しはできていません（削除はできています）。Supabase の **Edge Functions → delete-account → Logs** に `delete-account apple failed …` の行が出ているので、`failed` のあとの理由（`token 400 invalid_client` など。鍵の値は出ません）を Claude に伝えてください。
+3. iPhone の **設定 → Apple アカウント → サインインとセキュリティ → Apple でサインイン** から Paratrail が消えていることを見ます（消えるまで少しかかることがあります）。
 
 ## 公開リポジトリなので気をつけること
 

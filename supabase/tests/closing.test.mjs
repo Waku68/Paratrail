@@ -267,7 +267,7 @@ test('退会（相手がいる）：自分の写真・記録・アカウント�
   const r = await fn('delete-account', P.d1.token, { authorizationCode: 'テストなので本物ではない' });
   assert.equal(r.status, 200, `退会：${show(r)}`);
   assert.equal(r.json.deleted, true);
-  assert.equal(r.json.apple, 'skipped', 'Apple の取り消しは 15 まで呼ぶところだけ');
+  assert.equal(r.json.apple, 'skipped', 'CI には Apple の鍵がないので、取り消しは呼ばない（中身は apple-revoke.test）');
   assert.equal(r.json.photos, 2);
   assert.ok(await userGone(P.d1), 'アカウントが残っている');
   assert.equal(await exists('photos', p1), false, '写真が残っている');

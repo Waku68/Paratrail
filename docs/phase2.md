@@ -229,6 +229,16 @@ Phase 1 と同じ。それに足して：
   - データベースのテスト：鍵のない人・ふつうの人・公開の鍵（昔と新しい形）・昔の形の service の鍵・でたらめな JWT・でたらめな secret key では呼べず、secret key（apikey だけ）で呼べる。時計の予定と、Vault に手元の値を入れて `purge_now()` を呼ぶと pg_net が `purge` に届いて 200 が返ること（psql で直接見る）。
   - 昔の形の鍵（Legacy API keys）は、手順書の 7 と 8 を確かめたあとなら止めてよい（アプリは publishable key、Edge Functions は secret key だけを使う）。
   - CI で確かめたのは手元の Supabase（CLI 3.5.0）だけ。本物で確かめていないもの：`db push` で pg_cron・pg_net・`cron.schedule` が入るか、本物の Edge Functions に `SUPABASE_SECRET_KEYS` が渡るか、`functions deploy` で `purge` の `verify_jwt` が切れるか、Vault から呼んで 200 が返るか（どれも手順書の 6・7 で見る）。
+- （15）本物のプロジェクトを作って、手順書の 1〜7-2 まで進めた（2026-12-21。ユーザーがした）：
+  - 組織 `Paratrail`（Pro）とプロジェクト `paratrail`（東京・MICRO）。作る画面の新しい欄（GitHub とつなぐ・Compute size・Data access）は手順書に足した。Data access の「新しい表に自動で権限をつける」はオンのまま（マイグレーションが表ごとに `revoke all` してからつけなおすので、どちらでも同じ。CI と同じ条件にした）。
+  - CLI 3.5.0 の `db push` は、何もつけないと手元（Docker）に流そうとする。本物には `--remote` が要る（手順書を直した）。`functions deploy` は何もつけなくても本物に出る（CLI の説明で確かめた）。
+  - 本物で確かめられたこと：`db push --remote` でマイグレーション8つが通った（pg_cron・pg_net・`cron.schedule` も入った）。Edge Functions 4つを出して、Verify JWT は `config.jsonc` のとおり（`purge`・`appstore-notify` はオフ）。Vault から `purge_now()` を呼んで `200`・`{"purged":[],"photos":0}`（本物の Edge Functions に `SUPABASE_SECRET_KEYS` が渡り、`apikey` の secret key でくらべられた）。
+  - つまずいたところ：Vault の `project_url` に、手順書の見本 `<project-ref>` がそのまま入って `Bad hostname`。Vault の画面には編集・削除のボタンが見当たらず、SQL Editor の `vault.update_secret` で直した（URL は秘密ではないので SQL Editor に書いてよい。`purge_key` は書かない）。手順書に足した。
+  - 8 のサインインも通った（2026-12-21、ビルド 11）。**メールなしの Apple のトークンを Supabase は受けつける**（Allow users without an email をオンにすれば）。なので、Apple の非公開のリレーのアドレスはもらわないまま。nonce のくらべ方も本物で通った。
+  - 8 でつまずいたところ（どれも Supabase の Apple の設定。手順書に足した）：保存できていなくて `Provider … is not enabled`。Secret Key の欄に何か入っていると「Secret key should be a JWT」で保存できない（完全に空にすると保存できる）。Allow users without an email は最初オフ。Client IDs がちがうと `Unacceptable audience in id_token`。あいだに Apple のシートの「接続できませんでした」（`AuthorizationError 1000`）が1回出たが、もう一度で通った。
+  - 7-3 も済んだ（2026-12-21）：昔の形の鍵（Legacy API keys）を止めたあとも、`purge_now()` は 200、サインインも通った。
+  - Apple のトークンの取り消しを作った（手順書の 9-2。2026-12-21）：`supabase/functions/_shared/apple-revoke.js`。退会のときにもらった `authorizationCode` を Apple の `/auth/token` で引きかえ、返ってきた `id_token` の `sub`（と `aud`）が退会する人の Apple の `sub`（Supabase の identities の apple）と同じときだけ、`/auth/revoke` で refresh_token（なければ access_token）を取り消す。client_secret は .p8 で ES256 の JWT をそのたびに作る（5分）。鍵は Edge Functions の Secrets（`APPLE_TEAM_ID`・`APPLE_SIWA_KEY_ID`・`APPLE_SIWA_KEY_P8`）。鍵・コード・Apple の sub がなければ Apple を呼ばずに `skipped`、Apple が断った・つながらない（10 秒）・ちがう人なら `failed`。どれでも削除は続ける。ログに出すのは結果と短い理由（Apple の error の種類）だけ。テスト `apple-revoke.test.mjs`（データベースを使わない。自分で作った P-256 の鍵と Apple の代役で、署名・送る中身・ちがう人・断られたとき・値がもれないことを見る）。CI には鍵がないので、`closing.test` の退会はこれまでどおり `skipped`。
+  - 残り：9-1・9-3〜9-5（ユーザー：鍵を作って Secrets に入れ、`delete-account` を出しなおして TestFlight で退会）、16（ふたりで試す）。
 
 ### 8 から先に持ちこすこと
 
