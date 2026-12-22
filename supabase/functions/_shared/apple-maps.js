@@ -5,8 +5,7 @@
 import { signJwt } from './apple-jwt.js';
 
 export const MAPS = 'https://maps-api.apple.com';
-export const MAX_IDS = 50;    // 一度に引ける Place ID の数（アプリとの約束）
-const CHUNK = 10;             // Apple に一度にたのむ数（Apple の上限は書かれていない）
+export const MAX_IDS = 50;    // 一度に引ける Place ID の数（Apple の上限は書かれていない。50 個は通るのを 2026-12-22 に確かめた）
 const TIMEOUT = 10_000;
 export const TOKEN_TTL = 1800;
 
@@ -60,16 +59,11 @@ export function mapsServer({ keys, fetcher = fetch, clock = Date.now }) {
     },
     // Place ID から引く。asked：たのんだ ID（ID が新しくなっていても、たのんだ ID で返す）。引けなかったものは入らない
     async places({ ids, lang }) {
-      const want = [...new Set(ids)], out = [];
-      for (let i = 0; i < want.length; i += CHUNK) {
-        const part = want.slice(i, i + CHUNK);
-        const r = await api('/v1/place', { ids: part.join(','), lang });
-        for (const id of part) {
-          const p = (r.results ?? []).find((x) => x.id === id || (x.alternateIds ?? []).includes(id));
-          if (p && placed(slim(p))) out.push({ ...slim(p), asked: id });
-        }
-      }
-      return out;
+      const want = [...new Set(ids)].slice(0, MAX_IDS);
+      if (!want.length) return [];
+      const got = (await api('/v1/place', { ids: want.join(','), lang })).results ?? [];
+      return want.map((id) => [id, got.find((x) => x.id === id || (x.alternateIds ?? []).includes(id))])
+        .filter(([, p]) => p && placed(slim(p))).map(([asked, p]) => ({ ...slim(p), asked }));
     },
   };
 }

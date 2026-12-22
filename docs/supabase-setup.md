@@ -94,7 +94,7 @@ npx supabase@3.5.0 link --project-ref <project-ref>
 > つなぐと `supabase\.temp\` にファイルができますが、`.gitignore` ではじいてあるので、リポジトリには入りません。
 > 「設定（config）がちがう」と出ても、**`supabase config push` はしないでください**（`supabase/config.jsonc` は、テスト用の手元の設定です。本物の設定は 3 で画面からしました）。
 
-**5-3.** 何が流れるかを先に見ます（まだ何も変えません）。`supabase/migrations/` の9つのファイル（`20261205120000_couples.sql` から `20261222120000_went_photo_credit.sql` まで）の名前が出れば正しいです。
+**5-3.** 何が流れるかを先に見ます（まだ何も変えません）。`supabase/migrations/` の10のファイル（`20261205120000_couples.sql` から `20261222130000_places.sql` まで）の名前が出れば正しいです。
 
 ```powershell
 npx supabase@3.5.0 db push --remote --dry-run
@@ -112,7 +112,7 @@ npx supabase@3.5.0 db push --remote
 
 ## 6. Edge Functions を出す
 
-4つあります。1行ずつ実行します。`--use-api` は、Docker を使わずに Supabase の側で組み立てるためのものです（このパソコンには Docker がないので、はじめからつけます）。
+はじめの4つです（地図の `maps`・`maps-token` は 10）。1行ずつ実行します。`--use-api` は、Docker を使わずに Supabase の側で組み立てるためのものです（このパソコンには Docker がないので、はじめからつけます）。
 
 ```powershell
 npx supabase@3.5.0 functions deploy delete-account --use-api
@@ -130,7 +130,7 @@ npx supabase@3.5.0 functions deploy verify-purchase --use-api
 npx supabase@3.5.0 functions deploy appstore-notify --use-api
 ```
 
-- 画面の **Edge Functions** に4つ出ていれば、できています。
+- 画面の **Edge Functions** に4つ（10 のあとは6つ）出ていれば、できています。
 - それぞれの設定（Details など）の **Verify JWT（Enforce JWT verification）** を見ます（`supabase/config.jsonc` のとおりに出ます）：
 
   | 関数 | Verify JWT | だれが呼ぶか |
@@ -226,6 +226,45 @@ npx supabase@3.5.0 functions deploy delete-account --use-api
 1. 設定 → アカウントを削除 → もう一度の Apple でサインイン → 削除
 2. 「ご利用ありがとうございました」と出れば、取り消しができています。「iPhone の設定から外してください」と出たら、取り消しはできていません（削除はできています）。Supabase の **Edge Functions → delete-account → Logs** に `delete-account apple failed …` の行が出ているので、`failed` のあとの理由（`token 400 invalid_client` など。鍵の値は出ません）を Claude に伝えてください。
 3. iPhone の **設定 → Apple アカウント → サインインとセキュリティ → Apple でサインイン** から Paratrail が消えていることを見ます（消えるまで少しかかることがあります）。
+
+## 10. Apple の地図（Phase 3）
+
+場所さがしと地図を Apple に置きかえるためのものです。関数は `maps`（さがす・Place ID から引く）と `maps-token`（画面の地図のトークン）の2つ。入れても、地図の画面が新しくなる版までは、アプリの見た目は変わりません。
+
+**10-1.** Apple の **Certificates, Identifiers & Profiles → Keys → ＋**：
+   - 名前：`Paratrail Maps`
+   - **MapKit JS** だけにチェック → **Configure** で Maps ID に `maps.com.waku68.paratrail`
+   - **Download** で `.p8` を `$HOME\Documents\paratrail-keys` に保存します（1回だけ）。**Key ID** を控えます。
+   - `docs/apple-setup.md` の 2 の鍵とは**別の鍵**にします（9-1 と同じ理由）。
+
+**10-2.** Supabase の **Edge Functions → Secrets** で、次の2つを足します（`APPLE_TEAM_ID` は 9-3 で入れたものを使います）：
+
+| Name | 中身 |
+|---|---|
+| `APPLE_MAPS_KEY_ID` | 10-1 の Key ID（10文字） |
+| `APPLE_MAPS_KEY_P8` | 10-1 の `.p8` をメモ帳で開いた中身を全部（改行ごと貼ってかまいません） |
+
+**10-3.** データベースの変更を流します（5-3・5-4 と同じ。先に `--dry-run` で `20261222130000_places.sql` の1つだけが出るのを見ます）。
+
+```powershell
+npx supabase@3.5.0 db push --remote --dry-run
+```
+
+```powershell
+npx supabase@3.5.0 db push --remote
+```
+
+**10-4.** 関数を2つ出します。
+
+```powershell
+npx supabase@3.5.0 functions deploy maps --use-api
+```
+
+```powershell
+npx supabase@3.5.0 functions deploy maps-token --use-api
+```
+
+**Edge Functions** の画面に `maps` と `maps-token` が出て、どちらも **Verify JWT** がオンなら、できています。本当に地図が出るかは、地図の画面が新しくなった TestFlight で見ます。
 
 ## 公開リポジトリなので気をつけること
 

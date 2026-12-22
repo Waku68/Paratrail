@@ -472,6 +472,8 @@
     "delete-account": { "verify_jwt": true },
     // 買ったことを記録する（ログインした本人が呼ぶ）。返金の知らせは Apple が呼ぶので入口では確かめず、関数の中で Apple の署名を確かめる
     "verify-purchase": { "verify_jwt": true },
+    "maps": { "verify_jwt": true },
+    "maps-token": { "verify_jwt": true },
     "appstore-notify": { "verify_jwt": false }
   },
 

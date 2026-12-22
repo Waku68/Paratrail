@@ -3,7 +3,7 @@
 // 1) scope つきのトークンを受けつけるか 2) 日本語・英語でさがせて、Place ID が返るか 3) Place ID から引けるか、一度に何個まで引けるか
 // 環境変数：MAPKIT_KEY_*（なければ APPLE_KEY_*）・APPLE_TEAM_ID（Secrets）。鍵とトークンは出さない
 import { envKey } from './jwt.mjs';
-import { MAPS, mapsServer } from '../supabase/functions/_shared/apple-maps.js';
+import { MAPS, MAX_IDS, mapsServer } from '../supabase/functions/_shared/apple-maps.js';
 import { signJwt } from '../supabase/functions/_shared/apple-jwt.js';
 
 const keys = envKey('MAPKIT');
@@ -25,8 +25,9 @@ if (!keys) { bad++; say('MAPKIT_KEY_* か APPLE_KEY_*・APPLE_TEAM_ID がない'
     for (const near of [{ lat: 35.68, lng: 139.76 }, { lat: 34.7, lng: 135.5 }]) { try { (await maps.search({ q, lang: 'en', near })).forEach((p) => p.id && found.set(p.id, p)); } catch { /* 数を集めるだけ */ } }
   }
   const ids = [...found.keys()];
-  await step(`Place ID から引く（${ids.length} 個、10 個ずつ）`, async () => {
-    const r = await maps.places({ ids, lang: 'ja' });
+  const first = ids.slice(0, MAX_IDS);
+  await step(`Place ID から引く（${first.length} 個）`, async () => {
+    const r = await maps.places({ ids: first, lang: 'ja' });
     const same = r.filter((p) => Math.abs(p.lat - found.get(p.asked).lat) < 0.001 && Math.abs(p.lng - found.get(p.asked).lng) < 0.001).length;
     return `${r.length} 個引けた・同じ場所 ${same} 個`;
   });
