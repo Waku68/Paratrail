@@ -203,6 +203,8 @@ select status_code, content from net._http_response order by id desc limit 1;
 
 **9-2.**（Claude）`delete-account` に取り消しを作った（2026-12-21）。
 
+（9-3〜9-5 は 2026-12-22 に済み。退会で「ご利用ありがとうございました」と出た）
+
 **9-3.**（ユーザー）Supabase の **Edge Functions → Secrets**（Edge Function Secrets。Key と Value を入れて Save）で、次の3つを入れます（名前はこの字のとおり）：
 
 | Name | 中身 |
