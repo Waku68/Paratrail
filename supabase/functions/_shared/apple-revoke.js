@@ -8,33 +8,17 @@
 // 鍵（Team ID・Key ID・.p8）は Edge Functions の Secrets（APPLE_TEAM_ID・APPLE_SIWA_KEY_ID・APPLE_SIWA_KEY_P8）。入っていなければ 'skipped'。
 // Deno（Edge Functions）でも Node（テスト）でも動くように、WebCrypto と fetch だけを使う。fetch はテストのために引数で替えられる。
 
+import { p8Bytes, signJwt } from './apple-jwt.js';
+
+export { p8Bytes };
 export const APPLE = 'https://appleid.apple.com';
 const TIMEOUT = 10_000;
-const subtle = globalThis.crypto.subtle;
 
-const b64u = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-const b64uJson = (o) => b64u(new TextEncoder().encode(JSON.stringify(o)));
 const fromB64u = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(s.length / 4) * 4, '=')), (c) => c.charCodeAt(0));
 
-// .p8 の中身（PEM）を読む。Secrets の画面で改行が \n の文字になっても、頭と終わりの行がなくても読めるように
-export function p8Bytes(p8) {
-  const body = String(p8 ?? '')
-    .replace(/\\n/g, '\n')
-    .replace(/-----(BEGIN|END) [A-Z ]+-----/g, '')
-    .replace(/\s+/g, '');
-  if (!/^[A-Za-z0-9+/]+=*$/.test(body)) throw new Error('p8');
-  return Uint8Array.from(atob(body), (c) => c.charCodeAt(0));
-}
-
 // Apple の API を呼ぶための client_secret（ES256 の JWT）
-export async function clientSecret({ teamId, keyId, p8, clientId, now = Date.now() }) {
-  const key = await subtle.importKey('pkcs8', p8Bytes(p8), { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
-  const iat = Math.floor(now / 1000);
-  const input = `${b64uJson({ alg: 'ES256', kid: keyId })}.${b64uJson({ iss: teamId, iat, exp: iat + 300, aud: APPLE, sub: clientId })}`;
-  // WebCrypto の ECDSA の署名は r と s をつなげた形（JWS の ES256 と同じ）
-  const sig = await subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, new TextEncoder().encode(input));
-  return `${input}.${b64u(sig)}`;
-}
+export const clientSecret = ({ teamId, keyId, p8, clientId, now }) =>
+  signJwt({ teamId, keyId, p8, ttlSec: 300, now, claims: { aud: APPLE, sub: clientId } });
 
 // id_token の中身（署名は見ない。Apple から https で直接受けとったものだけに使う）
 function claims(jwt) {

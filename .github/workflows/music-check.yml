@@ -1,4 +1,4 @@
-# Apple Music API の確かめ（手で動かす）。scripts/music-check.mjs を参照。
+# Apple Music API と Apple の地図の API の確かめ（手で動かす）。scripts/music-check.mjs・scripts/maps-check.mjs を参照。
 name: Music check
 
 on:
@@ -23,3 +23,12 @@ jobs:
           MUSICKIT_KEY_ID: ${{ secrets.MUSICKIT_KEY_ID }}
           MUSICKIT_KEY_P8: ${{ secrets.MUSICKIT_KEY_P8 }}
         run: node scripts/music-check.mjs
+      - name: 地図の API（さがす・Place ID から引く）
+        if: always()
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_KEY_ID: ${{ secrets.APPLE_KEY_ID }}
+          APPLE_KEY_P8: ${{ secrets.APPLE_KEY_P8 }}
+          MAPKIT_KEY_ID: ${{ secrets.MAPKIT_KEY_ID }}
+          MAPKIT_KEY_P8: ${{ secrets.MAPKIT_KEY_P8 }}
+        run: node scripts/maps-check.mjs
