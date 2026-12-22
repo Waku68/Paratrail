@@ -300,13 +300,12 @@ img { max-width: 100%; display: block; }
 
 /* 地図のタブ */
 .map.big-map { height: auto; aspect-ratio: 1 / 1; border-radius: 16px; overflow: hidden; margin-top: 12px; }
-.pin-wrap { background: none; border: none; }
 .pin { width: 22px; height: 22px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 2px 6px rgb(var(--navy-rgb) / .45); }
 .pin.place { background: var(--navy); }
 .pin.wish { background: var(--pink-d); }
 .pin.ph { position: relative; width: 50px; height: 50px; border-radius: 50%; border: 4px solid var(--navy); background: var(--paper); box-shadow: 0 4px 10px rgb(var(--navy-rgb) / .4); }
 .pin.ph.wish { border-color: var(--pink-d); }
-.leaflet-container .pin.ph img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
+.pin.ph img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
 .pin.ph::after { content: ''; position: absolute; left: 50%; bottom: -11px; transform: translateX(-50%); border: 7px solid transparent; border-top: 8px solid var(--navy); border-bottom: 0; }
 .pin.ph.wish::after { border-top-color: var(--pink-d); }
 .legend { font-size: 12px; font-weight: 800; margin: 8px 0 0; display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
@@ -728,7 +727,7 @@ dialog.keep .sheet { display: flex; flex-direction: column; max-height: min(88vh
 .mpop-more { display: block; margin: 6px 0 0 auto; min-height: 32px; padding: 0 2px; border: none; background: none; font-family: var(--en); font-size: 13px; letter-spacing: .08em; }
 @media (prefers-reduced-motion: reduce) { .mpop-bubble.pop-in { animation: none; } }
 /* ピンの横の小さな名前 */
-.pin-box { position: relative; width: 100%; height: 100%; }
+.pin-box { position: relative; }
 .pin-label { position: absolute; left: calc(100% + 3px); top: 50%; transform: translateY(-50%); max-width: 10em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   font-family: var(--jp); font-size: 11px; font-weight: 500; line-height: 1.3; color: var(--navy); pointer-events: none;
   text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff, 0 0 4px #fff; }
@@ -803,8 +802,7 @@ dialog.ask.closing::backdrop { animation: fade .15s ease reverse forwards; }
     #000 calc(100% - var(--leg, 40px)), rgba(0, 0, 0, .4) calc(100% - var(--leg, 40px) + 22px), transparent calc(100% - var(--leg, 40px) + 34px));
   mask-image: linear-gradient(to bottom, transparent 0, transparent var(--fs), rgba(0, 0, 0, .4) calc(var(--fs) + (var(--inset, 140px) - var(--fs)) * .35), #000 var(--inset, 140px),
     #000 calc(100% - var(--leg, 40px)), rgba(0, 0, 0, .4) calc(100% - var(--leg, 40px) + 22px), transparent calc(100% - var(--leg, 40px) + 34px)); }
-/* 下は凡例の文字のところから短くぼかすので、ズームボタンと地図の出典はその上に持ち上げる */
-.places-top > .map.big-map .leaflet-bottom { bottom: var(--leg, 40px); }
+/* 下は凡例の文字のところから短くぼかす。Apple のロゴ・規約のリンク・ズームボタンは、地図の padding でその上に入る（pages/map.js） */
 /* 地図を読めなかったときの字：上のぼかしにかからない所に出す */
 .places-top .map-err { margin: 0; padding: calc(var(--inset, 140px) + 16px) 24px 0; }
 .places-top > .legend .lgi { white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; margin-right: 10px; }
@@ -859,6 +857,8 @@ dialog.ask.closing::backdrop { animation: fade .15s ease reverse forwards; }
 .geo-hit b { display: block; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .geo-hit small { display: block; font-size: 10px; opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .geo-hit.on { background: var(--navy); color: var(--pink); }
+.pin-num { display: grid; place-items: center; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--navy); background: var(--paper); color: var(--navy); font-family: var(--en); font-size: 12px; line-height: 1; box-shadow: 0 2px 6px rgb(var(--navy-rgb) / .4); }
+.pin-num.on { background: var(--navy); color: var(--pink); }
 
 /* 曲：タップで聴く */
 .song { margin: 4px 0 10px; }

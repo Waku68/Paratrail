@@ -46,14 +46,7 @@ for (const b of bundles) {
   lines.push(`| \`${b.file}\` | ${b.name} ${pkgVersion(b.name)}（esbuild でまとめた。中身：${pkgs.join('・')}） |`);
 }
 
-// 2) Leaflet（ふつうの script で読む。CSS の中の画像も）
-fs.mkdirSync(path.join(out, 'leaflet/images'), { recursive: true });
-for (const f of ['leaflet.js', 'leaflet.css']) fs.copyFileSync(path.join(nm, 'leaflet/dist', f), path.join(out, 'leaflet', f));
-for (const f of fs.readdirSync(path.join(nm, 'leaflet/dist/images'))) fs.copyFileSync(path.join(nm, 'leaflet/dist/images', f), path.join(out, 'leaflet/images', f));
-copyLicense('leaflet');
-lines.push(`| \`leaflet/\` | leaflet ${pkgVersion('leaflet')}（dist をそのまま） |`);
-
-// 3) フォント（今と同じ Anton 400・M PLUS 1p 500 と 800）。woff2 だけ使い、1つの fonts.css にまとめる
+// 2) フォント（今と同じ Anton 400・M PLUS 1p 500 と 800）。woff2 だけ使い、1つの fonts.css にまとめる
 const fonts = [['@fontsource/anton', ['400']], ['@fontsource/m-plus-1p', ['500', '800']]];
 fs.mkdirSync(path.join(out, 'fonts/files'), { recursive: true });
 let css = '/* vendor.mjs が作ったもの。手で直さない */\n';

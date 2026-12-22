@@ -144,6 +144,14 @@ test('行きたいところ → 行った！：相手は種類・日付・本文
   assert.equal(went.author, A1.id, '書いた人は元のまま');
 
   const [w2] = ok(await as(A1, '/rest/v1/entries', { method: 'POST', body: { section: 'wish', title: 'もうひとつ', couple_id: coupleA } }), 'もうひとつ');
+  // 場所がまだ決まっていなければ、「行った！」のときに相手が入れられる（決まっていれば上のとおり変えられない）
+  const [w3] = ok(await as(A1, '/rest/v1/entries', { method: 'POST', body: { section: 'wish', title: '場所なし', couple_id: coupleA } }), '場所なし');
+  const [went3] = ok(await as(A2, `/rest/v1/entries?id=eq.${w3.id}`, { method: 'PATCH', body: { section: 'place', place_id: 'I1234ABC' } }), '場所といっしょに「行った！」');
+  assert.equal(went3.place_id, 'I1234ABC');
+  const [w4] = ok(await as(A1, '/rest/v1/entries', { method: 'POST', body: { section: 'wish', title: '場所あり', place_id: 'IOLD', couple_id: coupleA } }), 'Place ID あり');
+  const [went4] = ok(await as(A2, `/rest/v1/entries?id=eq.${w4.id}`, { method: 'PATCH', body: { section: 'place', place_id: 'INEW', lat: 1, lng: 2 } }), 'Place ID があるものを「行った！」');
+  assert.deepEqual([went4.place_id, went4.lat, went4.lng], ['IOLD', null, null], '決まっている場所は元のまま');
+
   denied(await as(A2, `/rest/v1/entries?id=eq.${w2.id}`, { method: 'PATCH', body: { section: 'value' } }), '相手の行きたいところをお題に変える（今の作りの小さな穴）', GUARD);
   denied(await as(A2, `/rest/v1/entries?id=eq.${w2.id}`, { method: 'PATCH', body: { section: 'secret' } }), '相手の行きたいところを secret に変える', GUARD);
   denied(await as(A2, `/rest/v1/entries?id=eq.${w2.id}`, { method: 'PATCH', body: { title: '名前だけ' } }), '相手の行きたいところの名前だけ変える', GUARD);

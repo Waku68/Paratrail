@@ -32,3 +32,27 @@ jobs:
           MAPKIT_KEY_ID: ${{ secrets.MAPKIT_KEY_ID }}
           MAPKIT_KEY_P8: ${{ secrets.MAPKIT_KEY_P8 }}
         run: node scripts/maps-check.mjs
+      - run: npm ci
+        if: always()
+        working-directory: tests
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+      - name: 画面の地図（MapKit JS。本物を Chrome で動かす）
+        if: always()
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_KEY_ID: ${{ secrets.APPLE_KEY_ID }}
+          APPLE_KEY_P8: ${{ secrets.APPLE_KEY_P8 }}
+          MAPKIT_KEY_ID: ${{ secrets.MAPKIT_KEY_ID }}
+          MAPKIT_KEY_P8: ${{ secrets.MAPKIT_KEY_P8 }}
+          CHROME: /usr/bin/google-chrome
+          SHOTS: ${{ runner.temp }}/mapkit
+        run: node scripts/mapkit-check.mjs
+      # 地図の絵だけ（鍵・トークン・ふたりのものは写らない）
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: mapkit
+          path: ${{ runner.temp }}/mapkit
+          retention-days: 3
+          if-no-files-found: ignore

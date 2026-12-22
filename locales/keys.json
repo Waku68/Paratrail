@@ -652,9 +652,6 @@
   "places.couldntLoadTheMap": {
     "desc": "場所えらび：地図の部品を読めなかったときのエラー"
   },
-  "places.gsiJapan": {
-    "desc": "場所えらび：検索の候補の出どころ（国土地理院）。日本以外では使わない"
-  },
   "places.locationSet": {
     "desc": "場所えらび：場所がえらんであるときの字"
   },
@@ -667,8 +664,14 @@
   "places.notFoundTryAShorter": {
     "desc": "場所えらび：見つからなかったときの字"
   },
-  "places.notRightPickAnotherBelow": {
-    "desc": "場所えらび：候補が2つ以上あるときの字"
+  "places.tapToPlace": {
+    "desc": "場所えらび：さがした候補を押したけれど、Apple の番号（Place ID）がなくて保存できない場所のとき。地図はその場所へ動いている"
+  },
+  "places.pickFromResults": {
+    "desc": "場所えらび：さがした結果が出たとき。候補の列と、地図の上の番号つきのピンのどちらを押してもえらべる"
+  },
+  "places.tooMany": {
+    "desc": "場所えらび：1日にさがせる回数の上限に届いたとき"
   },
   "places.youCanAlsoTapThe": {
     "desc": "場所えらび：地図の下の説明"

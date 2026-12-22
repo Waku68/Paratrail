@@ -229,7 +229,7 @@ npx supabase@3.5.0 functions deploy delete-account --use-api
 
 ## 10. Apple の地図（Phase 3）
 
-場所さがしと地図を Apple に置きかえるためのものです。関数は `maps`（さがす・Place ID から引く）と `maps-token`（画面の地図のトークン）の2つ。入れても、地図の画面が新しくなる版までは、アプリの見た目は変わりません。
+場所さがしと地図を Apple に置きかえるためのものです。関数は `maps`（さがす・Place ID から引く）と `maps-token`（画面の地図のトークン）の2つ。新しい地図の画面は、次の TestFlight から入ります。**それまでに、この 10 を全部すませてください**（入れていないと、地図が出ません）。今のビルドの見た目は変わりません。
 
 **10-1.** Apple の **Certificates, Identifiers & Profiles → Keys → ＋**：
    - 名前：`Paratrail Maps`
@@ -244,7 +244,7 @@ npx supabase@3.5.0 functions deploy delete-account --use-api
 | `APPLE_MAPS_KEY_ID` | 10-1 の Key ID（10文字） |
 | `APPLE_MAPS_KEY_P8` | 10-1 の `.p8` をメモ帳で開いた中身を全部（改行ごと貼ってかまいません） |
 
-**10-3.** データベースの変更を流します（5-3・5-4 と同じ。先に `--dry-run` で `20261222130000_places.sql` の1つだけが出るのを見ます）。
+**10-3.** データベースの変更を流します（5-3・5-4 と同じ。先に `--dry-run` で `20261222130000_places.sql` と `20261222140000_went_place.sql` の2つだけが出るのを見ます）。
 
 ```powershell
 npx supabase@3.5.0 db push --remote --dry-run
