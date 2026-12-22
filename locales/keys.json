@@ -482,13 +482,10 @@
     "desc": "設定：自分の名前の欄の名前（読み上げの名前にも使う）"
   },
   "settings.seenByBothOfYou": {
-    "desc": "設定：ふたりで共有する設定のまとまりの小さな説明"
-  },
-  "settings.changesHereDontAffectYour": {
-    "desc": "設定：この端末だけの設定のまとまりの説明"
+    "desc": "読み上げの名前：設定のふたりのカード（名前・付き合いはじめた日・写真の枚数。ふたりで共有）"
   },
   "settings.loginBackup": {
-    "desc": "設定：アカウントのまとまりの小さな説明"
+    "desc": "読み上げの名前：設定の、バックアップ・ツアー・ログアウトのカード"
   },
   "settings.backupRestore": {
     "desc": "設定：バックアップと復元の欄（押すとひらく）の題"
@@ -544,16 +541,8 @@
   "settings.haptics": {
     "desc": "設定（DEVICE）：振動のオン・オフの欄の題。アプリの中だけに出る（設計書 §3.8。効果音はない）"
   },
-  "settings.hapticsOn": {
-    "desc": "設定：振動の欄の選択肢「オン」（保存・送信などで iPhone が軽く振動する）",
-    "english": true
-  },
-  "settings.hapticsOff": {
-    "desc": "設定：振動の欄の選択肢「オフ」（このアプリでは振動しない）",
-    "english": true
-  },
   "settings.hapticsLead": {
-    "desc": "設定：振動の欄の下の説明。いつ振動するか（保存・送信・気分をえらぶなど）と、iPhone（iOS）の設定「サウンドと触覚」の「システムの触覚」がオフなら、ここがオンでも振動しないこと。「サウンドと触覚」「システムの触覚」は、その言語の iOS の設定の画面の名前にする"
+    "desc": "設定：振動のスイッチの下の説明。iPhone（iOS）の設定「サウンドと触覚」の「システムの触覚」がオフなら、ここがオンでも振動しないこと。「サウンドと触覚」「システムの触覚」は、その言語の iOS の設定の画面の名前にする"
   },
   "settings.language": {
     "desc": "設定：表示の言語の欄の題"
@@ -1044,7 +1033,7 @@
     }
   },
   "settings.sharedLead": {
-    "desc": "設定：SHARED の説明。{tag} には「自分だけ」の印（小さな札）が入る",
+    "desc": "設定：名前のシートの説明。{tag} には「自分だけ」の印（小さな札）が入る",
     "params": {
       "tag": "「自分だけ」の印（画面の部品）"
     }
@@ -1633,20 +1622,8 @@
     "desc": "設定：バックアップのファイルから、なくなった記録を戻すボタン（ファイルをえらぶ）",
     "english": true
   },
-  "settings.groupShared": {
-    "desc": "設定：ふたりで共有する設定のまとまりの見出し",
-    "english": true
-  },
   "settings.saveName": {
     "desc": "設定：名前を保存するボタン",
-    "english": true
-  },
-  "settings.groupDevice": {
-    "desc": "設定：この端末だけの設定のまとまりの見出し",
-    "english": true
-  },
-  "settings.groupAccount": {
-    "desc": "設定：ログインとバックアップのまとまりの見出し",
     "english": true
   },
   "settings.switchTo": {
@@ -1673,10 +1650,6 @@
   },
   "settings.logOut": {
     "desc": "設定：ログアウトするボタン",
-    "english": true
-  },
-  "settings.fineTune": {
-    "desc": "設定：色のテーマを細かく調整する欄をひらく見出し",
     "english": true
   },
   "settings.resetTheme": {
@@ -2288,10 +2261,6 @@
   "pair.noStartDate": {
     "desc": "設定：付き合いはじめた日がまだないとき"
   },
-  "pair.change": {
-    "desc": "設定・付き合いはじめた日：なおすダイアログを開くボタン",
-    "english": true
-  },
   "pair.set": {
     "desc": "ホーム・設定（付き合いはじめた日がまだないとき）：日付をえらぶダイアログを開くボタン。入れる確認のボタンの大きな字も同じ",
     "english": true
@@ -2604,18 +2573,11 @@
     "english": true
   },
   "tour.skip": {
-    "desc": "ツアー：ツアーを飛ばして閉じるボタン（設定の GUIDE からもう一度見られる）",
+    "desc": "ツアー：ツアーを飛ばして閉じるボタン（設定の TAKE THE TOUR からもう一度見られる）",
     "english": true
-  },
-  "settings.groupGuide": {
-    "desc": "設定：初めての人へのツアーをもう一度見るまとまりの見出し",
-    "english": true
-  },
-  "settings.guideLead": {
-    "desc": "設定の GUIDE：まとまりの説明（初めに出たツアーをもう一度見られる）"
   },
   "settings.takeTour": {
-    "desc": "設定の GUIDE：ツアーをはじめからもう一度見るボタン（HOME にもどってはじまる）",
+    "desc": "設定：ツアーをはじめからもう一度見るボタン（HOME にもどってはじまる）",
     "english": true
   },
   "quota.title": {
@@ -2758,5 +2720,9 @@
       "n": "バックアップの中の、戻す写真の枚数（区切りつき）",
       "left": "置ける残りの枚数（区切りつき）"
     }
+  },
+  "settings.customColor": {
+    "desc": "設定：色のテーマの今の値。スライダーでえらんだ色が、用意した6色のどれでもないとき",
+    "english": true
   }
 }

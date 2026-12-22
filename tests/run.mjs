@@ -104,7 +104,9 @@ const errors = [];
 // 流れが途中で落ちると、その先で待っていたもの（ダウンロード待ちなど）があとで時間切れになる。ここで落ちると結果が出ないので、エラーとして残して続ける
 process.on('unhandledRejection', (e) => { errors.push(`UNHANDLED: ${String(e?.message ?? e).split('\n')[0]}`); });
 // 設定の行（題と今の値。押すと開く）を、ぜんぶ開いておく
-const openFolds = (page) => page.evaluate(() => document.querySelectorAll('details.sfold').forEach((d) => { d.open = true; }));
+// 設定の行を押して、下から出るシートを開く（前のシートが開いていたら閉じてから）
+const closeSet = async (page) => { if (await page.locator('.lowsheet[open]').count()) { await page.locator('.lowsheet .x').click(); await page.waitForTimeout(300); } };
+const openSet = async (page, key) => { await closeSet(page); await page.locator(`[data-row=${key}]`).click(); await page.waitForTimeout(350); };
 
 // Apple でサインインの代役（ios/App/App/AppleSignInPlugin.swift のかわり。ページの中で動く）。
 // window.Capacitor.Plugins.AppleSignIn に入れる（isNativePlatform は入れないので、ほかはブラウザのまま。アプリの代役 fakeCapacitor は、これを引きつぐ）。
@@ -336,24 +338,50 @@ async function demoFlow(browser, lang) {
   await page.locator('#mood-add .strip .day').nth(14).click(); await snap('mood-dup-day');
   await page.locator('#mood-add button', { hasText: 'DELETE THIS DAY' }).click(); await page.locator('dialog.ask[open] .btn').first().click(); await snap('mood-deleted');
   await page.locator('#mood-add button[type=submit]').click(); await snap('mood-error', 200);
-  // SETTINGS：初めはどの行も閉じていて、題の横に今の値が出る。押すと開き、変えると値も変わる
+  // SETTINGS：どの行にも今の値が出ていて、押すとシートが下から出る。変えると行の値も変わる
   await go(page, '#/more/settings'); await page.waitForTimeout(300);
   {
-    const vals = () => page.locator('.sitem.sfold > summary .sval').allTextContents();
-    const want = lang === 'en' ? ['あお', 'ALL ENGLISH', 'ORIGINAL', 'CORK & PINS'] : ['あお', 'JP + EN', 'いつもの', 'コルクと画鋲'];
-    if (JSON.stringify(await vals()) !== JSON.stringify(want) || await page.locator('.sfold[open]').count()) errors.push(`[${lang}] 設定の行の値がちがう・初めから開いている（${JSON.stringify(await vals())}）`);
-    const board = page.locator('.sitem.sfold').nth(3);
-    await board.locator('summary').click(); await board.locator('.chip').nth(1).click();
-    if ((await vals())[3] !== (lang === 'en' ? 'WHITEBOARD & MAGNETS' : 'ホワイトボードと磁石')) errors.push(`[${lang}] ボードを変えても、設定の行の値が変わらない（${(await vals())[3]}）`);
-    await board.locator('.chip').nth(0).click(); await board.locator('summary').click();
+    const bad = (msg) => errors.push(`[${lang}] ${msg}`);
+    const vals = () => page.locator('.srow .sval').allTextContents();
+    const want = lang === 'en' ? ['ORIGINAL', 'CORK & PINS', 'ALL ENGLISH'] : ['いつもの', 'コルクと画鋲', 'JP + EN'];
+    if (JSON.stringify(await vals()) !== JSON.stringify(want) || await page.locator('.lowsheet').count()) bad(`設定の行の値がちがう・初めからシートが開いている（${JSON.stringify(await vals())}）`);
+    if (await page.locator('.set-me').textContent() !== 'あお' || await page.locator('.pair-name').textContent() !== 'はる') bad('設定のカードに、ふたりの名前が出ていない');
+    await openSet(page, 'board'); await page.locator('.lowsheet .chip').nth(1).click();
+    if ((await vals())[1] !== (lang === 'en' ? 'WHITEBOARD & MAGNETS' : 'ホワイトボードと磁石')) bad(`ボードを変えても、設定の行の値が変わらない（${(await vals())[1]}）`);
+    await page.locator('.lowsheet .chip').nth(0).click();
+    // 閉じる：外側をタップ・持ち手を下へ引く
+    await page.mouse.click(195, 40); await page.waitForTimeout(300);
+    if (await page.locator('.lowsheet').count()) bad('外側をタップしても、設定のシートが閉じない');
+    // 色のテーマ：6色のボタンとスライダーが、はじめから両方出ている。どちらでえらんでも、もう片方と行の値がついてくる
+    await openSet(page, 'theme');
+    const picks = page.locator('.theme-picks .pick'), hue = page.locator('.lowsheet .hue');
+    const pressed = () => page.locator('.theme-picks .pick[aria-pressed=true]').evaluateAll((l) => l.map((b) => b.dataset.pick).join());
+    const pink = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--pink').trim());
+    if (await picks.count() !== 6 || !(await picks.last().isVisible()) || !(await hue.isVisible())) bad('色のシートに、6色のボタンとスライダーが両方出ていない');
+    const first = await pink();
+    await hue.fill('100');
+    if (await pink() === first || await pressed() !== '' || (await vals())[0] !== 'CUSTOM' || await page.locator('.pick-name').textContent() !== 'CUSTOM') bad(`スライダーで色が変わらない・値が CUSTOM にならない（${await pressed()} ${(await vals())[0]}）`);
+    await snap('settings-hue', 200);
+    await picks.nth(4).click();
+    if (await hue.inputValue() !== '205' || await pressed() !== 'sky') bad(`色のボタンを押しても、スライダーがついてこない（${await hue.inputValue()} ${await pressed()}）`);
+    await page.locator('.lowsheet button', { hasText: 'RESET' }).click();
+    if (await pressed() !== 'original' || await pink() !== first) bad(`RESET で、いつもの色に戻らない（${await pressed()}）`);
+    const head = await page.locator('.low-head h2').boundingBox();
+    await page.mouse.move(head.x + 10, head.y + 10); await page.mouse.down(); await page.mouse.move(head.x + 10, head.y + 130, { steps: 5 }); await page.mouse.up(); await page.waitForTimeout(300);
+    if (await page.locator('.lowsheet').count()) bad('持ち手を下へ引いても、設定のシートが閉じない');
   }
   // 名前・色・言語・人の切りかえ
-  await openFolds(page);
-  await page.locator('.sitem input[type=text]').first().fill('あおくん'); await page.locator('.sitem .btn').first().click(); await snap('settings-name');
-  await page.locator('.theme-chips .chip').nth(3).click(); await snap('settings-theme');
-  await go(page, '#/mood'); await snap('mood-themed'); await go(page, '#/map'); await snap('map-themed', 1200);
-  await go(page, '#/more/settings'); await page.waitForTimeout(300); await openFolds(page);
-  await page.locator('.sitem .chips .chip', { hasText: lang === 'en' ? 'JP + EN' : 'ALL ENGLISH' }).click(); await snap('settings-lang');
+  await openSet(page, 'name');
+  await page.locator('.lowsheet input[type=text]').fill('あおくん'); await page.locator('.lowsheet .btn').click(); await snap('settings-name');
+  if (await page.locator('.lowsheet').count() || await page.locator('.set-me').textContent() !== 'あおくん') errors.push(`[${lang}] 名前を変えても、シートが閉じない・カードの名前が変わらない`);
+  await openSet(page, 'theme'); await page.locator('.theme-picks .pick').nth(3).click(); await snap('settings-theme');
+  await go(page, '#/mood'); await snap('mood-themed');
+  if (await page.locator('.lowsheet').count()) errors.push(`[${lang}] ほかの画面へ動いても、設定のシートが残る`);
+  await go(page, '#/map'); await snap('map-themed', 1200);
+  await go(page, '#/more/settings'); await page.waitForTimeout(300); await openSet(page, 'lang');
+  await page.locator('.lowsheet .chip', { hasText: lang === 'en' ? 'JP + EN' : 'ALL ENGLISH' }).click(); await snap('settings-lang');
+  if (await page.locator('.low-head h2').textContent() !== (lang === 'en' ? '表示の言語' : 'Language')) errors.push(`[${lang}] 言語を変えても、開いているシートが前の言語のまま`);
+  await closeSet(page);
   await page.locator('button', { hasText: 'SWITCH TO' }).click(); await snap('settings-switched');
   await routesTour(page, snap);
   // 再読みこみしても同じ
@@ -386,9 +414,9 @@ async function demoFlow(browser, lang) {
   await choose(() => page.locator('.slot.a').click());
   await page.waitForTimeout(600); await ed().locator('button', { hasText: 'DONE' }).click(); await snap('hero-set', 900);
   // バックアップ（まとめる部品は読みこめないので、文章だけのファイルになる）
-  await go(page, '#/more/settings'); await page.waitForTimeout(300); await openFolds(page);
+  await go(page, '#/more/settings'); await page.waitForTimeout(300); await openSet(page, 'backup');
   const dl = page.waitForEvent('download');
-  await page.locator('button', { hasText: 'SAVE BACKUP' }).click();
+  await page.locator('.lowsheet button', { hasText: 'SAVE BACKUP' }).click();
   const d = await dl; fs.writeFileSync(path.join(out, `demo-${lang}-backup-${d.suggestedFilename()}.json`), fs.readFileSync(await d.path()));
   await snap('backup', 500);
   await page.locator('dialog.ask[open] .btn').first().click().catch(() => {});
@@ -396,7 +424,7 @@ async function demoFlow(browser, lang) {
     const db = () => page.evaluate(() => JSON.parse(localStorage.getItem('paratrail-demo')));
     const log = (...a) => console.log(`[${lang}]`, ...a);
     const dz = page.waitForEvent('download');
-    await page.locator('button', { hasText: 'SAVE BACKUP' }).click();
+    await page.locator('.lowsheet button', { hasText: 'SAVE BACKUP' }).click();
     const z = await dz; const zipPath = path.join(out, `demo-${lang}-${z.suggestedFilename()}`); await z.saveAs(zipPath);
     log('backup file:', z.suggestedFilename(), fs.statSync(zipPath).size, 'bytes');
     const before = await db();
@@ -407,24 +435,26 @@ async function demoFlow(browser, lang) {
     await page.locator('dialog.ask[open] .btn').first().click(); await page.waitForTimeout(500);
     const mid = await db();
     log('deleted:', !mid.entries.some((e) => e.id === target.id), 'entries', before.entries.length, '→', mid.entries.length);
-    await go(page, '#/more/settings'); await page.waitForTimeout(300); await openFolds(page);
+    await go(page, '#/more/settings'); await page.waitForTimeout(300); await openSet(page, 'backup');
     let fc = page.waitForEvent('filechooser');
-    await page.locator('button', { hasText: 'RESTORE' }).click(); await (await fc).setFiles(zipPath);
+    await page.locator('.lowsheet button', { hasText: 'RESTORE' }).click(); await (await fc).setFiles(zipPath);
     await snap('restore-ask', 900);
     log('ask text:', await page.locator('dialog.ask[open] .ask-text').textContent());
     await page.locator('dialog.ask[open] .btn').first().click(); await snap('restored', 900);
     const after = await db(); const back = after.entries.find((e) => e.id === target.id);
     log('restored:', !!back, 'same date/created:', back?.created_at === target.created_at && back?.date === target.date, 'photo:', String(back?.photo).slice(0, 22),
       'comments back:', after.comments.filter((c) => c.entry_id === target.id).length, 'of', tc, 'entries', after.entries.length);
+    if (await page.locator('.lowsheet').count()) errors.push(`[${lang}] 戻し終えたのに、シートが開いたまま`);
+    await openSet(page, 'backup');
     fc = page.waitForEvent('filechooser');
-    await page.locator('button', { hasText: 'RESTORE' }).click(); await (await fc).setFiles(zipPath);
+    await page.locator('.lowsheet button', { hasText: 'RESTORE' }).click(); await (await fc).setFiles(zipPath);
     await snap('restore-nothing', 900);
     log('2nd time:', await page.locator('dialog.ask[open] .ask-title, dialog.ask[open] h2').first().textContent());
     await page.locator('dialog.ask[open] .btn').first().click(); await page.waitForTimeout(300);
     // こわれたファイル
     const bad = path.join(out, 'bad.json'); fs.writeFileSync(bad, '{"x":1}');
     fc = page.waitForEvent('filechooser');
-    await page.locator('button', { hasText: 'RESTORE' }).click(); await (await fc).setFiles(bad);
+    await page.locator('.lowsheet button', { hasText: 'RESTORE' }).click(); await (await fc).setFiles(bad);
     await page.waitForTimeout(600);
     log('bad file:', await page.locator('dialog.ask[open] .ask-title, dialog.ask[open] h2').first().textContent());
     await page.locator('dialog.ask[open] .btn').first().click(); await page.waitForTimeout(300);
@@ -564,18 +594,18 @@ async function placesMorePhotos(page, snap, lang, IMG, choose, ed) {
     await page.locator('dialog.modal[open] .mph-add').click(); await (await fc).setFiles([IMG, IMG2]); await page.waitForTimeout(600);
     await submit(page); await page.waitForTimeout(900);
     await page.locator('dialog[open] .x').click(); await page.waitForTimeout(300);
-    await go(page, '#/more/settings'); await page.waitForTimeout(300); await openFolds(page);
+    await go(page, '#/more/settings'); await page.waitForTimeout(300); await openSet(page, 'backup');
     const dz = page.waitForEvent('download');
-    await page.locator('button', { hasText: 'SAVE BACKUP' }).click();
+    await page.locator('.lowsheet button', { hasText: 'SAVE BACKUP' }).click();
     const zipPath = path.join(out, `demo-${lang}-more-photos-backup.zip`); await (await dz).saveAs(zipPath);
     await go(page, '#/map'); await page.waitForTimeout(900);
     await openRow(page, '写真がたくさんの場所'); await page.waitForTimeout(400);
     await page.locator('dialog[open] button', { hasText: 'DELETE' }).click(); await page.waitForTimeout(300);
     await page.locator('dialog.ask[open] .btn').first().click(); await page.waitForTimeout(600);
     check(!(await db()).entries.some((e) => e.title === '写真がたくさんの場所'), 'バックアップの確認：消せていない');
-    await go(page, '#/more/settings'); await page.waitForTimeout(300); await openFolds(page);
+    await go(page, '#/more/settings'); await page.waitForTimeout(300); await openSet(page, 'backup');
     fc = page.waitForEvent('filechooser');
-    await page.locator('button', { hasText: 'RESTORE' }).click(); await (await fc).setFiles(zipPath); await page.waitForTimeout(900);
+    await page.locator('.lowsheet button', { hasText: 'RESTORE' }).click(); await (await fc).setFiles(zipPath); await page.waitForTimeout(900);
     await page.locator('dialog.ask[open] .btn').first().click(); await page.waitForTimeout(900);
     row = (await db()).entries.find((e) => e.title === '写真がたくさんの場所');
     console.log(`[${lang}] more_photos restored:`, row?.more_photos?.length, 'cover:', !!row?.photo);
@@ -641,7 +671,7 @@ async function liveFlow(browser) {
   const loose = await page.evaluate((C1) => ['entries', 'comments', 'moods'].flatMap((t) => window.__fake.tables[t].filter((r) => r.couple_id !== C1).map((r) => `${t}:${r.title ?? r.id}`)), C1);
   check(!loose.length, `ふたりの付いていない行がある（${loose.join(', ')}）`);
   check(await page.evaluate((C1) => window.__fake.channels.some((c) => c.joined && c.name === `couple:${C1}` && c.opts?.config?.private), C1), '相手の更新の知らせ（今のふたりの非公開チャンネル）に入っていない');
-  await go(page, '#/more/settings'); await page.waitForTimeout(300); await openFolds(page);
+  await go(page, '#/more/settings'); await page.waitForTimeout(300);
   await snap('settings-open');
   check(!(await page.locator('input[type=password], .pwform').count()), '設定にパスワードの欄が残っている（Apple でサインインだけになった）');
   await page.locator('button', { hasText: 'LOG OUT' }).click(); await snap('logged-out', 700);
@@ -832,7 +862,7 @@ async function welcomeFlow(browser) {
   const uid = () => fake(() => window.__fake.session?.user.id);
   const nameOf = (id) => fake((id) => window.__fake.tables.profiles.find((p) => p.id === id)?.display_name, id);
   const logOut = async () => {
-    await go(page, '#/more/settings'); await page.waitForTimeout(300); await openFolds(page);
+    await go(page, '#/more/settings'); await page.waitForTimeout(300);
     await page.locator('button', { hasText: 'LOG OUT' }).click(); await page.waitForTimeout(700);
   };
   // 共有シートのかわり：送ろうとした文を覚えておく
@@ -1010,7 +1040,7 @@ async function welcomeEnFlow(browser) {
   check(/^Valid until .+\. Works once\.$/.test(await page.locator('.welcome-invite .muted').first().textContent().catch(() => '')), '英語の招待コードの期限の文がちがう');
   const code = await page.locator('.invite-code').textContent().catch(() => '');
   await page.locator('.welcome-go .btn', { hasText: 'START' }).click(); await page.waitForTimeout(1200);
-  await go(page, '#/more/settings'); await page.waitForTimeout(300); await openFolds(page);
+  await go(page, '#/more/settings'); await page.waitForTimeout(300);
   await page.locator('button', { hasText: 'LOG OUT' }).click(); await page.waitForTimeout(700);
   await signIn(page, 'en2'); await page.waitForTimeout(1200);
   await page.locator('.welcome-form input').fill('zqxBo'); await next();
@@ -1052,13 +1082,14 @@ async function pairFlow(browser) {
   const cancelAsk = async () => { await asked().locator('.btn.ghost').click(); await page.waitForTimeout(400); };
   const sheet = () => page.locator('dialog.pair-sheet[open]');
   const sheetErr = async () => (await sheet().locator('p.err').textContent().catch(() => '')) || '';
-  const settings = async () => { await go(page, '#/more/settings'); await page.waitForTimeout(600); await openFolds(page); await page.waitForTimeout(100); };
+  const settings = async () => { await go(page, '#/more/settings'); await page.waitForTimeout(600); await closeSet(page); };
   const focus = async (wait = 1200) => { await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await page.waitForTimeout(wait); };
   const row = (id) => fake((id) => ({ ...window.__fake.tables.couples.find((c) => c.id === id) }), id);
   const members = (id) => fake((id) => window.__fake.tables.couple_members.filter((m) => m.couple_id === id && !m.left_at).map((m) => m.user_id).sort(), id);
   const uid = () => fake(() => window.__fake.session?.user.id);
   const days = async () => Number(await page.locator('.big.first').textContent().catch(() => 'NaN'));
-  const inDanger = (text) => page.locator('.fold-body button.btn.danger', { hasText: text });
+  // いちばん下の赤い字（unpair・delete）を押して、シートの赤いボタン
+  const inDanger = async (key) => { await openSet(page, key); return page.locator('.lowsheet .btn.danger'); };
   const closed = () => page.locator('.welcome-closed');
   const offline = async (on) => { await fake((on) => { window.__fake.offline = on; if (!on) window.dispatchEvent(new Event('online')); }, on); await page.waitForTimeout(on ? 100 : 1200); };
   const writeDislike = async (title) => {
@@ -1078,12 +1109,13 @@ async function pairFlow(browser) {
   await snap('settings');
   check((await page.locator('.pair-name').textContent().catch(() => '')) === 'haru', '設定に相手の名前が出ていない');
   check((await page.locator('.pair-day').textContent().catch(() => '')) === '2024.06.28', '設定に付き合いはじめた日が出ていない');
-  check(await inDanger('UNPAIR').count() === 1 && await inDanger('DELETE ACCOUNT').count() === 1, 'ペアを解除・アカウントを削除のボタンがない');
-  check(await page.locator('.fold-body button', { hasText: 'SAVE BACKUP' }).count() === 2, 'ペアを解除のところに、バックアップをすすめるボタンがない');
+  check(((await (await inDanger('delete')).textContent()) || '').includes('DELETE ACCOUNT') && ((await (await inDanger('unpair')).textContent()) || '').includes('UNPAIR'), 'ペアを解除・アカウントを削除のボタンがない');
+  check(await page.locator('.lowsheet button', { hasText: 'SAVE BACKUP' }).count() === 1, 'ペアを解除のところに、バックアップをすすめるボタンがない');
+  await snap('settings-unpair', 100); await closeSet(page);
   check(!(await page.locator('.pair-invite').count()), '相手がいるのに、招待コードの欄が出ている');
 
   /* 付き合いはじめた日をなおす：「前 → 新しい」とホームの日数を見せて確かめる。やめたら変えない */
-  await page.locator('.pair-date button', { hasText: 'CHANGE' }).click(); await page.waitForTimeout(400);
+  await page.locator('.pair-date').click(); await page.waitForTimeout(400);
   check(await sheet().locator('input.month-native').getAttribute('max') === '2026-11-28', '付き合いはじめた日に、先の日がえらべる');
   await sheet().locator('input.month-native').fill('2024-07-01'); await page.waitForTimeout(200);
   await snap('date-sheet', 100);
@@ -1159,7 +1191,7 @@ async function pairFlow(browser) {
   await writeDislike('zqx送る前');
   check(await pending() === 1, 'つながらないのに、書きこみが送る予定に入らない');
   await settings();
-  await inDanger('UNPAIR').click(); await page.waitForTimeout(300);
+  await (await inDanger('unpair')).click(); await page.waitForTimeout(300);
   await okAsk(1500);
   check((await askText()).includes('まだ送っていない書きこみがあります'), `送っていない書きこみがあるのに、止めずに解除しようとした（${(await askText()).slice(0, 80)}）`);
   check(!(await row(C1)).closing_at, '送っていない書きこみがあるのに、解除した');
@@ -1172,17 +1204,17 @@ async function pairFlow(browser) {
   await settings();
   // 解除の前にすすめるバックアップ（SAVE BACKUP）。あとで新しいふたりに戻す
   const dlB = page.waitForEvent('download');
-  await page.locator('.fold-body', { has: page.locator('button.btn.danger', { hasText: 'UNPAIR' }) }).locator('button', { hasText: 'SAVE BACKUP' }).click();
+  await openSet(page, 'unpair'); await page.locator('.lowsheet button', { hasText: 'SAVE BACKUP' }).click();
   const fileB = await dlB;
   const backupPath = path.join(out, 'live-pair-backup.zip'); await fileB.saveAs(backupPath); await page.waitForTimeout(600);
   check(fileB.suggestedFilename().endsWith('.zip') && !(await asked().count()), `解除の前のバックアップが zip にならない（${fileB.suggestedFilename()}）`);
   if (await asked().count()) await okAsk(300);
-  await inDanger('UNPAIR').click(); await page.waitForTimeout(300);
+  await (await inDanger('unpair')).click(); await page.waitForTimeout(300);
   check((await askText()).includes('ペアを解除しますか？') && await asked().locator('.btn.danger').count() === 1, 'ペアを解除する前に、赤いボタンで確かめていない');
   await snap('unpair-ask', 100);
   await cancelAsk();
   check(!(await row(C1)).closing_at, 'やめたのに解除した');
-  await inDanger('UNPAIR').click(); await page.waitForTimeout(300);
+  await (await inDanger('unpair')).click(); await page.waitForTimeout(300);
   await fake(() => { window.__fake.loseOnce = new Set(['unpair']); });   // 解除できたのに返事が届かない
   await okAsk(1800);
   check(!(await askText()).includes('うまくいきませんでした'), `解除できたのに返事が届かなかっただけで、うまくいかなかったと出る（${(await askText()).slice(0, 60)}）`);
@@ -1243,9 +1275,9 @@ async function pairFlow(browser) {
   await settings();
   check(((await page.locator('.sitem', { hasText: '相手' }).first().textContent().catch(() => '')) || '').includes('まだ相手がいません'), '1人なのに、まだ相手がいないと出ていない');
   check(code1 && (await page.locator('.pair-invite .invite-code').textContent().catch(() => '')) === shownCode(code1), '設定に、今の招待コードが出ていない');
-  check((await page.locator('details.sfold summary', { hasText: 'ふたりの場所をとじる' }).count()) === 1 && await inDanger('CLOSE THIS SPACE').count() === 1, '1人なのに「ペアを解除」になっている');
+  check((await page.locator('[data-row=unpair]').textContent()) === 'ふたりの場所をとじる' && ((await (await inDanger('unpair')).textContent()) || '').includes('CLOSE THIS SPACE'), '1人なのに「ペアを解除」になっている');
   check(((await page.locator('.sitem', { hasText: 'とじたふたりの場所' }).textContent().catch(() => '')) || '').includes('11月28日からとじています'), '設定に、とじたふたりが出ていない');
-  await snap('settings-solo');
+  await closeSet(page); await snap('settings-solo');
   /* 新しいふたりに戻す：解除の前の SAVE BACKUP と、自分の分（SAVE MY ENTRIES）。前のふたりに同じ記録が残っていても戻る（ID を作りなおす）。
      どちらのファイルでも同じ ID になるので、両方戻しても・2回戻しても増えない */
   {
@@ -1254,7 +1286,7 @@ async function pairFlow(browser) {
     const j = await readJ(zipPath), jb = await readJ(backupPath);
     const myB = jb.entries.filter((e) => e.author === U1);
     check(jb.entries.length > 0 && jb.entries.every((e) => e.couple_id === C1) && myB.length === j.entries.length, `解除の前のバックアップに、ふたりの ID がない・自分の分の数が合わない（${myB.length}／${j.entries.length}）`);
-    const restoreZip = async (p) => { const fc = page.waitForEvent('filechooser'); await page.getByRole('button', { name: 'RESTORE', exact: true }).click(); await (await fc).setFiles(p); await page.waitForTimeout(900); };
+    const restoreZip = async (p) => { await openSet(page, 'backup'); const fc = page.waitForEvent('filechooser'); await page.getByRole('button', { name: 'RESTORE', exact: true }).click(); await (await fc).setFiles(p); await page.waitForTimeout(900); };
     await restoreZip(backupPath);
     check((await askText()).includes(`記録 ${myB.length}件`), `解除の前のバックアップを、新しいふたりに戻すと言わない（${(await askText()).slice(0, 80)}）`);
     await okAsk(2500);
@@ -1277,7 +1309,7 @@ async function pairFlow(browser) {
     // あとで相手のコードで入る（記録があると断られる）ので、戻したものを消しておく
     await fake((c) => { const t = window.__fake.tables; for (const k of ['entries', 'comments', 'moods']) t[k] = t[k].filter((x) => x.couple_id !== c);
       window.__fake.uploads = window.__fake.uploads.filter((n) => !n.replace(/^secret\//, '').startsWith(`${c}/`)); }, mine);
-    await focus(); await settings();
+    await closeSet(page); await focus(); await settings();
   }
   await page.locator('.pair-invite .btn', { hasText: 'SHARE' }).click(); await page.waitForTimeout(300);
   check((await fake(() => window.__shared || [])).some((t) => t.includes(shownCode(code1))), '設定の SHARE で、招待コードの入った文を送っていない');
@@ -1374,7 +1406,7 @@ async function pairFlow(browser) {
   await fake(() => { window.__fake.offline = false; });   // つながったが、送りなおすきっかけはまだない
   await settings();
   const calls = await page.evaluate(() => window.__apple.calls.length);
-  await inDanger('DELETE ACCOUNT').click(); await page.waitForTimeout(300); await okAsk(2000);
+  await (await inDanger('delete')).click(); await page.waitForTimeout(300); await okAsk(2000);
   const last = await page.evaluate(() => window.__apple.calls.at(-1));
   check(await page.evaluate(() => window.__apple.calls.length) === calls + 1 && Array.isArray(last?.scopes) && !last.scopes.length && /^[0-9a-f]{64}$/.test(last?.nonce || ''), 'アカウントを削除する前に、名前もメールもいらない Apple を出していない');
   check(await fake(() => JSON.stringify(window.__fake.deleted?.at(-1))) === JSON.stringify({ who: fresh, code: true }), '設定から削除できない・Apple のコードを渡していない');
@@ -1433,9 +1465,9 @@ async function dateLaterFlow(browser) {
   check(await page.locator('.card').count() > 0, '日付がないと、足した記念日まで消える');
   await snap('anniv-empty');
 
-  /* 設定：まだ入っていません ＋ SET（CHANGE ではない） */
+  /* 設定：まだ入っていません ＋ SET */
   await go(page, '#/more/settings'); await page.waitForTimeout(600);
-  check((await page.locator('.pair-day').textContent().catch(() => '')) === 'まだ入っていません' && await page.locator('.pair-date button', { hasText: 'SET' }).count() === 1 && !(await page.locator('.pair-date button', { hasText: 'CHANGE' }).count()), '設定に「まだ入っていません」と SET が出ていない');
+  check((await page.locator('.pair-day').textContent().catch(() => '')) === 'まだ入っていません' && await page.locator('.pair-date .set-go').textContent().catch(() => '') === 'SET', '設定に「まだ入っていません」と SET が出ていない');
   check(!(await page.locator('.pair-prev').count()), '日付がないのに、前の日付に戻すが出ている');
   await snap('settings-empty');
 
@@ -1509,11 +1541,13 @@ async function pairEnFlow(browser) {
   const okAsk = async (wait = 1000) => { await asked().locator('.btn').first().click(); await page.waitForTimeout(wait); };
   const cancelAsk = async () => { await asked().locator('.btn.ghost').click(); await page.waitForTimeout(400); };
   const sheet = () => page.locator('dialog.pair-sheet[open]');
-  const settings = async () => { await go(page, '#/more/settings'); await page.waitForTimeout(600); await openFolds(page); await page.waitForTimeout(100); };
+  const settings = async () => { await go(page, '#/more/settings'); await page.waitForTimeout(600); await closeSet(page); };
   await page.goto(BASE); await page.waitForTimeout(600);
   await signIn(page); await page.waitForTimeout(1200);
   await settings(); await snap('settings'); await fits('settings');
-  await page.locator('.pair-date button', { hasText: 'CHANGE' }).click(); await page.waitForTimeout(400);
+  for (const key of ['name', 'quota', 'theme', 'board', 'lang', 'backup', 'unpair', 'delete']) { await openSet(page, key); await snap(`sheet-${key}`, 50); await fits(`sheet ${key}`); }
+  await closeSet(page);
+  await page.locator('.pair-date').click(); await page.waitForTimeout(400);
   await sheet().locator('input.month-native').fill('2024-07-01'); await page.waitForTimeout(200);
   await snap('date-sheet', 100); await fits('date sheet');
   await sheet().locator('button[type=submit]').click(); await page.waitForTimeout(400);
@@ -1525,7 +1559,7 @@ async function pairEnFlow(browser) {
   check((await askText()).includes('haru changed the day you started dating'), `英語の「相手がなおした」がちがう（${(await askText()).slice(0, 80)}）`);
   await snap('partner-changed', 100); await fits('partner changed');
   await okAsk(300);
-  await page.locator('.fold-body button.btn.danger', { hasText: 'UNPAIR' }).click(); await page.waitForTimeout(300);
+  await openSet(page, 'unpair'); await page.locator('.lowsheet .btn.danger').click(); await page.waitForTimeout(300);
   await snap('unpair-ask', 100); await fits('unpair ask');
   await okAsk(1800);
   await snap('welcome-closed'); await fits('welcome closed');
@@ -1629,9 +1663,9 @@ async function coupleFlow(browser) {
     entries: [{ id: eid, couple_id: foreign, section: 'like', category: '食べ物', title: '戻した好き', body: '', date: null, lat: null, lng: null, photo: null, author: U1, created_at: '2026-10-01T00:00:00.000Z' }],
     moods: [{ id: 'eeeeeeee-0000-4000-8000-000000000002', couple_id: foreign, user_id: U1, date: '2026-10-02', level: 3, note: '', shared: false, created_at: '2026-10-02T00:00:00.000Z' }],
     comments: [{ id: 'eeeeeeee-0000-4000-8000-000000000003', couple_id: foreign, entry_id: eid, body: '戻したひとこと', author: U1, created_at: '2026-10-03T00:00:00.000Z' }] }));
-  await go(page, '#/more/settings'); await page.waitForTimeout(300); await openFolds(page);
+  await go(page, '#/more/settings'); await page.waitForTimeout(300); await openSet(page, 'backup');
   const fc = page.waitForEvent('filechooser');
-  await page.locator('button', { hasText: 'RESTORE' }).click(); await (await fc).setFiles(backup); await page.waitForTimeout(600);
+  await page.locator('.lowsheet button', { hasText: 'RESTORE' }).click(); await (await fc).setFiles(backup); await page.waitForTimeout(600);
   await page.locator('dialog.ask[open] .btn').first().click(); await page.waitForTimeout(1200);
   // よそのふたりの記録なので、ID は作りなおして入る（設定の movedId）。中身で探す
   const back = await fake((U1) => { const t = window.__fake.tables; return {
@@ -1782,9 +1816,9 @@ async function nativeFlow(browser) {
     const snap = snapper(page, 'native-demo');
     await page.goto(BASE); await snap('start', 900);
     // 言語と色のテーマは Preferences にも書く
-    await go(page, '#/more/settings'); await page.waitForTimeout(300); await openFolds(page);
+    await go(page, '#/more/settings'); await page.waitForTimeout(300); await openSet(page, 'lang');
     await page.locator('.chip', { hasText: 'ALL ENGLISH' }).click(); await page.waitForTimeout(200);
-    await page.locator('.theme-chips .chip', { hasText: 'MINT' }).click(); await page.waitForTimeout(200);
+    await openSet(page, 'theme'); await page.locator('.theme-picks [data-pick=mint]').click(); await page.waitForTimeout(200);
     const p1 = await page.evaluate(() => ({ ...window.__native.prefs }));
     check(p1['paratrail-lang'] === 'en', `言語が Preferences に入らない（${p1['paratrail-lang']}）`);
     check(JSON.parse(p1['paratrail-theme'] || '{}').hue === 150 && /--pink:/.test(p1['paratrail-theme-css'] || ''), '色のテーマが Preferences に入らない');
@@ -1797,16 +1831,16 @@ async function nativeFlow(browser) {
     check(await page.evaluate(() => localStorage.getItem('paratrail-lang')) === 'en', '戻した言語が localStorage に入らない');
     // ホーム画面のアイコン（設定の APP ICON）：テーマを変えただけでは変えない → タップでプラグインに名前を渡す →
     // 開きなおしても iOS に聞いた今のアイコンがえらばれている → ORIGINAL で null（いつものアイコン）→ 失敗したらお知らせで、えらんだことにしない
-    await go(page, '#/more/settings'); await page.waitForTimeout(400); await openFolds(page);
-    const iconChip = (name) => page.locator('.icon-chips .chip', { hasText: name });
-    const pressedIcon = () => page.locator('.icon-chips .chip[aria-pressed=true]').textContent().catch(() => '');
+    await go(page, '#/more/settings'); await page.waitForTimeout(400); await openSet(page, 'icon');
+    const iconChip = (name) => page.locator(`.icon-picks .pick[aria-label=${name}]`);
+    const pressedIcon = () => page.locator('.icon-picks .pick[aria-pressed=true]').getAttribute('aria-label', { timeout: 3000 }).catch(() => '');
     const iconSets = () => page.evaluate(() => window.__native.iconSets);
-    check(await page.locator('.icon-chips .chip').count() === 6, `アプリのアイコンの選択肢が6つでない（${await page.locator('.icon-chips .chip').count()}）`);
+    check(await page.locator('.icon-picks .pick').count() === 6, `アプリのアイコンの選択肢が6つでない（${await page.locator('.icon-picks .pick').count()}）`);
     check(!(await iconSets()).length && (await pressedIcon()).includes('ORIGINAL'), `テーマを変えただけでアイコンが変わった・いつものアイコンがえらばれていない（${await pressedIcon()}）`);
     await iconChip('LAVENDER').click(); await page.waitForTimeout(300);
     check(JSON.stringify(await iconSets()) === '["AppIcon-Lavender"]' && (await pressedIcon()).includes('LAVENDER'), `アイコンの切りかえで名前を渡していない（${JSON.stringify(await iconSets())}）`);
-    await openFolds(page); await snap('app-icon', 200);
-    await page.reload(); await page.waitForTimeout(900); await go(page, '#/more/settings'); await page.waitForTimeout(400); await openFolds(page);
+    await openSet(page, 'icon'); await snap('app-icon', 200);
+    await page.reload(); await page.waitForTimeout(900); await go(page, '#/more/settings'); await page.waitForTimeout(400); await openSet(page, 'icon');
     check((await pressedIcon()).includes('LAVENDER'), `開きなおすと、今のアイコンがえらばれていない（${await pressedIcon()}）`);
     await iconChip('ORIGINAL').click(); await page.waitForTimeout(300);
     check(JSON.stringify(await iconSets()) === '[null]', `ORIGINAL で、いつものアイコン（null）に戻していない（${JSON.stringify(await iconSets())}）`);
@@ -1835,8 +1869,8 @@ async function nativeFlow(browser) {
     await page.evaluate(() => { window.__native.cancelShare = false; });
     await page.locator('dialog[open] .x').click(); await page.waitForTimeout(300);
     // バックアップ：zip を Cache に書いて共有シート。前に出した画像は消えている
-    await go(page, '#/more/settings'); await page.waitForTimeout(300); await openFolds(page);
-    await page.locator('button', { hasText: 'SAVE BACKUP' }).click(); await page.waitForTimeout(1500);
+    await go(page, '#/more/settings'); await page.waitForTimeout(300); await openSet(page, 'backup');
+    await page.locator('.lowsheet button', { hasText: 'SAVE BACKUP' }).click(); await page.waitForTimeout(1500);
     sh = await shared(page);
     check(sh.list[2] === 'file:///CACHE/share/paratrail-2026-11-28.zip', `バックアップの共有がちがう（${sh.list[2]}）`);
     check(JSON.stringify(Object.keys(sh.cache)) === '["share/paratrail-2026-11-28.zip"]' && sh.cache['share/paratrail-2026-11-28.zip'].startsWith('UEsDB'),
@@ -1852,9 +1886,9 @@ async function nativeFlow(browser) {
     fs.writeFileSync(oldZip, await z.generateAsync({ type: 'nodebuffer' }));
     const demoDb = () => page.evaluate(() => JSON.parse(localStorage.getItem('paratrail-demo')));
     await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('paratrail-demo')); d.entries = d.entries.filter((e) => e.title !== '満員電車'); localStorage.setItem('paratrail-demo', JSON.stringify(d)); });
-    await page.reload(); await page.waitForTimeout(900); await openFolds(page);
+    await page.reload(); await page.waitForTimeout(900); await openSet(page, 'backup');
     const fc = page.waitForEvent('filechooser');
-    await page.locator('button', { hasText: 'RESTORE' }).click(); await (await fc).setFiles(oldZip); await page.waitForTimeout(600);
+    await page.locator('.lowsheet button', { hasText: 'RESTORE' }).click(); await (await fc).setFiles(oldZip); await page.waitForTimeout(600);
     await page.locator('dialog.ask[open] .btn').first().click(); await page.waitForTimeout(900);
     check((await demoDb()).entries.some((e) => e.title === '満員電車'), '前の Our Odyssey のバックアップ（our-odyssey.json）から戻せない');
     // 大きなファイルは 3 MB ずつに分けて書く。つなげたものが元と同じか
@@ -2068,8 +2102,8 @@ async function quotaFlow(browser) {
   {   // ブラウザ
     const { ctx, page } = await newPage(browser, 'live', 'ja');
     await page.goto(BASE); await page.waitForTimeout(900); await signIn(page); await page.waitForTimeout(1200);
-    await go(page, '#/more/settings'); await page.waitForTimeout(800); await openFolds(page);
-    const t = (await page.locator('details', { has: page.locator('.quota-count') }).textContent().catch(() => '')) || '';
+    await go(page, '#/more/settings'); await page.waitForTimeout(800); await openSet(page, 'quota');
+    const t = (await page.locator('.lowsheet').textContent().catch(() => '')) || '';
     check(t.includes('0 / 100 枚') && t.includes('iPhone のアプリから') && !(await page.locator('.quota-btns').count()), `ブラウザの設定の写真の枚数がちがう（${t.slice(0, 80)}）`);
     await ctx.close();
   }
@@ -2081,8 +2115,8 @@ async function quotaFlow(browser) {
   const asked = () => page.locator('dialog.ask[open]');
   const askText = async () => (await asked().textContent().catch(() => '')) || '';
   const closeAsk = async () => { await asked().locator('.btn').last().click(); await page.waitForTimeout(400); };
-  const settings = async () => { await go(page, '#/'); await page.waitForTimeout(200); await go(page, '#/more/settings'); await page.waitForTimeout(800); await openFolds(page); };
-  const card = async () => (await page.locator('details', { has: page.locator('.quota-count') }).textContent().catch(() => '')) || '';
+  const settings = async () => { await go(page, '#/'); await page.waitForTimeout(200); await go(page, '#/more/settings'); await page.waitForTimeout(800); await openSet(page, 'quota'); };
+  const card = async () => (await page.locator('.lowsheet').textContent().catch(() => '')) || '';
   const S = () => fake(() => ({ finished: window.__native.store.finished, calls: window.__native.store.calls, purchases: window.__fake.purchases }));
   const upload = () => fake(async () => {
     const { store } = await import('/js/state.js');
@@ -2091,14 +2125,14 @@ async function quotaFlow(browser) {
   await page.goto(BASE); await page.waitForTimeout(900); await signIn(page); await page.waitForTimeout(1200);
   await settings();
   let c = await card();
-  check(c.includes('0 / 100 枚') && c.includes('100 枚まで無料'), `はじめの写真の枚数がちがう（${c.slice(0, 80)}）`);
+  check(await page.locator('.quota-count').textContent() === '0 / 100' && c.includes('0 / 100 枚') && c.includes('100 枚まで無料'), `はじめの写真の枚数がちがう（${c.slice(0, 80)}）`);
   check(await page.locator('.quota-btns .btn').textContent() === '上限を外す（¥980）' && await page.locator('.quota-btns .link').textContent() === '購入を復元', '上限を外す（値段つき）・購入を復元のボタンがない');
-  await page.locator('.quota-count').scrollIntoViewIfNeeded(); await snap('settings-free', 200);
+  await snap('settings-free', 200);
   // バックアップから戻すとき、写真が上限に入りきらない：先に知らせて、文字は全部戻し、入りきらない写真の記録は写真なしで戻す
   {
-    await openFolds(page); await page.waitForTimeout(100);
+    await openSet(page, 'backup');
     // アプリでは zip を Cache に書いて共有シートに渡す（そこから取り出す）
-    await page.locator('.fold-body button', { hasText: 'SAVE BACKUP' }).last().click(); await page.waitForTimeout(1500);
+    await page.locator('.lowsheet button', { hasText: 'SAVE BACKUP' }).click(); await page.waitForTimeout(1500);
     if (await asked().count()) await closeAsk();   // 読めなかった写真の知らせ
     const zipPath = path.join(out, 'quota-backup.zip');
     fs.writeFileSync(zipPath, Buffer.from(await page.evaluate(() => Object.entries(window.__native.dirs.CACHE).find(([k]) => k.endsWith('.zip'))?.[1].data || ''), 'base64'));
@@ -2106,8 +2140,8 @@ async function quotaFlow(browser) {
     const gone = await fake(([c1, u1, f]) => { const ids = new Set(eval(f)(c1, u1).map((e) => e.id));
       window.__fake.tables.entries = window.__fake.tables.entries.filter((e) => !ids.has(e.id)); return ids.size; }, [C1, U1, mineWithPhotos.toString()]);
     await fake((c1) => { for (let i = 0; i < 99; i++) window.__fake.uploads.push(`${c1}/22222222-2222-4222-8222-222222222222/b${i}.jpg`); }, C1);
-    await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await page.waitForTimeout(1200);
-    await settings(); await openFolds(page); await page.waitForTimeout(100);
+    await closeSet(page); await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await page.waitForTimeout(1200);
+    await settings(); await openSet(page, 'backup');
     const fc = page.waitForEvent('filechooser'); await page.getByRole('button', { name: 'RESTORE', exact: true }).click(); await (await fc).setFiles(zipPath); await page.waitForTimeout(900);
     const ra = await askText();
     check(gone >= 2 && /写真は \d+ 枚ですが、写真の上限まであと 1 枚です/.test(ra), `戻す写真が上限に入りきらないのに、先に知らせない（${gone}・${ra.slice(0, 160)}）`);
@@ -2159,7 +2193,7 @@ async function quotaFlow(browser) {
   await settings();
   c = await card();
   check(c.includes('100 / 5,000 枚') && c.includes('上限を外しました') && !(await page.locator('.quota-btns').count()), `買ったあとの設定がちがう（${c.slice(0, 80)}）`);
-  await page.locator('.quota-count').scrollIntoViewIfNeeded(); await snap('settings-paid', 200);
+  await snap('settings-paid', 200);
   const theirs = await rpcAs(U2, 'photo_quota');
   check(theirs?.limit === 5000 && theirs?.buyer === 'partner', `相手から見て上限が外れていない（${JSON.stringify(theirs)}）`);
   check(await upload() === 'ok', '買ったあとに 101 枚目を置けない');
@@ -2192,7 +2226,7 @@ async function quotaFlow(browser) {
   await closeAsk();
   // 相手のアカウント（同じ端末・同じ Apple ID）で復元：もう ao の購入なので「別のアカウントで使われています」。ふたりの上限も外れない
   await fake(() => { for (const p of window.__fake.purchases) { p.revoked = true; p.signed += 1; } });
-  await page.locator('button', { hasText: 'LOG OUT' }).click(); await page.waitForTimeout(700);
+  await closeSet(page); await page.locator('button', { hasText: 'LOG OUT' }).click(); await page.waitForTimeout(700);
   await signIn(page, 'haru'); await page.waitForTimeout(1500);
   await settings();
   await page.locator('.quota-btns .link').click(); await page.waitForTimeout(800);
@@ -2210,7 +2244,7 @@ async function hapticsFlow(browser) {
     const { ctx, page } = await newPage(browser, 'demo', 'ja');
     await page.goto(BASE); await page.waitForTimeout(900);
     await go(page, '#/more/settings'); await page.waitForTimeout(300);
-    check(!(await page.locator('.haptics-chips').count()), 'ブラウザなのに、設定に振動の欄が出た');
+    check(!(await page.locator('.haptics-switch').count()), 'ブラウザなのに、設定に振動の欄が出た');
     await page.goto(`${BASE}check.html`); await page.waitForTimeout(600);
     await page.locator('#haptics button[data-kind=done]').click(); await page.waitForTimeout(300);
     const said = await page.locator('#haptics .results').textContent();
@@ -2263,20 +2297,21 @@ async function hapticsFlow(browser) {
   await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 30, y + 20, { steps: 6 }); await page.mouse.up();
   f = await felt(); check(f === 'impact:MEDIUM,impact:LIGHT', `ボードのカードを動かしたときの振動がちがう（${f}）`);
   // 設定：はじめは ON → OFF にすると Preferences に off、どこでも振動しない → ON にすると1回ためしに振動する
-  await go(page, '#/more/settings'); await page.waitForTimeout(400); await openFolds(page);
-  const pressed = () => page.locator('.haptics-chips .chip[aria-pressed=true]').textContent().catch(() => '');
+  await go(page, '#/more/settings'); await page.waitForTimeout(400);
+  const hapticsSwitch = page.locator('.haptics-switch[role=switch]');
+  const pressed = async () => ((await hapticsSwitch.getAttribute('aria-checked')) === 'true' ? 'ON' : 'OFF');
   check(await pressed() === 'ON', `振動の設定が、はじめから ON でない（${await pressed()}）`);
-  await page.locator('.haptics-chips').scrollIntoViewIfNeeded(); await snap('setting', 200);
-  await page.locator('.haptics-chips .chip', { hasText: 'OFF' }).click(); f = await felt();
+  await hapticsSwitch.scrollIntoViewIfNeeded(); await snap('setting', 200);
+  await hapticsSwitch.click(); f = await felt();
   check(f === '' && await pressed() === 'OFF' && await page.evaluate(() => window.__native.prefs['paratrail-haptics']) === 'off', `OFF にできない・Preferences に入らない（${f}）`);
   await go(page, '#/mood'); await page.waitForTimeout(300);
   await page.locator('#mood-add .levels button').nth(1).click(); await page.locator('#mood-add button[type=submit]').click();
   f = await felt(600); check(f === '', `OFF なのに振動した（${f}）`);
   await page.reload(); await page.waitForTimeout(900);
   f = await felt(); check(f === '', `OFF なのに、記念日に開いたときに振動した（${f}）`);
-  await go(page, '#/more/settings'); await page.waitForTimeout(400); await openFolds(page);
+  await go(page, '#/more/settings'); await page.waitForTimeout(400);
   check(await pressed() === 'OFF', `開きなおすと OFF が残っていない（${await pressed()}）`);
-  await page.locator('.haptics-chips .chip', { hasText: 'ON' }).click(); f = await felt();
+  await hapticsSwitch.click(); f = await felt();
   check(f === SELECT && await page.evaluate(() => window.__native.prefs['paratrail-haptics']) === 'on', `ON にしたときに、ためしの振動がない（${f}）`);
   // check.html の「振動」：型ごとのボタンが、アプリと同じ道（haptic）でその型を呼ぶ。設定が OFF なら呼ばずに NG
   await page.goto(`${BASE}check.html`); await page.waitForTimeout(800); await felt(0);
@@ -2294,7 +2329,7 @@ async function hapticsFlow(browser) {
 }
 // 初めての人へのツアー（www/js/tour.js）と、ロード画面（index.html の #splash・js/splash.js）：
 //  開くとロード画面 → 消えてからツアー。HOME の写真 → 年表 → PLACES のタブを押す → 地図 → MOOD のタブ → グラフ → MORE のタブ → 一覧（DONE で HOME）。
-//  うしろの画面は押せない。光らせたタブだけ押せる。終える・飛ばすと二度と出ない。設定の GUIDE の TAKE THE TOUR で、もう一度（Esc・SKIP で閉じる）
+//  うしろの画面は押せない。光らせたタブだけ押せる。終える・飛ばすと二度と出ない。設定の TAKE THE TOUR で、もう一度（Esc・SKIP で閉じる）
 const tourState = (page) => page.evaluate(() => {
   const t = document.querySelector('.tour'), ring = t?.querySelector('.tour-ring')?.getBoundingClientRect();
   return t && { n: t.querySelector('.tour-n').textContent, text: t.querySelector('.tour-text').textContent,
@@ -2369,10 +2404,10 @@ async function tourFlow(browser, lang) {
   // 開きなおしても、もう出ない
   await page.reload(); await page.waitForTimeout(2000);
   check(!(await tourState(page)) && await page.locator('.tabbar').count() === 1, '終えたのに、開きなおすとまたツアーが出る');
-  // 設定の GUIDE から、もう一度（HOME にもどって、はじめから）。Esc で閉じる
+  // 設定から、もう一度（HOME にもどって、はじめから）。Esc で閉じる
   const again = async () => { await go(page, '#/more/settings'); await page.waitForTimeout(500); await page.locator('button', { hasText: 'TAKE THE TOUR' }).click(); await page.waitForTimeout(600); };
   await go(page, '#/more/settings'); await page.waitForTimeout(500);
-  check(await page.locator('.sgroup h2', { hasText: /^Guide$/ }).count() === 1, '設定に GUIDE がない');
+  check(await page.locator('.srow', { hasText: 'TAKE THE TOUR' }).count() === 1, '設定に TAKE THE TOUR がない');
   await snap('settings-guide');
   await again();
   let st = await tourState(page);

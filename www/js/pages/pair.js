@@ -8,7 +8,7 @@
 // ログには理由のキーだけを出す（招待コード・名前・Apple のコードは出さない）。
 import { h } from '../dom.js';
 import { T } from '../i18n.js';
-import { store, data, me, nameOf, partner } from '../state.js';
+import { store, data, me, partner } from '../state.js';
 import { ask, notice, btnLabel } from '../ask.js';
 import { refresh, start } from '../shell.js';
 import { showDialog, closeDialog, dayStrip } from '../forms.js';
@@ -81,9 +81,9 @@ function inviteBox() {
     h('p', { class: 'muted' }, T('pair.newCodeNote')),
     status);
 }
-export function partnerItem() {
-  const p = partner();
-  if (p) return h('div', { class: 'sitem sline' }, h('h3', {}, T('pair.partner')), h('p', { class: 'pair-name' }, nameOf(p.id)));
+// 相手がまだいないときの欄（招待コード・相手のコードで入る）。相手がいれば null
+export function inviteItem() {
+  if (partner()) return null;
   return item(T('pair.partner'),
     h('p', { class: 'muted' }, T('pair.noPartnerYet')),
     inviteBox(),
@@ -147,7 +147,7 @@ function changeText(from, to) {
     : T('pair.changeTo', { to: dots(to), b: daysBetween(to, t) });
 }
 const undoUntil = (c) => (c?.start_date_prev && c.start_date_changed_at ? Date.parse(c.start_date_changed_at) + 30 * 864e5 : 0);
-// 付き合いはじめた日をえらぶ（設定の CHANGE・SET と、まだ入っていないときのホームの SET）。空から入れるときは「入れる」の言い方
+// 付き合いはじめた日をえらぶ（設定のふたりのカードと、まだ入っていないときのホームの SET）。空から入れるときは「入れる」の言い方
 export function startDateDialog() {
   const c = data.couple;
   if (!c) return;
@@ -163,21 +163,24 @@ export function startDateDialog() {
     await refresh();
   });
 }
-export function startItem() {
+// 設定のふたりのカードの欄（押すとなおす）と、その下の「前の日付に戻す」（なおしてから30日のあいだ）
+export function startCell(mark) {
   const c = data.couple;
-  if (!c) return null;
-  const until = undoUntil(c);
-  const undo = until > Date.now() && h('div', { class: 'pair-prev' },
+  return h('button', { type: 'button', class: 'set-cell pair-date', onclick: startDateDialog },
+    h('span', { class: 'set-label' }, T('pair.startDate')),
+    c.start_date ? h('span', { class: 'set-value' }, h('span', { class: 'pair-day' }, dots(c.start_date)), mark)
+      : [h('span', { class: 'pair-day none' }, T('pair.noStartDate')), h('span', { class: 'set-go' }, T('pair.set'))]);
+}
+export function startUndo() {
+  const c = data.couple, until = undoUntil(c);
+  if (until <= Date.now()) return null;
+  return h('div', { class: 'pair-prev' },
     h('p', { class: 'muted' }, T('pair.prevDate', { date: dots(c.start_date_prev), until: dayOf(new Date(until).toISOString()) })),
-    h('div', { class: 'row' }, h('button', { class: 'btn ghost small', onclick: async (ev) => {
+    h('button', { class: 'btn small', onclick: async (ev) => {
       const btn = ev.currentTarget;
       if (!(await ask(T('pair.undoAsk'), { text: changeText(c.start_date, c.start_date_prev), ok: btnLabel(T('pair.undoConfirm'), T('pair.undoConfirmSub')) }))) return;
       await run(btn, async () => { await store.rpc('revert_start_date'); await refresh(); });
-    } }, T('pair.undo'))));
-  return item(null,
-    h('div', { class: 'sline pair-date' }, h('div', {}, h('h3', {}, T('pair.startDate')), h('span', { class: 'pair-day' }, c.start_date ? dots(c.start_date) : T('pair.noStartDate'))),
-      h('button', { class: 'btn ghost small', onclick: startDateDialog }, c.start_date ? T('pair.change') : T('pair.set'))),
-    undo);
+    } }, T('pair.undo')));
 }
 
 /* ---------- ペアを解除・ふたりの場所をとじる ---------- */
