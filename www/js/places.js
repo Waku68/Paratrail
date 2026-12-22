@@ -5,7 +5,7 @@
 import { h } from './dom.js';
 import { lang, T } from './i18n.js';
 import { why } from './errors.js';
-import { store } from './state.js';
+import { store, data, byCreated } from './state.js';
 import { mapkit, makeMap, makePin, regionOf, tapped } from './mapkit.js';
 
 const callMaps = async (body) => (store.mode === 'demo' ? [] : (await store.fn('maps', { ...body, lang })).places);
@@ -30,8 +30,14 @@ function locate(entries) {
   asking = mine.catch(() => {});
   return mine;
 }
-// まだ何もないときに出すところ（日本）
-const START = { at: { lat: 36.2, lng: 138.2 }, span: 16 };
+// 地図の最初のところ（設計書 §8.8）：場所のある、いちばん新しい記録のあたり。なければ端末の地域（日本なら日本、
+// ほかは時差からだいたいの経度を出して、広く見せる。位置情報は使わない）
+function startAt() {
+  const last = data.entries.filter(posOf).sort(byCreated).pop();
+  if (last) return { at: posOf(last), span: 4 };
+  if (Intl.DateTimeFormat().resolvedOptions().timeZone === 'Asia/Tokyo') return { at: { lat: 36.2, lng: 138.2 }, span: 16 };
+  return { at: { lat: 25, lng: -new Date().getTimezoneOffset() / 4 }, span: 70 };
+}
 
 /* ---------- 写真をさがす（Wikipedia の記事の写真と Wikimedia Commons） ----------
    使えるのは自由なライセンスの写真だけ。作者とライセンスを、写真といっしょに保存して見せる（設計書 §8.5）。
@@ -159,7 +165,8 @@ function geoField(v, onSet = () => {}) {
       mk = await mapkit();
       if (!mapEl.isConnected) return;
       const pos = posOf(v);
-      map = makeMap(mk, mapEl, { region: pos ? regionOf(mk, pos, 0.03) : regionOf(mk, START.at, START.span) }, failed);
+      const from = startAt();
+      map = makeMap(mk, mapEl, { region: pos ? regionOf(mk, pos, 0.03) : regionOf(mk, from.at, from.span) }, failed);
       if (pos) putMark(pos);
       map.addEventListener('single-tap', (ev) => {
         const at = tapped(map, ev);
@@ -187,4 +194,4 @@ function geoField(v, onSet = () => {}) {
     box);
 }
 
-export { START, hasPlace, posOf, isGone, locate, placePhoto, namePhotos, photoCredit, smallThumb, geoField };
+export { startAt, hasPlace, posOf, isGone, locate, placePhoto, namePhotos, photoCredit, smallThumb, geoField };

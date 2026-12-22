@@ -2797,5 +2797,28 @@
   "settings.customColor": {
     "desc": "設定：色のテーマの今の値。スライダーでえらんだ色が、用意した6色のどれでもないとき",
     "english": true
+  },
+  "name.licenses": {
+    "desc": "画面の見出し：ライセンス（設定の奥。アプリに入れているソフトとフォントのライセンスの一覧）",
+    "english": true
+  },
+  "settings.openLicenses": {
+    "desc": "設定のいちばん下：ライセンスの画面へ行くリンク",
+    "english": true
+  },
+  "licenses.lead": {
+    "desc": "ライセンスの画面の説明"
+  },
+  "licenses.photos": {
+    "desc": "ライセンスの画面のいちばん下の説明"
+  },
+  "licenses.couldntLoad": {
+    "desc": "ライセンスの画面：一覧か全文を読めなかったとき"
+  },
+  "store.demoMe": {
+    "desc": "お試しモードの、自分の名前"
+  },
+  "store.demoPartner": {
+    "desc": "お試しモードの、相手の名前"
   }
 }

@@ -183,6 +183,7 @@ function settingsPage() {
     h('div', { class: 'sfoot' },
       live && dangerLink('unpair', partner() ? T('pair.unpairTitle') : T('pair.closeTitle'), ...unpairParts(backupButton())),
       store.mode === 'supabase' && dangerLink('delete', T('pair.deleteTitle'), ...deleteParts()),
+      h('a', { class: 'link', href: '#/more/settings/licenses' }, T('settings.openLicenses')),
       h('a', { class: 'link', href: '#/more/settings/log' }, T('settings.openLog'))));
 }
 // ふたりのカード：自分の名前（押すとなおす）と相手の名前、付き合いはじめた日・写真の枚数（ログインありのとき）
