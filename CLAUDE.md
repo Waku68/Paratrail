@@ -13,6 +13,7 @@
 - 画面の文言はキーで書く（`T('settings.language')`、差しこみは `T('anniv.daysUntilDate', { date, days })`、要素をはさむときは `Tn`。キーはコードにそのまま書く（組み立てない）。Our Odyssey の `tr('日本語', 'English')` は使わない。`check-www.mjs` が止める）。訳は `www/i18n/<言語>.json`、キーごとの説明（どの画面の、何をする文言か）と言語ごとの方針メモ（口調・相手の呼び方・決まった訳語）は `locales/`。キーを足したら説明も書く。訳は LLM で、訳したのとはちがうモデルに新しい会話で読みなおさせる。くわしくは設計書 §3.7。
 - 操作ボタンは「ふだんは英語、大事なものは訳す」。短くてよく見かける戻せる操作とタブは英語、戻せない操作・確認・許可のお願い・エラーはその言語。「ふだんは英語」のキーは `locales/keys.json` に `english: true` をつけ、`en.json` にだけ置く（ほかの言語は英語が出る）。確認の画面のボタンは英語の下にその言語を小さく添える（`btnLabel`、キーは `*Sub`）。読み上げの名前（`aria-label`）はどれも訳す。
 - 文言を変えたら `node scripts/i18n-check.mjs`（Check でも流れる）。キーの説明・差しこみの説明がない、キーがそろっていない、訳が古い（日本語を変えた）と止まる。英語を書いた・見なおしたら `node scripts/i18n-check.mjs --record en <キー …>` で控えをとる。手順は `locales/README.md`。
+- 画面に出すエラーは `www/js/errors.js` を通す：自分で書いた理由は `said(T('…'))` で投げ、画面には `why(e)` を出す（ほかのエラーは「もう一度ためしてください」になる）。サーバーやブラウザの英語の原文（`e.message`）は画面に出さず、`console.warn` でログにだけ残す。
 - 言語ごとのフォントはユーザーが見ながら決める。Claude は勝手に決めず、候補を並べた見くらべ用のページを作って見てもらう（決まるまでは端末のフォント）。
 - Phase 0 の確かめ用の画面は `www/check.html`（日本語だけ、キーにもしていない）。アプリを開くと `www/index.html`（今の画面）が出る。
 - 保存用のキーは `paratrail-*`（localStorage・Preferences・Library のファイル・IndexedDB。ユーザーが決めた、2026-12-04。設計書 §10.5）。相手の更新の知らせのチャンネルは、データベースが送る先の `couple:<ふたりの ID>`（Phase 2 の 6）。Our Odyssey の `our-odyssey-*` とはまざらない。バックアップの中のファイルは `paratrail.json`、戻すときは Our Odyssey のバックアップの `our-odyssey.json` も読む（移行のため。なくさない）。画面に出る名前も Paratrail（バックアップの外のファイル名は `paratrail-日付.zip`）。

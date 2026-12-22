@@ -3,6 +3,7 @@ import { createStore } from './store.js';
 import { notice } from './ask.js';
 import { h, reduceMotion } from './dom.js';
 import { T } from './i18n.js';
+import { why } from './errors.js';
 import { store, data, setStore, setData } from './state.js';
 import { selfEdited, commitSeen, sectionNew, moodsNew, dropSeenObserver } from './seen.js';
 import { leaflet } from './places.js';
@@ -17,7 +18,7 @@ async function act(fn) {
   try { await fn(); await refresh(); return true; } catch (e) {
     console.warn('act:', e?.message || e);
     haptic('fail');
-    notice(T('shell.somethingWentWrong'), { text: e.message || String(e) });
+    notice(T('shell.somethingWentWrong'), { text: why(e) });
     return false;
   }
 }
@@ -206,7 +207,7 @@ function setupSync() {
   document.body.append(syncPill);
   store.onChange = showSync;
   store.onSync = ({ sent, failed }) => {
-    if (failed.length) notice(T('shell.someEntriesCouldntBeSent'), { text: String(failed[0].error.message || failed[0].error) });
+    if (failed.length) notice(T('shell.someEntriesCouldntBeSent'), { text: why(failed[0].error, T('shell.changesNotSaved')) });
     // あずけていた分が送れたら、相手の更新もいっしょに取りなおす（書いている途中なら邪魔しない）
     if (sent && !document.querySelector('dialog[open]')) refresh().catch(() => {});
   };
@@ -230,7 +231,7 @@ async function start() {
   } catch (e) {
     console.warn('start:', e?.message || e);
     // ここでは設定の LOG に行けないので、確かめ用の画面（ログも見られる）へのリンクを置く
-    app.replaceChildren(h('p', { class: 'empty' }, T('shell.loadFailed', { error: e.message || e })),
+    app.replaceChildren(h('p', { class: 'empty' }, T('shell.loadFailed')),
       h('p', {}, h('a', { class: 'link', href: 'check.html' }, T('log.checkPage'))));
   } finally {
     hideSplash();   // 最初の画面（どれでも）を描いたら、ロード画面を消す（index.html の #splash。2回目からは何もしない）

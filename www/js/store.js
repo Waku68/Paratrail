@@ -1,6 +1,7 @@
 // データ層。Supabase が設定されていればそちら、なければこの端末だけに保存するお試しモード。
 import { CONFIG } from './config.js';
 import { T } from './i18n.js';
+import { said } from './errors.js';
 import { fileMirror, blobBox, authStorage, onAppState, photoCache, appleSignIn } from './native.js';
 import { callRpc, callFunction, readCouple, photoPath, bucketOf, inMyFolder, coupleChannel } from './server.js';
 
@@ -39,7 +40,7 @@ function demoStore() {
   try { db = JSON.parse(localStorage.getItem(KEY)) || fresh(); } catch { db = fresh(); }
   const save = () => {
     try { localStorage.setItem(KEY, JSON.stringify(db)); }
-    catch { throw new Error(T('store.thisDeviceIsOutOf')); }
+    catch { throw said(T('store.thisDeviceIsOutOf')); }
   };
   const blobToDataUrl = (blob) => new Promise((ok, ng) => {
     const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = ng; r.readAsDataURL(blob);
@@ -132,7 +133,7 @@ async function supaStore() {
       for (const it of items) {
         const r = byPath.get(it.name);
         urls.delete(it.path);
-        if (r?.signedUrl) { urlCache[it.path] = { url: r.signedUrl, exp }; it.res(r.signedUrl); } else it.rej(new Error(r?.error || T('store.couldntLoadThePhoto')));
+        if (r?.signedUrl) { urlCache[it.path] = { url: r.signedUrl, exp }; it.res(r.signedUrl); } else it.rej(said(T('store.couldntLoadThePhoto'), { cause: r?.error }));
       }
       writeLS(URL_KEY, urlCache);
     } catch (e) {
@@ -207,7 +208,7 @@ async function supaStore() {
   // ペアのまわり（pairExtra）で前に読めた値。同じ人の分だけ使う
   let extra = { uid: null, invite: null, closed: [] };
   const needCouple = () => {
-    if (!coupleId()) throw new Error(T(couple === null ? 'store.noCoupleYet' : 'store.coupleNotLoaded'));
+    if (!coupleId()) throw said(T(couple === null ? 'store.noCoupleYet' : 'store.coupleNotLoaded'));
     return coupleId();
   };
   // サーバーに聞く。答えが来たら true（ふたりが変わっていたら、前のふたりの控えを端末から消す）、読めなければ false
@@ -230,14 +231,14 @@ async function supaStore() {
   }
   const saveOutbox = () => {
     outboxFile.save(outbox);
-    if (!writeLS(OUTBOX_KEY, outbox)) throw new Error(T('store.thisDeviceIsOutOf2'));
+    if (!writeLS(OUTBOX_KEY, outbox)) throw said(T('store.thisDeviceIsOutOf2'));
   };
   const pendingPhotos = new Set(outbox.filter((o) => o.kind === 'upload').map((o) => o.path));
   const forgetPhoto = (path) => { pendingPhotos.delete(path); box.del(path).catch(() => {}); };
   const localUrls = new Map();
   const localPhoto = (path) => {
     if (!localUrls.has(path)) {
-      const p = box.get(path).then((b) => (b ? URL.createObjectURL(b) : Promise.reject(new Error(T('store.photoNotFound')))));
+      const p = box.get(path).then((b) => (b ? URL.createObjectURL(b) : Promise.reject(said(T('store.photoNotFound')))));
       p.catch(() => { if (localUrls.get(path) === p) localUrls.delete(path); });   // 読めなかったら覚えておかない（次に描くときに、もう一度読む）
       localUrls.set(path, p);
     }
@@ -297,7 +298,7 @@ async function supaStore() {
 
   // 置き場の決まりで断られた写真は、ふたりの写真の上限に届いていたことが多い（設計書 D1。前のふたりの分は、送る前に捨てている）。
   // 送りなおしても通らないので、わかる言葉にして知らせる（記録は写真なしで残る）
-  const overLimit = (e) => (/row-level security/i.test(e?.message || '') ? Object.assign(new Error(T('store.photoOverLimit')), { status: 403 }) : e);
+  const overLimit = (e) => (/row-level security/i.test(e?.message || '') ? said(T('store.photoOverLimit'), { status: 403 }) : e);
   // まだ送っていない写真を端末から読めなかったとき、何回まで「あとでもう一度」にするか（送るのは書いたとき・前に出たとき・つながったとき・30 秒ごと）
   const READ_TRIES = 5;
   async function send(op) {
@@ -308,7 +309,7 @@ async function supaStore() {
         // 読めなかった（ファイルはあるかもしれない）：消さずに、あとでもう一度。続いたら見切る（うしろの書きこみが止まったままにならないように）
         op.tries = (op.tries || 0) + 1;
         console.warn(`read photo ${op.tries}/${READ_TRIES}:`, e?.code || '', e?.message || e);
-        const err = new Error(T('store.photoUnreadable'));
+        const err = said(T('store.photoUnreadable'));
         if (op.tries < READ_TRIES) {
           try { saveOutbox(); } catch { /* 数えた回数が残らなくても、次にまた数える */ }
           throw Object.assign(err, { later: true });
@@ -343,15 +344,14 @@ async function supaStore() {
     if (op.kind !== 'insert' && Array.isArray(res.data) && !res.data.length) {
       const still = await sb.from(op.table).select('id').eq('id', op.id);
       if (!still.error && still.data?.length) {
-        const e = new Error(T('store.couldntChangeThisEntryOnly'));
-        e.status = 403; throw e;
+        throw said(T('store.couldntChangeThisEntryOnly'), { status: 403 });
       }
     }
   }
 
   // 前のふたりで書いて、まだ送れていなかった分（解除した・別のふたりに入った）。送っても決まりで止まる。
   // なおす・消すは「0 件」で返ってくるので、送る前に比べて、送らずに捨てる（写真も端末から消す）
-  const leftBehind = () => Object.assign(new Error(T('store.notSentAfterUnpair')), { status: 409 });
+  const leftBehind = () => said(T('store.notSentAfterUnpair'), { status: 409 });
   function dropOld(op) {
     if (op.kind === 'upload') forgetPhoto(op.path);
     outbox = outbox.filter((o) => o !== op);
@@ -404,7 +404,7 @@ async function supaStore() {
     if (f) throw f.error;
   }
   const needNet = () => {
-    if (!navigator.onLine) throw new Error(T('store.cantChangeThisWhileOffline'));
+    if (!navigator.onLine) throw said(T('store.cantChangeThisWhileOffline'));
   };
 
   /* 相手が書いたら知らせてもらう（データベースから送る Broadcast。チャンネルは今のふたりだけ。server.js の coupleChannel）。

@@ -2395,6 +2395,38 @@ async function tourLiveFlow(browser) {
   await ctx.close();
 }
 
+// 画面に出すエラーの文（js/errors.js）と、上の行のロゴの位置。ログインあり
+//  ・サーバーやブラウザの英語の原文は画面に出さない（ログには残す）。自分で書いた文（said）はそのまま出す
+//  ・ロゴは、左の「戻る」があってもなくても画面のまんなか
+async function errorTextFlow(browser) {
+  const { ctx, page } = await newPage(browser, 'live', 'ja');
+  const check = (ok, msg) => { if (!ok) errors.push(`[error text] ${msg}`); };
+  const logo = async (where) => {
+    const off = await page.evaluate(() => { const r = document.querySelector('.nav .word')?.getBoundingClientRect(); return r ? (r.left + r.right) / 2 - document.documentElement.clientWidth / 2 : null; });
+    check(off !== null && Math.abs(off) <= 1, `${where}：ロゴがまんなかにない（ずれ ${off}px）`);
+  };
+  await page.goto(BASE); await page.waitForTimeout(1500);
+  await logo('ログイン');
+  await signIn(page); await page.waitForSelector('.tabbar', { timeout: 8000 });
+  for (const hash of ['#/map', '#/more', '#/more/like', '#/more/settings', '#/more/settings/log']) { await go(page, hash); await page.waitForTimeout(500); await logo(hash); }
+  const shown = async (make) => {
+    await page.evaluate(async (src) => {
+      const { act } = await import('/js/shell.js'), { said } = await import('/js/errors.js');
+      const e = src === 'raw' ? new Error('new row violates row-level security policy') : said('zqx自分で書いた理由');
+      await act(() => { throw e; });
+    }, make);
+    await page.waitForTimeout(300);
+    const text = await page.locator('dialog.ask').textContent();
+    await page.locator('dialog.ask .btn').click(); await page.waitForTimeout(400);
+    return text;
+  };
+  const raw = await shown('raw'), mine = await shown('said');
+  check(!raw.includes('row-level') && raw.includes('もう一度ためしてください'), `サーバーの英語の原文が画面に出た（${raw}）`);
+  check(mine.includes('zqx自分で書いた理由'), `自分で書いた理由が出ない（${mine}）`);
+  check(await page.evaluate(() => (localStorage.getItem('paratrail-log') || '').includes('row-level')), 'エラーの原文がログに残っていない');
+  await ctx.close();
+}
+
 const browser = await chromium.launch({ executablePath: CHROME, headless: true });
 let closed = true;
 try {
@@ -2408,7 +2440,8 @@ try {
     pick('live', 'pairFlow', () => pairFlow(browser)), pick('live', 'pairEnFlow', () => pairEnFlow(browser)), pick('live', 'dateLaterFlow', () => dateLaterFlow(browser)), pick('boot', 'bootFlow', () => bootFlow(browser)),
     pick('native', 'nativeFlow', () => nativeFlow(browser)), pick('native', 'nativeWelcomeFlow', () => nativeWelcomeFlow(browser)),
     pick('native', 'hapticsFlow', () => hapticsFlow(browser)), pick('native', 'quotaFlow', () => quotaFlow(browser)),
-    pick('ja', 'tourFlow', () => tourFlow(browser, 'ja')), pick('en', 'tourFlow', () => tourFlow(browser, 'en')), pick('live', 'tourLiveFlow', () => tourLiveFlow(browser))].filter(Boolean)) {
+    pick('ja', 'tourFlow', () => tourFlow(browser, 'ja')), pick('en', 'tourFlow', () => tourFlow(browser, 'en')), pick('live', 'tourLiveFlow', () => tourLiveFlow(browser)),
+    pick('live', 'errorTextFlow', () => errorTextFlow(browser))].filter(Boolean)) {
     try { await f(); } catch (e) { errors.push(`FLOW FAILED: ${e.message.split('\n')[0]}`); if (process.env.STACK) console.log(e.stack); }
   }
 } finally {

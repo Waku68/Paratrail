@@ -1,6 +1,7 @@
 // 地図（Leaflet）と、場所さがし・場所の写真さがし。
 import { h } from './dom.js';
 import { lang, T } from './i18n.js';
+import { said, why } from './errors.js';
 import { TH } from './theme.js';
 
 let leafletP;
@@ -8,7 +9,7 @@ function leaflet() {
   leafletP ??= new Promise((ok, ng) => {
     document.head.append(h('link', { rel: 'stylesheet', href: 'vendor/leaflet/leaflet.css' }));
     const s = h('script', { src: 'vendor/leaflet/leaflet.js' });
-    s.onload = () => ok(window.L); s.onerror = () => ng(new Error(T('places.couldntLoadTheMap')));
+    s.onload = () => ok(window.L); s.onerror = () => ng(said(T('places.couldntLoadTheMap')));
     document.head.append(s);
   });
   return leafletP;
@@ -165,7 +166,7 @@ function geoField(v, onSet = () => {}) {
   const open = async () => {
     box.hidden = false;
     if (map) return;
-    try { L = await leaflet(); } catch (e) { status.textContent = e.message; return; }
+    try { L = await leaflet(); } catch (e) { status.textContent = why(e); return; }
     map = L.map(mapEl, { ...MAP_FEEL }).setView(v.lat != null ? [v.lat, v.lng] : [36.2, 138.2], v.lat != null ? 14 : 4);
     const refit = limitMap(L, map, mapEl);
     L.tileLayer(TILE, { attribution: ATTR, maxZoom: 19 }).addTo(map);

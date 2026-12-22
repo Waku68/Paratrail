@@ -2,6 +2,7 @@
 // ACCOUNT（解除したふたり、バックアップ、ログアウト、アカウントを削除）。いちばん下に LOG の画面へのリンク。ペアのまわりは pages/pair.js
 import { h } from '../dom.js';
 import { lang, setLang, T, Tn } from '../i18n.js';
+import { why } from '../errors.js';
 import { today } from '../dates.js';
 import { store, data, me, nameOf, partner, startDate } from '../state.js';
 import { ask, notice, btnLabel } from '../ask.js';
@@ -43,7 +44,7 @@ async function backup() {
   try {
     if (zipped) { await shareFile(zipped, `paratrail-${stamp}.zip`); return; }
     await shareFile(new Blob([json], { type: 'application/json' }), `paratrail-${stamp}.json`);
-  } catch (e) { console.warn('backup:', e?.message || e); notice(T('shell.somethingWentWrong'), { text: e.message || String(e) }); return; }
+  } catch (e) { console.warn('backup:', e?.message || e); notice(T('shell.somethingWentWrong'), { text: why(e) }); return; }
   notice(T('settings.couldntBundleThePhotosSo'));
 }
 // バックアップのファイル（.zip か .json）から、なくなった記録を戻す。いまある記録は変えない。

@@ -1,6 +1,7 @@
 // ダイアログと入力フォーム（日付の帯、写真の欄、地図の欄など）。
 import { h, reduceMotion } from './dom.js';
 import { T } from './i18n.js';
+import { why } from './errors.js';
 import { monthShort, weekdayShort, pad, ymd, parse, today, utc, md, lastDay } from './dates.js';
 import { store } from './state.js';
 import { ask, notice, btnLabel } from './ask.js';
@@ -342,7 +343,7 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = T('for
       const keep = new Set([v.photo, ...morePhotos(v)]);
       for (const p of [initial.photo, ...morePhotos(initial)]) if (p && !keep.has(p)) store.removePhoto(p).catch(() => {});
       await after();
-    } catch (e) { console.warn('save:', e?.message || e); haptic('fail'); err.textContent = e.message || String(e); submit.disabled = false; }
+    } catch (e) { console.warn('save:', e?.message || e); haptic('fail'); err.textContent = why(e); submit.disabled = false; }
   };
   return { controls: fields.map(control), err, submit, handle, isDirty: () => dirty };
 }
