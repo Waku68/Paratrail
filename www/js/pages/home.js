@@ -2,8 +2,10 @@
 import { h, svgIcon, reduceMotion } from '../dom.js';
 import { T } from '../i18n.js';
 import { today, daysBetween, nextMonthly, nextYearly, spanLabel, dots, md } from '../dates.js';
-import { store, data, me, byCreated, startDate } from '../state.js';
-import { newMark, entryNew } from '../seen.js';
+import { store, data, me, nameOf, byCreated, startDate } from '../state.js';
+import { newMark, entryNew, markSeenNow } from '../seen.js';
+import { ask, btnLabel } from '../ask.js';
+import { showDialog, closeDialog } from '../forms.js';
 import { photoImg, pickPhoto } from '../photos.js';
 import { act, fadeIn } from '../shell.js';
 import { openDetail, addEntry } from '../entries.js';
@@ -42,10 +44,9 @@ function home() {
   // 付き合った日がまだなければ（ふたりを作ったときに入れなかった）、形は変えずに、日数の場所に案内と SET（SINCE は場所だけ、SAVE は出さない）
   const sd = startDate();
   const days = sd ? daysBetween(sd, t) : 0;
-  const hero = (k) => data.entries.filter((e) => e.section === 'hero' && e.category === k).sort(byCreated).pop();
   const slot = (k, label) => {
     const e = hero(k);
-    const b = h('button', { class: `slot ${k}${e ? ' has' : ''}`, 'aria-label': `${label}`, onclick: () => setHero(k, e) },
+    const b = h('button', { class: `slot ${k}${e ? ' has' : ''}`, 'aria-label': `${label}`, onclick: () => (e ? viewHero(k) : setHero(k)) },
       h('span', {}, `[${label}]`));
     if (e) store.photoUrl(e.photo).then((u) => { b.style.backgroundImage = `url("${u}")`; });
     return newMark(b, entryNew(e));
@@ -347,12 +348,41 @@ function endCard(kind, recent = new Set()) {
   return null;
 }
 
+/* ---------- 写真の枠（2つ） ---------- */
+// 1つの枠に、ふたりがそれぞれ1枚まで持てる。見えるのは、あとから入れたほう（消すと、もう1人の写真がまた出る）
+const heroes = (k) => data.entries.filter((e) => e.section === 'hero' && e.category === k).sort(byCreated);
+const hero = (k) => heroes(k).pop();
+
+// 写真を大きく見る。変える・消すはその下から（消せるのは自分が入れた写真だけ。データベースの決まりと同じ）
+function viewHero(k) {
+  const dlg = h('dialog', { class: 'viewer', 'aria-label': T(k === 'a' ? 'home.slotOurPhoto' : 'home.slotKeepsake') });
+  let shown = null;
+  dlg.refresh = () => {
+    const e = hero(k);
+    if (!e) { closeDialog(dlg, true); return; }
+    markSeenNow(entryNew(e));
+    const mine = e.author === me(), name = nameOf(e.author), sig = `${e.id} ${e.photo} ${name}`;
+    if (sig === shown) return;   // 同じ写真なら描きなおさない（ちらつかないように）
+    shown = sig;
+    dlg.replaceChildren(...[
+      h('button', { type: 'button', class: 'x', 'aria-label': T('ui.close'), onclick: () => closeDialog(dlg) }, '×'),
+      photoImg(e.photo, 'viewer-photo'),
+      h('p', { class: 'viewer-by' }, T('home.photoBy', { name })),
+      h('div', { class: 'row' },
+        h('button', { type: 'button', class: 'btn', onclick: async () => { if (await setHero(k, hero(k))) closeDialog(dlg, true); } }, T('home.changePhoto')),
+        mine && h('button', { type: 'button', class: 'btn ghost', onclick: async () => { if (await removeHero(k)) closeDialog(dlg, true); } }, T('entries.delete'))),
+      !mine && h('p', { class: 'viewer-note' }, T('home.photoNotYours', { name }))].filter(Boolean));
+  };
+  dlg.refresh();
+  showDialog(dlg);
+}
+// 入れたら true（やめた・入れられなかったら false）
 async function setHero(k, e) {
-  if (!(await roomFor(1))) return;   // 写真の上限（設計書 D1）
-  const blob = await pickPhoto({ aspect: k === 'a' ? '3:4' : '4:5' }); if (!blob) return;
-  act(async () => {
+  if (!(await roomFor(1))) return false;   // 写真の上限（設計書 D1）
+  const blob = await pickPhoto({ aspect: k === 'a' ? '3:4' : '4:5' }); if (!blob) return false;
+  return act(async () => {
     const photo = await store.uploadPhoto(blob);
-    const mine = data.entries.filter((x) => x.section === 'hero' && x.category === k && x.author === me());
+    const mine = heroes(k).filter((x) => x.author === me());
     if (e && e.author === me()) await store.saveEntry({ id: e.id, photo });
     else await store.saveEntry({ section: 'hero', category: k, title: '', photo });
     // 入れかえる前の写真は、保存先に残さない（消せるのは自分が載せた分だけ）
@@ -362,6 +392,15 @@ async function setHero(k, e) {
         if (old.photo && old.photo !== photo) await store.removePhoto(old.photo);
       } catch { /* 片づけに失敗しても、新しい写真はもう入っている */ }
     }
+  });
+}
+async function removeHero(k) {
+  const under = heroes(k).filter((x) => x.author !== me()).pop();
+  const text = under ? T('home.deletePhotoBack', { name: nameOf(under.author) }) : T('entries.thisCantBeUndone');
+  if (!(await ask(T('home.deletePhoto'), { text, ok: btnLabel(T('entries.deleteConfirm'), T('entries.deleteConfirmSub')), danger: true }))) return false;
+  return act(async () => {
+    // 前の片づけに失敗して残っていた分も一緒に消す（消したのに、古い写真が出てこないように）
+    for (const e of heroes(k).filter((x) => x.author === me())) { await store.removeEntry(e.id); if (e.photo) await store.removePhoto(e.photo); }
   });
 }
 

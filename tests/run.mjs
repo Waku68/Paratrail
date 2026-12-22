@@ -223,6 +223,11 @@ async function fillForm(page, { title, body, chip }) {
   if (title != null) await dlg.locator('.field input[type=text]:not([readonly]):not(.song-q)').last().fill(title);
   if (body != null) await dlg.locator('textarea').first().fill(body);
 }
+// HOME の写真（もう入っているほう）をひらいて、CHANGE で写真選びにする
+const changeHero = async (page) => { await page.locator('.slot.a').click(); await page.waitForTimeout(300); await page.locator('dialog.viewer[open] button', { hasText: 'CHANGE' }).click(); };
+// 一覧のカードを押して、詳細をひらく（直す・消す・写真を足すは詳細の中）
+const openCard = async (page, title) => { await page.locator('.card', { hasText: title }).locator('.card-open').first().click(); await page.waitForTimeout(400); return page.locator('dialog.detail[open]'); };
+const closeCard = async (page) => { await page.locator('dialog.detail[open] .x').click(); await page.waitForTimeout(350); };
 const submit = (page) => page.locator('dialog.modal[open] button[type=submit]').last().click();
 // PLACES の一覧の行をひらく（5件にしぼられて隠れていたら、先に MORE で全部ひらく）
 async function openRow(page, title) {
@@ -265,7 +270,6 @@ async function demoFlow(browser, lang) {
   await snap('more-open', 900);
   // コルクボードのカードは長押しで詳細（タップはえらぶだけ）
   await page.locator('.cork-board .pol', { hasText: '抹茶ラテ' }).click({ delay: 600 }); await snap('detail-like');
-  await page.locator('dialog[open] .talk summary').click().catch(() => {});
   await page.locator('dialog[open] .talk input').fill('テストのひとこと'); await page.locator('dialog[open] .talk button[type=submit]').click(); await snap('detail-commented');
   await page.locator('dialog[open] .talk .c button').last().click(); await page.locator('dialog.ask[open] .btn').first().click(); await snap('detail-comment-deleted');
   await page.locator('dialog[open] .x').click(); await page.waitForTimeout(300);
@@ -288,12 +292,12 @@ async function demoFlow(browser, lang) {
   await fillForm(page, { title: 'ラーメン', body: 'しょうゆ', chip: lang === 'en' ? 'Food' : '食べ物' }); await snap('like-form-filled', 1300);
   await submit(page); await snap('like-added');
   await page.locator('.chips .chip').first().click(); await page.waitForTimeout(200);
-  await page.locator('.card', { hasText: 'ラーメン' }).locator('button', { hasText: 'EDIT' }).click(); await snap('like-edit-form');
+  await (await openCard(page, 'ラーメン')).locator('button', { hasText: 'EDIT' }).click(); await snap('like-edit-form');
   await fillForm(page, { title: 'みそラーメン' });
-  await page.locator('dialog[open] .x').click(); await snap('like-edit-guard', 300);
+  await page.locator('dialog[open] .x').last().click(); await snap('like-edit-guard', 300);
   await page.locator('dialog.ask[open] .btn.ghost').click(); await page.waitForTimeout(250);
   await submit(page); await snap('like-edited');
-  await page.locator('.card', { hasText: 'みそラーメン' }).locator('button', { hasText: 'DELETE' }).click(); await snap('like-delete-ask', 300);
+  await page.locator('dialog.detail[open] button', { hasText: 'DELETE' }).click(); await snap('like-delete-ask', 300);
   await page.locator('dialog.ask[open] .btn').first().click(); await snap('like-deleted');
   // 写真を足す（編集画面を通す）
   await go(page, '#/more/dislike'); await page.waitForTimeout(300);
@@ -363,16 +367,16 @@ async function demoFlow(browser, lang) {
   await ed().locator('button', { hasText: 'DONE' }).click(); await snap('editor-done', 800);
   await fillForm(page, { title: '写真つきの贈りもの' }); await submit(page); await snap('photo-added', 800);
   // カードの ADD PHOTO（写真のない記録に、あとから足す）
-  await choose(() => page.locator('.card', { hasText: '腕時計' }).locator('button', { hasText: 'ADD PHOTO' }).click());
-  await page.waitForTimeout(600); await ed().locator('button', { hasText: 'DONE' }).click(); await snap('card-photo-added', 900);
+  await choose(async () => (await openCard(page, '腕時計')).locator('button', { hasText: 'ADD PHOTO' }).click());
+  await page.waitForTimeout(600); await ed().locator('button', { hasText: 'DONE' }).click(); await snap('card-photo-added', 900); await closeCard(page);
   // 編集フォームの EDIT PHOTO（続きから直す）→ やめる
-  await page.locator('.card', { hasText: '写真つきの贈りもの' }).locator('button', { hasText: 'EDIT' }).first().click(); await page.waitForTimeout(400);
+  await (await openCard(page, '写真つきの贈りもの')).locator('button', { hasText: 'EDIT' }).first().click(); await page.waitForTimeout(400);
   await page.locator('dialog.modal[open] button', { hasText: 'EDIT PHOTO' }).click(); await snap('photo-reedit', 900);
   await ed().locator('button', { hasText: 'CANCEL' }).click(); await page.waitForTimeout(400);
-  await page.locator('dialog.modal[open] button', { hasText: 'REMOVE PHOTO' }).click(); await submit(page); await snap('photo-removed', 700);
+  await page.locator('dialog.modal[open] button', { hasText: 'REMOVE PHOTO' }).click(); await submit(page); await snap('photo-removed', 700); await closeCard(page);
   // HOME の写真
   await go(page, '#/'); await page.waitForTimeout(400);
-  await choose(() => page.locator('.slot.a').click());
+  await choose(() => changeHero(page));
   await page.waitForTimeout(600); await ed().locator('button', { hasText: 'DONE' }).click(); await snap('hero-set', 900);
   // バックアップ（まとめる部品は読みこめないので、文章だけのファイルになる）
   await go(page, '#/more/settings'); await page.waitForTimeout(300); await openFolds(page);
@@ -392,7 +396,7 @@ async function demoFlow(browser, lang) {
     const target = before.entries.find((e) => e.title === '腕時計');
     const tc = before.comments.filter((c) => c.entry_id === target.id).length;
     await go(page, '#/more/gift'); await page.waitForTimeout(300);
-    await page.locator('.card', { hasText: '腕時計' }).locator('button', { hasText: 'DELETE' }).click(); await page.waitForTimeout(300);
+    await (await openCard(page, '腕時計')).locator('button', { hasText: 'DELETE' }).click(); await page.waitForTimeout(300);
     await page.locator('dialog.ask[open] .btn').first().click(); await page.waitForTimeout(500);
     const mid = await db();
     log('deleted:', !mid.entries.some((e) => e.id === target.id), 'entries', before.entries.length, '→', mid.entries.length);
@@ -422,13 +426,13 @@ async function demoFlow(browser, lang) {
     log('hero a before:', await heroes());
     for (let k = 0; k < 2; k++) {
       await go(page, '#/'); await page.waitForTimeout(400);
-      await choose(() => page.locator('.slot.a').click());
+      await choose(() => changeHero(page));
       await page.waitForTimeout(600); await ed().locator('button', { hasText: 'DONE' }).click(); await page.waitForTimeout(900);
     }
     await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('paratrail-demo')); d.me = d.me === 'a' ? 'b' : 'a'; localStorage.setItem('paratrail-demo', JSON.stringify(d)); });
     await page.reload(); await page.waitForTimeout(900);
     for (let k = 0; k < 2; k++) {
-      await choose(() => page.locator('.slot.a').click());
+      await choose(() => changeHero(page));
       await page.waitForTimeout(600); await ed().locator('button', { hasText: 'DONE' }).click(); await page.waitForTimeout(900);
     }
     await snap('hero-replaced', 500);
@@ -574,7 +578,7 @@ async function placesMorePhotos(page, snap, lang, IMG, choose, ed) {
   }
 }
 
-// Wikipedia・Commons の写真：作者とライセンスを保存して、詳細とカードに出す（設計書 §8.5）。
+// Wikipedia・Commons の写真：作者とライセンスを保存して、詳細に出す（設計書 §8.5）。
 // 代役の Wikimedia：ライセンスのない写真・自由でない写真は使わない／作者の欄の HTML は文字だけにする／リンクは http(s) だけ
 async function creditFlow(browser, lang) {
   const { ctx, page } = await newPage(browser, 'demo', lang);
@@ -598,20 +602,24 @@ async function creditFlow(browser, lang) {
     return json({ query: { pages: { 9: { index: 1, title: 'File:Plain.jpg', imageinfo: [{ mime: 'image/jpeg', thumburl: 'https://upload.wikimedia.org/Plain/1280px-Plain.jpg' }] } } } });
   });
   const row = () => page.evaluate(() => JSON.parse(localStorage.getItem('paratrail-demo')).entries.find((e) => e.title === 'タワー'));
-  const line = () => page.locator('.card', { hasText: 'タワー' }).locator('.pcredit');
-  const edit = async () => { await page.locator('.card', { hasText: 'タワー' }).locator('button', { hasText: 'EDIT' }).click(); await page.waitForTimeout(500); };
+  // カードには出さない（写真・名前・ひとことだけ。設計書 §3.11）。押してひらいた詳細に出す
+  const dlg = () => page.locator('dialog.detail[open]');
+  const line = () => dlg().locator('.pcredit');
+  const open = async () => { if (!(await dlg().count())) { await page.locator('.card', { hasText: 'タワー' }).locator('.card-open').click(); await page.waitForTimeout(500); } };
+  const edit = async () => { await open(); await dlg().locator('button', { hasText: 'EDIT' }).first().click(); await page.waitForTimeout(500); };
   await page.goto(BASE); await page.waitForTimeout(900);
   await go(page, '#/more/gift'); await page.waitForTimeout(300);
   await page.locator('.head .btn').click(); await page.waitForTimeout(300);
   await fillForm(page, { title: 'タワー' }); await snap('picked', 2500);
   check(await page.locator('dialog.modal[open] .cand:not(.dev)').count() === 2, 'ライセンスのわからない写真・自由でない写真が、候補から外れない');
-  await submit(page); await page.waitForTimeout(900);
+  await submit(page); await page.waitForTimeout(900); await open();
   let c = (await row())?.photo_credit;
   check(JSON.stringify(c) === JSON.stringify({ by: 'Zqx Photo', license: 'CC BY-SA 4.0', license_url: 'https://creativecommons.org/licenses/by-sa/4.0', url: 'https://commons.wikimedia.org/wiki/File:Tower.jpg', from: 'Wikimedia Commons' }), `保存した作者がちがう（${JSON.stringify(c)}）`);
   const want = lang === 'ja' ? '写真：Zqx Photo／CC BY-SA 4.0（Wikimedia Commons）' : 'Photo: Zqx Photo / CC BY-SA 4.0 (Wikimedia Commons)';
-  check(await line().textContent() === want && await line().locator('a').count() === 2, `カードの作者の表示がちがう（${await line().textContent()}）`);
+  check(await line().textContent() === want && await line().locator('a').count() === 2, `詳細の作者の表示がちがう（${await line().textContent()}）`);
   check(!(await page.evaluate(() => window.__hit)), '作者の欄の HTML が動いた');
-  await snap('card');
+  check(await page.locator('.card .pcredit').count() === 0, 'カードに作者が出ている');
+  await snap('detail');
   // 飾りつけをしたら「加工あり」
   await edit(); await page.locator('dialog.modal[open] button', { hasText: 'EDIT PHOTO' }).click(); await page.waitForTimeout(900);
   await page.locator('dialog[open]').last().locator('button', { hasText: 'DONE' }).click(); await page.waitForTimeout(600);
@@ -2306,7 +2314,6 @@ async function hapticsFlow(browser) {
   await page.waitForTimeout(600); await felt(0);
   const card = page.locator('.cork-board .pol', { hasText: '抹茶ラテ' });
   await card.click({ delay: 600 }); f = await felt(); check(f === 'impact:MEDIUM', `ボードの長押しの振動がちがう（${f}）`);
-  await page.locator('dialog[open] .talk summary').click().catch(() => {});
   await page.locator('dialog[open] .talk input').fill('zqx ひとこと'); await page.locator('dialog[open] .talk button[type=submit]').click();
   f = await felt(600); check(f === DONE, `ひとことを送ったときの振動がちがう（${f}）`);
   await page.locator('dialog[open] .x').click(); await page.waitForTimeout(300);
@@ -2461,6 +2468,219 @@ async function tourLiveFlow(browser) {
   await ctx.close();
 }
 
+// 画面に出すエラーの文（js/errors.js）と、上の行のロゴの位置。ログインあり
+//  ・サーバーやブラウザの英語の原文は画面に出さない（ログには残す）。自分で書いた文（said）はそのまま出す
+//  ・ロゴは、左の「戻る」があってもなくても画面のまんなか
+async function errorTextFlow(browser) {
+  const { ctx, page } = await newPage(browser, 'live', 'ja');
+  const check = (ok, msg) => { if (!ok) errors.push(`[error text] ${msg}`); };
+  const logo = async (where) => {
+    const off = await page.evaluate(() => { const r = document.querySelector('.nav .word')?.getBoundingClientRect(); return r ? (r.left + r.right) / 2 - document.documentElement.clientWidth / 2 : null; });
+    check(off !== null && Math.abs(off) <= 1, `${where}：ロゴがまんなかにない（ずれ ${off}px）`);
+  };
+  await page.goto(BASE); await page.waitForTimeout(1500);
+  await logo('ログイン');
+  await signIn(page); await page.waitForSelector('.tabbar', { timeout: 8000 });
+  for (const hash of ['#/map', '#/more', '#/more/like', '#/more/settings', '#/more/settings/log']) { await go(page, hash); await page.waitForTimeout(500); await logo(hash); }
+  const shown = async (make) => {
+    await page.evaluate(async (src) => {
+      const { act } = await import('/js/shell.js'), { said } = await import('/js/errors.js');
+      const e = src === 'raw' ? new Error('new row violates row-level security policy') : said('zqx自分で書いた理由');
+      await act(() => { throw e; });
+    }, make);
+    await page.waitForTimeout(300);
+    const text = await page.locator('dialog.ask').textContent();
+    await page.locator('dialog.ask .btn').click(); await page.waitForTimeout(400);
+    return text;
+  };
+  const raw = await shown('raw'), mine = await shown('said');
+  check(!raw.includes('row-level') && raw.includes('もう一度ためしてください'), `サーバーの英語の原文が画面に出た（${raw}）`);
+  check(mine.includes('zqx自分で書いた理由'), `自分で書いた理由が出ない（${mine}）`);
+  check(await page.evaluate(() => (localStorage.getItem('paratrail-log') || '').includes('row-level')), 'エラーの原文がログに残っていない');
+  await ctx.close();
+}
+
+// 下のタブ（www/js/tabs.js）：まんなかの2つを設定でえらぶ。タブにないものは MORE に入り、タブにしたものは MORE から出る。
+const tabNames = (page) => page.evaluate(() => [...document.querySelectorAll('.tabbar a')].map((a) => a.textContent + (a.classList.contains('on') ? '*' : '') + (a.classList.contains('has-new') ? '!' : '')).join(' '));
+const rowNames = (page) => page.evaluate(() => [...document.querySelectorAll('.acc > li .en')].map((e) => e.textContent).join(' '));
+async function tabsFlow(browser) {
+  const { ctx, page } = await newPage(browser, 'demo', 'ja');
+  await page.addInitScript(fakeCapacitor);
+  const snap = snapper(page, 'tabs');
+  const check = (ok, msg) => { if (!ok) errors.push(`[tabs] ${msg}`); };
+  const is = async (want, msg, get = tabNames) => { const got = await get(page); check(got === want, `${msg}（${got}）`); };
+  const back = () => page.locator('.nav a').textContent().catch(() => null);
+  const at = (hash) => page.evaluate((h) => location.hash === h, hash);
+  await page.goto(BASE); await page.waitForTimeout(900);
+  await is('Days* Places Mood More', 'はじめのタブがちがう');
+  await go(page, '#/more'); await page.waitForTimeout(500);
+  await is('Likes Gifts Values Dislikes Days Secret Settings', 'MORE の行がちがう', rowNames);
+  // 設定でえらぶ：先にえらんでいたほうが抜ける。書きかけの名前は消えない。Preferences にも入る
+  await go(page, '#/more/settings'); await page.waitForTimeout(500);
+  const chip = (name) => page.locator('.tab-chips .chip', { hasText: name });
+  await page.locator('.sgroup input[type=text]').first().fill('zqx書きかけ');
+  await chip('MOOD').click(); await is('Days Places Mood More*', 'もうタブにあるものを押したら、変わった');
+  await chip('LIKES').click(); await is('Days Mood Likes More*', 'LIKES をえらんでも、下のタブが変わらない');
+  check(await chip('LIKES').getAttribute('aria-pressed') === 'true' && await chip('PLACES').getAttribute('aria-pressed') === 'false', 'えらんだものの印がちがう');
+  check(await page.locator('.sgroup input[type=text]').first().inputValue() === 'zqx書きかけ', 'タブを変えたら、書きかけの名前が消えた');
+  check(await page.evaluate(() => window.__native.prefs['paratrail-tabs']) === '["mood","like"]', 'えらんだタブが Preferences に入らない');
+  await page.locator('.tab-chips').scrollIntoViewIfNeeded(); await snap('settings', 200);
+  // MORE：LIKES が出て、PLACES が入る。PLACES の画面からは MORE へ戻れる
+  await go(page, '#/more'); await page.waitForTimeout(500);
+  await is('Gifts Values Dislikes Days Secret Places Settings', 'タブを変えたあとの MORE の行がちがう', rowNames);
+  await snap('more');
+  await page.locator('a.acc-head', { hasText: 'Places' }).click(); await page.waitForTimeout(900);
+  check(await at('#/map') && await back() === '← MORE', `タブにない PLACES から MORE に戻れない（${await back()}）`);
+  await is('Days Mood Likes More*', 'タブにない PLACES で、MORE のタブが光らない');
+  // LIKES のタブ：ボードの画面 → VIEW ALL → LIKES に戻る
+  await page.locator('.tabbar a', { hasText: 'Likes' }).click(); await page.waitForTimeout(600);
+  await is('Days Mood Likes* More', 'LIKES のタブが光らない');
+  check(await at('#/board/like') && await page.locator('.board-tab .cork-grid .pol').count() > 3 && await back() === null, 'LIKES のタブに、ボードが出ない');
+  await snap('board');
+  await page.locator('.acc-all').click(); await page.waitForTimeout(500);
+  check(await at('#/more/like') && await back() === '← LIKES', `LIKES の一覧から、タブに戻れない（${await back()}）`);
+  await is('Days Mood Likes* More', 'LIKES の一覧で、LIKES のタブが光らない');
+  await page.locator('.nav a').click(); await page.waitForTimeout(400);
+  check(await at('#/board/like'), '← LIKES で、ボードの画面にもどらない');
+  // 開きなおしても残る。ツアーは、タブになっているものだけを回る（PLACES がないので6つ）
+  await page.reload(); await page.waitForTimeout(900);
+  await is('Days Mood Likes* More', '開きなおすと、えらんだタブが残っていない');
+  await go(page, '#/more/settings'); await page.waitForTimeout(400);
+  await page.locator('button', { hasText: 'TAKE THE TOUR' }).click(); await page.waitForTimeout(700);
+  let st = await tourState(page);
+  check(st?.n === '1 / 6', `タブにない画面が、ツアーに入っている（${st?.n}）`);
+  await page.locator('.tour-btns .btn').click(); await page.waitForTimeout(400); await page.locator('.tour-btns .btn').click(); await page.waitForTimeout(500);
+  check(await ringOn(page, '.tabbar a[href="#/mood"]'), 'PLACES がないとき、ツアーが次に MOOD のタブを光らせない');
+  await page.locator('.tour-hole').click(); await page.waitForTimeout(800); st = await tourState(page);
+  check(st?.n === '4 / 6' && st.text.includes('SETTINGS でほかのタブに変えられます'), `MOOD の説明に、タブを変えられることが出ない（${JSON.stringify(st)}）`);
+  await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+  // タブから外したら、前のボードの場所は MORE の下の一覧へ。控えがおかしいときは、はじめの2つ
+  await page.evaluate(() => localStorage.setItem('paratrail-tabs', '["map","values"]'));
+  await go(page, '#/board/like'); await page.waitForTimeout(400);
+  check(await at('#/more/like') && await back() === '← MORE', 'タブから外した LIKES のボードの場所が、一覧へ行かない');
+  await go(page, '#/board/values'); await page.waitForTimeout(400);
+  await is('Days Places Values* More', 'VALUES のタブが光らない'); await snap('board-values');
+  for (const bad of ['["map"]', '["map","map"]', '["map","zqx"]', '{"0":"map"}', 'zqx']) {
+    await page.evaluate((v) => localStorage.setItem('paratrail-tabs', v), bad);
+    await go(page, '#/more'); await page.waitForTimeout(150); await go(page, '#/'); await page.waitForTimeout(250);
+    await is('Days* Places Mood More', `控えがおかしい（${bad}）のに、はじめのタブにならない`);
+  }
+  await ctx.close();
+  // NEW の点は、そのものがいる所に出る：LIKES がタブなら LIKES に、PLACES がタブになければ MORE に（行には NEW）
+  const live = await newPage(browser, 'live', 'ja');
+  await live.page.addInitScript(() => localStorage.setItem('paratrail-tabs', '["mood","like"]'));
+  await live.page.goto(BASE); await live.page.waitForTimeout(900); await signIn(live.page); await live.page.waitForSelector('.tabbar', { timeout: 8000 });
+  const add = (id, section, title) => live.page.evaluate((row) => window.__fake.partnerInsert('entries', row),
+    { id: `cccccccc-0000-4000-8000-00000000000${id}`, couple_id: C1, section, category: section === 'like' ? '食べ物' : null, title, body: '', date: null, lat: null, lng: null, photo: null, author: U2, created_at: '2026-11-28T00:30:00.000Z' });
+  await go(live.page, '#/more/settings'); await add(1, 'like', 'zqxたこ焼き'); await live.page.waitForTimeout(1500);
+  let dots = await tabNames(live.page); check(dots === 'Days Mood Likes! More*', `相手が LIKES に足したときの点がちがう（${dots}）`);
+  await add(2, 'wish', 'zqx行きたい'); await live.page.waitForTimeout(1500);
+  dots = await tabNames(live.page); check(dots === 'Days Mood Likes! More*!', `タブにない PLACES に足したときの点がちがう（${dots}）`);
+  await go(live.page, '#/more'); await live.page.waitForTimeout(500);
+  const chips = await live.page.evaluate(() => [...document.querySelectorAll('.acc > li')].filter((l) => l.querySelector('.newchip')).map((l) => l.querySelector('.en').textContent).join());
+  check(chips === 'Places', `NEW のつく行がちがう（${chips}）`);
+  await live.ctx.close();
+}
+
+// HOME の写真を大きく見る画面：見る・変える・消す。相手の写真は消せず、変えても残る
+async function heroFlow(browser, lang) {
+  const { ctx, page } = await newPage(browser, 'live', lang);
+  const snap = snapper(page, `hero-${lang}`);
+  const check = (ok, msg) => { if (!ok) errors.push(`[hero ${lang}] ${msg}`); };
+  const IMG = path.join(root, 'assets/tulip-pink.webp');
+  await page.goto(BASE); await page.waitForTimeout(900); await signIn(page); await page.waitForSelector('.home .slot.a.has', { timeout: 8000 });
+  const dlg = page.locator('dialog.viewer[open]'), btn = (t) => dlg.locator('.btn', { hasText: t }), confirm = page.locator('dialog.ask[open]');
+  const db = () => page.evaluate(() => ({ rows: window.__fake.tables.entries.filter((e) => e.section === 'hero'), uploads: window.__fake.uploads }));
+  const of = async (k, who) => (await db()).rows.filter((e) => e.category === k && e.author === who);
+  const open = async (k) => { await page.locator(`.slot.${k}`).click(); await page.waitForTimeout(400); };
+  const put = async (click) => { const fc = page.waitForEvent('filechooser'); await click(); await (await fc).setFiles(IMG); await page.waitForTimeout(700);
+    await page.locator('dialog[open]').last().locator('button', { hasText: 'DONE' }).click(); await page.waitForTimeout(1200); };
+  let picks = 0; page.on('filechooser', () => { picks++; });
+  // 自分の写真：押したら大きく出るだけ（写真選びは出ない）。変える・消すができる
+  await open('a'); await snap('mine');
+  check(await dlg.count() === 1 && picks === 0, '写真を押したら、大きく見る画面にならない');
+  check((await dlg.textContent()).includes('ao') && await btn('CHANGE').count() === 1 && await btn('DELETE').count() === 1, '自分の写真の画面がちがう');
+  const fits = () => page.evaluate(() => { const d = document.querySelector('dialog.viewer'); return d.scrollWidth <= innerWidth && d.scrollHeight <= innerHeight; });
+  check(await fits(), '大きく見る画面が、画面に入りきらない');
+  check((await dlg.textContent()) === (lang === 'en' ? '×Added by aoCHANGEDELETE' : '×aoが入れた写真CHANGEDELETE'), `自分の写真の画面に、よけいな字がある（${await dlg.textContent()}）`);
+  const x = await dlg.locator('.x').boundingBox(); check(x.width >= 44 && x.height >= 44, `× が小さい（${x.width}×${x.height}）`);
+  await page.setViewportSize({ width: 320, height: 568 }); await page.waitForTimeout(200); check(await fits(), '小さい画面で、大きく見る画面が入りきらない');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await btn('CHANGE').click(); await page.waitForTimeout(400);
+  check(picks === 1 && await dlg.count() === 1, 'CHANGE で写真選びにならない（やめたら、大きく見る画面のまま）');
+  await btn('DELETE').click(); await page.waitForTimeout(400); await confirm.locator('.btn.ghost').click(); await page.waitForTimeout(400);
+  check((await of('a', U1)).length === 1 && await dlg.count() === 1, '消すのをやめたのに、消えた・閉じた');
+  await dlg.locator('.x').click(); await page.waitForTimeout(400); check(await dlg.count() === 0, '× で閉じない');
+  // 相手の写真：消すボタンがない。変えても相手の写真は残る
+  await open('b'); await snap('partner');
+  check((await dlg.textContent()).includes('haru') && await btn('DELETE').count() === 0 && await dlg.locator('.viewer-note').count() === 1, '相手の写真の画面がちがう');
+  await put(() => btn('CHANGE').click());
+  check(await dlg.count() === 0 && (await of('b', U2)).length === 1 && (await of('b', U1)).length === 1, '変えたあと、相手の写真が残っていない・画面が閉じない');
+  // 自分の写真を消す：保存先の写真も消えて、相手の写真がまた出る
+  const mine = (await of('b', U1))[0]?.photo;
+  check(!!mine && (await db()).uploads.includes(mine), '変えた写真が送られていない');
+  await open('b'); await btn('DELETE').click(); await page.waitForTimeout(400);
+  check((await confirm.textContent()).includes('haru'), '消す前に、相手の写真がまた出ることを知らせない'); await snap('confirm');
+  await confirm.locator('.btn.danger').click(); await page.waitForTimeout(1200);
+  check(await dlg.count() === 0 && (await of('b', U1)).length === 0 && !(await db()).uploads.includes(mine), '消した写真が残っている');
+  await open('b'); check((await dlg.textContent()).includes('haru') && await btn('DELETE').count() === 0, '自分の写真を消しても、相手の写真にもどらない');
+  await page.keyboard.press('Escape'); await page.waitForTimeout(400); check(await dlg.count() === 0, 'Esc で閉じない');
+  // 見ているあいだに相手が入れても、見ている写真は変わらない（開いているあいだは描きなおさない決まり）。閉じると、相手の写真になる
+  await open('a');
+  await page.evaluate((row) => window.__fake.partnerInsert('entries', row), { id: 'cccccccc-0000-4000-8000-000000000009', couple_id: C1, section: 'hero', category: 'a', title: '', body: '', date: null, lat: null, lng: null, photo: `${C1}/${U2}/q.jpg`, author: U2, created_at: '2026-11-28T00:30:00.000Z' });
+  await page.waitForTimeout(1000); await dlg.locator('.x').click();
+  check(await page.waitForSelector('.slot.a.is-new', { timeout: 8000 }).then(() => true, () => false), '相手が入れた写真に、NEW がつかない');
+  await open('a'); check((await dlg.textContent()).includes('haru') && await btn('DELETE').count() === 0, '相手が入れた写真に変わらない');
+  await dlg.locator('.x').click(); await page.waitForTimeout(400);
+  // 空の枠：今までどおり、すぐ写真選び
+  await page.evaluate((id) => { const f = window.__fake, t = f.tables; t.entries = t.entries.filter((e) => e.section !== 'hero'); f.emit('entries', { id, couple_id: t.couples[0].id }, 'delete'); }, 'x');
+  await page.waitForSelector('.slot.a:not(.has)', { timeout: 8000 }); const n = picks;
+  await open('a'); check(picks === n + 1 && await dlg.count() === 0, '空の枠を押しても、写真選びにならない');
+  await ctx.close();
+}
+
+// 一覧のカード（LIKES・GIFTS・DISLIKES・SECRET）：見るだけの形。押すと詳細がひらき、直す・消す・コメントはその中
+async function cardsFlow(browser) {
+  const { ctx, page } = await newPage(browser, 'live', 'ja');
+  const snap = snapper(page, 'cards');
+  const check = (ok, msg) => { if (!ok) errors.push(`[cards] ${msg}`); };
+  await page.goto(BASE); await page.waitForTimeout(900); await signIn(page); await page.waitForSelector('.tabbar', { timeout: 8000 });
+  const card = (t) => page.locator('.card', { hasText: t }), dlg = page.locator('dialog.detail[open]');
+  await page.evaluate(([U2, C1, U1]) => { const e = window.__fake.tables.entries, base = { body: '', date: null, lat: null, lng: null, photo: null, couple_id: C1, created_at: '2026-11-28T00:20:00.000Z' };
+    e.push({ ...base, id: 'dddddddd-0000-4000-8000-000000000001', section: 'like', category: '食べ物', title: 'zqx相手の', author: U2 }, { ...base, id: 'dddddddd-0000-4000-8000-000000000002', section: 'like', category: '食べ物', title: 'zqx自分の', author: U1 },
+      { ...base, id: 'dddddddd-0000-4000-8000-000000000003', section: 'secret', category: null, title: '', photo: `${C1}/${U1}/p.jpg`, author: U1, created_at: '2026-11-28T00:21:00.000Z' });
+    window.__fake.emit('entries', { id: 'x', couple_id: C1 }); }, [U2, C1, U1]);
+  await page.waitForTimeout(1200);
+  for (const k of ['like', 'gift', 'dislike', 'secret']) {
+    await go(page, `#/more/${k}`); await page.waitForTimeout(500);
+    const r = await page.evaluate(() => ({ cards: document.querySelectorAll('.card').length, extra: [...document.querySelectorAll('.card button, .card details')].filter((b) => !b.matches('.card-open') && !b.closest('.song')).length, open: document.querySelectorAll('.card > .card-open').length }));
+    check(r.cards > 0 && r.extra === 0 && r.open === r.cards, `${k} の一覧に、よけいなボタンがある（${JSON.stringify(r)}）`);
+    await snap(k);
+  }
+  // 名前のない SECRET もひらける。ひとことの欄はない
+  await page.locator('.card-open').first().click(); await page.waitForTimeout(400);
+  check(await dlg.locator('.dtitle').count() === 0 && await dlg.locator('.talk').count() === 0 && await dlg.locator('button', { hasText: 'DELETE' }).count() === 1, '名前のない SECRET の詳細がちがう');
+  await closeCard(page);
+  // 相手の記録：直す・消すはない。ひとことはすぐ書けて、数がカードに出る（0 のときは出ない）
+  await go(page, '#/more/like'); await page.waitForTimeout(500);
+  check(await card('zqx相手の').locator('.card-talk').count() === 0, 'ひとことがないのに、数が出ている');
+  await openCard(page, 'zqx相手の');
+  check(await dlg.locator('button', { hasText: /EDIT|DELETE|ADD PHOTO/ }).count() === 0, '相手の記録に、直す・消すが出ている');
+  await dlg.locator('.talk input').fill('zqxいいね'); await dlg.locator('.talk button[type=submit]').click(); await page.waitForTimeout(900); await snap('detail');
+  await closeCard(page);
+  check(await card('zqx相手の').locator('.card-talk').textContent() === '1' && await card('zqx相手の').locator('.card-talk').getAttribute('aria-label') === 'ひとこと 1件', 'ひとことの数がカードに出ない');
+  // カードのどこを押してもひらく（字の上・下の数の上）。曲の再生は、詳細をひらかない
+  const at = await card('zqx相手の').locator('.card-talk svg').boundingBox(); await page.mouse.click(at.x + 5, at.y + 5); await page.waitForTimeout(400);
+  check(await dlg.count() === 1, 'カードの下のほうを押しても、ひらかない'); await closeCard(page);
+  await card('Wonderwall').locator('.song button').first().click(); await page.waitForTimeout(400);
+  check(await dlg.count() === 0, '曲のボタンを押したら、詳細がひらいた');
+  // 自分の記録：写真を足す・直す・消すは詳細の中。消したら詳細も閉じる
+  await openCard(page, 'zqx自分の'); check(await dlg.locator('button', { hasText: /^(ADD PHOTO|EDIT|DELETE)$/ }).count() === 3, '自分の記録の詳細に、写真を足す・直す・消すがそろっていない'); await snap('mine');
+  await dlg.locator('button', { hasText: 'DELETE' }).click(); await page.waitForTimeout(400); await page.locator('dialog.ask[open] .btn.danger').click(); await page.waitForTimeout(1200);
+  check(await dlg.count() === 0 && await card('zqx自分の').count() === 0, '消したのに、詳細か一覧に残っている');
+  await ctx.close();
+}
+
 const browser = await chromium.launch({ executablePath: CHROME, headless: true });
 let closed = true;
 try {
@@ -2473,9 +2693,10 @@ try {
     pick('live', 'appleFlow', () => appleFlow(browser)), pick('live', 'welcomeFlow', () => welcomeFlow(browser)), pick('live', 'welcomeEnFlow', () => welcomeEnFlow(browser)),
     pick('live', 'pairFlow', () => pairFlow(browser)), pick('live', 'pairEnFlow', () => pairEnFlow(browser)), pick('live', 'dateLaterFlow', () => dateLaterFlow(browser)), pick('boot', 'bootFlow', () => bootFlow(browser)),
     pick('native', 'nativeFlow', () => nativeFlow(browser)), pick('native', 'nativeWelcomeFlow', () => nativeWelcomeFlow(browser)),
-    pick('native', 'hapticsFlow', () => hapticsFlow(browser)), pick('native', 'quotaFlow', () => quotaFlow(browser)),
+    pick('native', 'hapticsFlow', () => hapticsFlow(browser)), pick('native', 'quotaFlow', () => quotaFlow(browser)), pick('native', 'tabsFlow', () => tabsFlow(browser)),
     pick('ja', 'creditFlow', () => creditFlow(browser, 'ja')), pick('en', 'creditFlow', () => creditFlow(browser, 'en')),
-    pick('ja', 'tourFlow', () => tourFlow(browser, 'ja')), pick('en', 'tourFlow', () => tourFlow(browser, 'en')), pick('live', 'tourLiveFlow', () => tourLiveFlow(browser))].filter(Boolean)) {
+    pick('ja', 'tourFlow', () => tourFlow(browser, 'ja')), pick('en', 'tourFlow', () => tourFlow(browser, 'en')), pick('live', 'tourLiveFlow', () => tourLiveFlow(browser)),
+    pick('live', 'errorTextFlow', () => errorTextFlow(browser)), pick('live', 'cardsFlow', () => cardsFlow(browser)), pick('live', 'heroFlow', () => heroFlow(browser, 'ja')), pick('live', 'heroFlow', () => heroFlow(browser, 'en'))].filter(Boolean)) {
     try { await f(); } catch (e) { errors.push(`FLOW FAILED: ${e.message.split('\n')[0]}`); if (process.env.STACK) console.log(e.stack); }
   }
 } finally {

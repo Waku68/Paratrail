@@ -8,6 +8,7 @@
 // ログには理由のキーだけを出す（招待コード・名前・Apple のコードは出さない）。
 import { h } from '../dom.js';
 import { T } from '../i18n.js';
+import { said } from '../errors.js';
 import { store, data, me, nameOf, partner } from '../state.js';
 import { ask, notice, btnLabel } from '../ask.js';
 import { refresh, start } from '../shell.js';
@@ -37,7 +38,6 @@ export function reason(e, where = 'pair') {
   console.warn(`${where}:`, key in REASONS ? key : (e?.message || e));
   return (REASONS[key] || (() => T('welcome.errSomething')))();
 }
-const said = (text) => Object.assign(new Error(text), { shown: true });
 // 押しているあいだはボタンを止める。うまくいかなければ、理由を出す
 async function run(btn, fn) {
   if (btn) btn.disabled = true;
