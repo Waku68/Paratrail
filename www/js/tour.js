@@ -2,7 +2,7 @@
 //  ・説明だけの所は NEXT。タブの所は、光っているタブをタップすると本当にその画面へ行く（ほかの所は押せない・スクロールしない）。
 //  ・どこでも SKIP（Esc でも）。終える・飛ばすと prefs の paratrail-tour に印をつけて、二度と出さない（端末ごと）。
 //  ・はじまるのは、ふだんの画面を初めて描いたとき（ペアの場所ができたあと。お試しモードは開いてすぐ）。ロード画面（splash.js）が消えてから。
-//  ・設定の GUIDE の TAKE THE TOUR で、もう一度（startTour）。
+//  ・設定の TAKE THE TOUR で、もう一度（startTour）。
 //  ・最後の文だけ、相手がもういるかで変える（まだなら招待コードの場所、いれば NEW! の印）。
 // 画面は #app の外（body の下）に置く。#app は描きなおすたびに入れかわるので、光らせる所は毎フレーム探しなおして追いかける。
 import { h, reduceMotion } from './dom.js';
@@ -56,7 +56,7 @@ export function maybeStartTour() {
     if (!tour && prefs.get(KEY) !== 'done' && document.querySelector('#app .tabbar')) open();
   });
 }
-// 設定の GUIDE から：HOME にもどってから、はじめから
+// 設定の TAKE THE TOUR から：HOME にもどってから、はじめから
 export function startTour() {
   if (tour) return;
   if (hereNow() === '#/') { open(); return; }
