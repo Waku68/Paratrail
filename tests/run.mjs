@@ -2745,7 +2745,6 @@ async function mapFlow(browser, lang) {
     { id: 'eeeeeeee-0000-4000-8000-000000000001', couple_id: C1, author: U1, section: 'place', title: '戻した場所', body: '', date: null, category: null, lat: null, lng: null, place_id: 'PZQXTOWER1', photo: null, created_at: '2026-10-01T00:00:00.000Z' }] })) });
   await page.waitForTimeout(500); await page.locator('dialog.ask[open] .btn').first().click(); await page.waitForTimeout(1200);
   r = await row('戻した場所'); check(r?.place_id === 'PZQXTOWER1', `バックアップから、Place ID が戻らない（${JSON.stringify(r)}）`);
-  await page.reload(); await page.waitForTimeout(900);
 
   /* さがした場所の座標・住所は、端末のどこにも残さない */
   const kept = await page.evaluate(async () => {
@@ -2791,11 +2790,9 @@ async function realMapFlow(browser) {
   const [n, seen] = await inside();
   check(n > 2 && seen === n, `ピンが全部、見えるところに入る（日本とロサンゼルス。${seen}/${n}）`);
   check(await off() < 2, `ピンの足もとが場所と合う（ずれ ${(await off()).toFixed(1)}px）`);
-  // 地図の部品（ロゴ・規約のリンク・ボタン）の位置。凡例にかからないか
-  const parts = await page.evaluate(() => { const out = []; const walk = (r) => r.querySelectorAll('*').forEach((e) => { if (e.shadowRoot) walk(e.shadowRoot); const c = String(e.className?.baseVal ?? e.className ?? ''); if (/logo|legal|zoom-control/i.test(c)) { const b = e.getBoundingClientRect(); if (b.width && b.height && b.height < 200) out.push([c.slice(0, 30), Math.round(b.top), Math.round(b.bottom)]); } }); walk(document.querySelector('.big-map')); return out; });
-  const leg = await box('.legend');
-  if (!parts.length) say(`地図の中身：${await page.evaluate(() => { const out = []; const walk = (r, d) => { for (const e of r.children) { if (e.matches('.pin-box, .mpop-bubble')) continue; const b = e.getBoundingClientRect(); out.push(`${'>'.repeat(d)}${e.tagName}.${String(e.className?.baseVal ?? e.className).slice(0, 34)}${e.shadowRoot ? '#' : ''} ${[b.left, b.top, b.width, b.height].map(Math.round)}`); if (d < 7) { if (e.shadowRoot) walk(e.shadowRoot, d + 1); walk(e, d + 1); } } }; walk(document.querySelector('.big-map'), 0); return out.slice(0, 40).join(' / '); })}`);
-  check(parts.length > 1 && parts.every((x) => x[2] <= leg.y + 1), `ロゴ・リンク・ボタンが凡例（${Math.round(leg.y)}）より上：${JSON.stringify(parts.slice(0, 6))}`);
+  // ロゴ・規約のリンク・ズームボタンは、この入れ物の中に出る（中身は外から読めない）。見出しにも凡例にもかからないか
+  const leg = await box('.legend'), top = await box('.places-top > .chips'), ctl = await box('.big-map .mk-controls-container');
+  check(ctl.height > 100 && ctl.y >= top.y + top.height - 1 && ctl.y + ctl.height <= leg.y + 1, `ロゴとボタンの入れ物が、見出しと凡例のあいだに入る（${Math.round(ctl.y)}〜${Math.round(ctl.y + ctl.height)}／${Math.round(top.y + top.height)}〜${Math.round(leg.y)}）`);
   await snap('all');
   // しぼりこむと1つの場所に寄る → 吹き出し → 引っぱってもついてくる
   await page.locator('.places-top > .chips .chip.wish').click(); await page.waitForTimeout(settle);

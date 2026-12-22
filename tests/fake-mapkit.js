@@ -32,7 +32,7 @@
       must(started, 'init の前に地図を作った');
       const el = this.element = document.createElement('div'); el.className = 'mk-map-view';
       el.style.cssText = 'position:absolute;inset:0;overflow:hidden;background:#dfe6e3;touch-action:none;user-select:none';
-      el.innerHTML = '<div class="mk-pins" style="position:absolute;inset:0"></div><div class="mk-controls" style="position:absolute;pointer-events:none"><b class="mk-logo" style="position:absolute;left:8px;bottom:6px;font:11px sans-serif">Apple Maps（代役）</b><div class="mk-zoom-control" style="position:absolute;right:8px;bottom:8px;pointer-events:auto"><button type="button" class="mk-zoom-in">＋</button><button type="button" class="mk-zoom-out">−</button></div></div>';
+      el.innerHTML = '<div class="mk-pins" style="position:absolute;inset:0"></div><div class="mk-controls-container" style="position:absolute;pointer-events:none"><b class="mk-logo" style="position:absolute;left:8px;bottom:6px;font:11px sans-serif">Apple Maps（代役）</b><div class="mk-zoom-control" style="position:absolute;right:8px;bottom:8px;pointer-events:auto"><button type="button" class="mk-zoom-in">＋</button><button type="button" class="mk-zoom-out">−</button></div></div>';
       if (getComputedStyle(parent).position === 'static') parent.style.position = 'relative';
       parent.append(el);
       Object.assign(this, { annotations: [], pad: options.padding || new Padding(), cx: 0.5, cy: 0.5, d: MAX_D, parent });
@@ -45,7 +45,7 @@
       el.querySelector('.mk-zoom-out')?.addEventListener('click', () => this.zoom(2));
       this.watch = new ResizeObserver(() => this.paint()); this.watch.observe(el);
       let from = null, moved = false;
-      el.addEventListener('pointerdown', (e) => { if (!e.target.closest('.mk-controls')) { from = [e.clientX, e.clientY]; moved = false; } });
+      el.addEventListener('pointerdown', (e) => { if (!e.target.closest('.mk-controls-container')) { from = [e.clientX, e.clientY]; moved = false; } });
       const move = (e) => {
         if (!from || !this.element) return;
         const dx = e.clientX - from[0], dy = e.clientY - from[1];
@@ -57,7 +57,7 @@
       window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
       this.off = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
       el.addEventListener('click', (e) => {
-        if (moved || e.target.closest('.mk-controls')) return;
+        if (moved || e.target.closest('.mk-controls-container')) return;
         const a = this.annotations.find((x) => x.element.contains(e.target));
         if (a) { this.dispatchEvent(ev('select', { annotation: a })); return; }
         this.dispatchEvent(ev('single-tap', { pointOnPage: new DOMPoint(e.pageX, e.pageY), domEvents: [e] }));
@@ -76,7 +76,7 @@
       if (!this.element) return;
       const s = this.size(), half = s.h / 2 / this.world();
       this.cy = Math.min(1 - half, Math.max(half, this.cy));
-      const c = this.element.querySelector('.mk-controls'); c.style.inset = `${this.pad.top}px ${this.pad.right}px ${this.pad.bottom}px ${this.pad.left}px`;
+      const c = this.element.querySelector('.mk-controls-container'); c.style.inset = `${this.pad.top}px ${this.pad.right}px ${this.pad.bottom}px ${this.pad.left}px`;
       for (const a of this.annotations) {
         const p = this.at(a.coordinate.latitude, a.coordinate.longitude), o = a.options, off = o.anchorOffset || { x: 0, y: 0 }, { width: w, height: h } = o.size;
         a.element.style.position = 'absolute'; a.element.style.left = '0'; a.element.style.top = '0';
