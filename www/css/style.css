@@ -784,26 +784,29 @@ dialog.ask.closing::backdrop { animation: fade .15s ease reverse forwards; }
 .mpop-txt p { margin-top: 2px; font-size: 11.5px; max-height: 5.8em; }
 .mpop-txt p.none { font-size: 11px; }
 .mpop-more { margin-top: 2px; min-height: 26px; font-size: 11px; }
-/* PLACES：上から、見出し・地図・凡例・しぼりこみ（ALL/PLACES/WISHES）。地図の上は見出しのすぐ下から短くぼかし、下は凡例の行の裏まで伸ばす */
+/* PLACES：上から、見出し・地図・凡例・しぼりこみ（ALL/PLACES/WISHES）。地図は見出しの裏から凡例の行の裏まで広げて、上下をぼかす */
 .places-top { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto; }
-.places-top > .head { grid-row: 1; grid-column: 1; margin-bottom: 0; }
+.places-top > .head { grid-row: 1; grid-column: 1; margin-bottom: 0; position: relative; z-index: 3; pointer-events: none; }
+/* 見出しの帯：地図の上にかぶせて、地図を触れないようにする（ここをなぞるとページがスクロール） */
+.places-top > .places-shield { grid-row: 1; grid-column: 1; position: relative; z-index: 2; margin: 0 -24px; }
 .places-top > .places-spacer { grid-row: 2; grid-column: 1; height: calc(min(calc(100vw - 48px), 432px) - 40px); margin-top: 20px; }
 .places-top > .legend { grid-row: 3; grid-column: 1; position: relative; z-index: 3; margin: 0 -24px; padding: 6px 24px 14px; }
 .places-top > .chips { grid-row: 4; grid-column: 1; margin: 2px 0 0; }
 .places-top > .chips .chip { background: var(--paper); }
 .places-top > .chips .chip.on { background: var(--navy); }
 .places-top > .chips .chip.wish.on { background: var(--pink-d); }
-/* 左右は余白なしで画面いっぱいに。--top-fade は map.js の TOP_FADE とそろえる */
-.places-top > .map.big-map { grid-row: 2 / 4; grid-column: 1; justify-self: start; width: calc(100% + 48px); aspect-ratio: auto; height: auto; margin: 8px 0 0 -24px; z-index: 1; border: none; border-radius: 0;
-  --top-fade: 26px;
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 var(--top-fade),
+/* 左右は余白なしで画面いっぱいに */
+.places-top > .map.big-map { grid-row: 1 / 4; grid-column: 1; justify-self: start; width: calc(100% + 48px); aspect-ratio: auto; height: auto; margin: 0 0 0 -24px; z-index: 1; border: none; border-radius: 0;
+  /* 上は見出しの文字の半分あたり（--fstart）まで地図を見せず、そこから見出しの少し下（--inset）にかけて濃くする */
+  --fs: var(--fstart, 60px);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, transparent var(--fs), rgba(0, 0, 0, .4) calc(var(--fs) + (var(--inset, 140px) - var(--fs)) * .35), #000 var(--inset, 140px),
     #000 calc(100% - var(--leg, 40px)), rgba(0, 0, 0, .4) calc(100% - var(--leg, 40px) + 22px), transparent calc(100% - var(--leg, 40px) + 34px));
-  mask-image: linear-gradient(to bottom, transparent 0, #000 var(--top-fade),
+  mask-image: linear-gradient(to bottom, transparent 0, transparent var(--fs), rgba(0, 0, 0, .4) calc(var(--fs) + (var(--inset, 140px) - var(--fs)) * .35), #000 var(--inset, 140px),
     #000 calc(100% - var(--leg, 40px)), rgba(0, 0, 0, .4) calc(100% - var(--leg, 40px) + 22px), transparent calc(100% - var(--leg, 40px) + 34px)); }
 /* 下は凡例の文字のところから短くぼかすので、ズームボタンと地図の出典はその上に持ち上げる */
 .places-top > .map.big-map .leaflet-bottom { bottom: var(--leg, 40px); }
 /* 地図を読めなかったときの字：上のぼかしにかからない所に出す */
-.places-top .map-err { margin: 0; padding: 40px 24px 0; }
+.places-top .map-err { margin: 0; padding: calc(var(--inset, 140px) + 16px) 24px 0; }
 .places-top > .legend .lgi { white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; margin-right: 10px; }
 /* 追加フォームの裏に写真を透かす（上に紙色の膜をかけて、文字と入力欄を読みやすく） */
 /* 背景は ::before に描いて、上下の端だけピンクの背景へぼかす（文字や入力欄はぼかさない） */

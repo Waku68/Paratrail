@@ -28,10 +28,10 @@ function pinIcon(L, e) {
     ? L.divIcon({ html: box, className: 'pin-wrap', iconSize: [50, 58], iconAnchor: [25, 58] })
     : L.divIcon({ html: box, className: 'pin-wrap', iconSize: [24, 24], iconAnchor: [12, 12] });
 }
-// 地図の上のふちの、短くぼかす高さ（style.css の --top-fade とそろえる）。ピンと吹き出しは、その下に入れる
-const TOP_FADE = 26;
+// 地図の上のぼかしが終わる所（見出しの下から何 px か）。ピンと吹き出しは、その下に入れる
+const FADE_BELOW = 26;
 // ピンをタップしたときの吹き出し。地図は動かさず、ピンの上に出す（上に入りきらないときは下に出す。ピンは隠さない）
-function mapBubble(L, map, mapEl) {
+function mapBubble(L, map, mapEl, topInset) {
   const pop = h('div', { class: 'mpop-bubble', hidden: true, role: 'dialog' });
   mapEl.append(pop);
   L.DomEvent.disableClickPropagation(pop);
@@ -45,7 +45,7 @@ function mapBubble(L, map, mapEl) {
     const left = Math.min(Math.max(p.x - bw / 2, 10), w - bw - 10);
     const head = p.y - (cur.photo ? 64 : 18);   // ピンの頭の少し上
     const foot = p.y + (cur.photo ? 6 : 14);    // ピンの少し下
-    const room = head - 11 - 8 - TOP_FADE, roomBelow = hgt - foot - 11 - 8;
+    const room = head - 11 - 8 - topInset(), roomBelow = hgt - foot - 11 - 8;
     const below = bh > room && roomBelow > room;
     pop.classList.toggle('below', below);
     pop.style.left = `${left}px`;
@@ -88,13 +88,28 @@ function mapPage() {
     h('button', { class: `chip ${k}${mapFilter === k ? ' on' : ''}`, onclick: () => { mapFilter = k; draw(); } }, label)));
 
   const mapEl = h('div', { class: 'map big-map' });
+  // 見出しの裏にも地図を出すが、そこは見るだけ（触るとページのスクロール）。
+  // shield がその帯を覆って、地図に指が届かないようにしている
+  const shield = h('div', { class: 'places-shield', 'aria-hidden': 'true' });
+  const topInset = () => shield.offsetHeight + FADE_BELOW;
   // 地図の下端は凡例の行の裏まで伸ばし、その文字の高さでぼかす（凡例の上は触ってもページのスクロール）
   const legend = h('p', { class: 'legend' },
     h('span', { class: 'lgi' }, h('span', { class: 'lg place' }), T('map.beenThere')),
     h('span', { class: 'lgi' }, h('span', { class: 'lg wish' }), T('map.wantToGo')),
     h('span', { class: 'lgi' }, T('map.tapAPinToPeek')));
   const botInset = () => legend.offsetHeight;
-  const syncInset = () => mapEl.style.setProperty('--leg', `${botInset()}px`);
+  const head = pageHead(T('name.places'));
+  // 地図のぼかしは、見出しの文字の高さの半分あたりから始める（終わりは見出しの少し下）
+  const fadeStart = () => {
+    const t = head.querySelector('h1');
+    if (!t || !mapEl.isConnected) return 0;
+    const a = t.getBoundingClientRect(), b = mapEl.getBoundingClientRect();
+    return Math.max(0, Math.round(a.top + a.height / 2 - b.top));
+  };
+  const syncInset = () => {
+    mapEl.style.setProperty('--inset', `${topInset()}px`); mapEl.style.setProperty('--leg', `${botInset()}px`);
+    mapEl.style.setProperty('--fstart', `${fadeStart()}px`);
+  };
   leaflet().then((L) => {
     const map = L.map(mapEl, { ...MAP_FEEL, zoomControl: false });
     const refit = limitMap(L, map, mapEl);
@@ -102,9 +117,9 @@ function mapPage() {
     L.tileLayer(TILE, { attribution: ATTR, maxZoom: 19 }).addTo(map);
     syncInset();
     map.on('resize', syncInset);
-    const bubble = mapBubble(L, map, mapEl);
+    const bubble = mapBubble(L, map, mapEl, topInset);
     // 上は、写真のピン（高さ 58）がぼかしにかからないように空ける
-    const fit = { paddingTopLeft: [40, TOP_FADE + 60], paddingBottomRight: [40, botInset() + 40] };
+    const fit = { paddingTopLeft: [40, topInset() + 60], paddingBottomRight: [40, botInset() + 40] };
     if (mapView) map.setView(mapView.c, mapView.z);
     else if (pts.length === 1) map.fitBounds([[pts[0].lat, pts[0].lng], [pts[0].lat, pts[0].lng]], { ...fit, maxZoom: 13 });
     else if (pts.length) map.fitBounds(pts.map((e) => [e.lat, e.lng]), { ...fit, maxZoom: 14 });
@@ -128,7 +143,7 @@ function mapPage() {
     };
     if ('ResizeObserver' in window) new ResizeObserver(fitSize).observe(mapEl);
     setTimeout(fitSize, 380);
-  }).catch(() => { mapEl.replaceChildren(h('p', { class: 'map-err' }, T('map.couldntLoadTheMap'))); });
+  }).catch(() => { syncInset(); mapEl.replaceChildren(h('p', { class: 'map-err' }, T('map.couldntLoadTheMap'))); });
 
   // 写真が何枚かあるときは、3枚まで少しずつ傾けて重ねる（いちばん上が表紙）
   const thumbOf = (e) => {
@@ -173,7 +188,7 @@ function mapPage() {
   renderAdd();
 
   return h('div', {}, pageNav(backFrom('map')),
-    h('div', { class: 'places-top' }, pageHead(T('name.places')), mapEl, h('div', { class: 'places-spacer' }), legend, chips),
+    h('div', { class: 'places-top' }, head, mapEl, shield, h('div', { class: 'places-spacer' }), legend, chips),
     shownList.length ? list : h('p', { class: 'empty' }, T('map.nothingHereYetAddThe')),
     h('section', { class: 'madd', id: 'place-add' },
       h('h2', { class: 'en madd-title' }, T('map.addTitle')), h('p', { class: 'jp' }, T('map.addAPlace')), addBox));
