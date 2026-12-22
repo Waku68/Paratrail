@@ -345,12 +345,12 @@ async function demoFlow(browser, lang) {
   await go(page, '#/more/settings'); await page.waitForTimeout(300);
   {
     const bad = (msg) => errors.push(`[${lang}] ${msg}`);
-    const vals = () => page.locator('.srow .sval').allTextContents();
-    const want = lang === 'en' ? ['ORIGINAL', 'CORK & PINS', 'ALL ENGLISH'] : ['いつもの', 'コルクと画鋲', 'JP + EN'];
+    const vals = () => page.locator('.srow .sval').allTextContents(), val = (key) => page.locator(`[data-row=${key}] .sval`).textContent();
+    const want = lang === 'en' ? ['PLACES・MOOD', 'ORIGINAL', 'CORK & PINS', 'ALL ENGLISH'] : ['PLACES・MOOD', 'いつもの', 'コルクと画鋲', 'JP + EN'];
     if (JSON.stringify(await vals()) !== JSON.stringify(want) || await page.locator('.lowsheet').count()) bad(`設定の行の値がちがう・初めからシートが開いている（${JSON.stringify(await vals())}）`);
     if (await page.locator('.set-me').textContent() !== 'あお' || await page.locator('.pair-name').textContent() !== 'はる') bad('設定のカードに、ふたりの名前が出ていない');
     await openSet(page, 'board'); await page.locator('.lowsheet .chip').nth(1).click();
-    if ((await vals())[1] !== (lang === 'en' ? 'WHITEBOARD & MAGNETS' : 'ホワイトボードと磁石')) bad(`ボードを変えても、設定の行の値が変わらない（${(await vals())[1]}）`);
+    if (await val('board') !== (lang === 'en' ? 'WHITEBOARD & MAGNETS' : 'ホワイトボードと磁石')) bad(`ボードを変えても、設定の行の値が変わらない（${await val('board')}）`);
     await page.locator('.lowsheet .chip').nth(0).click();
     // 閉じる：外側をタップ・持ち手を下へ引く
     await page.mouse.click(195, 40); await page.waitForTimeout(300);
@@ -363,7 +363,7 @@ async function demoFlow(browser, lang) {
     if (await picks.count() !== 6 || !(await picks.last().isVisible()) || !(await hue.isVisible())) bad('色のシートに、6色のボタンとスライダーが両方出ていない');
     const first = await pink();
     await hue.fill('100');
-    if (await pink() === first || await pressed() !== '' || (await vals())[0] !== 'CUSTOM' || await page.locator('.pick-name').textContent() !== 'CUSTOM') bad(`スライダーで色が変わらない・値が CUSTOM にならない（${await pressed()} ${(await vals())[0]}）`);
+    if (await pink() === first || await pressed() !== '' || await val('theme') !== 'CUSTOM' || await page.locator('.pick-name').textContent() !== 'CUSTOM') bad(`スライダーで色が変わらない・値が CUSTOM にならない（${await pressed()} ${await val('theme')}）`);
     await snap('settings-hue', 200);
     await picks.nth(4).click();
     if (await hue.inputValue() !== '205' || await pressed() !== 'sky') bad(`色のボタンを押しても、スライダーがついてこない（${await hue.inputValue()} ${await pressed()}）`);
