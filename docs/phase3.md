@@ -35,7 +35,7 @@ Claude のおすすめ：2 の結果で決める。全曲が流れれば A、だ
 |---|---|---|---|
 | 1 | この表を書く。規約の原文を読んで、設計書 §8・C2 を直す | — | 済み（2026-12-22） |
 | 2 | **ユーザーの作業**：`check.html` の 7（Place ID だけからもう一度引けるか）と 8（Apple Music にログインして全曲が流れるか）を iPhone で押す。曲の案を決める | `check.html` だけ | ボタンは用意した。TestFlight のビルド待ち |
-| 3 | Wikipedia・Commons の写真に作者とライセンス（§8.5）：`photo_credit` に保存し、詳細の写真の下に出す。言語はアプリに合わせる。Nominatim の手順をやめる | 変わる（詳細・カード・写真の候補） | 作った（2026-12-22）。画面のテスト `creditFlow` は手元で通る。本物の Wikipedia への通信は iPhone で見る（Claude の環境からはつながらない）。マイグレーション `20261222120000_went_photo_credit.sql` を本物に流すのは、次の TestFlight の前 |
+| 3 | Wikipedia・Commons の写真に作者とライセンス（§8.5）：`photo_credit` に保存し、詳細の写真の下に出す。言語はアプリに合わせる。Nominatim の手順をやめる | 変わる（詳細・カード・写真の候補） | 作った（2026-12-22）。Check（f3bc25d）で4つとも通る（画面 349・エラー 0、データベース 82）。本物の Wikipedia への通信は iPhone で見る（Claude の環境からはつながらない）。マイグレーション `20261222120000_went_photo_credit.sql` を本物に流すのは、次の TestFlight の前 |
 | 4 | ライセンスの画面（§8.6） | 変わる（設定） | |
 | 5 | Edge Function `maps-token`（MapKit JS の短い期限のトークン）と `maps`（さがす・Place ID から引く・1人あたりの回数の上限）。`entries` に `place_id` を足す | 変わらない | |
 | 6 | 地図を MapKit JS に：場所えらびの地図（`places.js`）と、代役の MapKit | 変わる | |
