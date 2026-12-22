@@ -2707,8 +2707,8 @@ async function mapFlow(browser, lang) {
   await places(); check(!(await asked()).length, 'ひらくたびに、同じ場所を引いている');
   // Apple のロゴとボタンは、見出しにも凡例にもかからない（隠さない決まり）
   const box = (s) => page.locator(s).first().boundingBox();
-  const [logo, zoom, leg, chips] = [await box('.big-map .mk-logo'), await box('.big-map .mk-zoom-control'), await box('.legend'), await box('.places-top > .chips')];
-  check(logo.y + logo.height <= leg.y && zoom.y + zoom.height <= leg.y && zoom.y >= chips.y + chips.height, 'Apple のロゴかボタンが、凡例や見出しにかかっている');
+  const [logo, zoom, leg, head] = [await box('.big-map .mk-logo'), await box('.big-map .mk-zoom-control'), await box('.legend'), await box('.places-top > .head')];
+  check(logo.y + logo.height <= leg.y && zoom.y + zoom.height <= leg.y && zoom.y >= head.y + head.height, 'Apple のロゴかボタンが、凡例や見出しにかかっている');
 
   /* ピンの吹き出し：ピンの上に出て、引っぱっている途中もついてくる。地図か同じピンをタップすると閉じる */
   await page.locator('.places-top > .chips .chip.wish').click(); await page.waitForTimeout(700);
@@ -2823,14 +2823,14 @@ async function realMapFlow(browser) {
     const r = a.element.getBoundingClientRect(), p = m.convertCoordinateToPointOnPage(a.coordinate), middle = r.height < 40;
     return Math.hypot(r.left + r.width / 2 + scrollX - p.x, (middle ? r.top + r.height / 2 : r.bottom) + scrollY - p.y);
   })); });
-  const inside = () => page.evaluate(() => { const b = document.querySelector('.big-map').getBoundingClientRect(), leg = document.querySelector('.legend').getBoundingClientRect().top, chips = document.querySelector('.places-top > .chips').getBoundingClientRect().bottom;
-    const r = [...document.querySelectorAll('.big-map .pin-box')].map((e) => e.getBoundingClientRect()); return [r.length, r.filter((x) => x.left >= b.left && x.right <= b.right && x.top >= chips - 1 && x.bottom <= leg + 1).length]; });
+  const inside = () => page.evaluate(() => { const b = document.querySelector('.big-map').getBoundingClientRect(), leg = document.querySelector('.legend').getBoundingClientRect().top, head = document.querySelector('.places-top > .head').getBoundingClientRect().bottom;
+    const r = [...document.querySelectorAll('.big-map .pin-box')].map((e) => e.getBoundingClientRect()); return [r.length, r.filter((x) => x.left >= b.left && x.right <= b.right && x.top >= head - 1 && x.bottom <= leg + 1).length]; });
   await go(page, '#/map'); await page.waitForSelector('.big-map .pin-box', { timeout: 20000 }); await page.waitForTimeout(settle);
   const [n, seen] = await inside();
   check(n > 2 && seen === n, `ピンが全部、見えるところに入る（日本とロサンゼルス。${seen}/${n}）`);
   check(await off() < 2, `ピンの足もとが場所と合う（ずれ ${(await off()).toFixed(1)}px）`);
   // ロゴ・規約のリンク・ズームボタンは、この入れ物の中に出る（中身は外から読めない）。見出しにも凡例にもかからないか
-  const leg = await box('.legend'), top = await box('.places-top > .chips'), ctl = await box('.big-map .mk-controls-container');
+  const leg = await box('.legend'), top = await box('.places-top > .head'), ctl = await box('.big-map .mk-controls-container');
   check(ctl.height > 100 && ctl.y >= top.y + top.height - 1 && ctl.y + ctl.height <= leg.y + 1, `ロゴとボタンの入れ物が、見出しと凡例のあいだに入る（${Math.round(ctl.y)}〜${Math.round(ctl.y + ctl.height)}／${Math.round(top.y + top.height)}〜${Math.round(leg.y)}）`);
   await snap('all');
   // しぼりこむと1つの場所に寄る → 吹き出し → 引っぱってもついてくる
