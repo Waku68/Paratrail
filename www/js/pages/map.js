@@ -27,8 +27,10 @@ function pinFor(mk, e, onTap) {
   const box = h('div', { class: `pin-box${e.photo ? ' ph' : ''}` }, el, h('span', { class: 'pin-label' }, e.title));
   return makePin(mk, posOf(e), box, { ...(e.photo ? { w: 50, h: 58 } : { w: 24, h: 24, middle: true }), label: e.title, onTap });
 }
+// 地図の上のぼかしが終わる所（見出しの下から何 px か）。ピンと吹き出しは、その下に入れる
+const FADE_BELOW = 26;
 // ピンをタップしたときの吹き出し。地図は動かさず、ピンの上に出す（上に入りきらないときは下に出す。ピンは隠さない）
-function mapBubble(mk, map, mapEl, topInset = () => 0) {
+function mapBubble(mk, map, mapEl, topInset) {
   const pop = h('div', { class: 'mpop-bubble', hidden: true, role: 'dialog' });
   mapEl.append(pop);
   let cur = null, last = '', following = false;
@@ -80,14 +82,15 @@ function mapPage() {
     .sort((a, b) => ((b.date || b.created_at) < (a.date || a.created_at) ? -1 : 1));
   const shownList = all.filter((e) => mapFilter === 'all' || e.section === mapFilter);
   const count = (k) => all.filter((e) => e.section === k).length;
+  // しぼりこみは、地図のピンと下の一覧の両方にきくので、そのあいだに置く
   const chips = h('div', { class: 'chips' }, [['all', T('map.chipAll', { n: all.length })], ['place', T('map.chipPlaces', { n: count('place') })], ['wish', T('map.chipWishes', { n: count('wish') })]].map(([k, label]) =>
     h('button', { class: `chip ${k}${mapFilter === k ? ' on' : ''}`, onclick: () => { mapFilter = k; draw(); } }, label)));
 
   const mapEl = h('div', { class: 'map big-map' });
-  // 見出しとALL/PLACES/WISHESの行の裏にも地図を出すが、そこは見るだけ（触るとページのスクロール）。
+  // 見出しの裏にも地図を出すが、そこは見るだけ（触るとページのスクロール）。
   // shield がその帯を覆って、地図に指が届かないようにしている
   const shield = h('div', { class: 'places-shield', 'aria-hidden': 'true' });
-  const topInset = () => shield.offsetHeight;
+  const topInset = () => shield.offsetHeight + FADE_BELOW;
   // 地図の下端は凡例の行の裏まで伸ばし、その文字の高さでぼかす（凡例の上は触ってもページのスクロール）
   const legend = h('p', { class: 'legend' },
     h('span', { class: 'lgi' }, h('span', { class: 'lg place' }), T('map.beenThere')),
@@ -95,7 +98,7 @@ function mapPage() {
     h('span', { class: 'lgi' }, T('map.tapAPinToPeek')));
   const botInset = () => legend.offsetHeight;
   const head = pageHead(T('name.places'));
-  // 地図のぼかしは、見出しの文字の高さの半分あたりから始める（終わりはALL/PLACES/WISHESの行の下）
+  // 地図のぼかしは、見出しの文字の高さの半分あたりから始める（終わりは見出しの少し下）
   const fadeStart = () => {
     const t = head.querySelector('h1');
     if (!t || !mapEl.isConnected) return 0;
@@ -106,7 +109,7 @@ function mapPage() {
     mapEl.style.setProperty('--inset', `${topInset()}px`); mapEl.style.setProperty('--leg', `${botInset()}px`);
     mapEl.style.setProperty('--fstart', `${fadeStart()}px`);
   };
-  const failed = () => { mapEl.textContent = T('map.couldntLoadTheMap'); };
+  const failed = () => { syncInset(); mapEl.replaceChildren(h('p', { class: 'map-err' }, T('map.couldntLoadTheMap'))); };
   const openMap = async () => {
     // さがしてえらんだ場所の位置は、まとめて引く。引けるのを待たずに、地図とほかのピンを先に出す
     const rest = shownList.filter((e) => hasPlace(e) && !posOf(e) && !isGone(e));
@@ -192,7 +195,7 @@ function mapPage() {
   renderAdd();
 
   return h('div', {}, pageNav(backFrom('map')),
-    h('div', { class: 'places-top' }, head, chips, mapEl, shield, h('div', { class: 'places-spacer' }), legend),
+    h('div', { class: 'places-top' }, head, mapEl, shield, h('div', { class: 'places-spacer' }), legend, chips),
     shownList.length ? list : h('p', { class: 'empty' }, T('map.nothingHereYetAddThe')),
     h('section', { class: 'madd', id: 'place-add' },
       h('h2', { class: 'en madd-title' }, T('map.addTitle')), h('p', { class: 'jp' }, T('map.addAPlace')), addBox));
