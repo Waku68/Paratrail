@@ -1630,10 +1630,6 @@
     },
     "english": true
   },
-  "more.close": {
-    "desc": "MORE：開いているボードの行の右はしに出る字（押すと閉じる）",
-    "english": true
-  },
   "settings.restoreConfirm": {
     "desc": "復元の確認の画面：戻すボタン。その言語の画面では、下に settings.restoreConfirmSub を小さく添える",
     "english": true

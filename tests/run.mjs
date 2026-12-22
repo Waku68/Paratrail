@@ -2428,7 +2428,6 @@ async function errorTextFlow(browser) {
 }
 
 // 下のタブ（www/js/tabs.js）：まんなかの2つを設定でえらぶ。タブにないものは MORE に入り、タブにしたものは MORE から出る。
-// MORE の行の右はしの「のぞく写真」（pages/more.js の peek）：押すとボードに広がる。SECRET の写真は、開くまで見せない
 const tabNames = (page) => page.evaluate(() => [...document.querySelectorAll('.tabbar a')].map((a) => a.textContent + (a.classList.contains('on') ? '*' : '') + (a.classList.contains('has-new') ? '!' : '')).join(' '));
 const rowNames = (page) => page.evaluate(() => [...document.querySelectorAll('.acc > li .en')].map((e) => e.textContent).join(' '));
 async function tabsFlow(browser) {
@@ -2439,34 +2438,10 @@ async function tabsFlow(browser) {
   const is = async (want, msg, get = tabNames) => { const got = await get(page); check(got === want, `${msg}（${got}）`); };
   const back = () => page.locator('.nav a').textContent().catch(() => null);
   const at = (hash) => page.evaluate((h) => location.hash === h, hash);
-  // SECRET に写真を1枚入れておく（見えていないことを確かめるため。はじめのデータの SECRET には写真がない）
-  await page.addInitScript(() => {
-    const d = JSON.parse(localStorage.getItem('paratrail-demo') || 'null');
-    if (!d || d.entries.some((e) => e.id === 'zqx-secret')) return;
-    const like = d.entries.find((e) => e.section === 'like' && e.photo);
-    d.entries.push({ ...like, id: 'zqx-secret', section: 'secret', category: null, title: 'zqxひみつ', author: d.me });
-    localStorage.setItem('paratrail-demo', JSON.stringify(d));
-  });
   await page.goto(BASE); await page.waitForTimeout(900);
   await is('Days* Places Mood More', 'はじめのタブがちがう');
-  // のぞく写真：3枚まで。閉じているあいだは CLOSE が見えない。SECRET は写真を出さない
   await go(page, '#/more'); await page.waitForTimeout(500);
   await is('Likes Gifts Values Dislikes Days Secret Settings', 'MORE の行がちがう', rowNames);
-  const row = (name) => page.locator('.acc > li', { has: page.locator('.en', { hasText: new RegExp(`^${name}$`) }) });
-  check(await row('Likes').locator('.pps .pp').count() === 3 && await row('Likes').locator('.pps img').count() > 0, 'LIKES の行に、ボードのはじめの3枚がのぞいていない');
-  const hush = await row('Secret').evaluate((li) => ({ pps: li.querySelectorAll('.pps .pp').length, imgs: li.querySelectorAll('.pps img').length, board: li.querySelectorAll('.cork-grid img:not(.tack)').length }));
-  check(hush.board > 0 && hush.pps > 0 && hush.imgs === 0, `SECRET の写真が、開く前から見えている（${JSON.stringify(hush)}）`);
-  const shut = (name) => row(name).locator('.shut').evaluate((e) => getComputedStyle(e).opacity);
-  check(await shut('Likes') === '0', '閉じているのに CLOSE が見える');
-  // 押すと、写しがボードの同じカードまで飛んで、消える
-  await row('Likes').locator('.acc-head').click(); await page.waitForTimeout(60);
-  check(await page.locator('.pp.fly').count() === 3, `開いても、のぞいていた写真が飛ばない（${await page.locator('.pp.fly').count()}）`);
-  await page.waitForTimeout(1200);
-  const seen = await row('Likes').locator('.cork-grid .pol').evaluateAll((l) => l.map((e) => getComputedStyle(e).opacity).join());
-  check(!(await page.locator('.pp.fly').count()) && /^1(,1)+$/.test(seen), `飛んだ写しが残っている・カードが見えないまま（${seen}）`);
-  check(await shut('Likes') === '1' && await row('Likes').locator('.acc-head').getAttribute('aria-expanded') === 'true', '開いたのに CLOSE が出ない');
-  await row('Likes').locator('.acc-head').click(); await page.waitForTimeout(400);
-  check(await shut('Likes') === '0' && !(await row('Likes').evaluate((e) => e.classList.contains('open'))), 'もう一度押しても閉じない');
   // 設定でえらぶ：先にえらんでいたほうが抜ける。書きかけの名前は消えない。Preferences にも入る
   await go(page, '#/more/settings'); await page.waitForTimeout(500);
   const chip = (name) => page.locator('.tab-chips .chip', { hasText: name });
