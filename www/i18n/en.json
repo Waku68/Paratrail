@@ -406,7 +406,6 @@
   "entries.send": "SEND",
   "entries.deleteConfirm": "DELETE",
   "entries.deleteConfirmSub": "Delete",
-  "entries.beenThere": "BEEN THERE!",
   "entries.addPhoto": "ADD PHOTO",
   "entries.edit": "EDIT",
   "entries.delete": "DELETE",
@@ -785,5 +784,9 @@
   "home.photoNotYours": "You can't delete {name}'s photo. Even if you change it, theirs won't be deleted.",
   "home.deletePhoto": "Delete this photo?",
   "home.deletePhotoBack": "This can't be undone. {name}'s earlier photo will show again.",
-  "home.changePhoto": "CHANGE"
+  "home.changePhoto": "CHANGE",
+  "entries.commentsSay": {
+    "one": "{n} comment",
+    "other": "{n} comments"
+  }
 }

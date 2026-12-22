@@ -521,5 +521,6 @@
   "home.photoBy": "{name}が入れた写真",
   "home.photoNotYours": "{name}の写真は消せません。別の写真に変えても、消えずに残ります。",
   "home.deletePhoto": "この写真を消しますか？",
-  "home.deletePhotoBack": "元には戻せません。消すと、前に{name}が入れた写真がまた出ます。"
+  "home.deletePhotoBack": "元には戻せません。消すと、前に{name}が入れた写真がまた出ます。",
+  "entries.commentsSay": "ひとこと {n}件"
 }

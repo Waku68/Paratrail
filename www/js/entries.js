@@ -1,5 +1,5 @@
 // ひとつの記録（場所・好きなもの・贈りもの など）の欄の決まり、カード、詳細、足す・なおす・消す。
-import { h } from './dom.js';
+import { h, svgIcon } from './dom.js';
 import { T } from './i18n.js';
 import { dots, today } from './dates.js';
 import { store, data, me, nameOf, byCreated } from './state.js';
@@ -79,28 +79,24 @@ async function removeEntry(e) {
   if (!(await ask(T('entries.deleteThis'), { text: T('entries.thisCantBeUndone'), ok: btnLabel(T('entries.deleteConfirm'), T('entries.deleteConfirmSub')), danger: true }))) return;
   act(async () => { await store.removeEntry(e.id); for (const p of allPhotos(e)) await store.removePhoto(p); });
 }
-function entryCard(e, key) {
-  const S = SECTIONS[key];
-  const ok = canEdit(e);
-  const meta = entryMeta(e);
-  const edit = () => entryEdit(e);
-  const addPhoto = async () => {
-    if (!(await roomFor(1))) return;   // 写真の上限（設計書 D1）
-    const blob = await pickPhoto(); if (!blob) return;
-    act(async () => store.saveEntry({ id: e.id, photo: await store.uploadPhoto(blob, { secret: !!S.own }) }));
-  };
-  const went = () => entryWent(e);
-  return newMark(h('article', { class: 'card' },
+// あとから写真を足す（写真のない記録の詳細のボタン）
+async function addPhotoTo(e) {
+  if (!(await roomFor(1))) return;   // 写真の上限（設計書 D1）
+  const blob = await pickPhoto(); if (!blob) return;
+  act(async () => store.saveEntry({ id: e.id, photo: await store.uploadPhoto(blob, { secret: !!SECTIONS[e.section].own }) }));
+}
+const TALK_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11h-8l-4.5 4v-4H4z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/></svg>';
+// 一覧のカード：写真・名前・ひとことだけ。押すと詳細がひらく（直す・消す・コメントはその中。設計書 §3.11）。
+// 押す所はカード全体に重ねたボタン1つ（曲の再生はその上に置いて、別に押せる）
+function entryCard(e) {
+  const n = talkable(e) ? data.comments.filter((c) => c.entry_id === e.id).length : 0;
+  return newMark(h('article', { class: 'card tap' },
+    h('button', { type: 'button', class: 'card-open', 'aria-label': e.title || T('entries.details'), onclick: () => openDetail(e.id) }),
     e.photo && photoImg(e.photo),
-    e.title && h('h2', {}, e.title), h('div', { class: 'meta' }, meta),
+    e.title && h('h2', {}, e.title), h('div', { class: 'meta' }, entryMeta(e)),
     e.body && h('p', {}, e.body),
     isSong(e) ? songPlayer(e) : null,
-    h('div', { class: 'row' },
-      key === 'wish' && h('button', { class: 'btn small', onclick: went }, T('entries.beenThere')),
-      ok && !e.photo && S.fields().some((f) => f.type === 'photo') && h('button', { class: 'btn ghost small', onclick: addPhoto }, T('entries.addPhoto')),
-      ok && h('button', { class: 'link', onclick: edit }, T('entries.edit')),
-      ok && h('button', { class: 'link', onclick: () => removeEntry(e) }, T('entries.delete'))),
-    talkable(e) && talk(e)), entryNew(e));
+    n > 0 && svgIcon(h('div', { class: 'card-talk', role: 'img', 'aria-label': T('entries.commentsSay', { n }) }), `${TALK_ICON}${n}`)), entryNew(e));
 }
 // extra：はじめから入れておく値（年表の「足す枠」は、その頃の日付を入れてひらく）
 function addEntry(key, extra = {}) {
@@ -143,6 +139,7 @@ function openDetail(id) {
   const dlg = h('dialog', { class: 'modal detail', 'aria-label': T('entries.details') });
   // 開いた時点の NEW を覚えておいて、ひとことに印をつける。開いたら「見た」ことにする
   const fresh = new Set(entryNew(data.entries.find((x) => x.id === id)).map(([k]) => k));
+  openTalks.add(id);   // ひとことは、はじめからひらいておく
   const render = () => {
     const e = data.entries.find((x) => x.id === id);
     if (!e) { closeDialog(dlg, true); return; }
@@ -151,7 +148,7 @@ function openDetail(id) {
     const meta = entryMeta(e);
     dlg.replaceChildren(h('div', { class: 'sheet' },
       h('div', { class: 'mhead' },
-        h('div', {}, SECTIONS[e.section] && h('div', { class: `tag ${e.section}` }, T(SECTIONS[e.section].name)), SECTIONS[e.section]?.own && scopeTag('me'), h('h2', { class: 'dtitle' }, e.title), h('p', { class: 'lead' }, meta)),
+        h('div', {}, SECTIONS[e.section] && h('div', { class: `tag ${e.section}` }, T(SECTIONS[e.section].name)), SECTIONS[e.section]?.own && scopeTag('me'), e.title && h('h2', { class: 'dtitle' }, e.title), h('p', { class: 'lead' }, meta)),
         h('button', { type: 'button', class: 'x', 'aria-label': T('ui.close'), onclick: () => closeDialog(dlg) }, '×')),
       h('div', { class: 'mbody' },
         morePhotos(e).length ? photoGallery(allPhotos(e)) : e.photo && photoImg(e.photo, 'dphoto'),
@@ -159,6 +156,7 @@ function openDetail(id) {
         isSong(e) ? songPlayer(e) : null,
         e.section === 'wish' && h('button', { class: 'btn', onclick: () => entryWent(e) }, T('entries.beenTherePlaces')),
         ok && h('div', { class: 'row' },
+          !e.photo && SECTIONS[e.section]?.fields().some((f) => f.type === 'photo') && h('button', { class: 'btn ghost small', onclick: () => addPhotoTo(e) }, T('entries.addPhoto')),
           h('button', { class: 'btn ghost small', onclick: () => entryEdit(e) }, T('entries.edit')),
           h('button', { class: 'link', onclick: () => removeEntry(e) }, T('entries.delete'))),
         talkable(e) && talk(e, fresh))));

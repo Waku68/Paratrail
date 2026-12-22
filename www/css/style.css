@@ -345,6 +345,7 @@ img { max-width: 100%; display: block; }
 
 /* 詳細 */
 dialog.detail .sheet { display: flex; flex-direction: column; max-height: min(88vh, 860px); }
+dialog.detail .mbody { padding-bottom: 20px; }
 .dtitle { font-family: var(--jp) !important; text-transform: none !important; font-size: 26px !important; font-weight: 800 !important; line-height: 1.3 !important; overflow-wrap: anywhere; }
 .dphoto { width: 100%; max-height: 52vh; object-fit: cover; border-radius: 12px; background: var(--pink-d); }
 .dbody { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -364,6 +365,13 @@ dialog.detail .sheet { display: flex; flex-direction: column; max-height: min(88
 .card .meta { font-size: 12px; font-weight: 800; letter-spacing: .04em; margin: 2px 0 6px; }
 .card p { margin: 0 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .card .row { margin-top: 6px; }
+/* 押すと詳細がひらくカード（一覧）：カード全体に、見えないボタンを1つ重ねる。曲の再生はその上 */
+.card.tap { position: relative; }
+.card-open { position: absolute; inset: 0 -8px -11px; z-index: 1; border: none; border-radius: 6px; padding: 0; background: transparent; transition: background .15s; }
+.card-open:active { background: rgb(var(--navy-rgb) / .08); }
+.card.tap .song { position: relative; z-index: 2; }
+.card-talk { display: flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 800; }
+.card-talk svg { width: 17px; height: 17px; }
 .empty { border: 1.5px dashed var(--navy); padding: 22px 16px; text-align: center; margin-top: 22px; }
 .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
 .chip { min-height: 36px; padding: 0 12px; border: var(--line); border-radius: 999px; background: transparent; font-size: 13px; font-weight: 800; }

@@ -1346,20 +1346,16 @@
   "entries.deleteConfirmSub": {
     "desc": "記録・ひとことを消す確認の画面：消すボタン（DELETE）の下に小さく添える字。英語だけの画面では出さない"
   },
-  "entries.beenThere": {
-    "desc": "行きたい場所のカード：「行った」にして Places に移すボタン",
-    "english": true
-  },
   "entries.addPhoto": {
-    "desc": "記録のカード：写真のない記録に写真を足すボタン",
+    "desc": "記録の詳細：写真のない記録に写真を足すボタン",
     "english": true
   },
   "entries.edit": {
-    "desc": "記録のカード・詳細：記録を直すボタン",
+    "desc": "記録の詳細：記録を直すボタン",
     "english": true
   },
   "entries.delete": {
-    "desc": "記録のカード・詳細：記録を消すボタン（このあと確認が出る）",
+    "desc": "記録の詳細・HOME の写真を大きく見る画面：消すボタン（このあと確認が出る）",
     "english": true
   },
   "entries.addTitle": {
@@ -2808,5 +2804,11 @@
   "home.changePhoto": {
     "desc": "HOME の写真を大きく見る画面：別の写真に変えるボタン（すぐ写真選びになる）",
     "english": true
+  },
+  "entries.commentsSay": {
+    "desc": "読み上げの名前：一覧のカードの、ひとことの数（吹き出しの絵と数字）",
+    "params": {
+      "n": "ひとことの数"
+    }
   }
 }

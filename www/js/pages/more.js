@@ -34,7 +34,7 @@ function sectionPage(key) {
     pageHead(T(S.name), S.own && scopeTag('me'), h('button', { class: 'btn', onclick: add }, T('more.add'))),
     S.own && h('p', { class: 'muted' }, S.lead()),
     chips,
-    items.length ? h('div', { class: 'cards' }, items.map((e) => entryCard(e, key)))
+    items.length ? h('div', { class: 'cards' }, items.map((e) => entryCard(e)))
       : h('p', { class: 'empty' }, T('more.nothingHereYetTapAdd')));
 }
 
