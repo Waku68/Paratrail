@@ -517,5 +517,9 @@
   "quota.notFound": "復元できる購入がありません",
   "quota.notFoundText": "上限を外したときと同じ Apple ID で、App Store にサインインしているか確かめてください。",
   "store.photoOverLimit": "写真を送れませんでした。ふたりの写真の上限に届いているかもしれません。記録は写真なしで残ります。",
-  "settings.restorePhotoLimit": "このバックアップの写真は {n} 枚ですが、写真の上限まであと {left} 枚です。入りきらない写真の記録は、写真なしで戻します。"
+  "settings.restorePhotoLimit": "このバックアップの写真は {n} 枚ですが、写真の上限まであと {left} 枚です。入りきらない写真の記録は、写真なしで戻します。",
+  "home.photoBy": "{name}が入れた写真",
+  "home.photoNotYours": "{name}の写真は消せません。別の写真に変えても、消えずに残ります。",
+  "home.deletePhoto": "この写真を消しますか？",
+  "home.deletePhotoBack": "元には戻せません。消すと、前に{name}が入れた写真がまた出ます。"
 }

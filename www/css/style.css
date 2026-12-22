@@ -554,6 +554,19 @@ dialog::backdrop { background: rgb(var(--navy-rgb) / .55); animation: fade .2s e
 dialog.closing::backdrop { animation: fade .17s ease reverse forwards; }
 @keyframes fade { from { opacity: 0; } }
 
+/* HOME の写真を大きく見る画面 */
+dialog.viewer { width: 100%; height: 100%; max-width: none; max-height: none; box-sizing: border-box; background: none; color: var(--pink); overflow-y: auto;
+  padding: calc(64px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom)); animation: pop .24s cubic-bezier(.2, .8, .2, 1); }
+dialog.viewer[open] { display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 14px; }
+dialog.viewer.closing { animation: pop .17s ease-in reverse forwards; }
+dialog.viewer::backdrop { background: rgb(var(--navy-rgb) / .93); }
+.viewer .x { position: absolute; width: 44px; top: calc(12px + env(safe-area-inset-top)); right: 14px; border-color: currentColor; color: inherit; }
+.viewer-photo { flex: 0 0 auto; box-sizing: border-box; min-width: 160px; min-height: 160px; max-width: min(100%, 380px); max-height: max(220px, calc(100dvh - 270px)); border: 8px solid #FBF9F4; border-bottom-width: 22px; background: #FBF9F4; box-shadow: 0 14px 34px rgb(0 0 0 / .35); }
+.viewer-by, .viewer-note { margin: 0; max-width: 340px; text-align: center; font-size: 14px; font-weight: 800; line-height: 1.55; overflow-wrap: anywhere; }
+.viewer-note { font-size: 13px; font-weight: 500; }
+.viewer .btn { background: var(--pink); color: var(--navy); border-color: var(--pink); }
+.viewer .btn.ghost { background: transparent; color: var(--pink); }
+
 /* 入力のモーダル（まんなかに浮かぶカード） */
 dialog.modal { width: calc(100% - 24px); max-width: 440px; max-height: min(88vh, 860px); margin: auto; background: var(--pink); border: var(--line); border-radius: 18px; box-shadow: 0 18px 50px rgb(var(--navy-rgb) / .35); overflow: hidden; animation: pop .24s cubic-bezier(.2, .8, .2, 1); }
 dialog.modal.closing { animation: pop .17s ease-in reverse forwards; }

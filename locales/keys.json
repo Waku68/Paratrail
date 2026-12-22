@@ -2783,5 +2783,30 @@
       "n": "バックアップの中の、戻す写真の枚数（区切りつき）",
       "left": "置ける残りの枚数（区切りつき）"
     }
+  },
+  "home.photoBy": {
+    "desc": "HOME の写真を大きく見る画面：写真の下に、だれが入れたか",
+    "params": {
+      "name": "入れた人の名前"
+    }
+  },
+  "home.photoNotYours": {
+    "desc": "HOME の写真を大きく見る画面：相手が入れた写真のとき、ボタンの下の説明（消すボタンがないわけ。自分の写真に変えても、相手の写真は消えない）",
+    "params": {
+      "name": "写真を入れた相手の名前"
+    }
+  },
+  "home.deletePhoto": {
+    "desc": "HOME の写真を消す確認の画面の質問"
+  },
+  "home.deletePhotoBack": {
+    "desc": "HOME の写真を消す確認の画面の説明：下に相手の写真が残っていて、消すとそれがまた出るとき（ないときは entries.thisCantBeUndone）",
+    "params": {
+      "name": "残っている写真を入れた相手の名前"
+    }
+  },
+  "home.changePhoto": {
+    "desc": "HOME の写真を大きく見る画面：別の写真に変えるボタン（すぐ写真選びになる）",
+    "english": true
   }
 }

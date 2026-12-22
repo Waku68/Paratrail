@@ -780,5 +780,10 @@
   "quota.notFound": "No purchase to restore",
   "quota.notFoundText": "Check that you are signed in to the App Store with the same Apple ID you used to buy it.",
   "store.photoOverLimit": "A photo couldn't be sent. You may have reached your photo limit. The entry was kept without the photo.",
-  "settings.restorePhotoLimit": "This backup has {n} photos, but only {left} more fit under your photo limit. Entries whose photos don't fit will be restored without them."
+  "settings.restorePhotoLimit": "This backup has {n} photos, but only {left} more fit under your photo limit. Entries whose photos don't fit will be restored without them.",
+  "home.photoBy": "Added by {name}",
+  "home.photoNotYours": "You can't delete {name}'s photo. Even if you change it, theirs won't be deleted.",
+  "home.deletePhoto": "Delete this photo?",
+  "home.deletePhotoBack": "This can't be undone. {name}'s earlier photo will show again.",
+  "home.changePhoto": "CHANGE"
 }

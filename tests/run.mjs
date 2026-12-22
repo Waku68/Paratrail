@@ -223,6 +223,8 @@ async function fillForm(page, { title, body, chip }) {
   if (title != null) await dlg.locator('.field input[type=text]:not([readonly]):not(.song-q)').last().fill(title);
   if (body != null) await dlg.locator('textarea').first().fill(body);
 }
+// HOME の写真（もう入っているほう）をひらいて、CHANGE で写真選びにする
+const changeHero = async (page) => { await page.locator('.slot.a').click(); await page.waitForTimeout(300); await page.locator('dialog.viewer[open] button', { hasText: 'CHANGE' }).click(); };
 const submit = (page) => page.locator('dialog.modal[open] button[type=submit]').last().click();
 // PLACES の一覧の行をひらく（5件にしぼられて隠れていたら、先に MORE で全部ひらく）
 async function openRow(page, title) {
@@ -372,7 +374,7 @@ async function demoFlow(browser, lang) {
   await page.locator('dialog.modal[open] button', { hasText: 'REMOVE PHOTO' }).click(); await submit(page); await snap('photo-removed', 700);
   // HOME の写真
   await go(page, '#/'); await page.waitForTimeout(400);
-  await choose(() => page.locator('.slot.a').click());
+  await choose(() => changeHero(page));
   await page.waitForTimeout(600); await ed().locator('button', { hasText: 'DONE' }).click(); await snap('hero-set', 900);
   // バックアップ（まとめる部品は読みこめないので、文章だけのファイルになる）
   await go(page, '#/more/settings'); await page.waitForTimeout(300); await openFolds(page);
@@ -422,13 +424,13 @@ async function demoFlow(browser, lang) {
     log('hero a before:', await heroes());
     for (let k = 0; k < 2; k++) {
       await go(page, '#/'); await page.waitForTimeout(400);
-      await choose(() => page.locator('.slot.a').click());
+      await choose(() => changeHero(page));
       await page.waitForTimeout(600); await ed().locator('button', { hasText: 'DONE' }).click(); await page.waitForTimeout(900);
     }
     await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('paratrail-demo')); d.me = d.me === 'a' ? 'b' : 'a'; localStorage.setItem('paratrail-demo', JSON.stringify(d)); });
     await page.reload(); await page.waitForTimeout(900);
     for (let k = 0; k < 2; k++) {
-      await choose(() => page.locator('.slot.a').click());
+      await choose(() => changeHero(page));
       await page.waitForTimeout(600); await ed().locator('button', { hasText: 'DONE' }).click(); await page.waitForTimeout(900);
     }
     await snap('hero-replaced', 500);
@@ -2509,6 +2511,63 @@ async function tabsFlow(browser) {
   await live.ctx.close();
 }
 
+// HOME の写真を大きく見る画面：見る・変える・消す。相手の写真は消せず、変えても残る
+async function heroFlow(browser, lang) {
+  const { ctx, page } = await newPage(browser, 'live', lang);
+  const snap = snapper(page, `hero-${lang}`);
+  const check = (ok, msg) => { if (!ok) errors.push(`[hero ${lang}] ${msg}`); };
+  const IMG = path.join(root, 'assets/tulip-pink.webp');
+  await page.goto(BASE); await page.waitForTimeout(900); await signIn(page); await page.waitForSelector('.home .slot.a.has', { timeout: 8000 });
+  const dlg = page.locator('dialog.viewer[open]'), btn = (t) => dlg.locator('.btn', { hasText: t }), confirm = page.locator('dialog.ask[open]');
+  const db = () => page.evaluate(() => ({ rows: window.__fake.tables.entries.filter((e) => e.section === 'hero'), uploads: window.__fake.uploads }));
+  const of = async (k, who) => (await db()).rows.filter((e) => e.category === k && e.author === who);
+  const open = async (k) => { await page.locator(`.slot.${k}`).click(); await page.waitForTimeout(400); };
+  const put = async (click) => { const fc = page.waitForEvent('filechooser'); await click(); await (await fc).setFiles(IMG); await page.waitForTimeout(700);
+    await page.locator('dialog[open]').last().locator('button', { hasText: 'DONE' }).click(); await page.waitForTimeout(1200); };
+  let picks = 0; page.on('filechooser', () => { picks++; });
+  // 自分の写真：押したら大きく出るだけ（写真選びは出ない）。変える・消すができる
+  await open('a'); await snap('mine');
+  check(await dlg.count() === 1 && picks === 0, '写真を押したら、大きく見る画面にならない');
+  check((await dlg.textContent()).includes('ao') && await btn('CHANGE').count() === 1 && await btn('DELETE').count() === 1, '自分の写真の画面がちがう');
+  const fits = () => page.evaluate(() => { const d = document.querySelector('dialog.viewer'); return d.scrollWidth <= innerWidth && d.scrollHeight <= innerHeight; });
+  check(await fits(), '大きく見る画面が、画面に入りきらない');
+  check((await dlg.textContent()) === (lang === 'en' ? '×Added by aoCHANGEDELETE' : '×aoが入れた写真CHANGEDELETE'), `自分の写真の画面に、よけいな字がある（${await dlg.textContent()}）`);
+  const x = await dlg.locator('.x').boundingBox(); check(x.width >= 44 && x.height >= 44, `× が小さい（${x.width}×${x.height}）`);
+  await page.setViewportSize({ width: 320, height: 568 }); await page.waitForTimeout(200); check(await fits(), '小さい画面で、大きく見る画面が入りきらない');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await btn('CHANGE').click(); await page.waitForTimeout(400);
+  check(picks === 1 && await dlg.count() === 1, 'CHANGE で写真選びにならない（やめたら、大きく見る画面のまま）');
+  await btn('DELETE').click(); await page.waitForTimeout(400); await confirm.locator('.btn.ghost').click(); await page.waitForTimeout(400);
+  check((await of('a', U1)).length === 1 && await dlg.count() === 1, '消すのをやめたのに、消えた・閉じた');
+  await dlg.locator('.x').click(); await page.waitForTimeout(400); check(await dlg.count() === 0, '× で閉じない');
+  // 相手の写真：消すボタンがない。変えても相手の写真は残る
+  await open('b'); await snap('partner');
+  check((await dlg.textContent()).includes('haru') && await btn('DELETE').count() === 0 && await dlg.locator('.viewer-note').count() === 1, '相手の写真の画面がちがう');
+  await put(() => btn('CHANGE').click());
+  check(await dlg.count() === 0 && (await of('b', U2)).length === 1 && (await of('b', U1)).length === 1, '変えたあと、相手の写真が残っていない・画面が閉じない');
+  // 自分の写真を消す：保存先の写真も消えて、相手の写真がまた出る
+  const mine = (await of('b', U1))[0]?.photo;
+  check(!!mine && (await db()).uploads.includes(mine), '変えた写真が送られていない');
+  await open('b'); await btn('DELETE').click(); await page.waitForTimeout(400);
+  check((await confirm.textContent()).includes('haru'), '消す前に、相手の写真がまた出ることを知らせない'); await snap('confirm');
+  await confirm.locator('.btn.danger').click(); await page.waitForTimeout(1200);
+  check(await dlg.count() === 0 && (await of('b', U1)).length === 0 && !(await db()).uploads.includes(mine), '消した写真が残っている');
+  await open('b'); check((await dlg.textContent()).includes('haru') && await btn('DELETE').count() === 0, '自分の写真を消しても、相手の写真にもどらない');
+  await page.keyboard.press('Escape'); await page.waitForTimeout(400); check(await dlg.count() === 0, 'Esc で閉じない');
+  // 見ているあいだに相手が入れても、見ている写真は変わらない（開いているあいだは描きなおさない決まり）。閉じると、相手の写真になる
+  await open('a');
+  await page.evaluate((row) => window.__fake.partnerInsert('entries', row), { id: 'cccccccc-0000-4000-8000-000000000009', couple_id: C1, section: 'hero', category: 'a', title: '', body: '', date: null, lat: null, lng: null, photo: `${C1}/${U2}/q.jpg`, author: U2, created_at: '2026-11-28T00:30:00.000Z' });
+  await page.waitForTimeout(1000); await dlg.locator('.x').click();
+  check(await page.waitForSelector('.slot.a.is-new', { timeout: 8000 }).then(() => true, () => false), '相手が入れた写真に、NEW がつかない');
+  await open('a'); check((await dlg.textContent()).includes('haru') && await btn('DELETE').count() === 0, '相手が入れた写真に変わらない');
+  await dlg.locator('.x').click(); await page.waitForTimeout(400);
+  // 空の枠：今までどおり、すぐ写真選び
+  await page.evaluate((id) => { const f = window.__fake, t = f.tables; t.entries = t.entries.filter((e) => e.section !== 'hero'); f.emit('entries', { id, couple_id: t.couples[0].id }, 'delete'); }, 'x');
+  await page.waitForSelector('.slot.a:not(.has)', { timeout: 8000 }); const n = picks;
+  await open('a'); check(picks === n + 1 && await dlg.count() === 0, '空の枠を押しても、写真選びにならない');
+  await ctx.close();
+}
+
 const browser = await chromium.launch({ executablePath: CHROME, headless: true });
 let closed = true;
 try {
@@ -2523,7 +2582,7 @@ try {
     pick('native', 'nativeFlow', () => nativeFlow(browser)), pick('native', 'nativeWelcomeFlow', () => nativeWelcomeFlow(browser)),
     pick('native', 'hapticsFlow', () => hapticsFlow(browser)), pick('native', 'quotaFlow', () => quotaFlow(browser)), pick('native', 'tabsFlow', () => tabsFlow(browser)),
     pick('ja', 'tourFlow', () => tourFlow(browser, 'ja')), pick('en', 'tourFlow', () => tourFlow(browser, 'en')), pick('live', 'tourLiveFlow', () => tourLiveFlow(browser)),
-    pick('live', 'errorTextFlow', () => errorTextFlow(browser))].filter(Boolean)) {
+    pick('live', 'errorTextFlow', () => errorTextFlow(browser)), pick('live', 'heroFlow', () => heroFlow(browser, 'ja')), pick('live', 'heroFlow', () => heroFlow(browser, 'en'))].filter(Boolean)) {
     try { await f(); } catch (e) { errors.push(`FLOW FAILED: ${e.message.split('\n')[0]}`); if (process.env.STACK) console.log(e.stack); }
   }
 } finally {
