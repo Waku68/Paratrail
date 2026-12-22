@@ -330,11 +330,13 @@ const FUNCTION_BODIES = {
     db.purchases = db.purchases.filter((p) => p.user_id !== who);   // 本物は on delete cascade（同じ Apple ID で作りなおしたら復元できる）
     return ok({ deleted: true, apple: 'skipped', photos: gone.length });
   },
-  // 地図（supabase/functions/maps・maps-token と同じところで断る。1日の上限は数えない）。画面がまだ呼ばないので、
-  // 場所はページの中の window.__places（[{ id, name, sub, lat, lng }]）から返す
-  'maps-token': () => (me() ? ok({ token: 'zqxmaptoken' }) : fnError(401, 'not_signed_in')),
-  maps: ({ q, ids } = {}) => {
+  // 地図（supabase/functions/maps・maps-token と同じところで断る。1日の上限は数えず、window.__mapsFull で届いたことにする）。
+  // 場所はページの中の window.__places（[{ id, name, sub, lat, lng }]）から返す。頼まれた中身は window.__mapsAsked に残す
+  'maps-token': () => (me() ? ok({ token: window.__mapToken || 'zqxmaptoken' }) : fnError(401, 'not_signed_in')),
+  maps: ({ q, ids, lang, near } = {}) => {
     if (!me()) return fnError(401, 'not_signed_in');
+    (window.__mapsAsked ||= []).push({ q, ids, lang, near });
+    if (window.__mapsFull) return fnError(429, 'too_many');
     const all = window.__places || [];
     if (ids !== undefined) {
       if (!Array.isArray(ids) || !ids.length || ids.length > 50) return fnError(400, 'bad_request');

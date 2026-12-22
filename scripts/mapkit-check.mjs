@@ -4,6 +4,7 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { envKey } from './jwt.mjs';
 import { mapkitToken } from '../supabase/functions/_shared/apple-maps.js';
@@ -88,6 +89,12 @@ if (!keys) { bad++; say('鍵がない'); } else {
   await step('1つの場所をおさめる', () => page.evaluate(async () => { const m = window.map, mk = window.mapkit; m.showItems([window.pin], { animate: false, minimumSpan: new mk.CoordinateSpan(0.05, 0.05) }); await new Promise((r) => setTimeout(r, 1200)); return m.region.span.latitudeDelta; }));
   await step('あとかたづけ', () => page.evaluate(() => { window.map.destroy(); return [document.getElementById('m').childElementCount, window.seen.splice(0).filter((s) => /エラー|設定/.test(s))]; }));
   await browser.close();
+  // アプリの画面（PLACES・場所えらび）を、本物の地図で動かす（tests/run.mjs の realMapFlow）
+  const root = new URL('../', import.meta.url).pathname;
+  const r = spawnSync(process.execPath, ['run.mjs', path.join(root, 'www'), path.join(shots || path.join(root, '..'), 'app')], {
+    cwd: path.join(root, 'tests'), encoding: 'utf8', timeout: 240000, env: { PATH: process.env.PATH, HOME: process.env.HOME, CHROME: process.env.CHROME, ONLY: 'map', SHOTS: '1', MAPKIT_TOKEN: token } });
+  if (r.status) bad++;
+  `${r.stdout}\n${r.stderr}`.split('\n').filter((l) => /^\[map\]|error|FAILED/i.test(l)).slice(0, 30).forEach(say);
 }
 server.close();
 if (process.env.GITHUB_ACTIONS) console.log(`::${bad ? 'error' : 'notice'} title=MapKit check::${out.join('\n').replace(/%/g, '%25').replace(/\r/g, '').replace(/\n/g, '%0A')}`);

@@ -7,7 +7,6 @@ import { why } from './errors.js';
 import { store, data, setStore, setData } from './state.js';
 import { selfEdited, commitSeen, dropSeenObserver } from './seen.js';
 import { MORE_AT, isTab, tabAt, tabList, CHOICES } from './tabs.js';
-import { leaflet } from './places.js';
 import { onAppState, appleSignIn, haptic } from './native.js';
 import { setupStore } from './quota.js';
 import { hideSplash } from './splash.js';
@@ -233,8 +232,6 @@ async function start() {
     setupSync();
     setupLive();
     setupStore();   // 写真の上限を外す買い切り：買えたのに届かなかった取引を送る・アプリの外で決まった取引を受けとる（quota.js）
-    // 地図の部品は、最初の画面が出たあと手があいたときに先に読みこんでおく
-    (window.requestIdleCallback || ((f) => setTimeout(f, 2500)))(() => leaflet().catch(() => {}));
   } catch (e) {
     console.warn('start:', e?.message || e);
     // ここでは設定の LOG に行けないので、確かめ用の画面（ログも見られる）へのリンクを置く

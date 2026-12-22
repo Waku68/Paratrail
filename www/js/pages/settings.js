@@ -52,7 +52,7 @@ async function backup() {
 }
 // バックアップのファイル（.zip か .json）から、なくなった記録を戻す。いまある記録は変えない。
 // 戻せるのは自分が書いた分だけ（相手の分は、相手の端末から戻す）。
-const ENTRY_COLS = ['id', 'section', 'category', 'title', 'body', 'date', 'lat', 'lng', 'song', 'photo_credit', 'author', 'created_at'];
+const ENTRY_COLS = ['id', 'section', 'category', 'title', 'body', 'date', 'lat', 'lng', 'place_id', 'song', 'photo_credit', 'author', 'created_at'];
 const MOOD_COLS = ['id', 'user_id', 'date', 'level', 'note', 'shared', 'created_at'];
 const COMMENT_COLS = ['id', 'entry_id', 'body', 'author', 'created_at'];
 const only = (row, cols) => Object.fromEntries(cols.filter((c) => row[c] !== undefined).map((c) => [c, row[c]]));

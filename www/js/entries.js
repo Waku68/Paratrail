@@ -13,6 +13,7 @@ import { act } from './shell.js';
 import { scopeTag } from './scope.js';
 import { haptic } from './native.js';
 import { roomFor } from './quota.js';
+import { hasPlace } from './places.js';
 
 // Likes のしぼりこみ（えらんでいる種類）と、ひらいているひとこと欄
 let likeFilter = '';
@@ -59,7 +60,9 @@ const entryMeta = (e) => [e.date && dots(e.date), catText(e), SECTIONS[e.section
 const talkable = (e) => !SECTIONS[e.section]?.own;
 // フォームに書いた内容から、新しい記録を作る
 const newEntryRow = (section, v) => ({ section, title: v.title || '', body: v.body || '', date: v.date || null, category: v.category || null,
-  lat: v.lat ?? null, lng: v.lng ?? null, photo: v.photo || null, ...moreOf(v), ...creditOf(v), ...songOf(v) });
+  ...placeOf(v), photo: v.photo || null, ...moreOf(v), ...creditOf(v), ...songOf(v) });
+// 場所：さがしてえらんだら place_id だけ、地図に自分で置いたら lat・lng だけ（places.js）
+const placeOf = (v) => ({ lat: v.lat ?? null, lng: v.lng ?? null, place_id: v.place_id ?? null });
 // えらんだ曲（種類が「曲」のときだけ）。曲でない記録には song を送らない
 const songOf = (v, before = null) => (v.category === SONG_CAT && v.song ? { song: v.song } : before?.song ? { song: null } : {});
 
@@ -120,12 +123,12 @@ function addEntry(key, extra = {}) {
 function entryEdit(e) {
   const S = SECTIONS[e.section];
   openForm({ title: T('entries.editTitle'), en: T(S.name), scope: S.own && 'me', fields: S.fields(), initial: editInitial(e),
-    onSubmit: (v) => store.saveEntry({ id: e.id, title: v.title, body: v.body, date: v.date, category: v.category, lat: v.lat, lng: v.lng, photo: v.photo, ...moreOf(v, e), ...creditOf(v, e), ...songOf(v, e) }) });
+    onSubmit: (v) => store.saveEntry({ id: e.id, title: v.title, body: v.body, date: v.date, category: v.category, ...placeOf(v), photo: v.photo, ...moreOf(v, e), ...creditOf(v, e), ...songOf(v, e) }) });
 }
 function entryWent(e) {
   openForm({ title: T('entries.beenThereTitle'), en: T('name.places'), lead: T('entries.whenDidWeGoTo', { title: e.title }), initial: { ...e, date: today() },
-    fields: [F.date(T('entries.dateVisited')), F.body, ...(e.lat == null ? [F.geo] : []), F.photo, F.morePhotos],
-    onSubmit: (v) => store.saveEntry({ id: e.id, section: 'place', date: v.date, body: v.body, photo: v.photo, ...moreOf(v, e), ...creditOf(v, e), lat: v.lat ?? null, lng: v.lng ?? null }) });
+    fields: [F.date(T('entries.dateVisited')), F.body, ...(hasPlace(e) ? [] : [F.geo]), F.photo, F.morePhotos],
+    onSubmit: (v) => store.saveEntry({ id: e.id, section: 'place', date: v.date, body: v.body, photo: v.photo, ...moreOf(v, e), ...creditOf(v, e), ...placeOf(v) }) });
 }
 // 写真が何枚かあるとき：横にめくって見る。下の数字と点で、いま何枚目か分かる（点をタップするとその写真へ）
 function photoGallery(paths) {
