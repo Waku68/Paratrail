@@ -83,7 +83,7 @@ function inviteBox() {
 }
 export function partnerItem() {
   const p = partner();
-  if (p) return item(T('pair.partner'), h('p', { class: 'pair-name' }, nameOf(p.id)));
+  if (p) return h('div', { class: 'sitem sline' }, h('h3', {}, T('pair.partner')), h('p', { class: 'pair-name' }, nameOf(p.id)));
   return item(T('pair.partner'),
     h('p', { class: 'muted' }, T('pair.noPartnerYet')),
     inviteBox(),
@@ -174,8 +174,8 @@ export function startItem() {
       if (!(await ask(T('pair.undoAsk'), { text: changeText(c.start_date, c.start_date_prev), ok: btnLabel(T('pair.undoConfirm'), T('pair.undoConfirmSub')) }))) return;
       await run(btn, async () => { await store.rpc('revert_start_date'); await refresh(); });
     } }, T('pair.undo'))));
-  return item(T('pair.startDate'),
-    h('div', { class: 'row pair-date' }, h('span', { class: 'pair-day' }, c.start_date ? dots(c.start_date) : T('pair.noStartDate')),
+  return item(null,
+    h('div', { class: 'sline pair-date' }, h('div', {}, h('h3', {}, T('pair.startDate')), h('span', { class: 'pair-day' }, c.start_date ? dots(c.start_date) : T('pair.noStartDate'))),
       h('button', { class: 'btn ghost small', onclick: startDateDialog }, c.start_date ? T('pair.change') : T('pair.set'))),
     undo);
 }

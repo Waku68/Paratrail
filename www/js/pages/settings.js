@@ -129,14 +129,18 @@ async function restore() {
     for (const c of myC) await store.restore('comments', only(c, COMMENT_COLS));
   });
 }
-/* 画面の組み立て：見える範囲ごとに3つに分ける（SHARED ふたりで共有／DEVICE この端末だけ／ACCOUNT）。
-   たまにしか使わないもの（パスワード・バックアップ・色のこまかい調整）はたたんでおく */
+/* 画面の組み立て：見える範囲ごとに分けて（SHARED ふたりで共有／DEVICE この端末だけ／GUIDE／ACCOUNT）、1つずつカードにする。
+   どの項目も「題と今の値」の1行で、押すと中身（選択肢・説明）が開く。開かなくても今の設定が見わたせるように */
 const folds = new Set();   // 開いているたたみ（相手の更新などで描きなおしても、開いたまま）
-const group = (en, sub, ...kids) => h('section', { class: 'sgroup' }, h('div', { class: 'sg-head' }, h('h2', {}, en), sub), kids);
+const group = (en, sub, lead, ...kids) => h('section', { class: 'sgroup' }, h('div', { class: 'sg-head' }, h('h2', {}, en), sub),
+  lead && h('p', { class: 'sg-lead' }, lead), h('div', { class: 'sg-card' }, kids));
 const item = (label, ...kids) => h('div', { class: 'sitem' }, label && h('h3', {}, label), kids);
+const sval = (...kids) => h('span', { class: 'sval' }, kids);   // 行の右に出す、今の値
+const row = (key, label, value, ...kids) => fold(key, [label, value], 'sitem sfold', ...kids);
 function fold(key, summary, cls, ...kids) {
+  const [label, value] = [summary].flat();
   const d = h('details', { class: cls, open: folds.has(key) },
-    h('summary', {}, h('span', {}, summary), h('span', { class: 'chev', 'aria-hidden': 'true' }, '↓')), h('div', { class: 'fold-body' }, kids));
+    h('summary', {}, h('span', { class: 'slabel' }, label), value, h('span', { class: 'chev', 'aria-hidden': 'true' }, '↓')), h('div', { class: 'fold-body' }, kids));
   d.addEventListener('toggle', () => { if (d.open) folds.add(key); else folds.delete(key); });
   return d;
 }
@@ -151,26 +155,26 @@ function settingsPage() {
   const restoreBtn = h('button', { class: 'btn ghost', onclick: async () => { restoreBtn.disabled = true; try { await restore(); } finally { restoreBtn.disabled = false; } } }, T('settings.restore'));
   return h('div', {}, pageNav(true), pageHead(T('name.settings')),
     group(T('settings.groupShared'), h('span', { class: 'sg-sub' }, T('settings.seenByBothOfYou')),
-      h('p', { class: 'sg-lead' }, Tn('settings.sharedLead', { tag: scopeTag('me') })),
-      item(T('settings.name'),
+      Tn('settings.sharedLead', { tag: scopeTag('me') }),
+      row('name', T('settings.name'), sval(my.display_name || ''),
         h('div', { class: 'row', style: 'flex-wrap: nowrap' }, name,
           h('button', { class: 'btn', onclick: () => act(() => store.saveProfile({ display_name: name.value.trim() })) }, T('settings.saveName')))),
       live && partnerItem(),
       live && startItem(),
       live && quotaItem(),
-      live && fold('unpair', partner() ? T('pair.unpairTitle') : T('pair.closeTitle'), 'sitem sfold', ...unpairParts(backupButton()))),
+      live && fold('unpair', partner() ? T('pair.unpairTitle') : T('pair.closeTitle'), 'sitem sfold danger', ...unpairParts(backupButton()))),
     group(T('settings.groupDevice'), scopeTag('device'),
-      h('p', { class: 'sg-lead' }, T('settings.changesHereDontAffectYour')),
+      T('settings.changesHereDontAffectYour'),
       langItem(),
       themeItem(),
       appIcon && appIconItem(),
       boardItem(),
       haptics && hapticsItem()),
     // 初めに出たツアー（tour.js）を、もう一度
-    group(T('settings.groupGuide'), null,
-      item(null, h('p', { class: 'muted' }, T('settings.guideLead')),
-        h('div', { class: 'row' }, h('button', { class: 'btn ghost', onclick: startTour }, T('settings.takeTour'))))),
-    group(T('settings.groupAccount'), h('span', { class: 'sg-sub' }, T('settings.loginBackup')),
+    group(T('settings.groupGuide'), null, null,
+      h('div', { class: 'sitem sline' }, h('p', { class: 'muted' }, T('settings.guideLead')),
+        h('button', { class: 'btn ghost small', onclick: startTour }, T('settings.takeTour')))),
+    group(T('settings.groupAccount'), h('span', { class: 'sg-sub' }, T('settings.loginBackup')), null,
       closed && item(T('pair.closedTitle'), closed),
       fold('backup', T('settings.backupRestore'), 'sitem sfold',
         h('p', { class: 'muted' }, T('settings.savesEverythingYouWroteAnd')),
@@ -182,24 +186,25 @@ function settingsPage() {
             h('button', { class: 'btn ghost', onclick: () => { store.switchUser(); refresh(); } }, T('settings.switchTo', { name: partner() ? nameOf(partner().id) : T('settings.partnerFallback') })),
             h('button', { class: 'link', onclick: async () => { if (await ask(T('settings.deleteEverythingWrittenInDemo'), { ok: btnLabel(T('settings.deleteAllConfirm'), T('settings.deleteAllConfirmSub')), danger: true })) { localStorage.removeItem(localKey('paratrail-demo')); location.reload(); } } }, T('settings.clearDemo'))))
         : item(null, h('button', { class: 'btn ghost', onclick: async () => { await store.signOut(); location.hash = '#/'; start(); } }, T('settings.logOut'))),
-      store.mode === 'supabase' && fold('delete', T('pair.deleteTitle'), 'sitem sfold', ...deleteParts())),
+      store.mode === 'supabase' && fold('delete', T('pair.deleteTitle'), 'sitem sfold danger', ...deleteParts())),
     // 困ったときに見る画面（エラーと記録）。ふだんは使わないので、いちばん下に小さく
     h('div', { class: 'sfoot' }, h('a', { class: 'link', href: '#/more/settings/log' }, T('settings.openLog'))));
 }
 // 写真の枚数と上限（設計書 D1）：「37 / 100」とバー、上限を外す（値段は StoreKit から）・購入を復元。
 // 読みこむまでは「読みこみ中」。買えたら・復元できたら、描きなおす
 function quotaItem() {
-  const card = item(T('quota.title'), h('p', { class: 'muted' }, T('quota.loading')));
+  const count = h('span', { class: 'sval quota-count' }, T('quota.loading'));
+  const body = h('div', { class: 'quota-body' });
   const paint = async () => {
     const q = await readQuota();
-    if (!q) { card.replaceChildren(h('h3', {}, T('quota.title')), h('p', { class: 'muted' }, T('quota.couldntLoad'))); return; }
+    if (!q) { count.textContent = '—'; body.replaceChildren(h('p', { class: 'muted' }, T('quota.couldntLoad'))); return; }
     const used = q.used + q.pending;
     const product = !q.paid && storeKit ? await storeKit.product(PRODUCT) : null;
     const run = (fn) => async (ev) => { const b = ev.currentTarget; b.disabled = true; try { if (await fn()) await paint(); } finally { b.disabled = false; } };
     const lead = !q.paid ? T('quota.leadFree', { free: fmt(q.free), paid: fmt(q.paid_limit) })
       : q.buyer === 'me' ? T('quota.leadPaidMe', { paid: fmt(q.paid_limit) }) : T('quota.leadPaidPartner', { paid: fmt(q.paid_limit) });
-    card.replaceChildren(h('h3', {}, T('quota.title')),
-      h('p', { class: 'quota-count' }, T('quota.count', { used: fmt(used), limit: fmt(q.limit) })),
+    count.textContent = T('quota.count', { used: fmt(used), limit: fmt(q.limit) });
+    body.replaceChildren(...[
       h('div', { class: `quota-bar${used >= q.limit ? ' full' : ''}`, role: 'progressbar', 'aria-label': T('quota.barLabel'),
         'aria-valuemin': '0', 'aria-valuemax': String(q.limit), 'aria-valuenow': String(Math.min(used, q.limit)) },
       h('span', { style: `width: ${Math.min(100, Math.round((used / q.limit) * 100))}%` })),
@@ -208,15 +213,17 @@ function quotaItem() {
         ? h('div', { class: 'row quota-btns' },
           h('button', { class: 'btn', onclick: run(buy) }, product ? T('quota.unlockWithPrice', { price: product.displayPrice }) : T('quota.unlock')),
           h('button', { class: 'link', onclick: run(restorePurchase) }, T('quota.restore')))
-        : h('p', { class: 'muted' }, T('quota.appOnly'))));
+        : h('p', { class: 'muted' }, T('quota.appOnly'))),
+    ].filter(Boolean));
   };
   paint().catch((e) => console.warn('quota item:', e?.message || e));
-  return card;
+  return row('quota', T('quota.title'), count, body);
 }
 function themeItem() {
   let cur = theme.load();
   const swatch = (t) => { const c = theme.colors(t); return h('span', { class: 'sw', style: `background:${c.pink};box-shadow:inset 0 0 0 6px ${c.paper}, 0 0 0 1.5px ${c.navy}` }); };
   const chips = h('div', { class: 'chips theme-chips' });
+  const now = sval();
   const slider = h('input', { type: 'range', min: '0', max: '359', step: '1', class: 'hue', 'aria-label': T('settings.hue') });
   const ink = h('input', { type: 'checkbox' });
   const set = (t, save) => {
@@ -228,12 +235,14 @@ function themeItem() {
       return h('button', { type: 'button', class: `chip${on ? ' on' : ''}`, 'aria-pressed': String(on), onclick: () => set({ hue: p.hue, ink: cur.ink }, true) },
         swatch({ hue: p.hue, ink: cur.ink }), T(p.label));
     }));
+    const preset = theme.PRESETS.find((p) => p.hue === cur.hue);   // こまかく調整した色なら FINE-TUNE
+    now.replaceChildren(swatch(cur), preset ? T(preset.label) : T('settings.fineTune'));
   };
   slider.addEventListener('input', () => set({ hue: +slider.value, ink: cur.ink }, false));
   slider.addEventListener('change', () => set({ hue: +slider.value, ink: cur.ink }, true));
   ink.addEventListener('change', () => set({ hue: cur.hue, ink: ink.checked }, true));
   set(cur, false);
-  return item(T('settings.colorTheme'),
+  return row('theme', T('settings.colorTheme'), now,
     chips,
     fold('hue', T('settings.fineTune'), 'sfold small',
       h('label', { class: 'hue-row' }, T('settings.hue'), slider),
@@ -246,11 +255,16 @@ function themeItem() {
 function appIconItem() {
   let cur = null, busy = false;
   const chips = h('div', { class: 'chips icon-chips' });
-  const render = () => chips.replaceChildren(...theme.PRESETS.map((p) => {
-    const on = p.id === cur;
-    return h('button', { type: 'button', class: `chip${on ? ' on' : ''}`, 'aria-pressed': String(on), onclick: () => pick(p.id) },
-      h('img', { src: `assets/app-icon/${p.id}.png`, alt: '', class: 'app-icon' }), T(p.label));
-  }));
+  const now = sval();
+  const face = (p) => [h('img', { src: `assets/app-icon/${p.id}.png`, alt: '', class: 'app-icon' }), T(p.label)];
+  const render = () => {
+    chips.replaceChildren(...theme.PRESETS.map((p) => {
+      const on = p.id === cur;
+      return h('button', { type: 'button', class: `chip${on ? ' on' : ''}`, 'aria-pressed': String(on), onclick: () => pick(p.id) }, face(p));
+    }));
+    const p = theme.PRESETS.find((x) => x.id === cur);
+    now.replaceChildren(...(p ? face(p) : []));
+  };
   const pick = async (id) => {
     if (busy || id === cur) return;
     busy = true;
@@ -259,41 +273,39 @@ function appIconItem() {
     finally { busy = false; }
   };
   render();
-  const card = item(T('settings.appIcon'), chips, h('p', { class: 'muted' }, T('settings.appIconLead')));
+  const card = row('icon', T('settings.appIcon'), now, chips, h('p', { class: 'muted' }, T('settings.appIconLead')));
   appIcon.get().then((id) => { if (id === null) card.remove(); else { cur = id; render(); } });
   return card;
 }
 // ボード（LIKES などのコルクボード）の見た目。ぜんぶのボード共通・この端末だけ。大きさは MORE の各ボードの SIZE で
 function boardItem() {
-  const card = item(T('settings.boards'));
+  const now = sval(), chips = h('div', { class: 'chips' });
   const render = () => {
     const look = boardLook();
     const opt = (v, label) => h('button', { type: 'button', class: `chip${look === v ? ' on' : ''}`, 'aria-pressed': String(look === v), onclick: () => { setBoardLook(v); render(); } }, label);
-    card.replaceChildren(h('h3', {}, T('settings.boards')),
-      h('div', { class: 'chips' }, opt('cork', T('settings.corkPins')), opt('white', T('settings.whiteboardMagnets'))),
-      h('p', { class: 'muted' }, T('settings.changeEachBoardsSizeWith')));
+    chips.replaceChildren(opt('cork', T('settings.corkPins')), opt('white', T('settings.whiteboardMagnets')));
+    now.textContent = look === 'white' ? T('settings.whiteboardMagnets') : T('settings.corkPins');
   };
   render();
-  return card;
+  return row('board', T('settings.boards'), now, chips, h('p', { class: 'muted' }, T('settings.changeEachBoardsSizeWith')));
 }
 // 振動（アプリの中だけ。ブラウザでは haptics が null で出さない。設計書 §3.8）。この端末だけ。はじめはオン。
 // オンにしたときは、どんな振動か分かるように1回ふるわせる。iOS の「システムの触覚」がオフなら、ここがオンでも出ない
 function hapticsItem() {
-  const card = item(T('settings.haptics'));
+  const now = sval(), chips = h('div', { class: 'chips haptics-chips' });
   const render = () => {
     const on = haptics.on();
     const opt = (v, label) => h('button', { type: 'button', class: `chip${on === v ? ' on' : ''}`, 'aria-pressed': String(on === v),
       onclick: () => { haptics.set(v); if (v) haptic('select'); render(); } }, label);
-    card.replaceChildren(h('h3', {}, T('settings.haptics')),
-      h('div', { class: 'chips haptics-chips' }, opt(true, T('settings.hapticsOn')), opt(false, T('settings.hapticsOff'))),
-      h('p', { class: 'muted' }, T('settings.hapticsLead')));
+    chips.replaceChildren(opt(true, T('settings.hapticsOn')), opt(false, T('settings.hapticsOff')));
+    now.textContent = on ? T('settings.hapticsOn') : T('settings.hapticsOff');
   };
   render();
-  return card;
+  return row('haptics', T('settings.haptics'), now, chips, h('p', { class: 'muted' }, T('settings.hapticsLead')));
 }
 function langItem() {
   const opt = (v, label) => h('button', { type: 'button', class: `chip${lang === v ? ' on' : ''}`, 'aria-pressed': String(lang === v), onclick: () => { setLang(v); draw(); } }, label);
-  return item(T('settings.language'),
+  return row('lang', T('settings.language'), sval(lang === 'en' ? T('settings.langEnglish') : T('settings.langJpEn')),
     h('div', { class: 'chips' }, opt('ja', T('settings.langJpEn')), opt('en', T('settings.langEnglish'))),
     h('p', { class: 'muted' }, T('settings.jpEnJapaneseTextEnglish')));
 }

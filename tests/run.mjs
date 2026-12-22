@@ -103,7 +103,7 @@ const NOMINATIM = [
 const errors = [];
 // 流れが途中で落ちると、その先で待っていたもの（ダウンロード待ちなど）があとで時間切れになる。ここで落ちると結果が出ないので、エラーとして残して続ける
 process.on('unhandledRejection', (e) => { errors.push(`UNHANDLED: ${String(e?.message ?? e).split('\n')[0]}`); });
-// 設定のたたんである所（バックアップ・色のこまかい調整）を開いておく
+// 設定の行（題と今の値。押すと開く）を、ぜんぶ開いておく
 const openFolds = (page) => page.evaluate(() => document.querySelectorAll('details.sfold').forEach((d) => { d.open = true; }));
 
 // Apple でサインインの代役（ios/App/App/AppleSignInPlugin.swift のかわり。ページの中で動く）。
@@ -336,8 +336,19 @@ async function demoFlow(browser, lang) {
   await page.locator('#mood-add .strip .day').nth(14).click(); await snap('mood-dup-day');
   await page.locator('#mood-add button', { hasText: 'DELETE THIS DAY' }).click(); await page.locator('dialog.ask[open] .btn').first().click(); await snap('mood-deleted');
   await page.locator('#mood-add button[type=submit]').click(); await snap('mood-error', 200);
-  // SETTINGS：名前・色・言語・人の切りかえ
-  await go(page, '#/more/settings'); await page.waitForTimeout(300); await openFolds(page);
+  // SETTINGS：初めはどの行も閉じていて、題の横に今の値が出る。押すと開き、変えると値も変わる
+  await go(page, '#/more/settings'); await page.waitForTimeout(300);
+  {
+    const vals = () => page.locator('.sitem.sfold > summary .sval').allTextContents();
+    const want = lang === 'en' ? ['あお', 'ALL ENGLISH', 'ORIGINAL', 'CORK & PINS'] : ['あお', 'JP + EN', 'いつもの', 'コルクと画鋲'];
+    if (JSON.stringify(await vals()) !== JSON.stringify(want) || await page.locator('.sfold[open]').count()) errors.push(`[${lang}] 設定の行の値がちがう・初めから開いている（${JSON.stringify(await vals())}）`);
+    const board = page.locator('.sitem.sfold').nth(3);
+    await board.locator('summary').click(); await board.locator('.chip').nth(1).click();
+    if ((await vals())[3] !== (lang === 'en' ? 'WHITEBOARD & MAGNETS' : 'ホワイトボードと磁石')) errors.push(`[${lang}] ボードを変えても、設定の行の値が変わらない（${(await vals())[3]}）`);
+    await board.locator('.chip').nth(0).click(); await board.locator('summary').click();
+  }
+  // 名前・色・言語・人の切りかえ
+  await openFolds(page);
   await page.locator('.sitem input[type=text]').first().fill('あおくん'); await page.locator('.sitem .btn').first().click(); await snap('settings-name');
   await page.locator('.theme-chips .chip').nth(3).click(); await snap('settings-theme');
   await go(page, '#/mood'); await snap('mood-themed'); await go(page, '#/map'); await snap('map-themed', 1200);
@@ -1771,7 +1782,7 @@ async function nativeFlow(browser) {
     const snap = snapper(page, 'native-demo');
     await page.goto(BASE); await snap('start', 900);
     // 言語と色のテーマは Preferences にも書く
-    await go(page, '#/more/settings'); await page.waitForTimeout(300);
+    await go(page, '#/more/settings'); await page.waitForTimeout(300); await openFolds(page);
     await page.locator('.chip', { hasText: 'ALL ENGLISH' }).click(); await page.waitForTimeout(200);
     await page.locator('.theme-chips .chip', { hasText: 'MINT' }).click(); await page.waitForTimeout(200);
     const p1 = await page.evaluate(() => ({ ...window.__native.prefs }));
@@ -1786,7 +1797,7 @@ async function nativeFlow(browser) {
     check(await page.evaluate(() => localStorage.getItem('paratrail-lang')) === 'en', '戻した言語が localStorage に入らない');
     // ホーム画面のアイコン（設定の APP ICON）：テーマを変えただけでは変えない → タップでプラグインに名前を渡す →
     // 開きなおしても iOS に聞いた今のアイコンがえらばれている → ORIGINAL で null（いつものアイコン）→ 失敗したらお知らせで、えらんだことにしない
-    await go(page, '#/more/settings'); await page.waitForTimeout(400);
+    await go(page, '#/more/settings'); await page.waitForTimeout(400); await openFolds(page);
     const iconChip = (name) => page.locator('.icon-chips .chip', { hasText: name });
     const pressedIcon = () => page.locator('.icon-chips .chip[aria-pressed=true]').textContent().catch(() => '');
     const iconSets = () => page.evaluate(() => window.__native.iconSets);
@@ -1795,7 +1806,7 @@ async function nativeFlow(browser) {
     await iconChip('LAVENDER').click(); await page.waitForTimeout(300);
     check(JSON.stringify(await iconSets()) === '["AppIcon-Lavender"]' && (await pressedIcon()).includes('LAVENDER'), `アイコンの切りかえで名前を渡していない（${JSON.stringify(await iconSets())}）`);
     await openFolds(page); await snap('app-icon', 200);
-    await page.reload(); await page.waitForTimeout(900); await go(page, '#/more/settings'); await page.waitForTimeout(400);
+    await page.reload(); await page.waitForTimeout(900); await go(page, '#/more/settings'); await page.waitForTimeout(400); await openFolds(page);
     check((await pressedIcon()).includes('LAVENDER'), `開きなおすと、今のアイコンがえらばれていない（${await pressedIcon()}）`);
     await iconChip('ORIGINAL').click(); await page.waitForTimeout(300);
     check(JSON.stringify(await iconSets()) === '[null]', `ORIGINAL で、いつものアイコン（null）に戻していない（${JSON.stringify(await iconSets())}）`);
@@ -2057,8 +2068,8 @@ async function quotaFlow(browser) {
   {   // ブラウザ
     const { ctx, page } = await newPage(browser, 'live', 'ja');
     await page.goto(BASE); await page.waitForTimeout(900); await signIn(page); await page.waitForTimeout(1200);
-    await go(page, '#/more/settings'); await page.waitForTimeout(800);
-    const t = (await page.locator('.quota-count').locator('..').textContent().catch(() => '')) || '';
+    await go(page, '#/more/settings'); await page.waitForTimeout(800); await openFolds(page);
+    const t = (await page.locator('details', { has: page.locator('.quota-count') }).textContent().catch(() => '')) || '';
     check(t.includes('0 / 100 枚') && t.includes('iPhone のアプリから') && !(await page.locator('.quota-btns').count()), `ブラウザの設定の写真の枚数がちがう（${t.slice(0, 80)}）`);
     await ctx.close();
   }
@@ -2070,8 +2081,8 @@ async function quotaFlow(browser) {
   const asked = () => page.locator('dialog.ask[open]');
   const askText = async () => (await asked().textContent().catch(() => '')) || '';
   const closeAsk = async () => { await asked().locator('.btn').last().click(); await page.waitForTimeout(400); };
-  const settings = async () => { await go(page, '#/'); await page.waitForTimeout(200); await go(page, '#/more/settings'); await page.waitForTimeout(800); };
-  const card = async () => (await page.locator('.quota-count').locator('..').textContent().catch(() => '')) || '';
+  const settings = async () => { await go(page, '#/'); await page.waitForTimeout(200); await go(page, '#/more/settings'); await page.waitForTimeout(800); await openFolds(page); };
+  const card = async () => (await page.locator('details', { has: page.locator('.quota-count') }).textContent().catch(() => '')) || '';
   const S = () => fake(() => ({ finished: window.__native.store.finished, calls: window.__native.store.calls, purchases: window.__fake.purchases }));
   const upload = () => fake(async () => {
     const { store } = await import('/js/state.js');
@@ -2252,7 +2263,7 @@ async function hapticsFlow(browser) {
   await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 30, y + 20, { steps: 6 }); await page.mouse.up();
   f = await felt(); check(f === 'impact:MEDIUM,impact:LIGHT', `ボードのカードを動かしたときの振動がちがう（${f}）`);
   // 設定：はじめは ON → OFF にすると Preferences に off、どこでも振動しない → ON にすると1回ためしに振動する
-  await go(page, '#/more/settings'); await page.waitForTimeout(400);
+  await go(page, '#/more/settings'); await page.waitForTimeout(400); await openFolds(page);
   const pressed = () => page.locator('.haptics-chips .chip[aria-pressed=true]').textContent().catch(() => '');
   check(await pressed() === 'ON', `振動の設定が、はじめから ON でない（${await pressed()}）`);
   await page.locator('.haptics-chips').scrollIntoViewIfNeeded(); await snap('setting', 200);
@@ -2263,7 +2274,7 @@ async function hapticsFlow(browser) {
   f = await felt(600); check(f === '', `OFF なのに振動した（${f}）`);
   await page.reload(); await page.waitForTimeout(900);
   f = await felt(); check(f === '', `OFF なのに、記念日に開いたときに振動した（${f}）`);
-  await go(page, '#/more/settings'); await page.waitForTimeout(400);
+  await go(page, '#/more/settings'); await page.waitForTimeout(400); await openFolds(page);
   check(await pressed() === 'OFF', `開きなおすと OFF が残っていない（${await pressed()}）`);
   await page.locator('.haptics-chips .chip', { hasText: 'ON' }).click(); f = await felt();
   check(f === SELECT && await page.evaluate(() => window.__native.prefs['paratrail-haptics']) === 'on', `ON にしたときに、ためしの振動がない（${f}）`);
