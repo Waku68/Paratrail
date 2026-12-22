@@ -13,7 +13,7 @@ const { chromium } = createRequire(new URL('../tests/package.json', import.meta.
 const keys = envKey('MAPKIT');
 const out = [];
 let bad = 0;
-const hide = (s) => String(s).replace(/eyJ[\w.-]+/g, '（トークン）').slice(0, 400);
+const hide = (s) => String(s).replace(/eyJ[\w.-]+/g, '（トークン）').slice(0, 3000);
 const say = (s) => { console.log(hide(s)); out.push(hide(s)); };
 const step = async (what, f) => { try { say(`${what}：${JSON.stringify(await f())}`); } catch (e) { bad++; say(`${what}：NG ${String(e?.message ?? e).split('\n')[0]}`); } };
 const shots = process.env.SHOTS;

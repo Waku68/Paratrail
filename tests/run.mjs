@@ -2738,6 +2738,7 @@ async function mapFlow(browser, lang) {
   r = await row('タワーの思い出'); check(r.place_id === null && r.lat === null, `CLEAR しても、場所が消えない（${JSON.stringify([r.place_id, r.lat])}）`);
 
   /* バックアップの中の Place ID も戻る */
+  await page.locator('dialog[open] .x').click(); await page.waitForTimeout(300);
   await go(page, '#/more/settings'); await page.waitForTimeout(400); await openSet(page, 'backup');
   const file = page.waitForEvent('filechooser'); await page.locator('.lowsheet button', { hasText: 'RESTORE' }).click();
   await (await file).setFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ moods: [], comments: [], entries: [
@@ -2793,6 +2794,7 @@ async function realMapFlow(browser) {
   // 地図の部品（ロゴ・規約のリンク・ボタン）の位置。凡例にかからないか
   const parts = await page.evaluate(() => { const out = []; const walk = (r) => r.querySelectorAll('*').forEach((e) => { if (e.shadowRoot) walk(e.shadowRoot); const c = String(e.className?.baseVal ?? e.className ?? ''); if (/logo|legal|zoom-control/i.test(c)) { const b = e.getBoundingClientRect(); if (b.width && b.height && b.height < 200) out.push([c.slice(0, 30), Math.round(b.top), Math.round(b.bottom)]); } }); walk(document.querySelector('.big-map')); return out; });
   const leg = await box('.legend');
+  if (!parts.length) say(`地図の中身：${await page.evaluate(() => { const out = []; const walk = (r, d) => { for (const e of r.children) { if (e.matches('.pin-box, .mpop-bubble')) continue; const b = e.getBoundingClientRect(); out.push(`${'>'.repeat(d)}${e.tagName}.${String(e.className?.baseVal ?? e.className).slice(0, 34)}${e.shadowRoot ? '#' : ''} ${[b.left, b.top, b.width, b.height].map(Math.round)}`); if (d < 7) { if (e.shadowRoot) walk(e.shadowRoot, d + 1); walk(e, d + 1); } } }; walk(document.querySelector('.big-map'), 0); return out.slice(0, 40).join(' / '); })}`);
   check(parts.length > 1 && parts.every((x) => x[2] <= leg.y + 1), `ロゴ・リンク・ボタンが凡例（${Math.round(leg.y)}）より上：${JSON.stringify(parts.slice(0, 6))}`);
   await snap('all');
   // しぼりこむと1つの場所に寄る → 吹き出し → 引っぱってもついてくる
@@ -2821,7 +2823,10 @@ async function realMapFlow(browser) {
   const nb = await add.locator('.pin-num').nth(1).boundingBox(); await page.mouse.click(nb.x + 13, nb.y + 13); await page.waitForTimeout(settle);
   check((await status.textContent()).includes('場所をえらんであります') && await add.locator('.geo-hit.on').count() === 1, '番号をタップしてえらべる');
   await snap('pick');
-  const mb = await add.locator('.map.pick').boundingBox(); await page.mouse.click(mb.x + 70, mb.y + 50); await page.waitForTimeout(900);
+  const mb = await add.locator('.map.pick').boundingBox();
+  await page.evaluate(() => { const m = window.mapkit.maps.at(-1); window.__seen = []; for (const n of ['single-tap', 'double-tap', 'long-press', 'select', 'deselect']) m.addEventListener(n, () => window.__seen.push(n)); });
+  await page.mouse.click(mb.x + 70, mb.y + 50); await page.waitForTimeout(settle);
+  say(`タップの知らせ：${await page.evaluate(() => window.__seen.join())}・${await status.textContent()}・触ったもの ${await page.evaluate(([x, y]) => document.elementsFromPoint(x, y).slice(0, 6).map((e) => `${e.tagName}.${e.className?.baseVal ?? e.className}`).join(' < '), [mb.x + 70, mb.y + 50])}`);
   const put = await page.evaluate(() => { const e = document.querySelector('.map.pick .pin.place'); if (!e) return null; const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
   check(put && Math.hypot(put[0] - mb.x - 70, put[1] - mb.y - 50) < 2 && await add.locator('.geo-hit.on').count() === 0, `タップしたところにピンが置ける（${put?.map((x) => x.toFixed(1))}／${[mb.x + 70, mb.y + 50]}）`);
   await ctx.close();
