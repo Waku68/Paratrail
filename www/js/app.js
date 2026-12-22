@@ -5,7 +5,7 @@ import { setPages, start } from './shell.js';
 import { home } from './pages/home.js';
 import { mapPage } from './pages/map.js';
 import { moodPage } from './pages/mood.js';
-import { morePage, sectionPage } from './pages/more.js';
+import { morePage, boardPage, sectionPage } from './pages/more.js';
 import { valuesPage } from './pages/values.js';
 import { annivPage } from './pages/anniv.js';
 import { settingsPage } from './pages/settings.js';
@@ -31,6 +31,7 @@ document.addEventListener('gesturechange', (ev) => { if (ev.scale < 1 && atFull(
 theme.apply();
 setPages({
   home, map: mapPage, mood: moodPage, more: morePage,
+  board: boardPage,   // タブにした LIKES・VALUES（#/board/◯◯）
   // MORE の下のページ（#/more/◯◯）
   sub: { like: () => sectionPage('like'), gift: () => sectionPage('gift'), dislike: () => sectionPage('dislike'), secret: () => sectionPage('secret'),
     values: valuesPage, anniv: annivPage, settings: settingsPage },

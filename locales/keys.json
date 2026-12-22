@@ -532,6 +532,12 @@
   "settings.boards": {
     "desc": "設定：MORE のボードの見た目の欄の題"
   },
+  "settings.tabs": {
+    "desc": "設定：画面の下のタブのうち、まんなかの2つに何を出すかをえらぶ欄の題"
+  },
+  "settings.tabsLead": {
+    "desc": "設定：下のタブの欄の説明（えらべるのは PLACES・MOOD・LIKES・VALUES から2つ。MORE はいちばん右のタブの名前）"
+  },
   "settings.corkPins": {
     "desc": "設定：ボードの見た目の選択肢（コルクと画鋲）"
   },
@@ -1019,6 +1025,12 @@
   },
   "more.sub.secret": {
     "desc": "MORE（その他の一覧）：「Secret」の行の下の小さな字"
+  },
+  "more.sub.map": {
+    "desc": "MORE（その他の一覧）：「Places」の行の下の小さな字（行った場所と行きたいところの地図。下のタブに PLACES を出していないときだけ出る）"
+  },
+  "more.sub.mood": {
+    "desc": "MORE（その他の一覧）：「Mood」の行の下の小さな字（下のタブに MOOD を出していないときだけ出る）"
   },
   "more.sub.settings": {
     "desc": "MORE（その他の一覧）：「Settings」の行の下の小さな字（英語では出さない）"
@@ -1618,6 +1630,10 @@
     },
     "english": true
   },
+  "more.close": {
+    "desc": "MORE：開いているボードの行の右はしに出る字（押すと閉じる）",
+    "english": true
+  },
   "settings.restoreConfirm": {
     "desc": "復元の確認の画面：戻すボタン。その言語の画面では、下に settings.restoreConfirmSub を小さく添える",
     "english": true
@@ -1902,6 +1918,13 @@
   },
   "shell.backToMore": {
     "desc": "上のナビ：MORE の一覧にもどるリンク",
+    "english": true
+  },
+  "shell.backToTab": {
+    "desc": "上のナビ：下のタブにした LIKES・VALUES のボードの画面にもどるリンク",
+    "params": {
+      "tab": "タブの名前（英語の大文字。LIKES）"
+    },
     "english": true
   },
   "shell.loginTitle": {
@@ -2567,6 +2590,12 @@
   },
   "tour.mood": {
     "desc": "ツアー 6/8：MOOD のグラフを光らせて出す説明（その日の気分の記録。自分にしか見えない）"
+  },
+  "tour.moodSwap": {
+    "desc": "ツアー 6/8：MOOD の説明の次の行。MOOD を使わない人に、設定で下のタブを変えられることを知らせる",
+    "params": {
+      "settings": "設定の画面の名前（英語の大文字。SETTINGS）"
+    }
   },
   "tour.tapMore": {
     "desc": "ツアー 7/8：下のタブの MORE を光らせて、押してもらう最後のお願い",

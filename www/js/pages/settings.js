@@ -1,4 +1,4 @@
-// SETTINGS：SHARED（名前。ログインありなら、相手・招待コード・付き合いはじめた日・ペアを解除）／DEVICE（言語、色のテーマ、アイコン、ボード、振動）／GUIDE（ツアーをもう一度）／
+// SETTINGS：SHARED（名前。ログインありなら、相手・招待コード・付き合いはじめた日・ペアを解除）／DEVICE（言語、下のタブ、色のテーマ、アイコン、ボード、振動）／GUIDE（ツアーをもう一度）／
 // ACCOUNT（解除したふたり、バックアップ、ログアウト、アカウントを削除）。いちばん下に LOG の画面へのリンク。ペアのまわりは pages/pair.js
 import { h } from '../dom.js';
 import { lang, setLang, T, Tn } from '../i18n.js';
@@ -10,7 +10,8 @@ import { localKey } from '../store.js';
 import { morePhotos } from '../photos.js';
 import * as theme from '../theme.js';
 import { boardLook, setBoardLook } from '../cork.js';
-import { act, refresh, draw, pageNav, pageHead, start } from '../shell.js';
+import { act, refresh, draw, drawTabs, tabIcon, pageNav, pageHead, start } from '../shell.js';
+import { CHOICES, isTab, pickTab } from '../tabs.js';
 import { scopeTag } from '../scope.js';
 import { shareFile, appIcon, haptics, haptic, storeKit } from '../native.js';
 import { partnerItem, startItem, unpairParts, closedBlock, deleteParts } from './pair.js';
@@ -163,6 +164,7 @@ function settingsPage() {
     group(T('settings.groupDevice'), scopeTag('device'),
       h('p', { class: 'sg-lead' }, T('settings.changesHereDontAffectYour')),
       langItem(),
+      tabsItem(),
       themeItem(),
       appIcon && appIconItem(),
       boardItem(),
@@ -213,6 +215,15 @@ function quotaItem() {
   };
   paint().catch((e) => console.warn('quota item:', e?.message || e));
   return card;
+}
+// 下のタブのまんなかの2つ（tabs.js）。押すと、下のタブがその場で変わる
+function tabsItem() {
+  const chips = CHOICES.map((c) => h('button', { type: 'button', class: 'chip', onclick: () => { pickTab(c.id); paint(); drawTabs(); } }, tabIcon(c.icon), T(c.name).toUpperCase()));
+  const paint = () => chips.forEach((b, i) => { const on = isTab(CHOICES[i].id); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+  paint();
+  return item(T('settings.tabs'),
+    h('div', { class: 'chips tab-chips' }, chips),
+    h('p', { class: 'muted' }, T('settings.tabsLead')));
 }
 function themeItem() {
   let cur = theme.load();

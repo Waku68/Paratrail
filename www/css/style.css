@@ -205,14 +205,29 @@ img { max-width: 100%; display: block; }
 .acc li { border-bottom: var(--line); }
 .acc-head { width: 100%; display: flex; align-items: baseline; gap: 12px; padding: 12px 0 8px; background: none; border: none; text-align: left; text-decoration: none; color: inherit; }
 .acc-head .en { font-size: 40px; line-height: 1.05; }
-.acc-head .jp { font-size: 12px; font-weight: 800; white-space: nowrap; flex: 1; }
+.acc-head .jp { font-size: 12px; font-weight: 800; flex: 1; min-width: 0; line-height: 1.35; word-break: keep-all; }
 .acc-head .chev { font-family: var(--en); font-size: 26px; line-height: 1; transition: transform .25s; }
-.acc-head .gear { align-self: center; width: 40px; height: 40px; flex: none; display: grid; place-items: center; }
-.acc-head .gear svg { width: 100%; height: 100%; display: block; transform: scale(.68) rotate(0deg); transition: transform .7s cubic-bezier(.3, 1.4, .5, 1), color .3s; }
-.acc li.open .gear svg { transform: scale(1) rotate(180deg); color: var(--pink-d); }
-.acc li.open .gear svg path { stroke: var(--navy); stroke-width: 1.2; paint-order: stroke; }
-.acc-head:active .gear svg { transform: scale(.6); }
-.acc li.open .acc-head:active .gear svg { transform: scale(.9) rotate(180deg); }
+/* のぞく写真（pages/more.js の peek）：閉じている行の右はしに、ボードのはじめの3枚。開いているあいだは CLOSE の字 */
+.acc li { position: relative; }
+.peek { align-self: center; position: relative; flex: none; width: 84px; height: 46px; margin: -4px 0 -4px -6px; }
+.pps { position: absolute; inset: 0; transition: opacity .2s .1s; }
+.pp { position: absolute; top: 1px; display: block; width: 36px; height: 43px; padding: 3px 3px 9px; background: #FBF9F4; transform: rotate(var(--r));
+  box-shadow: 1px 2px 3px rgba(35, 18, 4, .3), 0 0 1px rgba(0, 0, 0, .3); transition: transform .25s cubic-bezier(.3, 1.6, .5, 1); }
+.pp img, .pp i { display: block; width: 100%; height: 100%; object-fit: cover; background: #e8ddd6; }
+.pp.hush i { background: linear-gradient(150deg, #4a4550, #26232c 60%); }
+.pp.memo { background: repeating-linear-gradient(transparent 0 6px, rgb(var(--navy-rgb) / .2) 6px 7px) 0 3px, #FBF3EC; }
+.pp.days { padding: 11px 0 0; background: linear-gradient(var(--pink-d) 0 7px, transparent 7px), #FBF9F4; text-align: center; }
+.pp.days b { font: 400 17px/1.2 var(--en); color: var(--navy); }
+.pp.none { left: 46px; --r: 4deg; display: grid; place-items: center; padding: 0; background: none; border: 1.5px dashed currentColor; box-shadow: none; font: 700 20px/1 var(--jp); }
+.pp.fly { z-index: 5; pointer-events: none; transform-origin: 50% 0; transition: none; will-change: transform; }
+.peek .shut { position: absolute; right: 0; top: 50%; transform: translateY(-50%); font-family: var(--en); font-size: 15px; letter-spacing: .06em; opacity: 0; }
+.acc li.open .pps { opacity: 0; transition: none; }
+.acc li.open .peek .shut { opacity: 1; }
+.newchip.corner { position: absolute; z-index: 1; top: 5px; right: -5px; margin: 0; transform: rotate(8deg); box-shadow: 0 2px 4px rgb(var(--navy-rgb) / .3); }
+/* 文字を大きく表示する設定の iPhone（幅 320）：のぞくのは2枚まで */
+@media (max-width: 359px) { .peek { width: 60px; } .pps { left: -24px; } .pps .pp:first-child:nth-last-child(3) { display: none; } }
+.acc-head:active .pp:first-child:not(:last-child) { transform: translateX(-4px) rotate(calc(var(--r) - 5deg)); }
+.acc-head:active .pp:last-child { transform: translateX(2px) rotate(calc(var(--r) + 5deg)); }
 .acc-panel { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .3s cubic-bezier(.2, .8, .2, 1); }
 .acc li.open .acc-panel { grid-template-rows: 1fr; }
 /* 開け閉めのあいだだけ、ボードを別の層にして、1コマごとに描き直さないようにする（終わったら戻す。ずっと層にするとメモリを食う） */
@@ -223,6 +238,8 @@ img { max-width: 100%; display: block; }
 /* 中身（ボードなど）は閉じているあいだも縮めない。縮むと、開け閉めの1コマごとにボードを組み直して重くなり、高さも測れない */
 .acc-inner > * { flex-shrink: 0; }
 .acc li.open .acc-inner { padding-bottom: 16px; }
+/* タブにした LIKES・VALUES の画面 */
+.board-tab { margin-top: 14px; }
 .acc-all { display: inline-flex; align-items: center; text-decoration: none; }
 .prow { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 8px 12px; border: none; border-radius: 12px; background: var(--paper); text-align: left; }
 .prow b { font-weight: 800; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -592,7 +609,7 @@ textarea { min-height: 110px; resize: vertical; }
 .preview { width: 120px; height: 90px; object-fit: cover; }
 .err { color: #8E1230; font-weight: 800; font-size: 13px; }
 .err:empty { display: none; }
-@media (prefers-reduced-motion: reduce) { .view, .fade, .acc-panel, .gear svg, dialog, dialog::backdrop, .down span, .day, .levels button { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { .view, .fade, .acc-panel, .pp, .pps, dialog, dialog::backdrop, .down span, .day, .levels button { animation: none !important; transition: none !important; } }
 
 @media (min-width: 481px) { .stage { width: 480px; } }
 
@@ -881,6 +898,9 @@ dialog.ask.closing::backdrop { animation: fade .15s ease reverse forwards; }
 /* パスワードの変更 */
 
 /* 色のテーマ */
+.tab-chips .chip { display: inline-flex; align-items: center; gap: 6px; padding-left: 9px; font-family: var(--en); font-weight: 400; letter-spacing: .05em; }
+.tab-chips .ticon { width: 18px; height: 18px; }
+.tab-chips .ticon svg { display: block; width: 100%; height: 100%; }
 .theme-chips .chip { display: inline-flex; align-items: center; gap: 6px; padding-left: 6px; }
 .theme-chips .sw { width: 22px; height: 22px; border-radius: 50%; flex: 0 0 auto; }
 /* 設定の APP ICON：ホーム画面のアイコンの見本（角は iOS の丸めに近い 22.4%） */

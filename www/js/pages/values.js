@@ -6,7 +6,7 @@ import { store, data, me, nameOf, partner, byCreated } from '../state.js';
 import { openForm, F } from '../forms.js';
 import { removeEntry } from '../entries.js';
 import { ask, btnLabel } from '../ask.js';
-import { act, pageNav, pageHead } from '../shell.js';
+import { act, backFrom, pageNav, pageHead } from '../shell.js';
 
 // お題の例（EXAMPLES からえらべる）。えらんだときの言語のまま保存する
 const EXAMPLES = [
@@ -96,7 +96,7 @@ function valuesPage() {
       ? h('div', { class: 'row' }, h('button', { class: 'link', onclick: () => writeValue(topic, e) }, T('values.edit')),
         h('button', { class: 'link', onclick: () => removeEntry(e) }, T('values.delete')))
       : h('button', { class: 'btn small', onclick: () => writeValue(topic) }, T('values.write'))));
-  return h('div', {}, pageNav(true),
+  return h('div', {}, pageNav(backFrom('values')),
     pageHead(T('name.values'), h('button', { class: 'btn', onclick: () => writeValue() }, T('values.addTopic'))),
     topics.length ? h('div', { class: 'cards' }, topics.map((t) => {
       const mine = all.find((e) => e.title === t && e.author === me());

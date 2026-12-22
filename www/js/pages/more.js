@@ -1,14 +1,16 @@
 // MORE：Likes・Gifts・Values・Dislikes・Days をコルクボードで見せる一覧と、それぞれの「VIEW ALL」のページ。
-import { h } from '../dom.js';
+// タブ（tabs.js）にしたものはここの一覧から出て、LIKES・VALUES はボードの画面（boardPage）になる。タブにない PLACES・MOOD はここに入る。
+import { h, reduceMotion } from '../dom.js';
 import { T } from '../i18n.js';
 import { md, dots } from '../dates.js';
 import { data, nameOf } from '../state.js';
 import { entryNew, newMark, sectionNew } from '../seen.js';
+import { CHOICES, isTab } from '../tabs.js';
 import { photoImg } from '../photos.js';
 import { catLabel, likeCats, isSong } from '../cats.js';
 import { songBadge } from '../songs.js';
 import { SECTIONS, fromLabel, catText, likeFilter, setLikeFilter, entryCard, addEntry, openDetail } from '../entries.js';
-import { draw, pageNav, pageHead } from '../shell.js';
+import { draw, backFrom, pageNav, pageHead } from '../shell.js';
 import { scopeTag } from '../scope.js';
 import { writeValue } from './values.js';
 import { annivLines, addAnniv } from './anniv.js';
@@ -28,7 +30,7 @@ function sectionPage(key) {
       h('button', { class: `chip${likeFilter === c ? ' on' : ''}`, onclick: () => { setLikeFilter(c); draw(); } }, c ? catLabel(c) : T('more.all'))));
     if (likeFilter) items = items.filter((e) => e.category === likeFilter);
   }
-  return h('div', {}, pageNav(true),
+  return h('div', {}, pageNav(backFrom(key)),
     pageHead(T(S.name), S.own && scopeTag('me'), h('button', { class: 'btn', onclick: add }, T('more.add'))),
     S.own && h('p', { class: 'muted' }, S.lead()),
     chips,
@@ -44,12 +46,13 @@ const MORE = [
   { key: 'dislike', name: 'name.dislikes', sub: 'more.sub.dislike' },
   { key: 'anniv', name: 'name.anniv', sub: 'more.sub.anniv' },
   { key: 'secret', name: 'name.secret', sub: 'more.sub.secret', scope: 'me' },
-  { key: 'settings', name: 'name.settings', sub: 'more.sub.settings', link: true },
+  // タブにないときだけ出る（その画面へ行くだけの行）
+  { key: 'map', name: 'name.places', sub: 'more.sub.map', link: '#/map' },
+  { key: 'mood', name: 'name.mood', sub: 'more.sub.mood', link: '#/mood', scope: 'me' },
+  { key: 'settings', name: 'name.settings', sub: 'more.sub.settings', link: '#/more/settings' },
 ];
 
 const moreOpen = new Set();
-const GEAR = '<svg viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M19.96 10.02 L22.89 10.45 L22.89 13.55 L19.96 13.98 L19.03 16.23 L20.80 18.60 L18.60 20.80 L16.23 19.03 L13.98 19.96 L13.55 22.89 L10.45 22.89 L10.02 19.96 L7.77 19.03 L5.40 20.80 L3.20 18.60 L4.97 16.23 L4.04 13.98 L1.11 13.55 L1.11 10.45 L4.04 10.02 L4.97 7.77 L3.20 5.40 L5.40 3.20 L7.77 4.97 L10.02 4.04 L10.45 1.11 L13.55 1.11 L13.98 4.04 L16.23 4.97 L18.60 3.20 L20.80 5.40 L19.03 7.77Z M15.6 12a3.6 3.6 0 1 0-7.2 0a3.6 3.6 0 1 0 7.2 0Z"/></svg>';
-const gearIcon = () => { const i = h('span', { class: 'gear', 'aria-hidden': 'true' }); i.innerHTML = GEAR; return i; };
 
 /* MORE はぜんぶコルクボード（開くと全部を貼る）：ポラロイド（写真あり）とメモ（写真なし）を画鋲で留める。
    大きさ・傾き・ずれ・浮き具合は項目ごとに id から決めるので、開くたびに変わらない */
@@ -68,7 +71,7 @@ function sizeBoard(board, key, n) {
   board.style.setProperty('--rows', String(rows || 1));
   board.style.setProperty('--cols', String(cols));
 }
-// cards: { seed, title, sub, onclick, photo?, big?, cls? }。長押しで動かせる（cork.js）。{ el, mv } を返す
+// cards: { seed, title, sub, onclick, photo?, big?, cls? }。長押しで動かせる（cork.js）。{ el, mv, pols } を返す（pols は cards と同じ順のカード）
 function corkBoard(key, cards, onChange) {
   const between = (r, a, b) => a + (b - a) * r();
   const look = boardLook();
@@ -91,7 +94,7 @@ function corkBoard(key, cards, onChange) {
   const el = h('div', { class: `cork-board look-${look}` }, h('div', { class: 'cork-frame' }, h('div', { class: 'cork' }, grid)));
   sizeBoard(el, key, cards.length);
   noGlide(el);
-  return { el, mv };
+  return { el, mv, pols: moving.map((m) => m.el) };
 }
 
 /* ---------- SIZE：ボードごとの大きさ（横幅と高さのスライダー） ---------- */
@@ -144,9 +147,9 @@ function morePreview(key) {
   // TIDY UP：動かした並びをやめて、もとの並びにもどす（動かしてあるときだけ出す）
   const tidy = h('button', { class: 'btn ghost small', type: 'button', hidden: !hasLayout(key), onclick: () => { resetLayout(key); draw(); } }, T('more.tidyUp'));
   const board = (n, cards, add) => {
-    if (!cards.length) return { n, items: [], add, tidy, size: null, panel: null };
+    if (!cards.length) return { n, cards, pols: [], items: [], add, tidy, size: null, panel: null };
     const b = corkBoard(key, cards, () => { tidy.hidden = !hasLayout(key); });
-    return { n, items: [b.el], add, tidy, ...sizeControls(key, b, cards.length, tidy) };
+    return { n, cards, pols: b.pols, items: [b.el], add, tidy, ...sizeControls(key, b, cards.length, tidy) };
   };
   if (key === 'values') {
     const all = data.entries.filter((e) => e.section === 'value');
@@ -160,7 +163,7 @@ function morePreview(key) {
     const lines = annivLines();
     return board(lines.length, lines.map((l) => ({
       seed: `anniv:${l.title}:${l.date}`, cls: 'days', title: l.title, sub: md(l.date), onclick: () => go('anniv'), fresh: entryNew(l.entry),
-      big: h('span', { class: 'big' }, l.left === 0 ? T('ui.today') : String(l.left), l.left === 0 ? null : h('i', {}, T('ui.dayUnit', { n: l.left }))),
+      left: l.left, big: h('span', { class: 'big' }, l.left === 0 ? T('ui.today') : String(l.left), l.left === 0 ? null : h('i', {}, T('ui.dayUnit', { n: l.left }))),
     })), addAnniv);
   }
   const items = data.entries.filter((e) => e.section === key).sort((a, b) => (a.created_at < b.created_at ? 1 : -1));
@@ -170,33 +173,91 @@ function morePreview(key) {
       : [catText(e), e.section === 'gift' ? fromLabel(e) : nameOf(e.author)].filter(Boolean).join('・'),
   })), () => addEntry(key));
 }
+
+/* ---------- のぞく写真（ユーザーが決めた、2026-12-22。前は歯車だった） ----------
+   閉じている行の右はしに、ボードのはじめの3枚を小さく重ねて見せる。押すと、その3枚がボードの自分の場所へ飛んで広がる。
+   何もなければ「+」の点線。開いているあいだは CLOSE の字。SECRET の写真は中を見せない（まだ写っていないポラロイド）：
+   開くまで見えないはずの、相手にひみつの写真が、MORE を開いただけで見えてしまうため */
+const PEEK = 3;
+const peekPos = (i, n) => ({ x: (i + PEEK - n) * 24, r: [-9, 3, 8][i + PEEK - n] });
+function peekCard(c, i, n, secret) {
+  const { x, r } = peekPos(i, n);
+  const style = `left: ${x}px; --r: ${r}deg`;
+  if (secret) return h('span', { class: 'pp hush', style }, h('i'));
+  if (c.photo) return h('span', { class: 'pp', style }, photoImg(c.photo, ''));
+  return h('span', { class: `pp ${c.cls === 'days' ? 'days' : 'memo'}`, style }, c.cls === 'days' ? h('b', {}, c.left || '') : null);
+}
+function peek(key, cards) {
+  const few = cards.slice(0, PEEK);
+  return h('span', { class: 'peek', 'aria-hidden': 'true' },
+    h('span', { class: 'pps' }, few.length ? few.map((c, i) => peekCard(c, i, few.length, key === 'secret')) : h('span', { class: 'pp none' }, '+')),
+    h('span', { class: 'shut' }, T('more.close')));
+}
+// 開いた行で、のぞいていた写しを、ボードの同じカードの場所まで飛ばす。着くころに本物のカードと入れかわる。
+// カードそのものは飛ばさない：ボードは横にスクロールする箱で、外にはみ出した分は見えないため
+function spread(li, pps, pols) {
+  if (reduceMotion() || !li.animate) return;
+  const from = pps.map((el) => ({ el, at: el.getBoundingClientRect() })), base = li.getBoundingClientRect();
+  return () => from.forEach(({ el, at }, i) => {
+    const pol = pols[i], to = pol?.getBoundingClientRect();
+    if (!at.width || !to?.width || to.left > window.innerWidth || to.right < 0) return;   // のぞいていない（狭い画面）・横にスクロールして見えていないカード
+    const mid = (b) => b.left + b.width / 2 - base.left - el.offsetWidth / 2;
+    const copy = el.cloneNode(true);
+    copy.classList.add('fly');
+    Object.assign(copy.style, { left: '0', top: '0' });
+    li.append(copy);
+    const move = `translate(${mid(to)}px, ${to.top - base.top}px) scale(${pol.offsetWidth / el.offsetWidth}) rotate(${pol.style.getPropertyValue('--r')})`;
+    // 場所は行きすぎずに着く動き、入れかわりは時間どおり（別々の動きにしないと、着く前に本物が見えはじめる）
+    const time = { duration: 420, delay: i * 45, fill: 'both' };
+    copy.animate([{ transform: `translate(${mid(at)}px, ${at.top - base.top}px) rotate(${el.style.getPropertyValue('--r')})` }, { transform: move }],
+      { ...time, easing: 'cubic-bezier(.2, .85, .3, 1)' });
+    copy.animate([{ opacity: 1 }, { opacity: 1, offset: .75 }, { opacity: 0 }], time).onfinish = () => copy.remove();
+    pol.animate([{ opacity: 0 }, { opacity: 0, offset: .65 }, { opacity: 1, offset: .9 }, { opacity: 1 }], time).onfinish = (ev) => ev.target.cancel();
+  });
+}
+
+// ボードと、その下のボタン（MORE の開いた行と、タブのボードの画面で同じ）
+const boardBody = (key, p) => [
+  p.items.length ? p.items : h('p', { class: 'muted' }, T('more.nothingHereYet')),
+  h('div', { class: 'row' },
+    h('button', { class: 'btn small', type: 'button', onclick: p.add }, T('more.add')),
+    h('a', { class: 'btn ghost small acc-all', href: `#/more/${key}` }, T('more.viewAll', { n: p.n })), p.tidy, p.size),
+  p.panel];
+// タブにした LIKES・VALUES の画面（#/board/◯◯）：ボードを開いたまま。一覧は VIEW ALL から
+function boardPage(key) {
+  const m = MORE.find((x) => x.key === key), p = morePreview(key);
+  return h('div', {}, pageNav(), pageHead(T(m.name), h('p', { class: 'jp' }, `${T(m.sub)}・${p.n}`)),
+    h('div', { class: 'acc-inner board-tab' }, boardBody(key, p)));
+}
+const newChip = (on, cls = '') => (on ? h('span', { class: `newchip${cls}` }, T('more.newChip')) : null);
 function morePage() {
   return h('div', {}, pageNav(), pageHead(T('name.more')),
-    h('ul', { class: 'acc' }, MORE.map((m) => {
+    h('ul', { class: 'acc' }, MORE.filter((m) => !isTab(m.key)).map((m) => {
       const sub = T(m.sub);
       if (m.link) {
-        return h('li', {}, h('a', { class: 'acc-head', href: `#/more/${m.key}` },
-          h('span', { class: 'en' }, T(m.name)), h('span', { class: 'jp' }, sub), h('span', { class: 'chev', 'aria-hidden': 'true' }, '→')));
+        return h('li', {}, h('a', { class: 'acc-head', href: m.link },
+          h('span', { class: 'en' }, T(m.name)), h('span', { class: 'jp' }, sub, newChip(CHOICES.find((c) => c.id === m.key)?.isNew()), m.scope && scopeTag(m.scope)),
+          h('span', { class: 'chev', 'aria-hidden': 'true' }, '→')));
       }
       const p = morePreview(m.key);
       const open = moreOpen.has(m.key);
       const li = h('li', { class: open ? 'open' : '' });
+      const peeks = peek(m.key, p.cards);
       const head = h('button', { class: 'acc-head', type: 'button', 'aria-expanded': String(open), onclick: () => {
         const now = !li.classList.contains('open');
+        const fly = now && spread(li, [...peeks.querySelectorAll('.pp:not(.none)')], p.pols);   // 開く前に、いまの場所をはかる
         li.classList.toggle('open', now); head.setAttribute('aria-expanded', String(now));
         // 開け閉めのあいだだけ、ボードを別の層にする（CSS の .moving）。動きが終わるころに外す
         li.classList.add('moving'); clearTimeout(li.movingTimer);
-        li.movingTimer = setTimeout(() => li.classList.remove('moving'), 450);
+        li.movingTimer = setTimeout(() => li.classList.remove('moving'), 600);
+        if (fly) fly();
         if (now) moreOpen.add(m.key); else moreOpen.delete(m.key);
-      } }, h('span', { class: 'en' }, T(m.name)), h('span', { class: 'jp' }, `${sub}・${p.n}`, MORE_SECTIONS[m.key] && sectionNew(MORE_SECTIONS[m.key]) ? h('span', { class: 'newchip' }, T('more.newChip')) : null, m.scope && scopeTag(m.scope)), gearIcon());
-      li.append(head, h('div', { class: 'acc-panel' }, h('div', { class: 'acc-inner' },
-        p.items.length ? p.items : h('p', { class: 'muted' }, T('more.nothingHereYet')),
-        h('div', { class: 'row' },
-          h('button', { class: 'btn small', type: 'button', onclick: p.add }, T('more.add')),
-          h('a', { class: 'btn ghost small acc-all', href: `#/more/${m.key}` }, T('more.viewAll', { n: p.n })), p.tidy, p.size),
-        p.panel)));
+      } }, h('span', { class: 'en' }, T(m.name)),
+      h('span', { class: 'jp' }, `${sub}・${p.n}`, m.scope && scopeTag(m.scope)),
+      newChip(MORE_SECTIONS[m.key] && sectionNew(MORE_SECTIONS[m.key]), ' corner'), peeks);   // NEW は、のぞいている写真の角に貼る
+      li.append(head, h('div', { class: 'acc-panel' }, h('div', { class: 'acc-inner' }, boardBody(m.key, p))));
       return li;
     })));
 }
 
-export { morePage, sectionPage };
+export { morePage, boardPage, sectionPage };

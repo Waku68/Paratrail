@@ -5,7 +5,8 @@ import { h, reduceMotion } from './dom.js';
 import { T } from './i18n.js';
 import { why } from './errors.js';
 import { store, data, setStore, setData } from './state.js';
-import { selfEdited, commitSeen, sectionNew, moodsNew, dropSeenObserver } from './seen.js';
+import { selfEdited, commitSeen, dropSeenObserver } from './seen.js';
+import { MORE_AT, isTab, tabAt, tabList, CHOICES } from './tabs.js';
 import { leaflet } from './places.js';
 import { onAppState, appleSignIn, haptic } from './native.js';
 import { setupStore } from './quota.js';
@@ -80,13 +81,7 @@ function setupLive() {
   store.saveEntry = async (e) => { const r = await save(e); if (e.id) selfEdited.add(e.id); return r; };
 }
 
-/* ---------- タブと画面の切りかえ ---------- */
-const TABS = [
-  { href: '#/', name: 'name.home', icon: '<path d="M12 20.5s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.6a4.3 4.3 0 0 1 7.5 2.7c0 5.6-7.5 10.2-7.5 10.2z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>' },
-  { href: '#/map', name: 'name.places', icon: '<path d="M12 21s-6.5-6.2-6.5-11.2a6.5 6.5 0 0 1 13 0C18.5 14.8 12 21 12 21z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="12" cy="9.8" r="2.4" fill="currentColor"/>' },
-  { href: '#/mood', name: 'name.mood', icon: '<path d="M2.5 15c2.5 0 2.5-7 5-7s2.5 9 5 9 2.5-11 5-11 2.5 7 4 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' },
-  { href: '#/more', name: 'name.more', icon: '<circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/>' },
-];
+/* ---------- タブと画面の切りかえ（どれをタブにするかは tabs.js） ---------- */
 const tabIcon = (paths) => { const i = h('span', { class: 'ticon', 'aria-hidden': 'true' }); i.innerHTML = `<svg viewBox="0 0 24 24">${paths}</svg>`; return i; };
 // 前の画面の場所から、新しい場所へ転送する
 const LEGACY = {
@@ -97,17 +92,22 @@ const LEGACY = {
 // 各ページを描く関数は app.js が登録する（ページ側がこのファイルを使うので、こちらからは import しない）
 let pages = {};
 const setPages = (p) => { pages = p; };
+const onBoard = () => location.hash.startsWith('#/board/') && tabList().some((t) => t.href === location.hash);   // タブにした LIKES・VALUES のボード
+// tab：左から何番目のタブの中か。depth：タブの画面が 0、その下のページが 1・2（左右どちらから入ってくるか、戻るリンクを出すか）
 function route() {
   const [, a = '', b, c] = location.hash.split('/');
-  if (a === 'map') return { tab: 1, depth: 0, page: pages.map };
-  if (a === 'mood') return { tab: 2, depth: 0, page: pages.mood };
-  if (a === 'more' && c && pages.deep?.[`${b}/${c}`]) return { tab: 3, depth: 2, page: pages.deep[`${b}/${c}`] };   // #/more/◯◯/◯◯
-  if (a === 'more') return pages.sub[b] ? { tab: 3, depth: 1, page: pages.sub[b] } : { tab: 3, depth: 0, page: pages.more };
+  // PLACES・MOOD は、タブになければ MORE の下のページ
+  if (a === 'map' || a === 'mood') return { tab: tabAt(a), depth: isTab(a) ? 0 : 1, page: pages[a] };
+  if (onBoard()) return { tab: tabAt(b), depth: 0, page: () => pages.board(b) };
+  if (a === 'more' && c && pages.deep?.[`${b}/${c}`]) return { tab: MORE_AT, depth: 2, page: pages.deep[`${b}/${c}`] };   // #/more/◯◯/◯◯
+  if (a === 'more') return pages.sub[b] ? { tab: tabAt(b), depth: 1, page: pages.sub[b] } : { tab: MORE_AT, depth: 0, page: pages.more };
   return { tab: 0, depth: 0, page: pages.home };
 }
 let shown = null;
 function draw() {
   if (LEGACY[location.hash]) history.replaceState(null, '', LEGACY[location.hash]);
+  // タブから外した LIKES・VALUES のボードの場所を開いた：MORE の下のページへ
+  if (location.hash.startsWith('#/board/') && !onBoard()) history.replaceState(null, '', location.hash.replace('board', 'more'));
   // どのふたりの場所にもいない（読めていないだけの undefined はのぞく）・作ったばかりでコードを送っている途中：最初の画面（pages/welcome.js）。
   // LOG の場所なら LOG（戻ると最初の画面）
   if (store.mode === 'supabase' && (data.couple === null || pages.welcome?.holding())) {
@@ -133,12 +133,19 @@ window.addEventListener('hashchange', () => {
   window.scrollTo(0, 0);
 });
 
-const TAB_NEW = [() => sectionNew(['place', 'gift', 'anniversary', 'hero']), () => sectionNew(['place', 'wish']), moodsNew,
-  () => sectionNew(['like', 'gift', 'value', 'dislike', 'anniversary'])];
-const tabBar = (active) => h('nav', { class: 'tabbar', 'aria-label': T('shell.tabs') }, TABS.map((t, i) =>
-  h('a', { href: t.href, class: [i === active && 'on', TAB_NEW[i]?.() && 'has-new'].filter(Boolean).join(' '), 'aria-current': i === active ? 'page' : null,
+const tabBar = (active) => h('nav', { class: 'tabbar', 'aria-label': T('shell.tabs') }, tabList().map((t, i) =>
+  h('a', { href: t.href, class: [i === active && 'on', t.isNew() && 'has-new'].filter(Boolean).join(' '), 'aria-current': i === active ? 'page' : null,
     onclick: (ev) => { if (i === active && shown?.depth === 0) { ev.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); } } },
   tabIcon(t.icon), h('span', { class: 'en' }, T(t.name)))));
+// 設定でタブを変えたとき：下のタブだけを描きなおす（設定の画面はそのまま。書きかけの名前などを消さない）
+function drawTabs() { app.querySelector('.tabbar')?.replaceWith(tabBar(shown.tab)); }
+// #/more/◯◯・PLACES・MOOD の画面から戻る先。そのものがタブなら、LIKES・VALUES はボードの画面へ、PLACES・MOOD はなし（いちばん上の画面なので）
+function backFrom(id) {
+  if (!isTab(id)) return true;
+  if (id === 'map' || id === 'mood') return null;
+  const t = CHOICES.find((c) => c.id === id);
+  return { href: t.href, label: T('shell.backToTab', { tab: T(t.name).toUpperCase() }) };
+}
 
 // back：true なら MORE へ、{ href, label } ならそこへ戻るリンク
 const pageNav = (back) => h('div', { class: 'nav' },
@@ -238,4 +245,4 @@ async function start() {
   }
 }
 
-export { act, refresh, draw, setPages, pageNav, pageHead, fadeIn, start };
+export { act, refresh, draw, drawTabs, tabIcon, setPages, backFrom, pageNav, pageHead, fadeIn, start };
