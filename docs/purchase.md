@@ -39,21 +39,21 @@
 
 ## 3. データベースと Edge Functions を出す
 
-`docs/supabase-setup.md` の 5・6 と同じやり方です（PowerShell で、リポジトリのフォルダから）。**`docs/supabase-setup.md` の 5・6 を済ませていれば、ここはもう済んでいます**（8つのマイグレーションと4つの関数を出しているため）。下の確かめ（Verify JWT）だけ見てください。
+**`docs/supabase-setup.md` の 5・6 を済ませていれば、ここはもう済んでいます**（`db push` で上限と `purchases` が入り、6 で4つの関数を出しています）。下の確かめ（Verify JWT）だけ見てください。この節は、あとからマイグレーションや関数を変えたときに出しなおす手順です（PowerShell で、リポジトリのフォルダから）。
 
 ```powershell
 npx supabase@3.5.0 db push --remote
 ```
 
 ```powershell
-npx supabase@3.5.0 functions deploy verify-purchase
+npx supabase@3.5.0 functions deploy verify-purchase --use-api
 ```
 
 ```powershell
-npx supabase@3.5.0 functions deploy appstore-notify
+npx supabase@3.5.0 functions deploy appstore-notify --use-api
 ```
 
-- 「Docker がない」と出たら、最後に ` --use-api` をつけて、もう一度実行します。
+- `db push` は `--remote` をつけないと手元に流そうとします。`--use-api` は Docker を使わずに出すためのものです。
 - 画面の **Edge Functions** で、**verify-purchase は Verify JWT がオン**、**appstore-notify はオフ**になっていることを見ます（`supabase/config.jsonc` のとおりに出ます）。`appstore-notify` は Apple が呼ぶので、入口では確かめず、関数の中で Apple の署名を確かめます。
 - `db push` で、写真の上限（100 枚・5,000 枚）と、買ったことの表（`purchases`）が入ります。**今あるふたりも、このときから上限が効きます。** 100 枚をこえているふたりは、前の写真はそのままで、足すところだけが止まります（試すときは TestFlight で上限を外してください。TestFlight の購入はお金がかかりません）。
 

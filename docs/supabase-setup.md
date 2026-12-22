@@ -14,7 +14,8 @@
 
 1. [supabase.com/dashboard](https://supabase.com/dashboard) で **New organization**：
    - Name：`Paratrail`、Type：Personal、Plan：**Pro**（ここから支払いがはじまります）
-   - **Spend Cap**（使いすぎの上限）は**オンのまま**にします。プランに含まれる量をこえたときに、追加の料金がかかるかわりに、使える量が制限されます。
+   - **Spend Cap**（使いすぎの上限）は**オンのまま**にします（Pro では最初からオン）。プランに含まれる量をこえたときに、追加の料金がかかるかわりに、使える量が次の月まで止まります。ただし、コンピュート（プロジェクトの大きさ）などは上限の外で、えらんだ分だけかかります。
+   - 支払いは月 $25 から（前払い）。Compute credits（$10 ぶん）で、最初のプロジェクトの **Micro** の大きさがまかなわれます。プロジェクトを2つ以上作る・大きさを上げると、その分が足されます（2026-12-12 に料金のページで確かめた）。
 2. その組織で **New project**：
    - Name：`paratrail`
    - GitHub (optional)：**つながない**（空のまま）。データベースの変更は 5 で CLI から流します。つなぐと push のたびに Supabase も変更を流して、道が2つになります
@@ -22,10 +23,11 @@
    - Database Password：**Generate a password** で作って、パスワード管理（iPhone のパスワードなど）に保存します。5 で使います。
    - Region：**Northeast Asia (Tokyo)**（2026-12-06 に決めた。あとから変えられません）
    - Data access：**最初のまま**（Enable Data API：オン、Grant API access to new tables automatically：オン、Enable RLS on new tables automatically：オフ）。画面は「自動で権限をつけない」ほうをすすめていますが、マイグレーションが表ごとに権限を外してからつけなおし、RLS も自分でオンにしているので、どちらでも同じです。CI の手元の Supabase と同じ条件にするため、最初のままにします（2026-12-21 に確かめた）
+     - Data API を使わない方（「Only Connection String」のような）や、API に出す場所を `public` 以外（「dedicated API schema」のような）にする欄が出たら、えらばないでください。表と関数は `public` に作るので、アプリから読めなくなります。
    - ADVANCED CONFIGURATION：開かない
 3. できたら、プロジェクトの URL（`https://<project-ref>.supabase.co`）を控えます。**Project Settings → General** の **Project ID** が `<project-ref>` です。
 
-## 2. 鍵を確かめる（Project Settings → API Keys）
+## 2. 鍵を確かめる（Settings → API Keys）
 
 新しい形の鍵を使います（昔の形の `anon`・`service_role` の鍵は、2027年のはじめに廃止の予定です）。
 
@@ -71,13 +73,15 @@
 
 PowerShell で、1行ずつ実行します。Docker は要りません。
 
+> **`db push` には必ず `--remote` をつけます。** CLI 3.5.0 の `db push` は、つけないと手元（このパソコン）のデータベースに流そうとします（`--help` で確かめた。2026-12-12）。
+
 **5-1.** Supabase の CLI にログインします（ブラウザが開きます。トークンはこのパソコンの中に保存され、リポジトリには入りません）。
 
 ```powershell
 npx supabase@3.5.0 login
 ```
 
-**5-2.** リポジトリのフォルダで、本物のプロジェクトとつなぎます。データベースのパスワード（1-2）を聞かれます。
+**5-2.** リポジトリのフォルダで、本物のプロジェクトとつなぎます。データベースのパスワード（1-2）を聞かれたら入れます（5-1 のログインで足りて、聞かれないこともあります）。
 
 ```powershell
 Set-Location C:\dev\Paratrail
@@ -96,37 +100,36 @@ npx supabase@3.5.0 link --project-ref <project-ref>
 npx supabase@3.5.0 db push --remote --dry-run
 ```
 
-> CLI 3.5.0 の `db push` は、何もつけないと手元（Docker）のデータベースに流そうとします。本物に流すため、`--remote` を必ずつけます（`--remote` だけなら、5-2 でつないだプロジェクトに流れます）。`functions deploy`（6）は、何もつけなくても本物に出ます。
-
-**5-4.** 流します。
+**5-4.** 流します。「本当に流すか」と聞かれたら `y` で答えます。
 
 ```powershell
 npx supabase@3.5.0 db push --remote
 ```
 
-**5-5.** 画面の **Table Editor** に `couples`・`couple_members`・`invites`・`profiles`・`entries`・`moods`・`comments`・`purchases` などが出ていれば、できています。**Storage** に `photos` と `secret` の2つの置き場ができていることも見ます。相手の更新の知らせ（Realtime）の決まりも、このとき入ります（届くかは 16 で確かめます）。
+**5-5.** 画面の **Table Editor** に `couples`・`couple_members`・`invites`・`profiles`・`entries`・`moods`・`comments`・`purchases` などが出ていれば、できています。写真の上限（1組 100 枚。買い切りで 5,000 枚。`docs/purchase.md`）も、このときから効きます。**Storage** に `photos` と `secret` の2つの置き場ができていることも見ます。相手の更新の知らせ（Realtime）の決まりも、このとき入ります（届くかは 16 で確かめます）。
 
-**5-6.** **Realtime → Settings** に **Allow public access**（だれでも入れるチャンネルを許す）があれば、**オフ**にして保存します。アプリは、ふたりだけが入れる非公開のチャンネルしか使いません。
+**5-6.** **Realtime** の **Settings** で **Allow public access**（だれでも入れるチャンネルを許す）を**オフ**にして保存します。アプリは、ふたりだけが入れる非公開のチャンネルしか使いません（Supabase のドキュメントも、非公開のチャンネルだけにするにはこれを切る、と書いています）。
 
 ## 6. Edge Functions を出す
 
+4つあります。1行ずつ実行します。`--use-api` は、Docker を使わずに Supabase の側で組み立てるためのものです（このパソコンには Docker がないので、はじめからつけます）。
+
 ```powershell
-npx supabase@3.5.0 functions deploy delete-account
+npx supabase@3.5.0 functions deploy delete-account --use-api
 ```
 
 ```powershell
-npx supabase@3.5.0 functions deploy purge
+npx supabase@3.5.0 functions deploy purge --use-api
 ```
 
 ```powershell
-npx supabase@3.5.0 functions deploy verify-purchase
+npx supabase@3.5.0 functions deploy verify-purchase --use-api
 ```
 
 ```powershell
-npx supabase@3.5.0 functions deploy appstore-notify
+npx supabase@3.5.0 functions deploy appstore-notify --use-api
 ```
 
-- 「Docker がない」と出たら、それぞれの最後に ` --use-api` をつけて、もう一度実行します。
 - 画面の **Edge Functions** に4つ出ていれば、できています。
 - それぞれの設定（Details など）の **Verify JWT（Enforce JWT verification）** を見ます（`supabase/config.jsonc` のとおりに出ます）：
 
@@ -137,7 +140,7 @@ npx supabase@3.5.0 functions deploy appstore-notify
   | `verify-purchase` | オン | ログインした本人（アプリで買ったとき） |
   | `appstore-notify` | **オフ** | Apple（返金の知らせ）。関数の中で Apple の署名を確かめます |
 
-- `verify-purchase`・`appstore-notify` に入れる鍵はありません。返金の知らせの URL を App Store Connect に入れるのは、`docs/purchase.md` の 4 でします。
+- `verify-purchase` と `appstore-notify` は鍵を使いません。App Store Connect の準備（`docs/purchase.md` の 1・2・4）は、あとでかまいません（それまでは、買うボタンに値段が出ないだけです）。
 - 毎日の時計は、7 で Vault に鍵を入れるまで、`purge` を呼ばずに止まります（何も消しません）。
 
 ## 7. 毎日の片づけ
@@ -146,7 +149,7 @@ npx supabase@3.5.0 functions deploy appstore-notify
 
 ユーザーがすることは、URL と鍵を Vault に入れて、1回呼んで確かめることだけです。
 
-**7-1.** **Project Settings → Vault**（または **Integrations → Vault**）→ **Add new secret** で、次の2つを作ります（名前は、この字のとおりに）：
+**7-1.** **Integrations → Vault**（または **Project Settings → Vault**）→ **Add new secret** のようなボタンで、次の2つを作ります（名前は、この字のとおりに）：
 
 | Name | Secret（中身） |
 |---|---|
@@ -175,7 +178,7 @@ select status_code, content from net._http_response order by id desc limit 1;
 - 何も出ないときは、もう少し待ってから2つめをもう一度実行します。
 - 毎日の予定は **Integrations → Cron**（または **Database → Cron Jobs**）に `paratrail-purge`（`0 18 * * *`。時刻は UTC で、日本時間の 3:00）として見えます。
 
-**7-3.** 8 のサインインまで確かめられたら、**Project Settings → API Keys → Legacy API Keys** で、昔の形の鍵を止めて（**Disable**）かまいません。アプリは Publishable key、Edge Functions は Secret key だけを使います。止めたあとで、もう一度 7-2 とアプリのサインインを確かめます。
+**7-3.** 8 のサインインまで確かめられたら、**Settings → API Keys** の **Legacy API Keys** で、昔の形の鍵を止めて（**Disable**）かまいません。アプリは Publishable key、Edge Functions は Secret key だけを使います。止めたあとで、もう一度 7-2 とアプリのサインインを確かめます。
 
 ## 8. サインインを確かめる（TestFlight）
 
@@ -200,7 +203,7 @@ select status_code, content from net._http_response order by id desc limit 1;
 
 **9-2.**（Claude）`delete-account` に取り消しを作った（2026-12-21）。
 
-**9-3.**（ユーザー）Supabase の **Edge Functions → Secrets**（Manage secrets）で、次の3つを入れます（名前はこの字のとおり）：
+**9-3.**（ユーザー）Supabase の **Edge Functions → Secrets**（Edge Function Secrets。Key と Value を入れて Save）で、次の3つを入れます（名前はこの字のとおり）：
 
 | Name | 中身 |
 |---|---|
@@ -214,7 +217,7 @@ select status_code, content from net._http_response order by id desc limit 1;
 **9-4.**（ユーザー）取り消しの入った `delete-account` を出しなおします（PowerShell で、リポジトリのフォルダから。先に `git pull` で今のコードにします）：
 
 ```powershell
-npx supabase@3.5.0 functions deploy delete-account
+npx supabase@3.5.0 functions deploy delete-account --use-api
 ```
 
 **9-5.** TestFlight で確かめます。**このアカウントは本当に消えます**（もう一度 Apple でサインインすれば、新しいアカウントとして始められます）。
