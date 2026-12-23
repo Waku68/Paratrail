@@ -136,8 +136,9 @@ const APPLE_NAME = { givenName: 'Zqxgiven', familyName: 'Zqxfamily', fullName: '
 const loginErr = (page) => page.locator('.login-box .err').textContent().catch(() => '');
 
 // tour：初めての人へのツアー（www/js/tour.js）を出す。ふだんは見たことにしておく（ほかの流れの邪魔をしない。ツアーは tourFlow で見る）
-async function newPage(browser, mode, lang, { apple = true, tour = false } = {}) {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, timezoneId: 'Asia/Tokyo', locale: 'ja-JP', serviceWorkers: 'block' });
+// locale・zone：端末の言語と時間帯（ふだんは日本）
+async function newPage(browser, mode, lang, { apple = true, tour = false, locale = 'ja-JP', zone = 'Asia/Tokyo' } = {}) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, timezoneId: zone, locale, serviceWorkers: 'block' });
   const page = await ctx.newPage();
   await page.clock.setFixedTime(new Date('2026-11-28T10:00:00+09:00'));
   const demo = { me: A, profiles: [{ id: A, display_name: 'あお', notify: false }, { id: B, display_name: 'はる', notify: false }], ...seed(A, B, DATA_PX) };
@@ -2625,6 +2626,44 @@ async function tabsFlow(browser) {
   await live.ctx.close();
 }
 
+// ライセンスの画面（設定のいちばん下）と、はじめの言語・地図のはじめの場所（端末に合わせる。設計書 §8.8）
+async function licenseFlow(browser, lang) {
+  const { ctx, page } = await newPage(browser, 'demo', lang);
+  const snap = snapper(page, `licenses-${lang}`);
+  const check = (ok, msg) => { if (!ok) errors.push(`[licenses ${lang}] ${msg}`); };
+  await page.goto(BASE); await page.waitForTimeout(900); await go(page, '#/more/settings'); await page.waitForTimeout(400);
+  await page.locator('.sfoot a', { hasText: 'LICENSES' }).click(); await page.waitForSelector('.lic', { timeout: 5000 });
+  const want = JSON.parse(fs.readFileSync(path.join(root, 'vendor/licenses/index.json'), 'utf8'));
+  check(await page.locator('.lic').count() === want.length, `一覧の数がちがう（${await page.locator('.lic').count()}／${want.length}）`);
+  await snap('list', 200);
+  const one = page.locator('.lic', { hasText: 'jszip' }); await one.locator('summary').click(); await page.waitForTimeout(500);
+  const text = await one.locator('.lic-text').textContent();
+  check(text.includes('Copyright (c) 2009') && !text.includes('GENERAL PUBLIC'), 'JSZip の全文（MIT だけ）が出ない');
+  await snap('open', 200);
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), '長い行で、画面が横にはみ出す');
+  await page.locator('.nav a').click(); await page.waitForTimeout(300); check(page.url().endsWith('#/more/settings'), '設定に戻れない');
+  await ctx.close();
+}
+async function deviceFlow(browser) {
+  const check = (ok, msg) => { if (!ok) errors.push(`[device] ${msg}`); };
+  for (const [locale, saved, want] of [['ja-JP', '', 'ja'], ['en-US', '', 'en'], ['fr-FR', '', 'en'], ['en-US', 'ja', 'ja']]) {
+    const { ctx, page } = await newPage(browser, 'demo', 'ja', { locale, zone: 'America/New_York' });
+    if (saved) await page.addInitScript((v) => localStorage.setItem('paratrail-lang', v), saved);
+    await page.goto(BASE); await page.waitForTimeout(700);
+    check(await page.evaluate(() => document.documentElement.lang) === want, `端末が ${locale}・設定が「${saved || 'まだ'}」のとき、${want} にならない`);
+    if (locale === 'en-US' && !saved) {
+      // 場所の記録がなければ、時間帯のあたりから。1つでもあれば、そのあたりから
+      const start = () => page.evaluate(async () => (await import('/js/places.js')).startAt());
+      check(Math.abs((await start()).at.lat - 35.4872) < 0.1, `記録のあるところから始まらない（${JSON.stringify(await start())}）`);
+      await page.evaluate(() => localStorage.removeItem('paratrail-demo')); await page.reload(); await page.waitForTimeout(700);
+      check(Math.abs((await start()).at.lng + 75) < 20, `記録がないとき、端末の地域から始まらない（${JSON.stringify(await start())}）`);
+      await go(page, '#/more/settings'); await page.waitForTimeout(400);
+      check(await page.locator('.set-me').textContent() === 'You' && await page.locator('.pair-name').textContent() === 'Partner', 'お試しモードの名前が、その言語になっていない');
+    }
+    await ctx.close();
+  }
+}
+
 // PLACES と場所えらび（mapkit.js・places.js・pages/map.js）。地図は代役（fake-mapkit.js）。
 // さがしてえらんだ場所は Place ID だけを保存し、座標はどこにも残さない（Apple の規約。docs/phase3.md）
 async function mapFlow(browser, lang) {
@@ -2944,7 +2983,8 @@ try {
     pick('ja', 'creditFlow', () => creditFlow(browser, 'ja')), pick('en', 'creditFlow', () => creditFlow(browser, 'en')),
     pick('ja', 'tourFlow', () => tourFlow(browser, 'ja')), pick('en', 'tourFlow', () => tourFlow(browser, 'en')), pick('live', 'tourLiveFlow', () => tourLiveFlow(browser)),
     pick('live', 'errorTextFlow', () => errorTextFlow(browser)), pick('live', 'cardsFlow', () => cardsFlow(browser)), pick('live', 'heroFlow', () => heroFlow(browser, 'ja')), pick('live', 'heroFlow', () => heroFlow(browser, 'en')),
-    pick('map', 'realMapFlow', () => realMapFlow(browser)),
+    pick('map', 'realMapFlow', () => realMapFlow(browser)), pick('ja', 'licenseFlow', () => licenseFlow(browser, 'ja')), pick('en', 'licenseFlow', () => licenseFlow(browser, 'en')),
+    pick('en', 'deviceFlow', () => deviceFlow(browser)),
     pick('live', 'mapFlow', () => mapFlow(browser, 'ja')), pick('live', 'mapFlow', () => mapFlow(browser, 'en'))].filter(Boolean)) {
     try { await f(); } catch (e) { errors.push(`FLOW FAILED: ${e.message.split('\n')[0]}`); if (process.env.STACK) console.log(e.stack); }
   }

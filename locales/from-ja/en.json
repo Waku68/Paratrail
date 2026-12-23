@@ -524,5 +524,10 @@
   "home.photoNotYours": "{name}の写真は消せません。別の写真に変えても、消えずに残ります。",
   "home.deletePhoto": "この写真を消しますか？",
   "home.deletePhotoBack": "元には戻せません。消すと、前に{name}が入れた写真がまた出ます。",
-  "entries.commentsSay": "ひとこと {n}件"
+  "entries.commentsSay": "ひとこと {n}件",
+  "licenses.lead": "Paratrail は、ここにあるソフトとフォントを使って作っています。名前を押すと、ライセンスの全文が出ます。",
+  "licenses.photos": "記録に付けた Wikipedia・Wikimedia Commons の写真の作者とライセンスは、それぞれの記録の写真の下に出ます。",
+  "licenses.couldntLoad": "読みこめませんでした",
+  "store.demoMe": "あなた",
+  "store.demoPartner": "相手"
 }

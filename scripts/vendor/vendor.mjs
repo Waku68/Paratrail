@@ -1,5 +1,5 @@
 // www/vendor/ に、アプリに入れるライブラリとフォントを置く（外の CDN から読まないように。設計書 §3.2・§8.6）。
-// 使い方：cd scripts/vendor && npm install && node vendor.mjs
+// 使い方：リポジトリの根元で npm ci してから、cd scripts/vendor && npm install && node vendor.mjs
 // 版はこのフォルダの package.json で決める（上げるときはそこを変えて、もう一度流す）。できたものはリポジトリに入れる。
 import { build } from 'esbuild';
 import fs from 'node:fs';
@@ -14,15 +14,23 @@ const pkgVersion = (name) => JSON.parse(fs.readFileSync(path.join(nm, name, 'pac
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(path.join(out, 'licenses'), { recursive: true });
 
-// ライセンスのファイルを vendor/licenses/<パッケージ>.txt に写す（アプリのライセンスの画面の元にもする）
-const licensed = new Set();
-function copyLicense(name) {
+// ライセンスのファイルを vendor/licenses/<パッケージ>.txt に写し、一覧を licenses/index.json に書く（アプリの「ライセンス」の画面が読む）
+const licensed = new Map();
+function addLicense(name, version, license, text) {
+  const file = `${name.replace('/', '__')}.txt`;
+  fs.writeFileSync(path.join(out, 'licenses', file), text.replace(/\r\n/g, '\n'));
+  licensed.set(name, { name: name.replace('@fontsource/', ''), version, license, file });
+}
+function copyLicense(name, from = nm) {
   if (licensed.has(name)) return;
-  const dir = path.join(nm, name);
+  const dir = path.join(from, name);
   const file = fs.readdirSync(dir).find((f) => /^(licen[cs]e|copying)/i.test(f));
   if (!file) throw new Error(`ライセンスのファイルがない：${name}`);
-  fs.copyFileSync(path.join(dir, file), path.join(out, 'licenses', `${name.replace('/', '__')}.txt`));
-  licensed.add(name);
+  const pkg = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'));
+  let text = fs.readFileSync(path.join(dir, file), 'utf8'), license = pkg.license;
+  // JSZip は MIT か GPLv3 をえらべる。MIT をえらぶので、MIT のところだけを載せる（設計書 §8.6）
+  if (name === 'jszip') { const [mit, gpl] = text.split(/^GPL version 3$/m); if (!gpl) throw new Error('jszip のライセンスの形が変わった'); text = mit.slice(mit.indexOf('The MIT License')).trimEnd() + '\n'; license = 'MIT'; }
+  addLicense(name, pkg.version, license, text);
 }
 // esbuild がまとめたファイルの元のパッケージを、すべて拾う
 const packagesOf = (metafile) => [...new Set(Object.keys(metafile.inputs)
@@ -42,7 +50,7 @@ for (const b of bundles) {
     minify: true, legalComments: 'eof', metafile: true, outfile: path.join(out, b.file), logLevel: 'warning',
   });
   const pkgs = [...packagesOf(r.metafile), ...(b.inside || [])];
-  pkgs.forEach(copyLicense);
+  pkgs.forEach((p) => copyLicense(p));
   lines.push(`| \`${b.file}\` | ${b.name} ${pkgVersion(b.name)}（esbuild でまとめた。中身：${pkgs.join('・')}） |`);
 }
 
@@ -63,6 +71,15 @@ for (const [name, weights] of fonts) {
   lines.push(`| \`fonts/\` | ${name} ${pkgVersion(name)}（${weights.join('・')}、woff2） |`);
 }
 fs.writeFileSync(path.join(out, 'fonts/fonts.css'), css);
+
+// 3) アプリ（iOS）に入る Capacitor と公式プラグイン。ファイルは npx cap sync が入れるので、ここではライセンスだけ。リポジトリの根元で npm ci してから
+const rootDir = path.resolve(here, '../..');
+for (const name of Object.keys(JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8')).dependencies)) copyLicense(name, path.join(rootDir, 'node_modules'));
+// @capacitor/filesystem が使う Swift の部品（npm にはない）。版が変わったら、extra/ のファイルも https://github.com/ionic-team/ion-ios-filesystem から写しなおす
+const ion = fs.readFileSync(path.join(rootDir, 'node_modules/@capacitor/filesystem/Package.swift'), 'utf8').match(/ion-ios-filesystem\.git", exact: "([\d.]+)"/)?.[1];
+if (ion !== '2.0.1') throw new Error(`ion-ios-filesystem の版が変わった：${ion}`);
+addLicense('ion-ios-filesystem', ion, 'MIT', fs.readFileSync(path.join(here, 'extra/ion-ios-filesystem.txt'), 'utf8'));
+fs.writeFileSync(path.join(out, 'licenses/index.json'), JSON.stringify([...licensed.values()].sort((a, b) => a.name.localeCompare(b.name)), null, 1) + '\n');
 
 fs.writeFileSync(path.join(out, 'README.md'), `# vendor
 

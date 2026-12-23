@@ -44,6 +44,18 @@ for (const f of files.filter((p) => /[\\/]www[\\/]/.test(p) && !/[\\/]vendor[\\/
     if (/openstreetmap\.org|gsi\.go\.jp|unpkg\.com|esm\.sh|jsdelivr|cdnjs|fonts\.(googleapis|gstatic)\.com/.test(line)) { bad++; console.error(`使わないことにした通信先があります：${f}:${i + 1}`); }
   });
 }
+// ライセンスの画面の一覧（www/vendor/licenses/index.json）に、アプリに入れているものが全部、同じ版で載っているか（設計書 §8.6）
+{
+  const json = (p) => JSON.parse(readFileSync(join(root, p), 'utf8'));
+  const list = json('www/vendor/licenses/index.json');
+  const { esbuild, ...bundled } = json('scripts/vendor/package.json').devDependencies;   // esbuild は作る道具で、アプリには入らない
+  for (const [name, version] of Object.entries({ ...json('package.json').dependencies, ...bundled })) {
+    const x = list.find((l) => l.name === name.replace('@fontsource/', ''));
+    if (x?.version !== version) { bad++; console.error(`ライセンスの一覧と合いません（scripts/vendor で node vendor.mjs）：${name} ${version}（一覧は ${x?.version ?? 'なし'}）`); }
+  }
+  for (const x of list) if (readFileSync(join(root, 'www/vendor/licenses', x.file), 'utf8').length < 300) { bad++; console.error(`ライセンスの全文がありません：${x.name}`); }
+  if (!esbuild) { bad++; console.error('scripts/vendor/package.json に esbuild がない'); }
+}
 // ネイティブのプラグインは js/native.js を通して呼ぶ（ブラウザ用の代わりもそこにある。設計書 §3.5）。確かめ用の画面（check.js）はのぞく
 for (const f of files.filter((p) => /[\\/]www[\\/]js[\\/].*\.js$/.test(p) && !/[\\/]www[\\/]js[\\/](native|check)\.js$/.test(p))) {
   readFileSync(f, 'utf8').split('\n').forEach((line, i) => {

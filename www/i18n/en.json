@@ -783,5 +783,12 @@
     "one": "{n} comment",
     "other": "{n} comments"
   },
-  "settings.customColor": "CUSTOM"
+  "settings.customColor": "CUSTOM",
+  "name.licenses": "Licenses",
+  "settings.openLicenses": "LICENSES →",
+  "licenses.lead": "Paratrail is built with the software and fonts below. Tap a name to read its full license.",
+  "licenses.photos": "For photos from Wikipedia and Wikimedia Commons, the author and license are shown below the photo in each entry.",
+  "licenses.couldntLoad": "Couldn't load this",
+  "store.demoMe": "You",
+  "store.demoPartner": "Partner"
 }

@@ -31,8 +31,8 @@ function demoStore() {
   const fresh = () => ({
     me: 'a',
     profiles: [
-      { id: 'a', display_name: 'あお', notify: false },
-      { id: 'b', display_name: 'はる', notify: false },
+      { id: 'a', display_name: T('store.demoMe'), notify: false },
+      { id: 'b', display_name: T('store.demoPartner'), notify: false },
     ],
     entries: [], moods: [], comments: [],
   });

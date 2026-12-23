@@ -6,7 +6,7 @@ import { store, data } from '../state.js';
 import { newMark, entryNew } from '../seen.js';
 import { photoImg, allPhotos } from '../photos.js';
 import { mapkit, makeMap, makePin, regionOf, pointIn } from '../mapkit.js';
-import { START, hasPlace, posOf, isGone, locate } from '../places.js';
+import { startAt, hasPlace, posOf, isGone, locate } from '../places.js';
 import { inlineForm } from '../forms.js';
 import { SECTIONS, fromLabel, newEntryRow, openDetail } from '../entries.js';
 import { draw, backFrom, pageNav, pageHead } from '../shell.js';
@@ -117,8 +117,9 @@ function mapPage() {
     const mk = await mapkit();
     if (!mapEl.isConnected) return;
     syncInset();
+    const from = startAt();
     const pad = () => new mk.Padding(topInset(), 0, botInset(), 0);   // ロゴとボタンは、見出しと凡例にかからないところに入る
-    const map = makeMap(mk, mapEl, { padding: pad(), ...(mapView ? { center: mapView.c, cameraDistance: mapView.d } : { region: regionOf(mk, START.at, START.span) }) }, failed);
+    const map = makeMap(mk, mapEl, { padding: pad(), ...(mapView ? { center: mapView.c, cameraDistance: mapView.d } : { region: regionOf(mk, from.at, from.span) }) }, failed);
     const bubble = mapBubble(mk, map, mapEl, topInset);
     const pins = [];
     const add = (list) => { const p = list.filter(posOf).map((e) => pinFor(mk, e, () => bubble.show(e))); pins.push(...p); map.addAnnotations(p); };
