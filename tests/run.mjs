@@ -2755,11 +2755,17 @@ async function mapFlow(browser, lang) {
   check((await status.textContent()).includes(L('見つかりませんでした', 'Not found')), '見つからないときの文が出ない');
   await asked(); await add.locator('.search-row input').fill('タワー通り'); await add.locator('.search-row button').click(); await page.waitForTimeout(400);
   await hit.first().click(); await page.waitForTimeout(300);
-  check((await status.textContent()).includes(L('保存できません', "can't be saved")), 'Place ID のない場所をえらんだのに、わけが出ない');
+  const note = add.locator('.geo-note');
+  check((await note.textContent()).includes(L('「タワー通り1丁目」は、このままでは保存できません', "can't be saved as is")), 'Place ID のない場所をえらんだのに、わけが出ない');
+  check(await add.locator('.geo-hit.on, .pin-num.on, .map.pick .pin.place').count() === 0 && !(await status.textContent()).includes(SET), 'Place ID のない場所なのに、えらんだ印が付く');
+  await snap('no-id');
+  await add.locator('button[type=submit]').click(); await page.waitForTimeout(500);
+  check((await add.locator('.err').allTextContents()).join().includes(L('場所がまだ決まっていません', "isn't set yet")) && !(await row('自分のピン')), 'ピンを置いていないのに、だまって保存した');
   await asked(); await add.locator('.search-row input').fill('タワー'); await add.locator('.search-row input').press('Enter'); await page.waitForTimeout(400);
   a = await asked(); check(Math.abs(a[0]?.near?.lat - 35.671) < 0.05, `見ているところの近くを送っていない（${JSON.stringify(a)}）`);
   await add.locator('.map.pick').click({ position: { x: 60, y: 60 } }); await page.waitForTimeout(300);
   check(await add.locator('.geo-hit.on, .pin-num.on').count() === 0 && await add.locator('.pin.place').count() === 1 && (await status.textContent()).includes(SET), '地図をタップしても、置けない（か、前にえらんだ印が残る）');
+  check(await note.textContent() === '', 'ピンを置いたのに、保存できないわけが残っている');
   await save(); r = await row('自分のピン');
   check(r?.place_id === null && Math.abs(r.lat - 35.66) < 0.05 && Math.abs(r.lng - 139.745) < 0.05, `タップした場所の座標が保存されない（${JSON.stringify([r?.lat, r?.lng, r?.place_id])}）`);
 
@@ -2776,8 +2782,22 @@ async function mapFlow(browser, lang) {
   await dlg.locator('button', { hasText: 'CLEAR' }).click(); await submit(page); await page.waitForTimeout(1200);
   r = await row('タワーの思い出'); check(r.place_id === null && r.lat === null, `CLEAR しても、場所が消えない（${JSON.stringify([r.place_id, r.lat])}）`);
 
+  /* 「行った！」で場所を足す：自分の「行きたいところ」でも、相手のでも、場所が残ってピンが出る */
+  for (const [who, name, i] of [[U1, '自分の行きたい', 8], [U2, '相手の行きたい', 9]]) {
+    await page.locator('dialog[open] .x').click({ timeout: 1500 }).catch(() => {}); await page.waitForTimeout(300);
+    await page.evaluate((r) => window.__fake.partnerInsert('entries', r), { id: `dddddddd-0000-4000-8000-00000000000${i}`, couple_id: C1, section: 'wish', category: null, title: name, body: '', date: null, lat: null, lng: null, place_id: null, photo: null, author: who, created_at: `2026-11-28T00:4${i}:00.000Z` });
+    await page.waitForTimeout(1500); await places();
+    await openRow(page, name); await page.waitForTimeout(400); await page.locator('dialog.detail[open] button', { hasText: 'BEEN THERE' }).click(); await page.waitForTimeout(400);
+    const went = page.locator('dialog.modal[open]').last();
+    await went.locator('button', { hasText: 'PICK ON MAP' }).click(); await page.waitForTimeout(600);
+    await went.locator('.search-row input').fill('タワー'); await went.locator('.search-row button').click(); await page.waitForTimeout(400);
+    await went.locator('.geo-hit').first().click(); await page.waitForTimeout(300);
+    await submit(page); await page.waitForTimeout(1500); r = await row(name);
+    check(r?.section === 'place' && r.place_id === 'PZQXTOWER1', `${name}：「行った！」で足した場所が残らない（${JSON.stringify([r?.section, r?.place_id, r?.lat])}）`);
+    await places(); check(await page.locator('.big-map .pin-box', { hasText: name }).count() === 1, `${name}：「行った！」のあと、ピンが出ない`);
+  }
   /* バックアップの中の Place ID も戻る */
-  await page.locator('dialog[open] .x').click(); await page.waitForTimeout(300);
+  await page.locator('dialog[open] .x').click({ timeout: 1500 }).catch(() => {}); await page.waitForTimeout(300);
   await go(page, '#/more/settings'); await page.waitForTimeout(400); await openSet(page, 'backup');
   const file = page.waitForEvent('filechooser'); await page.locator('.lowsheet button', { hasText: 'RESTORE' }).click();
   await (await file).setFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ moods: [], comments: [], entries: [

@@ -103,6 +103,18 @@ function insertable(table, row) {
   return ['entries', 'comments', 'moods'].includes(table) && !!row.couple_id && row.couple_id === mine() && owner === me();
 }
 
+// 相手の記録で変えられるところだけ通す（本物の entries_guard と同じ。変えたらここもそろえる）。変えられなければ null
+function guarded(old, patch) {
+  if (old.author === me()) return patch;
+  const now = { ...old, ...patch };
+  const only = (keys) => Object.fromEntries(keys.filter((k) => k in patch).map((k) => [k, patch[k]]));
+  if (old.section === 'wish' && now.section === 'place') {
+    const place = old.lat == null && !old.place_id ? ['lat', 'lng', 'place_id'] : [];
+    return only(['section', 'date', 'body', 'photo', 'more_photos', 'photo_credit', ...place]);
+  }
+  return old.section === 'value' && now.section === 'value' ? only(['title']) : null;
+}
+
 function query(table) {
   const q = { op: 'select', filters: [], row: null, patch: null, returning: false };
   const run = async () => {
@@ -135,7 +147,9 @@ function query(table) {
     }
     // プロフィールを書きかえられるのは自分の分だけ（本物の profiles update own）
     const hits = rows.filter((r) => match(r) && (table !== 'profiles' || r.id === me()));
-    if (q.op === 'update') hits.forEach((r) => { Object.assign(r, q.patch); db.emit(table, r, 'update'); });
+    const patches = hits.map((r) => (q.op === 'update' && table === 'entries' ? guarded(r, q.patch) : q.patch));
+    if (q.op === 'update' && patches.includes(null)) return { data: null, error: { message: '相手の記録は、行きたいところを「行った！」にするか、お題の名前しかなおせません', code: '42501' }, status: 403 };
+    if (q.op === 'update') hits.forEach((r, i) => { Object.assign(r, patches[i]); db.emit(table, r, 'update'); });
     if (q.op === 'delete') { db.tables[table] = rows.filter((r) => !hits.includes(r)); hits.forEach((r) => db.emit(table, r, 'delete')); }
     return { data: hits.map((r) => ({ id: r.id })), error: null, status: 200 };
   };
