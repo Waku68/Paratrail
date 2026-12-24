@@ -31,6 +31,15 @@ if (!keys) { bad++; say('MAPKIT_KEY_* か APPLE_KEY_*・APPLE_TEAM_ID がない'
     const same = r.filter((p) => Math.abs(p.lat - found.get(p.asked).lat) < 0.001 && Math.abs(p.lng - found.get(p.asked).lng) < 0.001).length;
     return `${r.length} 個引けた・同じ場所 ${same} 個`;
   });
+  // 国・都市・島のような広い場所：ID が付くか、その ID で引けるか（「スイス」が保存できなかった、2026-12-24）
+  for (const [q, lang] of [['スイス', 'ja'], ['Switzerland', 'en'], ['フランス', 'ja'], ['パリ', 'ja'], ['京都', 'ja'], ['北海道', 'ja'], ['江の島', 'ja'], ['ハワイ', 'ja'], ['富士山', 'ja']]) {
+    await step(`広い場所「${q}」`, async () => {
+      const r = await maps.search({ q, lang });
+      const ids = r.filter((p) => p.id).map((p) => p.id);
+      const back = ids.length ? await maps.places({ ids, lang }) : [];
+      return `${r.length} 件・${r.slice(0, 4).map((p) => `${p.name}（${p.sub}）${p.id ? `ID ${p.id.length}字${/^[A-Za-z0-9_-]{1,128}$/.test(p.id) ? '' : '・形がちがう'}・${back.some((x) => x.asked === p.id) ? '引ける' : '引けない'}` : 'ID なし'} ${p.lat.toFixed(1)},${p.lng.toFixed(1)}`).join('／')}`;
+    });
+  }
   // 一度に何個まで引けるか（Apple の説明に書かれていない）
   await step('一度に引ける数', async () => {
     const tok = await fetch(`${MAPS}/v1/token`, { headers: { Authorization: `Bearer ${await signJwt({ ...keys, ttlSec: 600, header: { typ: 'JWT' }, claims: { scope: 'server_api' } })}` } }).then((r) => r.json());
