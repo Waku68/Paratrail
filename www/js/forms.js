@@ -105,6 +105,7 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = T('for
   let extrasLoading = null; // まとめてえらんだ写真を読みこんでいるあいだ
   let dirty = false;
   let onGeo = () => {};   // 地図の場所が決まったとき（写真の欄が自動で写真を入れるのに使う）
+  let geoProblem = () => ''; // 場所がえらびかけのままなら、そのわけ
   let onTitle = () => {}; // 名前が変わったとき（写真の欄が名前から写真をさがすのに使う）
   let onSongQuery = () => {}; // 名前が変わったとき（曲の欄が、その名前で曲をさがし直すのに使う）
   let onSong = () => {};  // 曲をえらんだとき（写真の欄がジャケット写真を入れるのに使う）
@@ -116,7 +117,7 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = T('for
     f.label && h('span', { class: 'flabel' }, f.label, f.required && !f.readonly && h('span', { class: 'req' }, T('forms.required')), extra),
     inner, f.hint && h('span', { class: 'hint' }, f.hint));
   const control = (f) => {
-    if (f.type === 'geo') return field(f, geoField(v, (info) => onGeo(info)));
+    if (f.type === 'geo') { const geo = geoField(v, (info) => onGeo(info)); geoProblem = geo.problem; return field(f, geo.el); }
     if (f.type === 'date') {
       return field(f, dayStrip({ value: v[f.name], allowNone: !f.required, onChange: (d) => { v[f.name] = d; touch(); } }));
     }
@@ -320,6 +321,7 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = T('for
         return;
       }
     }
+    if (geoProblem()) { err.textContent = geoProblem(); return; }
     submit.disabled = true;
     // 写真の上限（設計書 D1）：足す写真が入りきらなければ、知らせて保存しない（フォームはそのまま）
     if (extras) await extrasLoading;

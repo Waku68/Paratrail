@@ -2755,11 +2755,17 @@ async function mapFlow(browser, lang) {
   check((await status.textContent()).includes(L('見つかりませんでした', 'Not found')), '見つからないときの文が出ない');
   await asked(); await add.locator('.search-row input').fill('タワー通り'); await add.locator('.search-row button').click(); await page.waitForTimeout(400);
   await hit.first().click(); await page.waitForTimeout(300);
-  check((await status.textContent()).includes(L('保存できません', "can't be saved")), 'Place ID のない場所をえらんだのに、わけが出ない');
+  const note = add.locator('.geo-note');
+  check((await note.textContent()).includes(L('「タワー通り1丁目」は、このままでは保存できません', "can't be saved as is")), 'Place ID のない場所をえらんだのに、わけが出ない');
+  check(await add.locator('.geo-hit.on, .pin-num.on, .map.pick .pin.place').count() === 0 && !(await status.textContent()).includes(SET), 'Place ID のない場所なのに、えらんだ印が付く');
+  await snap('no-id');
+  await add.locator('button[type=submit]').click(); await page.waitForTimeout(500);
+  check((await add.locator('.err').allTextContents()).join().includes(L('場所がまだ決まっていません', "isn't set yet")) && !(await row('自分のピン')), 'ピンを置いていないのに、だまって保存した');
   await asked(); await add.locator('.search-row input').fill('タワー'); await add.locator('.search-row input').press('Enter'); await page.waitForTimeout(400);
   a = await asked(); check(Math.abs(a[0]?.near?.lat - 35.671) < 0.05, `見ているところの近くを送っていない（${JSON.stringify(a)}）`);
   await add.locator('.map.pick').click({ position: { x: 60, y: 60 } }); await page.waitForTimeout(300);
   check(await add.locator('.geo-hit.on, .pin-num.on').count() === 0 && await add.locator('.pin.place').count() === 1 && (await status.textContent()).includes(SET), '地図をタップしても、置けない（か、前にえらんだ印が残る）');
+  check(await note.textContent() === '', 'ピンを置いたのに、保存できないわけが残っている');
   await save(); r = await row('自分のピン');
   check(r?.place_id === null && Math.abs(r.lat - 35.66) < 0.05 && Math.abs(r.lng - 139.745) < 0.05, `タップした場所の座標が保存されない（${JSON.stringify([r?.lat, r?.lng, r?.place_id])}）`);
 

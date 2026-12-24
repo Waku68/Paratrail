@@ -105,6 +105,8 @@ function geoField(v, onSet = () => {}) {
   const status = h('span', { class: 'muted', role: 'status' }, hasPlace(v) ? T('places.locationSet') : '');
   const hits = h('div', { class: 'geo-hits', hidden: true });
   const mapEl = h('div', { class: 'map pick' });
+  // 候補をえらんだのに、そのままでは保存できなかったときのわけ（地図のすぐ上に出す）
+  const note = h('p', { class: 'err geo-note', role: 'alert' });
   let mk = null, map = null, mark = null, found = [], seq = 0;
   const putMark = (pos) => {
     if (mark) map.removeAnnotation(mark);
@@ -117,10 +119,22 @@ function geoField(v, onSet = () => {}) {
   };
   const choose = (list, i) => {
     const x = list[i];
-    mark1(i);
-    map.region = regionOf(mk, x, 0.012);
-    if (!x.id) { status.textContent = T('places.tapToPlace'); return; }   // Place ID のない場所は保存できない。動かすだけにして、自分で置いてもらう
     putMark(null);
+    if (!x.id) {
+      // 国・都市・住所には Place ID が付かず、保存できない。えらんだ印は付けず、その番号も外して（上からタップできるように）、
+      // 広めに見せて、自分でピンを置いてもらう。置くまでは保存を止める（problem）
+      mark1(-1);
+      map.removeAnnotation(found[i]);
+      map.region = regionOf(mk, x, 2);
+      v.place_id = null; v.lat = null; v.lng = null;
+      status.textContent = '';
+      note.textContent = T('places.tapToPlace', { name: x.name });
+      onSet(null);
+      return;
+    }
+    mark1(i);
+    note.textContent = '';
+    map.region = regionOf(mk, x, 0.012);
     known.set(x.id, { lat: x.lat, lng: x.lng });
     v.place_id = x.id; v.lat = null; v.lng = null;
     status.textContent = T('places.locationSet');
@@ -153,7 +167,7 @@ function geoField(v, onSet = () => {}) {
   };
   // 日本語入力の「確定」の Enter では検索しない
   q.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !ev.isComposing && ev.keyCode !== 229) { ev.preventDefault(); search(); } });
-  box.append(h('div', { class: 'row search-row' }, q, h('button', { type: 'button', class: 'btn ghost small', onclick: search }, T('places.search'))), hits, mapEl,
+  box.append(h('div', { class: 'row search-row' }, q, h('button', { type: 'button', class: 'btn ghost small', onclick: search }, T('places.search'))), hits, note, mapEl,
     h('p', { class: 'hint' }, T('places.youCanAlsoTapThe')));
   let opening = false;
   const open = async () => {
@@ -172,6 +186,7 @@ function geoField(v, onSet = () => {}) {
         const at = tapped(map, ev);
         seq++; mark1(-1); putMark(at);   // 候補は残す（消すと列の高さの分、地図がずれる）
         v.lat = at.lat; v.lng = at.lng; v.place_id = null;
+        note.textContent = '';
         status.textContent = T('places.locationSet');
         onSet(at);
       });
@@ -183,15 +198,17 @@ function geoField(v, onSet = () => {}) {
     } else if (!hasPlace(v) && (v.title || '').trim()) { q.value = v.title.trim(); search(); }   // まだ場所がなければ、書いてある名前でそのままさがす
   };
   const clear = () => {
-    seq++; v.lat = null; v.lng = null; v.place_id = null; status.textContent = '';
+    seq++; v.lat = null; v.lng = null; v.place_id = null; status.textContent = ''; note.textContent = '';
     if (map) { putMark(null); clearFound(); }
     onSet(null);
   };
-  return h('div', {},
+  const el = h('div', {},
     h('div', { class: 'row' },
       h('button', { type: 'button', class: 'btn ghost small', onclick: open }, T('places.pickOnMap')),
       h('button', { type: 'button', class: 'link', onclick: clear }, T('places.clear')), status),
     box);
+  // 保存できない候補をえらんだまま、ピンを置いていない（だまって場所なしで保存しない）
+  return { el, problem: () => (note.textContent ? T('places.pinNotPlaced') : '') };
 }
 
 export { startAt, hasPlace, posOf, isGone, locate, placePhoto, namePhotos, photoCredit, smallThumb, geoField };

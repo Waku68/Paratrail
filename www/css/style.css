@@ -857,6 +857,7 @@ dialog.ask.closing::backdrop { animation: fade .15s ease reverse forwards; }
 .geo-hit { flex: 0 0 auto; max-width: 15em; text-align: left; border: var(--line); border-radius: 10px; background: rgba(255, 255, 255, .7); padding: 6px 10px; line-height: 1.35; }
 .geo-hit b { display: block; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .geo-hit small { display: block; font-size: 10px; opacity: .7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.geo-note { margin: 8px 0 0; }
 .geo-hit.on { background: var(--navy); color: var(--pink); }
 .pin-num { display: grid; place-items: center; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--navy); background: var(--paper); color: var(--navy); font-family: var(--en); font-size: 12px; line-height: 1; box-shadow: 0 2px 6px rgb(var(--navy-rgb) / .4); }
 .pin-num.on { background: var(--navy); color: var(--pink); }
