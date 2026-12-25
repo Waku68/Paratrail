@@ -27,14 +27,23 @@ Apple Developer Program License Agreement（LYL262、2026-10-29 の版）の原�
 | A：アプリの中で流す | さがす・ジャケット・再生。契約している人は Apple Music を許可すると全曲、していない人は試聴 | 契約している人に全曲が流れること（2 で確かめる）。MusicKit JS のログインがアプリの中で動かなければ、ネイティブの MusicKit（Swift の自作プラグイン）を試す |
 | B：Apple の API を使わない | 曲名とアーティストを自分で書く。「Apple Music・Spotify・YouTube でさがす」のリンクだけ。ジャケットも試聴もない | なし |
 
-Claude のおすすめ：2 の結果で決める。全曲が流れれば A、だめなら B。
+2 の結果（2026-12-25、ビルド 15）：`SIGN IN` で Apple のログイン画面は出た。ただし Capacitor は小窓（`window.open`）をアプリの外の Safari で開いて `nil` を返す（`WebViewDelegationHandler.swift` の `createWebViewWith`）。だからログインしても答えはアプリに戻れないはずで、MusicKit JS のままでは契約者に全曲を流せない。ログインが出たことは A でいける証拠にならない。
+
+A にするなら、ログインと再生はネイティブの MusicKit（自作プラグイン）にする：
+
+- 契約している人：iOS の許可の窓 → `ApplicationMusicPlayer`（iOS 15 から）で全曲。`MusicSubscription` の `canPlayCatalogContent` で見分ける。
+- 契約していない人：試聴を iOS の再生部品で鳴らす。Apple の人が「試聴は DRM がないので AVFoundation で鳴らせる」とフォーラムで答えている、と検索の要約にあった（原文のスレッド 685311 は読めていない。作る前に読む）。
+- さがす・ID から引くのは Edge Function `music`（`maps` と同じ形）。
+- ユーザーの作業が増える：App ID の MusicKit、Supabase の Secrets と関数。全曲が流れるかは、契約（無料のおためしでもよい）がある iPhone で一度見る。
+
+Claude のおすすめ：全曲を確かめられるなら A、確かめられないなら B。
 
 ## やること
 
 | # | こと | 画面は変わるか | 状態 |
 |---|---|---|---|
 | 1 | この表を書く。規約の原文を読んで、設計書 §8・C2 を直す | — | 済み（2026-12-22） |
-| 2 | **ユーザーの作業**：`check.html` の 7（Place ID だけからもう一度引けるか）と 8（Apple Music にログインして全曲が流れるか）を iPhone で押す。曲の案を決める | `check.html` だけ | 7 は済み（2026-12-22。ビルド 12。Place ID から同じ場所を 0.3 秒で引けた）。8 は、さがすまで通った。`SIGN IN` の結果と案の決定がまだ。ふたりとも Apple Music の契約がないので、全曲が流れるかは今は確かめられない |
+| 2 | **ユーザーの作業**：`check.html` の 7（Place ID だけからもう一度引けるか）と 8（Apple Music にログインして全曲が流れるか）を iPhone で押す。曲の案を決める | `check.html` だけ | 7 は済み（2026-12-22。ビルド 12。Place ID から同じ場所を 0.3 秒で引けた）。8 は、さがすまで通った。`SIGN IN` はログイン画面が出た（上の「2 の結果」）。案の決定がまだ。ふたりとも Apple Music の契約がないので、全曲が流れるかは今は確かめられない |
 | 3 | Wikipedia・Commons の写真に作者とライセンス（§8.5）：`photo_credit` に保存し、詳細の写真の下に出す。言語はアプリに合わせる。Nominatim の手順をやめる | 変わる（詳細・写真の候補） | 作った（2026-12-22）。Check（f3bc25d）で4つとも通る（画面 349・エラー 0、データベース 82）。iPhone（ビルド 12）で、本物の Wikimedia の写真に作者・ライセンス・リンクが出た。マイグレーション `20261222120000_went_photo_credit.sql` は本物に流した |
 | 4 | ライセンスの画面（§8.6） | 変わる（設定） | 作った（2026-12-22）。設定のいちばん下の `LICENSES →`（`www/js/pages/licenses.js`）。一覧と全文は `scripts/vendor/vendor.mjs` が作り、入れているものとずれたら `check-www.mjs` が止める |
 | 5 | Edge Function `maps-token`（MapKit JS の短い期限のトークン）と `maps`（さがす・Place ID から引く・1人あたりの回数の上限）。`entries` に `place_id` を足す | 変わらない | 作った（2026-12-22）。本物の Apple は「Music check」で通る。本物の Supabase に鍵を入れて出すのは **ユーザーの作業**（`docs/supabase-setup.md` の 10） |
