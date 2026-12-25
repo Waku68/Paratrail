@@ -112,7 +112,7 @@ npx supabase@3.5.0 db push --remote
 
 ## 6. Edge Functions を出す
 
-はじめの4つです（地図の `maps`・`maps-token` は 10）。1行ずつ実行します。`--use-api` は、Docker を使わずに Supabase の側で組み立てるためのものです（このパソコンには Docker がないので、はじめからつけます）。
+はじめの4つです（地図の `maps`・`maps-token` は 10、曲の `music` は 11）。1行ずつ実行します。`--use-api` は、Docker を使わずに Supabase の側で組み立てるためのものです（このパソコンには Docker がないので、はじめからつけます）。
 
 ```powershell
 npx supabase@3.5.0 functions deploy delete-account --use-api
@@ -265,6 +265,43 @@ npx supabase@3.5.0 functions deploy maps-token --use-api
 ```
 
 **Edge Functions** の画面に `maps` と `maps-token` が出て、どちらも **Verify JWT** がオンなら、できています。本当に地図が出るかは、地図の画面が新しくなった TestFlight で見ます。
+
+## 11. Apple Music の曲（Phase 3）
+
+曲をさがして流すためのものです。関数は `music` の1つ。**曲が新しくなった TestFlight を入れる前に、この 11 を全部すませてください**（入れていないと、曲をさがせません）。
+
+**11-1.** Apple の **Certificates, Identifiers & Profiles → Identifiers → `com.waku68.paratrail`** をひらき、**App Services** のタブで **MusicKit** にチェック → **Save**。契約している人に全曲を流すのに要ります。そのあと **Profiles** を見て、`Invalid` になったものがあれば、`docs/apple-setup.md` の 4 のとおりに作りなおします（なければ何もしません）。
+
+**11-2.** **Keys → ＋**：
+   - 名前：`Paratrail Music`
+   - **Media Services (MusicKit, ShazamKit, Apple Music Feed)** だけにチェック → **Configure** で Media ID に `media.com.waku68.paratrail`
+   - **Download** で `.p8` を `$HOME\Documents\paratrail-keys` に保存します（1回だけ）。**Key ID** を控えます。
+   - 地図の鍵（10-1）とは**別の鍵**にします。
+
+**11-3.** Supabase の **Edge Functions → Secrets** で、次の2つを足します（`APPLE_TEAM_ID` は 9-3 で入れたものを使います）：
+
+| Name | 中身 |
+|---|---|
+| `APPLE_MUSIC_KEY_ID` | 11-2 の Key ID（10文字） |
+| `APPLE_MUSIC_KEY_P8` | 11-2 の `.p8` をメモ帳で開いた中身を全部（改行ごと貼ってかまいません） |
+
+**11-4.** `git pull` してから、データベースの変更を流します（先に `--dry-run` で `20261225120000_music.sql` だけが出るのを見ます）。
+
+```powershell
+npx supabase@3.5.0 db push --remote --dry-run
+```
+
+```powershell
+npx supabase@3.5.0 db push --remote
+```
+
+**11-5.** 関数を出します。
+
+```powershell
+npx supabase@3.5.0 functions deploy music --use-api
+```
+
+**Edge Functions** の画面に `music` が出て、**Verify JWT** がオンなら、できています。
 
 ## 公開リポジトリなので気をつけること
 

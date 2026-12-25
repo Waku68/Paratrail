@@ -17,11 +17,6 @@ input[type=text] { font: inherit; flex: 1; min-width: 0; border: 2px solid var(-
 .results li.ok::before { content: "✓ "; color: var(--ok); font-weight: 700; }
 .results li.ng::before { content: "✗ "; color: var(--ng); font-weight: 700; }
 .results li.info::before { content: "・"; }
-.map-box { height: 300px; border-radius: 10px; overflow: hidden; display: none; margin-top: 6px; }
-.map-box.on { display: block; }
-.pin-test { width: 34px; height: 34px; border-radius: 50%; background: var(--pink); border: 3px solid var(--navy); display: grid; place-items: center; font-weight: 700; }
-.inbox-item, .song { border-top: 1px solid rgba(31, 42, 68, .2); padding: 8px 0; font-size: 13px; overflow-wrap: anywhere; }
+.inbox-item { border-top: 1px solid rgba(31, 42, 68, .2); padding: 8px 0; font-size: 13px; overflow-wrap: anywhere; }
 .inbox-item img { max-width: 100%; border-radius: 8px; margin: 4px 0; }
-.song { display: grid; grid-template-columns: 64px 1fr; gap: 10px; align-items: center; }
-.song img { width: 64px; height: 64px; border-radius: 6px; object-fit: cover; background: #ddd; }
 .log-view { background: #fff; border-radius: 8px; padding: 8px; font-size: 11px; max-height: 280px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -25,32 +25,10 @@ const ng = (id, t) => report(id, 'ng', t);
 const info = (id, t) => report(id, 'info', t);
 const errText = (e) => (e && (e.message || e.error || e.status)) || String(e);
 
-function loadScript(src, { crossOrigin = false } = {}) {
-  return new Promise((res, rej) => {
-    const s = document.createElement('script');
-    s.src = src;
-    s.async = true;
-    if (crossOrigin) s.crossOrigin = 'anonymous';
-    s.onload = res;
-    s.onerror = () => rej(new Error(`読みこめませんでした：${src}`));
-    document.head.append(s);
-  });
-}
-async function waitFor(test, ms) {
-  const end = Date.now() + ms;
-  while (Date.now() < end) { if (test()) return true; await new Promise((r) => setTimeout(r, 100)); }
-  return false;
-}
-
-// ビルドのときだけ入る設定（MapKit・MusicKit の短い期限のトークン）。リポジトリには入っていない
-let cfg = {};
-try { cfg = (await import('./phase0-config.js')).default || {}; } catch { cfg = {}; }
-
 /* ---------- ビルドの情報 ---------- */
 (async () => {
   const parts = [native ? `アプリ（${Cap.getPlatform()}）` : 'ブラウザ'];
   try { if (P.App) { const i = await P.App.getInfo(); parts.push(`版 ${i.version}（${i.build}）`); } } catch { /* なくてもいい */ }
-  parts.push(cfg.builtAt ? `トークン：${cfg.builtAt} に作成` : 'トークン：なし');
   $('#build').textContent = parts.join('・');
 })();
 
@@ -199,118 +177,10 @@ async function inbox() {
   } catch (e) { box.replaceChildren(h('p', {}, `読めませんでした：${errText(e)}`)); console.error(`[inbox] NG 読めませんでした：${errText(e)}`); }
 }
 
-/* ---------- 7. 地図（MapKit JS） ---------- */
-let mapLoaded = false;
-async function map() {
-  const id = 'map';
-  if (mapLoaded) return;
-  if (!cfg.mapkitToken) { ng(id, 'トークンがありません（TestFlight 用のビルドでだけ入ります）'); return; }
-  try {
-    await loadScript('https://cdn.apple-mapkit.com/mk/5.x.x/mapkit.js', { crossOrigin: true });
-    ok(id, 'MapKit JS を読みこめた');
-  } catch (e) { ng(id, errText(e)); return; }
-  mapLoaded = true;
-  const mk = window.mapkit;
-  mk.addEventListener('configuration-change', (e) => info(id, `設定：${e.status}`));
-  mk.addEventListener('error', (e) => ng(id, `エラー：${e.status}`));
-  mk.init({ authorizationCallback: (done) => done(cfg.mapkitToken), language: 'ja' });
-  const box = $('#map .map-box');
-  box.classList.add('on');
-  const center = new mk.Coordinate(35.6812, 139.7671);
-  const m = new mk.Map(box, { region: new mk.CoordinateRegion(center, new mk.CoordinateSpan(0.25, 0.25)) });
-  m.addAnnotation(new mk.MarkerAnnotation(new mk.Coordinate(35.6586, 139.7454), { title: '東京タワー', color: '#1F2A44' }));
-  m.addAnnotation(new mk.Annotation(new mk.Coordinate(35.7101, 139.8107), () => h('div', { class: 'pin-test' }, '♥'), { title: '自分で作ったピン' }));
-  info(id, '地図とピン2つが見えれば OK（ピンの1つは自分で作った見た目）');
-  try {
-    const s = new mk.Search({ language: 'ja' });
-    s.search('江ノ島水族館', (err, data) => {
-      if (err) ng(id, `場所さがし：${errText(err)}`);
-      else {
-        ok(id, `場所さがし：${data.places.length} 件（${data.places[0]?.name || ''}）`);
-        placeAgain(mk, id, data.places[0]);
-      }
-    });
-  } catch (e) { ng(id, `場所さがし：${errText(e)}`); }
-}
-
-// Place ID（docs/phase3.md の 2）：さがした場所の ID だけから、もう一度同じ場所を引けるか。
-// Apple の規約で、さがした場所の座標は長く保存できない（ID は保存してよい）ので、本番は ID を保存して、見るときに引く
-function placeAgain(mk, id, first) {
-  if (!first?.id) { ng(id, 'Place ID：さがした場所に ID がない'); return; }
-  if (!mk.PlaceLookup) { ng(id, 'Place ID：PlaceLookup がない（MapKit JS の版が古い）'); return; }
-  const t0 = performance.now();
-  new mk.PlaceLookup({ language: 'ja' }).getPlace(first.id, (err, place) => {
-    if (err || !place) { ng(id, `Place ID から引けない：${errText(err)}`); return; }
-    const near = Math.abs(place.coordinate.latitude - first.coordinate.latitude) < 0.001 && Math.abs(place.coordinate.longitude - first.coordinate.longitude) < 0.001;
-    (near ? ok : ng)(id, `Place ID から引けた：${place.name}（${near ? '同じ場所' : 'ちがう場所'}・${Math.round(performance.now() - t0)} ミリ秒）`);
-  });
-}
-
-/* ---------- 8. 曲（Apple Music） ---------- */
-// Apple Music にログイン（docs/phase3.md の 2）：契約している人が、アプリの中で全部聴けるようになるか。
-// 規約で、再生を付けるなら契約者には全曲を流せるようにする決まり。トークンはログに出さない
-async function musicLogin() {
-  const id = 'music';
-  if (!musicReady) { ng(id, '先に SEARCH を押してください'); return; }
-  try {
-    const mk = await musicReady;
-    if (mk.isAuthorized) { info(id, `もうログインしている（試聴だけ：${mk.previewOnly}）`); return; }
-    info(id, 'ログインの画面を待っています（出なければ、そのことを教えてください）');
-    await mk.authorize();
-    (mk.isAuthorized ? ok : ng)(id, `Apple Music のログイン：${mk.isAuthorized ? 'できた' : 'できていない'}（試聴だけ：${mk.previewOnly}）。曲を ▶ で流して、30秒をこえて続くかを見る`);
-  } catch (e) { ng(id, `Apple Music のログイン：${errText(e)}`); }
-}
-let musicReady = null;
-async function music() {
-  const id = 'music';
-  const list = $('#music .music-list');
-  const q = $('#music-q').value.trim();
-  if (!q) return;
-  if (!cfg.musicToken) { ng(id, 'トークンがありません（TestFlight 用のビルドでだけ入ります）'); return; }
-  const sf = 'jp';
-  // 1) アプリの中から Apple Music API を直接呼べるか（CORS）。本番は Supabase の関数を通す予定なので、だめでもよい
-  try {
-    const r = await fetch(`https://api.music.apple.com/v1/catalog/${sf}/search?types=songs&limit=3&term=${encodeURIComponent(q)}`,
-      { headers: { Authorization: `Bearer ${cfg.musicToken}` } });
-    (r.ok ? ok : ng)(id, `API を端末から直接：${r.status}`);
-  } catch (e) { info(id, `API を端末から直接は呼べない（${errText(e)}）`); }
-  // 2) MusicKit JS
-  try {
-    musicReady ??= (async () => {
-      await loadScript('https://js-cdn.music.apple.com/musickit/v3/musickit.js');
-      if (!(await waitFor(() => window.MusicKit?.configure, 10000))) throw new Error('MusicKit が用意できませんでした');
-      await window.MusicKit.configure({ developerToken: cfg.musicToken, app: { name: 'Paratrail', build: '0.0.1' } });
-      return window.MusicKit.getInstance();
-    })();
-    const mk = await musicReady;
-    ok(id, `MusicKit JS を使える（ログイン：${mk.isAuthorized}・試聴だけ：${mk.previewOnly}）`);
-    const res = await mk.api.music(`/v1/catalog/${sf}/search`, { term: q, types: 'songs', limit: 5 });
-    const songs = res?.data?.results?.songs?.data || [];
-    ok(id, `さがせた：${songs.length} 曲`);
-    list.replaceChildren(...songs.map((s) => {
-      const a = s.attributes || {};
-      const art = a.artwork?.url?.replace('{w}', '128').replace('{h}', '128');
-      return h('div', { class: 'song' },
-        h('img', { src: art || '', alt: '' }),
-        h('div', {},
-          h('b', {}, a.name || ''), h('div', { class: 'muted' }, `${a.artistName || ''}・ID ${s.id}・試聴の URL：${a.previews?.length ? 'あり' : 'なし'}`),
-          h('div', { class: 'row' },
-            h('button', { onclick: async () => {
-              try {
-                await mk.setQueue({ song: s.id, startPlaying: true });
-                ok(id, `再生を始めた：${a.name}（音が出たか、何秒で止まるかを見る）`);
-              } catch (e) { ng(id, `再生できない：${errText(e)}`); }
-            } }, '▶'),
-            h('button', { class: 'ghost', onclick: () => { try { mk.stop(); } catch { /* 止まっている */ } } }, '■'),
-            a.url && h('a', { href: a.url, target: '_blank', rel: 'noopener' }, 'Apple Music で開く'))));
-    }));
-  } catch (e) { ng(id, `MusicKit JS：${errText(e)}`); console.error(e); }
-}
-
-/* ---------- 9. 振動（設計書 §3.8） ----------
+/* ---------- 7. 振動（設計書 §3.8） ----------
    アプリと同じ道（native.js の haptic）で、型ごとに1回ふるわせる。手でふるえたかを確かめる。
    native.js は押したときに読む（アプリのファイルがこわれていても、この画面のほかのところは動くように）。
-   呼んだあとの失敗は、native.js がログ（10.）に出す。iOS の「システムの触覚」がオフかどうかは、アプリからは読めない */
+   呼んだあとの失敗は、native.js がログ（8.）に出す。iOS の「システムの触覚」がオフかどうかは、アプリからは読めない */
 const FEEL = { select: 'えらぶ（気分の5段階）', lift: '持ち上げる（ボードの長押し・動かしはじめ）', drop: '置く（ボードの写真を離した）',
   done: 'できた（保存・送信・ふたりになれた・記念日）', fail: 'だめ（操作に失敗した）' };
 const nativeJs = () => import('./native.js');
@@ -333,7 +203,7 @@ async function feel(b) {
   info(id, `${kind}：${FEEL[kind] || '?'}。ふるえたかを手で確かめる`);
 }
 
-/* ---------- 10. ログ ---------- */
+/* ---------- 8. ログ ---------- */
 const logView = $('#log .log-view');
 const paintLog = () => { logView.textContent = logText(); logView.scrollTop = logView.scrollHeight; };
 onLog(paintLog);
@@ -344,7 +214,7 @@ async function shareLog() {
 }
 
 /* ---------- ボタン ---------- */
-const RUN = { store, share, push, copyToken, inbox, map, music, musicLogin, feel, copyLog, shareLog, clearLog };
+const RUN = { store, share, push, copyToken, inbox, feel, copyLog, shareLog, clearLog };
 document.addEventListener('click', async (ev) => {
   const b = ev.target.closest('button[data-run]');
   if (!b) return;

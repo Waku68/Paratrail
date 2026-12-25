@@ -1,251 +1,222 @@
-/* ---------- 曲：タップで聴く ----------
-   Likes の「曲」は、曲名で Apple Music（iTunes）をさがして、30秒の試聴を流す。全曲を聴くときは各アプリで開く */
+/* ---------- 曲（設計書 §8.4） ----------
+   Likes の「曲」は、Apple Music から書いた人がえらぶ。流すのは native.js の musicPlayer（契約していて許可した人は全曲、ほかの人は試聴）。
+   保存するのは曲の ID・曲名・アーティスト・国・リンクだけ。ジャケットと試聴の URL は保存せず、見るときに Edge Function の music から引いて、
+   開いているあいだだけ覚える（Apple の規約。ジャケットは再生といっしょにだけ出し、写真としては使わない） */
 import { h, svgIcon } from './dom.js';
 import { T } from './i18n.js';
 import { notice } from './ask.js';
 import { store } from './state.js';
-import { prefs } from './native.js';
+import { musicPlayer } from './native.js';
+import { why } from './errors.js';
 
-// iTunes の検索は JSONP で呼ぶ（ブラウザの CORS に左右されない）
-function jsonp(url) {
-  return new Promise((ok, ng) => {
-    const cb = `__oo${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
-    const s = h('script', { src: `${url}&callback=${cb}` });
-    const done = () => { clearTimeout(t); delete window[cb]; s.remove(); };
-    const t = setTimeout(() => { done(); ng(new Error('timeout')); }, 10000);
-    window[cb] = (d) => { done(); ok(d); };
-    s.onerror = () => { done(); ng(new Error('load')); };
-    document.head.append(s);
-  });
+/* ---------- さがす・引く ---------- */
+// 国：Apple Music の国（許可した人）か、端末の地域。わからなければサーバーが決める
+let region = null, access = null;   // access：musicPlayer.status() の答え
+async function readAccess() { access = musicPlayer ? await musicPlayer.status() : null; return access; }
+const storefront = () => (region ??= (async () => {
+  const r = (await readAccess())?.region || new Intl.Locale(navigator.language || 'en').region || '';
+  return /^[a-z]{2}$/i.test(r) ? r.toLowerCase() : '';
+})());
+async function callMusic(body) {
+  if (store.mode === 'demo') return [];   // お試しモードはサーバーにつながない
+  const sf = await storefront();
+  return (await store.fn('music', { ...body, ...(sf ? { sf } : {}) })).songs;
 }
-const toTrack = (r) => r && r.previewUrl && ({ id: r.trackId, name: r.trackName, artist: r.artistName, preview: r.previewUrl,
-  art: (r.artworkUrl100 || '').replace(/\/\d+x\d+bb\./, '/600x600bb.'), url: r.trackViewUrl, from: 'Apple Music' });
-const songQuery = (title) => title.replace(/[／/|｜\-–—「」『』"]/g, ' ').replace(/\s+/g, ' ').trim();
-async function getJson(url, ms = 8000) {
-  const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
-  try { const r = await fetch(url, { signal: c.signal }); if (!r.ok) throw new Error(String(r.status)); return await r.json(); } finally { clearTimeout(t); }
-}
-// Apple Music（iTunes）：ふつうの読みこみ → だめなら JSONP
-async function itunesSongs(q) {
-  const url = `https://itunes.apple.com/search?term=${encodeURIComponent(q)}&country=jp&lang=ja_jp&media=music&entity=song&limit=8`;
-  let j;
-  try { j = await getJson(url); } catch { j = await jsonp(url); }
-  return (j.results || []).map(toTrack).filter(Boolean);
-}
-// 予備：Deezer（こちらも30秒の試聴がある）
-async function deezerSongs(q) {
-  const j = await jsonp(`https://api.deezer.com/search?q=${encodeURIComponent(q)}&output=jsonp&limit=8`);
-  return (j.data || []).filter((d) => d.preview).map((d) => ({ id: `dz${d.id}`, name: d.title, artist: d.artist?.name || '', preview: d.preview,
-    art: d.album?.cover_big || '', url: d.link, from: 'Deezer' }));
-}
-// iTunes は短いあいだに何度も呼ぶと断られる（コルクボードの曲が一度にさがしに行くと起きる）。
-// ひとつずつ間をあけて呼び、断られたら少し待ってもう一度。Deezer は日本の曲に弱いので最後の手段
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-let itunesLine = Promise.resolve();
-function itunesQueued(q) {
-  const run = itunesLine.then(() => itunesSongs(q));
-  itunesLine = run.catch(() => {}).then(() => wait(350));
-  return run;
-}
-// iPhone の Safari は itunes.apple.com の検索をミュージックのアプリ（musics://）へ飛ばしてしまい、結果を読めない。
-// 直接がだめなら Supabase の関数 songs に代わりに呼んでもらう。一度だめだったら、そのあとは最初から関数へ
-let directOk = true;
-async function appleSongs(q) {
-  if (directOk || !store?.songSearch) {
-    try { return await itunesQueued(q); } catch (e) { if (!store?.songSearch) throw e; directOk = false; }
-  }
-  return (await store.songSearch(q)).map(toTrack).filter(Boolean);
-}
-const FALLBACK_KEEP = 60000;   // 予備の結果は1分だけ覚えて、そのあとはまた Apple Music からさがす
-const songSearches = new Map();
-function searchSongs(title) {
-  const q = songQuery(title);
+const ONCE = 50;            // 一度に引ける数（supabase/functions/_shared/apple-music.js の MAX_SONGS）
+const known = new Map();    // 曲の ID → { id, name, artist, url, preview, art }。この国で配信していなければ null
+const searches = new Map(); // さがした言葉 → 結果
+function searchSongs(text) {
+  const q = text.replace(/\s+/g, ' ').trim().slice(0, 200);
   if (!q) return Promise.resolve([]);
-  if (!songSearches.has(q)) {
-    songSearches.set(q, (async () => {
-      let a = null, b = null;
-      try { a = await appleSongs(q); } catch {
-        await wait(1500);
-        try { a = await appleSongs(q); } catch { /* 予備へ */ }
+  if (!searches.has(q)) {
+    const p = callMusic({ q }).then((list) => { for (const s of list) known.set(s.id, s); return list; });
+    searches.set(q, p);
+    p.catch(() => searches.delete(q));
+  }
+  return searches.get(q);
+}
+// 同じときにたのまれた分を、まとめて1回で引く
+let queue = null;
+function lookup(id) {
+  if (known.has(id)) return Promise.resolve(known.get(id));
+  if (!queue) {
+    const ids = new Set();
+    const done = new Promise((ok) => setTimeout(ok, 30)).then(async () => {
+      queue = null;
+      const all = [...ids];
+      for (let i = 0; i < all.length; i += ONCE) {
+        const part = all.slice(i, i + ONCE), got = await callMusic({ ids: part });
+        for (const x of part) known.set(x, got.find((s) => s.id === x) || null);
       }
-      if (a?.length) return a;
-      try { b = await deezerSongs(q); } catch { /* どちらもだめ */ }
-      if (b?.length) { setTimeout(() => songSearches.delete(q), FALLBACK_KEEP); return b; }
-      if (a || b) return [];
-      throw new Error('search failed');
-    })().catch((e) => { songSearches.delete(q); throw e; }));
+    });
+    queue = { ids, done };
   }
-  return songSearches.get(q);
+  queue.ids.add(id);
+  return queue.done.then(() => known.get(id));
 }
-// 足すときにえらんで保存した曲（e.song）。ふたりとも同じ曲になる
-const savedTrack = (e) => (e?.song?.preview ? e.song : null);
-// その曲の候補。えらんで保存した曲があればそれだけ。前からの記録は曲名でさがす（「ちがう曲？」でえらんだ曲は端末に覚えておく）
-const songCache = new Map(), songDone = new Map();
-const songKey = (e) => `${e.id}|${e.title}`;
-function songFor(e) {
-  const key = songKey(e);
-  const saved = savedTrack(e);
-  if (saved) { songDone.set(key, [saved]); return Promise.resolve([saved]); }
-  if (!songCache.has(key)) {
-    songDone.delete(key);   // えらんだ曲を外したあとに、その曲が残らないように
-    songCache.set(key, searchSongs(e.title).then((tracks) => {
-      songDone.set(key, tracks);
-      if (tracks[0]?.from === 'Deezer') setTimeout(() => { songCache.delete(key); songDone.delete(key); }, FALLBACK_KEEP);
-      return tracks;
-    },
-      (err) => { songCache.delete(key); throw err; }));
+// えらんである曲。前の形（iTunes からえらんだもの）も、番号が Apple Music と同じなので読める（2026-12-04 に確かめた）
+const savedSong = (s) => {
+  const id = String(s?.id ?? '');
+  return /^\d{1,20}$/.test(id) && (s.provider === 'apple' || s.from === 'Apple Music') ? { id, name: s.name || '', artist: s.artist || '', url: s.url || null } : null;
+};
+// 保存する曲の中身
+const songRow = (t) => (t ? { provider: 'apple', id: t.id, name: t.name, artist: t.artist, url: t.url, ...(t.sf ? { sf: t.sf } : {}) } : null);
+
+/* ---------- 流す ---------- */
+// 流す曲はひとつだけ。変わったら、出ているボタンの見た目を合わせる。key はどのボタンの曲か
+const now = { key: null, playing: false, busy: false, time: 0, duration: 0, mode: null, subs: new Set(), turn: 0 };
+const paintAll = () => now.subs.forEach((f) => f());
+const isPlaying = (key) => now.key === key && now.playing;
+// 画面から消えたボタンは見張りをやめる（gone：消えたとき）
+function onPlay(node, f, gone) {
+  let seen = false;
+  now.subs.add(function sub() { if (node.isConnected) seen = true; else if (seen) { now.subs.delete(sub); gone?.(); return; } f(); });
+}
+musicPlayer?.onState((s) => {
+  if (!now.key || now.busy) return;
+  if (s.failed) notice(T('songs.couldntPlay'));
+  Object.assign(now, { playing: !!s.playing, time: s.time || 0, duration: s.duration || 0 });
+  if (s.ended) Object.assign(now, { key: null, mode: null });
+  paintAll();
+});
+function stopSong() {
+  if (!now.key) return;
+  now.turn++;
+  Object.assign(now, { key: null, playing: false, busy: false, time: 0, duration: 0, mode: null });
+  musicPlayer?.stop(); paintAll();
+}
+async function toggle(key, id) {
+  if (now.key === key && now.busy) return;
+  const mine = ++now.turn;
+  try {
+    if (now.key === key && now.mode) {   // 同じ曲：止める・続きから
+      const on = !now.playing;
+      now.playing = on; paintAll();
+      await (on ? musicPlayer.resume() : musicPlayer.pause());
+      return;
+    }
+    Object.assign(now, { key, playing: false, busy: true, time: 0, duration: 0, mode: null }); paintAll();
+    const song = await lookup(id);
+    if (mine !== now.turn) return;
+    if (!song) { stopSong(); notice(T('songs.notHere')); return; }
+    const r = await musicPlayer.play(id, song.preview);
+    if (mine !== now.turn || !r) return;
+    Object.assign(now, { mode: r.mode, busy: false, playing: true }); paintAll();
+  } catch (e) {
+    if (mine !== now.turn) return;
+    console.warn('music:', e?.code || e?.message || e);
+    stopSong();
+    notice(e?.code === 'NO_PREVIEW' ? T('songs.noPreview') : e?.message === 'too_many' ? T('songs.tooMany') : T('songs.couldntPlay'));
   }
-  return songCache.get(key);
 }
-const PICK_KEY = 'paratrail-song-pick';
-const songPick = (e) => prefs.getJSON(PICK_KEY)?.[songKey(e)] || 0;
-function setSongPick(e, i) {
-  const m = prefs.getJSON(PICK_KEY) || {};
-  m[songKey(e)] = i; prefs.setJSON(PICK_KEY, m);   // 覚えられなくても動く
+// 全曲を聴けるようにする：iOS の許可の窓を出す
+async function connect() {
+  try { access = await musicPlayer.connect(); } catch (e) { console.warn('music connect:', e?.message || e); notice(T('songs.couldntConnect')); return; }
+  console.log(`music: ${access.auth} full=${access.full}`);
+  region = null; known.clear(); searches.clear();   // 国が変わることがある
+  if (access.auth !== 'authorized') notice(T('songs.notAllowed'), { text: T('songs.allowInSettings') });
+  else if (!access.full) notice(T('songs.needsSubscription'), { text: T('songs.previewStillPlays') });
+  else stopSong();   // 次に ▶ を押したら全曲
+  paintAll();
 }
-const pickedTrack = (e, tracks) => tracks[songPick(e)] || tracks[0];
-// 試聴の音はひとつだけ鳴らす。鳴っている曲が変わったら、ボタンの見た目を合わせる
-const audio = { el: null, key: null, subs: new Set() };
-function audioEl() {
-  if (!audio.el) {
-    audio.el = new Audio();
-    audio.el.preload = 'none';
-    for (const ev of ['play', 'pause', 'ended', 'timeupdate', 'error']) audio.el.addEventListener(ev, () => audio.subs.forEach((f) => f()));
-    audio.el.addEventListener('ended', () => { audio.key = null; });
-  }
-  return audio.el;
-}
-// iPhone は「タップした瞬間」に鳴らし始めないと音を出させてくれないので、曲をさがしている間は無音を流しておく
-let silentUrl = '';
-function silent() {
-  if (silentUrl) return silentUrl;
-  const n = 800, buf = new DataView(new ArrayBuffer(44 + n * 2));
-  const str = (o, s) => { for (let i = 0; i < s.length; i++) buf.setUint8(o + i, s.charCodeAt(i)); };
-  str(0, 'RIFF'); buf.setUint32(4, 36 + n * 2, true); str(8, 'WAVE'); str(12, 'fmt ');
-  buf.setUint32(16, 16, true); buf.setUint16(20, 1, true); buf.setUint16(22, 1, true); buf.setUint32(24, 8000, true);
-  buf.setUint32(28, 16000, true); buf.setUint16(32, 2, true); buf.setUint16(34, 16, true); str(36, 'data'); buf.setUint32(40, n * 2, true);
-  return (silentUrl = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' })));
-}
-function playTrack(key, track) {
-  const el = audioEl();
-  if (audio.key === key && !el.paused) { el.pause(); return; }
-  if (audio.key !== key || el.src !== track.preview) { audio.key = key; el.src = track.preview; }
-  el.play().catch(() => {});
-  audio.subs.forEach((f) => f());
-}
-const isPlaying = (key) => audio.key === key && audio.el && !audio.el.paused;
-// 画面から消えたボタンは見張りをやめる
-function onAudio(node, f) {
-  const sub = () => { if (!node.isConnected) { audio.subs.delete(sub); return; } f(); };
-  audio.subs.add(sub);
-  return sub;
-}
+
+/* ---------- 画面 ---------- */
 const PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>';
 const PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z" fill="currentColor"/></svg>';
+const paintBtn = (b, key) => { const on = isPlaying(key); svgIcon(b, on ? PAUSE : PLAY); b.classList.toggle('on', on); b.classList.toggle('busy', now.key === key && now.busy); };
 
-// コルクボードのポラロイドに付ける小さな再生ボタン（タップでその場で試聴）
+// コルクボードのポラロイドに付ける小さな再生ボタン。曲をえらんでいない・ブラウザ（流せない）なら null
 function songBadge(e) {
+  const song = savedSong(e.song);
+  if (!song || !musicPlayer) return null;
   const key = `like:${e.id}`;
   const b = h('span', { class: 'song-play', role: 'button', tabindex: '0', 'aria-label': T('songs.play', { title: e.title }) });
-  const paint = () => { const on = isPlaying(key); b.classList.toggle('on', on); svgIcon(b, on ? PAUSE : PLAY); };
-  onAudio(b, paint); paint();
-  songFor(e).catch(() => {});   // 先にさがしておくと、タップしてすぐ鳴る
-  const go = async (ev) => {
-    ev.stopPropagation(); ev.preventDefault();
-    if (isPlaying(key)) { audio.el.pause(); return; }
-    const el = audioEl();
-    const ready = songDone.get(songKey(e));
-    if (!ready) { audio.key = null; el.src = silent(); el.play().catch(() => {}); }
-    b.classList.add('busy');
-    try {
-      const tracks = ready || await songFor(e);
-      if (!tracks.length) { notice(T('songs.noPreviewFound'), { text: T('songs.tryTitleArtistAsThe') }); return; }
-      playTrack(key, pickedTrack(e, tracks));
-    } catch { notice(T('songs.couldntLookUpTheSong')); }
-    finally { b.classList.remove('busy'); }
-  };
+  const paint = () => paintBtn(b, key);
+  onPlay(b, paint); paint();
+  const go = (ev) => { ev.stopPropagation(); ev.preventDefault(); toggle(key, song.id); };
   b.addEventListener('click', go);
   b.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') go(ev); });
   return b;
 }
-// 全曲を聴くためのリンク（各アプリの検索をひらく）
-const fullSongLinks = (q) => [
-  h('a', { class: 'chip', href: `https://open.spotify.com/search/${encodeURIComponent(q)}`, target: '_blank', rel: 'noopener' }, 'SPOTIFY'),
-  h('a', { class: 'chip', href: `https://music.youtube.com/search?q=${encodeURIComponent(q)}`, target: '_blank', rel: 'noopener' }, 'YOUTUBE')];
-const musicLinks = (q) => h('div', { class: 'song-links' }, h('span', { class: 'muted' }, T('songs.fullSong')), fullSongLinks(q));
-// 詳細やカードに出すプレーヤー
-function songPlayer(e) {
+const link = (href, text) => h('a', { class: 'chip', href, target: '_blank', rel: 'noopener' }, text);
+// ほかのアプリの検索をひらくだけのリンク（API は使わない）
+const searchLinks = (q) => [link(`https://open.spotify.com/search/${encodeURIComponent(q)}`, 'SPOTIFY'), link(`https://music.youtube.com/search?q=${encodeURIComponent(q)}`, 'YOUTUBE')];
+const appleSearch = (q) => link(`https://music.apple.com/search?term=${encodeURIComponent(q)}`, 'APPLE MUSIC');
+const artBox = (art, btn) => h('div', { class: 'song-art' }, art && h('img', { src: art, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }), btn);
+const songText = (t, ...more) => h('div', { class: 'song-txt' }, h('b', {}, t.name), h('small', {}, t.artist), more);
+
+// 詳細やカードに出すプレーヤー。choose：曲をえらんでいない記録で、書いた人に出す「曲をえらぶ」を押したとき（なければ出さない）
+function songPlayer(e, { choose } = {}) {
   const box = h('div', { class: 'song' });
+  const song = savedSong(e.song);
+  if (!song) {   // 曲をえらんでいない（前からの記録）：さがすリンクだけ
+    const name = e.song?.name ? `${e.song.name} ${e.song.artist || ''}`.trim() : e.title;
+    box.append(h('div', { class: 'song-links' }, choose && h('button', { type: 'button', class: 'chip', onclick: choose }, T('songs.pickASong')),
+      h('span', { class: 'muted' }, T('songs.fullSong')), appleSearch(name), searchLinks(name)));
+    return box;
+  }
   const key = `like:${e.id}`;
-  let tracks = [], i = 0;
-  const status = h('p', { class: 'muted' }, T('songs.lookingUpTheSong'));
-  box.append(status);
-  const render = () => {
-    const t = tracks[i];
-    if (!t) {
-      box.replaceChildren(h('p', { class: 'muted' }, T('songs.noPreviewFoundTryTitle')), musicLinks(songQuery(e.title)));
-      return;
-    }
-    const btn = h('button', { type: 'button', class: 'song-btn', 'aria-label': T('songs.preview'), onclick: () => playTrack(key, t) });
-    const bar = h('i', {});
+  const render = (t, art, playable) => {
+    const btn = playable && h('button', { type: 'button', class: 'song-btn', 'aria-label': T('songs.play', { title: t.name }), onclick: () => toggle(key, song.id) });
+    const bar = h('i', {}), note = h('small', { class: 'song-note' });
+    const full = playable && h('button', { type: 'button', class: 'chip', 'aria-label': T('songs.fullSongLabel'), onclick: connect }, T('songs.full'));
     const paint = () => {
-      const on = isPlaying(key) && audio.el.src === t.preview;
-      svgIcon(btn, on ? PAUSE : PLAY); btn.classList.toggle('on', on);
-      const el = audio.el;
-      bar.style.width = audio.key === key && el?.duration ? `${(el.currentTime / el.duration) * 100}%` : '0%';
+      const mine = now.key === key;
+      if (btn) paintBtn(btn, key);
+      bar.style.width = mine && now.duration ? `${Math.min(100, (now.time / now.duration) * 100)}%` : '0%';
+      note.textContent = !playable ? T('songs.notHere') : (mine && now.mode ? now.mode === 'full' : access?.full) ? T('songs.fullOnAppleMusic') : T('songs.previewFromAppleMusic');
+      if (full) full.hidden = !access || access.auth === 'authorized';
     };
-    onAudio(box, paint);
-    const others = tracks.length > 1;
+    onPlay(box, paint);
     box.replaceChildren(
-      h('div', { class: 'song-main' },
-        h('div', { class: 'song-art' }, t.art && h('img', { src: t.art, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }), btn),
-        h('div', { class: 'song-txt' }, h('b', {}, t.name), h('small', {}, t.artist),
-          h('span', { class: 'song-bar' }, bar), h('small', { class: 'song-note' }, T('songs.n30SecondPreview', { from: t.from })))),
-      h('div', { class: 'song-links' },
-        others && h('button', { type: 'button', class: 'chip', onclick: () => { if (audio.key === key) { audio.el.pause(); audio.key = null; } i = (i + 1) % tracks.length; setSongPick(e, i); render(); } }, T('songs.notThisOne')),
-        t.url && h('a', { class: 'chip', href: t.url, target: '_blank', rel: 'noopener' }, t.from.toUpperCase()),
-        fullSongLinks(`${t.name} ${t.artist}`)));
+      h('div', { class: 'song-main' }, playable && artBox(art, btn), songText(t, playable && h('span', { class: 'song-bar' }, bar), (playable || musicPlayer) && note)),
+      h('div', { class: 'song-links' }, full, t.url && link(t.url, 'APPLE MUSIC'), searchLinks(`${t.name} ${t.artist}`)));
     paint();
   };
-  songFor(e).then((r) => { tracks = r; i = Math.min(songPick(e), Math.max(0, r.length - 1)); render(); })
-    .catch(() => { box.replaceChildren(h('p', { class: 'muted' }, T('songs.couldntLookUpTheSong2')), musicLinks(songQuery(e.title))); });
+  render(song, null, !!musicPlayer);
+  if (musicPlayer) {
+    lookup(song.id).then((t) => render(t || song, t?.art, !!t), (err) => console.warn('music:', err?.message || err));
+    if (!access) readAccess().then(paintAll);
+  }
   return box;
 }
-// 足す・なおすときに、曲をえらぶ欄。さがした結果からタップでえらぶ（試聴して確かめられる）
+// 足す・なおすときに、曲をえらぶ欄。さがした結果からタップでえらぶ（流して確かめられる）
 // value：えらんである曲。query：はじめにさがす言葉（好きなもの の欄）。onPick(track | null)：えらんだ・外したとき
+let pickers = 0;
 function songPicker({ value, query = '', onPick }) {
-  let sel = value?.preview ? value : null, list = [], seq = 0, timer = 0, typed = false;
+  let sel = savedSong(value), list = [], seq = 0, timer = 0, typed = false;
   const input = h('input', { type: 'text', class: 'song-q', enterkeyhint: 'search', value: query,
     placeholder: T('songs.searchByTitleOrArtist'), 'aria-label': T('songs.searchForTheSong'),
-    oninput: () => { typed = true; find(400); },
-    onkeydown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); find(0); } } });
-  const status = h('p', { class: 'hint song-status' });
+    oninput: () => { typed = true; find(600); },
+    onkeydown: (ev) => { if (ev.key === 'Enter' && !ev.isComposing && ev.keyCode !== 229) { ev.preventDefault(); find(0); } } });
+  const status = h('p', { class: 'hint song-status', role: 'status' });
   const rows = h('div', { class: 'song-list' });
   const chosen = h('div', { class: 'song-chosen' });
   const root = h('div', { class: 'song-pick' }, chosen, input, status, rows);
-  const keyOf = (t) => `pick:${t.id}`;
+  const mine = `pick${++pickers}:`;   // 前に閉じた曲えらびの後始末で、こちらの曲を止めないように、ひとつずつ分ける
+  const keyOf = (t) => `${mine}${t.id}`;
+  let btns = [];
   const art = (t) => {
-    const btn = h('button', { type: 'button', class: 'song-btn', 'aria-label': T('songs.preview2', { name: t.name }),
-      onclick: (ev) => { ev.stopPropagation(); playTrack(keyOf(t), t); } });
-    btn.track = t;
-    return h('div', { class: 'song-art' }, t.art && h('img', { src: t.art, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }), btn);
+    const btn = musicPlayer && h('button', { type: 'button', class: 'song-btn', 'aria-label': T('songs.play', { title: t.name }),
+      onclick: (ev) => { ev.stopPropagation(); toggle(keyOf(t), t.id); } });
+    if (!btn) return null;   // 流せないところでは、ジャケットも出さない
+    btns.push([btn, keyOf(t)]);
+    return artBox(known.get(t.id)?.art, btn);
   };
-  const txt = (t) => h('span', { class: 'song-txt' }, h('b', {}, t.name), h('small', {}, t.artist));
-  const paint = () => root.querySelectorAll('.song-btn').forEach((b) => {
-    const on = isPlaying(keyOf(b.track)); svgIcon(b, on ? PAUSE : PLAY); b.classList.toggle('on', on);
-  });
-  onAudio(root, paint);
-  const stop = () => { if (audio.key?.startsWith('pick:')) { audio.el?.pause(); audio.key = null; } };
-  const choose = (t) => { stop(); sel = t; onPick(t); render(); };
+  const paint = () => btns.forEach(([b, key]) => paintBtn(b, key));
+  const stop = () => { if (now.key?.startsWith(mine)) stopSong(); };
+  onPlay(root, paint, stop);   // 画面を閉じたら、ためし聴きも止める（止めるボタンがなくなるので）
+  const choose = async (t) => { stop(); sel = t; render(); onPick({ ...t, sf: await storefront() }); };
   function render() {
+    btns = [];
     chosen.hidden = !sel; input.hidden = !!sel; status.hidden = !!sel; rows.hidden = !!sel;
     if (sel) {
-      chosen.replaceChildren(h('div', { class: 'song-main' }, art(sel), txt(sel)),
+      chosen.replaceChildren(h('div', { class: 'song-main' }, art(sel), songText(sel)),
         h('div', { class: 'song-links' },
           h('button', { type: 'button', class: 'chip', onclick: () => { stop(); sel = null; onPick(null); render(); if (input.value.trim()) find(0); input.focus(); } }, T('songs.change'))));
     } else {
       rows.replaceChildren(...list.map((t) => h('div', { class: 'song-row' }, art(t),
-        h('button', { type: 'button', class: 'song-choose', onclick: () => choose(t) }, txt(t), h('span', { class: 'chip' }, T('songs.pick'))))));
+        h('button', { type: 'button', class: 'song-choose', onclick: () => choose(t) }, songText(t), h('span', { class: 'chip' }, T('songs.pick'))))));
     }
     paint();
   }
@@ -256,28 +227,20 @@ function songPicker({ value, query = '', onPick }) {
       const q = input.value.trim(), my = ++seq;
       if (!q) { list = []; say(''); render(); return; }
       say(T('songs.searching'));
-      let found = null;
-      try { found = await searchSongs(q); } catch { found = null; }
-      if (my !== seq) return;
-      list = found || [];
-      say(!found ? T('songs.couldntSearchCheckYourConnection')
-        : !list.length ? T('songs.nothingFoundTryAddingThe')
-          : list[0].from === 'Deezer' ? T('songs.couldntReachAppleMusicSo')
-            : T('songs.toPreviewPickToChoose'));
+      let found = [], bad = '';
+      try { found = await searchSongs(q); } catch (e) { console.warn('music:', e?.message || e); bad = e?.message === 'too_many' ? T('songs.tooMany') : why(e); }
+      if (my !== seq || sel) return;
+      list = found;
+      say(bad || (!list.length ? T('songs.nothingFoundTryAddingThe') : musicPlayer ? T('songs.toPreviewPickToChoose') : ''));
       render();
     }, ms);
   }
   // 好きなもの の欄が変わったら、自分でさがす言葉を書きかえていないかぎり、それでさがし直す
   root.setQuery = (q) => { if (typed || sel || (q === input.value && list.length)) return; input.value = q; find(700); };
   render();
+  if (sel && musicPlayer) lookup(sel.id).then((t) => { if (t && sel?.id === t.id) render(); }, (e) => console.warn('music:', e?.message || e));
   if (!sel && query.trim()) find(0);
   return root;
 }
-// 保存する曲の中身（試聴の URL など、鳴らすのに要るものだけ）
-const songRow = (t) => (t ? { id: t.id, name: t.name, artist: t.artist, preview: t.preview, art: t.art, url: t.url, from: t.from } : null);
-// 曲の写真の候補：ジャケット写真
-async function songPhotos(q) {
-  try { return (await searchSongs(q)).filter((t) => t.art).slice(0, 4).map((t) => ({ url: t.art, title: `${t.name} / ${t.artist}`, from: t.from })); } catch { return []; }
-}
 
-export { songBadge, songPlayer, songPhotos, songPicker, songRow };
+export { songBadge, songPlayer, songPicker, songRow };

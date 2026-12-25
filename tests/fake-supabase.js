@@ -359,6 +359,19 @@ const FUNCTION_BODIES = {
     if (typeof q !== 'string' || !q.trim() || q.length > 200) return fnError(400, 'bad_request');
     return ok({ places: all.filter((p) => p.name.includes(q.trim())) });
   },
+  // 曲（supabase/functions/music と同じところで断る。1日の上限は数えず、window.__musicFull で届いたことにする）。
+  // 曲はページの中の window.__songs から返す。ほかの国にしかない曲は only に国を書く。頼まれた中身は window.__musicAsked に残す
+  music: ({ q, ids, sf } = {}) => {
+    if (!me()) return fnError(401, 'not_signed_in');
+    (window.__musicAsked ||= []).push({ q, ids, sf });
+    const all = (window.__songs || []).filter((s) => !s.only || s.only === sf).map(({ only, ...s }) => s);
+    if (ids !== undefined) {
+      if (!Array.isArray(ids) || !ids.length || ids.length > 50 || !ids.every((x) => /^\d{1,20}$/.test(x))) return fnError(400, 'bad_request');
+      return window.__musicFull ? fnError(429, 'too_many') : ok({ songs: all.filter((s) => ids.includes(s.id)) });
+    }
+    if (typeof q !== 'string' || !q.trim() || q.length > 200) return fnError(400, 'bad_request');
+    return window.__musicFull ? fnError(429, 'too_many') : ok({ songs: all.filter((s) => q.toLowerCase().includes(s.name.toLowerCase().split(' ')[0])) });
+  },
   // 買ったことを記録する（supabase/functions/verify-purchase と apply_transaction と同じところで断る）。
   // 本物は Apple の署名を確かめる。代役の StoreKit の取引は、署名のところが「zqxapple」
   'verify-purchase': ({ jws }) => {

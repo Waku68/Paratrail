@@ -32,6 +32,7 @@ node run.mjs ../www out-new            # 変更後
 - 一覧のカードは `cardsFlow`（`live` の組。`cards-*`）：よけいなボタンがない・どこを押してもひらく・曲の再生ではひらかない、ひとことの数、相手の記録は直せない、名前のない SECRET、消すと閉じる。
 - HOME の写真を大きく見る画面は `heroFlow`（`live` の組。`hero-ja-*`・`hero-en-*`）：押しても写真選びにならない・変える・消す、相手の写真は消せず、変えても残る、自分のを消すと相手のがまた出る、小さい画面にも入りきる、空の枠はすぐ写真選び。
 - PLACES と場所えらびは `mapFlow`（`live` の組。`places-*`）：地図は Apple の MapKit JS の代役（`fake-mapkit.js`）、場所さがしは代役の `maps`（`window.__places`）。Place ID だけを保存すること・座標が端末に残らないこと・まとめて引くこと・吹き出しがピンについてくること・見ていたところに戻ること・トークンがとれないときや上限のときの文。`realMapFlow`（`ONLY=map`）は、同じ画面を本物の Apple の地図で動かすためのもので、GitHub Actions の「Music check」から `MAPKIT_TOKEN` をつけて流す（手元ではつけずに代役で流せる）
+- 曲は `songFlow`（`live` の組。`song-*`）：曲は代役の `music`（`window.__songs`）、流すのは代役の `MusicPlugin`（`fakeCapacitor` の `Music`。`window.__native.music` で契約・許可・失敗を変える）。まとめて1回で引くこと、試聴・全曲・止める・終わる、保存する中身に試聴とジャケットの URL が入らないこと、この国にない曲、ブラウザでは流せないこと
 - ライセンスの画面は `licenseFlow`（`licenses-*`）、はじめの言語・地図のはじめの場所・お試しモードの名前（端末に合わせる）は `deviceFlow`（`newPage` の `locale`・`zone`）
 - 下のタブをえらぶ設定は `tabsFlow`（`tabs-*`）：設定で変えるとその場で変わる・書きかけの名前が消えない・Preferences に入る・開きなおしても残る、タブにないものが MORE に入る、LIKES・VALUES のボードの画面と戻るリンク、ツアーの手順の数、おかしな控えのときははじめのタブ、NEW の点の場所。
 - 画面が出ないまま止まったとき（`index.html` の読みこみ前のスクリプト）は `bootFlow`（`boot-*`）：ふつうに開いたら何も出ない、文法のまちがい・読めないファイルで止まったらエラーと `CHECK PAGE →`、遅れて画面が出たら消える。8 秒待つのを何回かするので 40 秒ほどかかる。

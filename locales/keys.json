@@ -725,43 +725,49 @@
     "desc": "同期：送れなかった記録があったときの説明（理由がわからないとき。書いた・なおした・消した分は残っていない）"
   },
   "songs.play": {
-    "desc": "読み上げの名前：好きな曲のカードの再生ボタン",
+    "desc": "読み上げの名前：曲の再生ボタン（ボードのカード・記録の詳細・曲えらびの候補）",
     "params": {
       "title": "曲の名前"
     }
   },
-  "songs.noPreviewFound": {
-    "desc": "曲：試聴できる曲が見つからなかったときのお知らせ"
-  },
-  "songs.tryTitleArtistAsThe": {
-    "desc": "曲：見つからなかったときの説明"
-  },
-  "songs.couldntLookUpTheSong": {
-    "desc": "曲：曲をさがせなかったときのお知らせ"
-  },
   "songs.fullSong": {
     "desc": "曲：全曲を聴けるサービスへのリンクの前の字"
   },
-  "songs.lookingUpTheSong": {
-    "desc": "曲：試聴の曲をさがしているあいだの字"
+  "songs.notHere": {
+    "desc": "曲：えらんである曲が、見ている人の国の Apple Music にないとき（詳細の小さな字と、ボードで再生を押したときのお知らせ）"
   },
-  "songs.noPreviewFoundTryTitle": {
-    "desc": "曲：記録の詳細で、試聴できる曲が見つからなかったときの字"
+  "songs.noPreview": {
+    "desc": "曲：再生を押したけれど、試聴のない曲だったときのお知らせ"
   },
-  "songs.preview": {
-    "desc": "読み上げの名前：記録の詳細の試聴ボタン"
+  "songs.couldntPlay": {
+    "desc": "曲：再生に失敗したときのお知らせ"
   },
-  "songs.n30SecondPreview": {
-    "desc": "曲：試聴の下の小さな字",
-    "params": {
-      "from": "試聴の出どころ（Apple Music・Deezer）"
-    }
+  "songs.tooMany": {
+    "desc": "曲：1日にさがす・読みこむ回数の上限に届いたとき（曲えらびの字と、再生のお知らせ）"
   },
-  "songs.notThisOne": {
-    "desc": "曲：ほかの候補の曲にかえるボタン"
+  "songs.couldntConnect": {
+    "desc": "曲：FULL SONG を押したけれど、許可の窓を出せなかったときのお知らせ"
   },
-  "songs.couldntLookUpTheSong2": {
-    "desc": "曲：記録の詳細で、通信できず曲をさがせなかったときの字"
+  "songs.notAllowed": {
+    "desc": "曲：FULL SONG を押したけれど、iOS で許可していないときのお知らせの題"
+  },
+  "songs.allowInSettings": {
+    "desc": "曲：許可していないときのお知らせの説明。設定の項目の名前は iOS の表示に合わせる"
+  },
+  "songs.needsSubscription": {
+    "desc": "曲：許可したけれど、Apple Music を契約していないときのお知らせの題"
+  },
+  "songs.previewStillPlays": {
+    "desc": "曲：契約していないときのお知らせの説明"
+  },
+  "songs.fullSongLabel": {
+    "desc": "読み上げの名前：FULL SONG のボタン（押すと iOS の許可の窓が出る）"
+  },
+  "songs.fullOnAppleMusic": {
+    "desc": "曲：全曲を流せる人の、曲の下の小さな字"
+  },
+  "songs.previewFromAppleMusic": {
+    "desc": "曲：試聴だけの人の、曲の下の小さな字"
   },
   "songs.searchByTitleOrArtist": {
     "desc": "曲えらび：検索の欄の薄い字"
@@ -769,23 +775,11 @@
   "songs.searchForTheSong": {
     "desc": "読み上げの名前：曲えらびの検索の欄"
   },
-  "songs.preview2": {
-    "desc": "読み上げの名前：曲えらびの候補の試聴ボタン",
-    "params": {
-      "name": "曲の名前"
-    }
-  },
   "songs.searching": {
     "desc": "曲えらび：検索しているあいだの字"
   },
-  "songs.couldntSearchCheckYourConnection": {
-    "desc": "曲えらび：通信できず検索できなかったときの字"
-  },
   "songs.nothingFoundTryAddingThe": {
     "desc": "曲えらび：見つからなかったときの字"
-  },
-  "songs.couldntReachAppleMusicSo": {
-    "desc": "曲えらび：Apple Music につながらず、予備の Deezer の結果を出したときの字"
   },
   "songs.toPreviewPickToChoose": {
     "desc": "曲えらび：候補が出たときの説明（PICK はボタンの字のまま）"
@@ -1906,6 +1900,14 @@
   },
   "songs.pick": {
     "desc": "曲えらび：さがした曲の行の、この曲にするボタン",
+    "english": true
+  },
+  "songs.full": {
+    "desc": "曲：Apple Music で全曲を聴けるようにするボタン（まだ許可していない人にだけ出る）",
+    "english": true
+  },
+  "songs.pickASong": {
+    "desc": "曲：曲をえらんでいない記録の詳細で、書いた人に出る、曲をえらぶ画面をひらくボタン",
     "english": true
   },
   "shell.backToMore": {

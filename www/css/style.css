@@ -365,7 +365,8 @@ dialog.detail .mbody { padding-bottom: 20px; }
 .card.tap { position: relative; }
 .card-open { position: absolute; inset: 0 -8px -11px; z-index: 1; border: none; border-radius: 6px; padding: 0; background: transparent; transition: background .15s; }
 .card-open:active { background: rgb(var(--navy-rgb) / .08); }
-.card.tap .song { position: relative; z-index: 2; }
+.card.tap .song { position: relative; z-index: 2; pointer-events: none; }   /* 曲名の所を押したら詳細。ボタンとリンクだけ別に押せる */
+.card.tap .song :is(button, a) { pointer-events: auto; }
 .card-talk { display: flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 800; }
 .card-talk svg { width: 17px; height: 17px; }
 .empty { border: 1.5px dashed var(--navy); padding: 22px 16px; text-align: center; margin-top: 22px; }
@@ -789,7 +790,9 @@ dialog.ask.closing::backdrop { animation: fade .15s ease reverse forwards; }
 .places-top > .head { grid-row: 1; grid-column: 1; margin: 0; position: relative; z-index: 3; pointer-events: none; }
 /* 見出しの帯：地図の上にかぶせて、地図を触れないようにする（ここをなぞるとページがスクロール） */
 .places-top > .places-shield { grid-row: 1; grid-column: 1; position: relative; z-index: 2; margin: 0 -24px; }
-.places-top > .places-spacer { grid-row: 2; grid-column: 1; height: calc(min(calc(100vw - 48px), 432px) - 40px); margin-top: 20px; }
+/* 地図の高さ。画面の低い機種（SE など）では、しぼりこみのボタンが下のタブに隠れないところで止める */
+.places-top > .places-spacer { --w: min(calc(100vw - 48px), 432px); grid-row: 2; grid-column: 1; margin-top: 20px;
+  height: min(calc(var(--w) + 24px), max(calc(var(--w) - 40px), calc(100vh - 332px - env(safe-area-inset-top) - env(safe-area-inset-bottom)))); }
 .places-top > .legend { grid-row: 3; grid-column: 1; position: relative; z-index: 3; margin: 0 -24px; padding: 6px 24px 14px; }
 .places-top > .chips { grid-row: 4; grid-column: 1; margin: 2px 0 0; }
 .places-top > .chips .chip { background: var(--paper); }

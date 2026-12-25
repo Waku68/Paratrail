@@ -222,7 +222,7 @@ jobs:
             [ -f "$APP/capacitor.config.json" ] || { echo "error: アーカイブのアプリに capacitor.config.json がない"; exit 1; }
             same "$(pb CFBundleIdentifier "$APP/Info.plist")" "com.waku68.paratrail" "アプリの ID"
             # これがないと、共有シートに「画像を保存」が出ない（カメラは撮るときに要る）
-            for k in NSPhotoLibraryAddUsageDescription NSCameraUsageDescription; do
+            for k in NSPhotoLibraryAddUsageDescription NSCameraUsageDescription NSAppleMusicUsageDescription; do
               pb "$k" "$APP/Info.plist" > /dev/null || { echo "error: アプリの Info.plist に $k がない"; exit 1; }
             done
             # 許可を求める文は言語ごと（ja・en・ko の InfoPlist.strings）。どの言語にも合わない端末では英語（CFBundleDevelopmentRegion）。
@@ -231,7 +231,7 @@ jobs:
             for l in ja en ko; do
               f="$APP/$l.lproj/InfoPlist.strings"
               [ -f "$f" ] || { echo "error: アプリに $l.lproj/InfoPlist.strings がない"; exit 1; }
-              for k in NSCameraUsageDescription NSPhotoLibraryAddUsageDescription; do
+              for k in NSCameraUsageDescription NSPhotoLibraryAddUsageDescription NSAppleMusicUsageDescription; do
                 v=$(plutil -extract "$k" raw -o - "$f" 2>/dev/null) || { echo "error: $l.lproj/InfoPlist.strings に $k がない"; exit 1; }
                 case "$v" in ""|*" / "*) echo "error: $l.lproj の $k が空か、言語がまざっている：$v"; exit 1 ;; esac
                 [ "$l" != en ] || same "$(pb "$k" "$APP/Info.plist")" "$v" "Info.plist と en.lproj の $k"

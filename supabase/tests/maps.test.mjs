@@ -1,4 +1,4 @@
-// 場所さがしのサーバー側（20261222130000_places.sql・Edge Functions の maps と maps-token）。
+// 場所さがしと曲のサーバー側（20261222130000_places.sql・20261225120000_music.sql・Edge Functions の maps・maps-token・music）。
 // CI には Apple の鍵がないので、本物の答えの手前（ログイン・頼み方のまちがい・1日の上限・鍵がないとき）までを見る。
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -60,5 +60,21 @@ test('maps・maps-token：ログインしていないと 401、頼み方がち�
   for (const [name, body] of [['maps', { q: '水族館', lang: 'ja', near: { lat: 35, lng: 139 } }], ['maps', { ids: ['IA'] }], ['maps-token', {}]]) {
     const r = await fn(name, B.token, body);
     assert.deepEqual([r.status, r.json?.error], [503, 'maps_not_configured'], name);
+  }
+});
+
+test('music：ログインしていないと 401、頼み方がちがうと 400、上限（地図とは別に数える）なら 429、鍵がなければ 503', async () => {
+  assert.equal((await fn('music', null, { q: 'x' })).status, 401);
+  for (const body of [{}, { q: '  ' }, { q: 'x'.repeat(201) }, { ids: [] }, { ids: '1' }, { ids: ['1,2'] }, { ids: ['a'] }, { ids: [1] }, { ids: Array(51).fill('1') }]) {
+    const r = await fn('music', B.token, body);
+    assert.deepEqual([r.status, r.json?.error], [400, 'bad_request'], JSON.stringify(body).slice(0, 40));
+  }
+  const day = new Date().toISOString().slice(0, 10);
+  assert.ok((await admin('/rest/v1/maps_usage', { method: 'POST', body: { user_id: A.id, day, kind: 'song_search', n: 300 } })).status < 300);
+  const full = await fn('music', A.token, { q: '曲', sf: 'jp' });   // A は、場所さがしも曲さがしも上限
+  assert.deepEqual([full.status, full.json?.error], [429, 'too_many']);
+  for (const [who, body] of [[B, { q: '曲', sf: 'jp' }], [B, { q: '曲', sf: '../' }], [A, { ids: ['1440873107'], sf: 'jp' }]]) {
+    const r = await fn('music', who.token, body);
+    assert.deepEqual([r.status, r.json?.error], [503, 'music_not_configured'], JSON.stringify(body));
   }
 });

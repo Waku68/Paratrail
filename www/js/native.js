@@ -237,6 +237,31 @@ export const storeKit = storePlugin && {
   onTransaction(cb) { storePlugin.addListener?.('transaction', cb); },
 };
 
+/* ---------- 曲を流す（設計書 §8.4） ----------
+   アプリでは自作の MusicPlugin.swift。契約していて許可した人は全曲、ほかの人は試聴。ブラウザでは流せないので null（画面はボタンを出さない）。
+   画面のテストだけは、代役の window.Capacitor.Plugins.Music を使う */
+const musicPlugin = isApp
+  ? (P.Music ?? {
+    ...Object.fromEntries(['status', 'connect', 'play', 'pause', 'resume', 'stop'].map((m) => [m, (o) => Cap.nativePromise('Music', m, o || {})])),
+    addListener: (eventName, cb) => Cap.nativeCallback?.('Music', 'addListener', { eventName }, cb),
+  })
+  : (Cap?.Plugins?.Music ?? null);
+export const musicPlayer = musicPlugin && {
+  // { auth: 'authorized'・'notDetermined'・'denied', full, region }。許可は聞かない。読めなければ、まだ聞いていないのと同じ
+  async status() {
+    try { return await within(musicPlugin.status(), 15000, 'music status'); } catch (e) { console.warn('music status:', msg(e)); return { auth: 'notDetermined', full: false, region: '' }; }
+  },
+  connect: () => within(musicPlugin.connect(), 10 * 60000, 'music connect'),   // iOS の許可の窓を出す
+  // { mode: 'full'・'preview' }。次の曲を押して取りやめになったら null。失敗したら投げる
+  async play(id, preview) {
+    try { return await within(musicPlugin.play({ id, ...(preview ? { preview } : {}) }), 30000, 'music play'); } catch (e) { if (e?.code === 'CANCELED') return null; throw e; }
+  },
+  pause: () => within(musicPlugin.pause(), 5000, 'music pause'),
+  resume: () => within(musicPlugin.resume(), 15000, 'music resume'),
+  stop: () => within(musicPlugin.stop(), 5000, 'music stop').catch((e) => console.warn('music stop:', msg(e))),
+  onState(cb) { musicPlugin.addListener?.('state', cb); },   // { playing, time, duration, ended, failed? }
+};
+
 /* ---------- 振動（設計書 §3.8。効果音はつけない） ----------
    Apple の用意した型だけを使う。haptic(型)：
    select＝えらんだ（気分の5段階）、lift＝ボードの写真の長押し・動かしはじめ、drop＝ボードの写真を置いた、
