@@ -26,6 +26,8 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<!-- 許可を求める文。言語ごとの文は ja.lproj・en.lproj・ko.lproj の InfoPlist.strings（ここは英語の控え。中身は en.lproj とそろえる） -->
+	<key>NSAppleMusicUsageDescription</key>
+	<string>Paratrail uses Apple Music to play full songs from your entries.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Paratrail uses the camera so you can take photos for your entries.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>

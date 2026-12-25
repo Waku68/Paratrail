@@ -365,7 +365,8 @@ dialog.detail .mbody { padding-bottom: 20px; }
 .card.tap { position: relative; }
 .card-open { position: absolute; inset: 0 -8px -11px; z-index: 1; border: none; border-radius: 6px; padding: 0; background: transparent; transition: background .15s; }
 .card-open:active { background: rgb(var(--navy-rgb) / .08); }
-.card.tap .song { position: relative; z-index: 2; }
+.card.tap .song { position: relative; z-index: 2; pointer-events: none; }   /* 曲名の所を押したら詳細。ボタンとリンクだけ別に押せる */
+.card.tap .song :is(button, a) { pointer-events: auto; }
 .card-talk { display: flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 800; }
 .card-talk svg { width: 17px; height: 17px; }
 .empty { border: 1.5px dashed var(--navy); padding: 22px 16px; text-align: center; margin-top: 22px; }

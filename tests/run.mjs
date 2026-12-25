@@ -93,9 +93,12 @@ function seed(a, b, photo) {
   const comments = [C(entries[0].id, b, 'また行こう'), C(entries[0].id, a, 'うん'), C(entries[5].id, b, '覚えててくれた')];
   return { entries, moods, comments };
 }
-const ITUNES = { results: [
-  { trackId: 1, trackName: 'Wonderwall', artistName: 'Oasis', previewUrl: 'https://audio.example/1.m4a', artworkUrl100: 'https://img.example/a/100x100bb.jpg', trackViewUrl: 'https://music.apple.com/1' },
-  { trackId: 2, trackName: 'Wonderwall (Live)', artistName: 'Oasis', previewUrl: 'https://audio.example/2.m4a', artworkUrl100: 'https://img.example/b/100x100bb.jpg', trackViewUrl: 'https://music.apple.com/2' }] };
+// 代役の Apple Music の曲（fake-supabase.js の music が返す）
+const SONGS = [
+  { id: '1', name: 'Wonderwall', artist: 'Oasis', url: 'https://music.apple.com/jp/song/1', preview: 'https://audio.example/1.m4a', art: 'https://img.example/a/600x600bb.jpg' },
+  { id: '2', name: 'Wonderwall (Live)', artist: 'Oasis', url: 'https://music.apple.com/jp/song/2', preview: 'https://audio.example/2.m4a', art: 'https://img.example/b/600x600bb.jpg' },
+  { id: '3', name: 'Wonderwall (No preview)', artist: 'Oasis', url: 'https://music.apple.com/jp/song/3', preview: null, art: 'https://img.example/c/600x600bb.jpg' },
+  { id: '4', name: 'Elsewhere', artist: 'Zqx', url: 'https://music.apple.com/us/song/4', preview: 'https://audio.example/4.m4a', art: 'https://img.example/d/600x600bb.jpg', only: 'us' }];
 
 const errors = [];
 // 流れが途中で落ちると、その先で待っていたもの（ダウンロード待ちなど）があとで時間切れになる。ここで落ちると結果が出ないので、エラーとして残して続ける
@@ -145,8 +148,8 @@ async function newPage(browser, mode, lang, { apple = true, tour = false, locale
   const live = { profiles: [{ id: U1, display_name: 'ao', notify: false }, { id: U2, display_name: 'haru', notify: false }],
     couples: [COUPLE], couple_members: [U1, U2].map((user_id) => ({ couple_id: C1, user_id, joined_at: COUPLE.created_at, left_at: null })),
     ...inCouple(seed(U1, U2, `${C1}/${U1}/p.jpg`)) };
-  await page.addInitScript(({ mode, lang, demo, live, schema, limits, tour }) => {
-    window.__schema = schema; window.__limits = limits;
+  await page.addInitScript(({ mode, lang, demo, live, schema, limits, tour, songs }) => {
+    window.__schema = schema; window.__limits = limits; window.__songs = songs;
     let n = 0; crypto.randomUUID = () => `99999999-0000-4000-8000-${String(++n).padStart(12, '0')}`;
     let s = 42; Math.random = () => { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296; };
     if (!sessionStorage.getItem('seeded')) {
@@ -156,7 +159,7 @@ async function newPage(browser, mode, lang, { apple = true, tour = false, locale
       if (!tour) localStorage.setItem('paratrail-tour', 'done');
     }
     window.__seed = live;
-  }, { mode, lang, demo, live, schema: SCHEMA, limits: LIMITS, tour });
+  }, { mode, lang, demo, live, schema: SCHEMA, limits: LIMITS, tour, songs: SONGS });
   if (mode === 'live' && apple) await page.addInitScript(appleStandIn);
   page.on('pageerror', (e) => errors.push(`[${mode}/${lang}] pageerror: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text())) errors.push(`[${mode}/${lang}] console: ${m.text()}`); });
@@ -182,13 +185,9 @@ async function newPage(browser, mode, lang, { apple = true, tour = false, locale
     if (url.hostname === 'esm.sh' && url.pathname.includes('supabase')) return route.fulfill({ status: 200, contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: fs.readFileSync(path.join(here, 'fake-supabase.js'), 'utf8') });
     if (process.env.EXTRA && url.hostname === 'esm.sh' && url.pathname.includes('jszip')) return route.fulfill({ status: 200, contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: fs.readFileSync(path.join(here, 'node_modules/jszip/dist/jszip.min.js'), 'utf8') + '\nexport default window.JSZip;' });
     // Apple の地図（MapKit JS）は、代役（fake-mapkit.js）。MAPKIT_TOKEN があるときだけ本物（realMapFlow。scripts/mapkit-check.mjs から）
-    if (process.env.MAPKIT_TOKEN && /\.(apple-mapkit|apple)\.com$/.test(url.hostname) && url.hostname !== 'itunes.apple.com') return route.continue();
+    if (process.env.MAPKIT_TOKEN && /\.(apple-mapkit|apple)\.com$/.test(url.hostname)) return route.continue();
     if (url.href === 'https://cdn.apple-mapkit.com/mk/6/mapkit.core.js') return route.fulfill({ status: 200, contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: fs.readFileSync(path.join(here, 'fake-mapkit.js'), 'utf8') });
     if (url.hostname === 'fake.supabase.co' || url.hostname === 'img.example') return route.fulfill({ status: 200, contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: PX });
-    if (url.hostname === 'itunes.apple.com') {
-      const cb = url.searchParams.get('callback');
-      return cb ? route.fulfill({ status: 200, contentType: 'text/javascript', body: `${cb}(${JSON.stringify(ITUNES)})` }) : json(ITUNES);
-    }
     if (/wikipedia\.org|wikimedia\.org/.test(url.hostname)) return json({});
     return route.abort();
   });
@@ -270,9 +269,7 @@ async function demoFlow(browser, lang) {
   await page.locator('dialog[open] .talk .c button').last().click(); await page.locator('dialog.ask[open] .btn').first().click(); await snap('detail-comment-deleted');
   await page.locator('dialog[open] .x').click(); await page.waitForTimeout(300);
   await page.locator('.cork-board .pol', { hasText: 'Wonderwall' }).click({ delay: 600 }); await snap('detail-song', 900);
-  await page.locator('dialog[open] .song .chip').first().click(); await snap('detail-song-next');
   await page.locator('dialog[open] .x').click(); await page.waitForTimeout(300);
-  await page.locator('.cork-board .song-play').first().click(); await snap('song-badge-tap', 600);
   // MORE の + ADD（Values / Days）
   await page.locator('li', { hasText: 'Values' }).locator('button', { hasText: '+ ADD' }).click(); await snap('value-form');
   await fillForm(page, { title: '将来住みたい場所', body: '海の近く' }); await submit(page); await snap('value-added');
@@ -1867,6 +1864,24 @@ function fakeCapacitor() {
           addListener: (name, cb) => { if (name === 'transaction') S.listeners.push(cb); return later({ remove() {} }); },
         };
       })(),
+      // 曲（MusicPlugin.swift）。window.__native.music の status・after（connect のあとの status）・fail（play のエラーの code）で答えを変える。
+      // state(…)：進みぐあいの知らせを届ける
+      Music: (() => {
+        const M = N.music = { status: { auth: 'notDetermined', full: false, region: 'jp' }, after: null, fail: null, calls: [], listeners: [] };
+        M.state = (s) => M.listeners.forEach((f) => f({ playing: true, ended: false, time: 0, duration: 0, ...s }));
+        const call = (name) => () => { M.calls.push(name); return later(); };
+        return {
+          status: () => later({ ...M.status }),
+          connect: () => { M.calls.push('connect'); if (M.after) M.status = M.after; return later({ ...M.status }); },
+          play: ({ id, preview }) => {
+            M.calls.push(`play:${id}:${preview ? 'url' : '-'}`);
+            if (M.fail) return failCode(M.fail, 'music failed (test)');
+            return M.status.full ? later({ mode: 'full' }) : preview ? later({ mode: 'preview' }) : failCode('NO_PREVIEW', 'no preview (test)');
+          },
+          pause: call('pause'), resume: call('resume'), stop: call('stop'),
+          addListener: (name, cb) => { if (name === 'state') M.listeners.push(cb); return later({ remove() {} }); },
+        };
+      })(),
       ...(apple && { AppleSignIn: apple }),
     },
   };
@@ -2979,12 +2994,115 @@ async function cardsFlow(browser) {
   const at = await card('zqx相手の').locator('.card-talk svg').boundingBox(); await page.mouse.click(at.x + 5, at.y + 5); await page.waitForTimeout(400);
   check(await dlg.count() === 1, 'カードの下のほうを押しても、ひらかない'); await closeCard(page);
   await card('Wonderwall').locator('.song button').first().click(); await page.waitForTimeout(400);
-  check(await dlg.count() === 0, '曲のボタンを押したら、詳細がひらいた');
+  check(await page.locator('dialog.modal[open] .song-pick').count() === 1 && await dlg.count() === 0, '曲の PICK A SONG を押しても、えらぶ画面がひらかない');
+  await page.locator('dialog.modal[open] .x').click(); await page.waitForTimeout(350);
   // 自分の記録：写真を足す・直す・消すは詳細の中。消したら詳細も閉じる
   await openCard(page, 'zqx自分の'); check(await dlg.locator('button', { hasText: /^(ADD PHOTO|EDIT|DELETE)$/ }).count() === 3, '自分の記録の詳細に、写真を足す・直す・消すがそろっていない'); await snap('mine');
   await dlg.locator('button', { hasText: 'DELETE' }).click(); await page.waitForTimeout(400); await page.locator('dialog.ask[open] .btn.danger').click(); await page.waitForTimeout(1200);
   check(await dlg.count() === 0 && await card('zqx自分の').count() === 0, '消したのに、詳細か一覧に残っている');
   await ctx.close();
+}
+
+// 曲（設計書 §8.4、docs/phase3.md の 9）：アプリの中（代役の MusicPlugin）と、ブラウザ（流せない）
+async function songFlow(browser) {
+  const { ctx, page } = await newPage(browser, 'live', 'ja');
+  await page.addInitScript(fakeCapacitor);
+  const snap = snapper(page, 'song-ja');
+  const check = (ok, msg) => { if (!ok) errors.push(`[song] ${msg}`); };
+  const dlg = page.locator('dialog[open]:not(.ask)');
+  const played = () => page.evaluate(() => window.__native.music.calls.splice(0).join());
+  const asked = () => page.evaluate(() => (window.__musicAsked || []).splice(0));
+  const saved = (t) => page.evaluate((t) => window.__fake.tables.entries.find((e) => e.title === t)?.song, t);
+  const music = (o) => page.evaluate((o) => Object.assign(window.__native.music, o), o);
+  const state = (o) => page.evaluate((o) => window.__native.music.state(o), o);
+  const told = async () => { const t = await page.locator('dialog.ask[open]').textContent({ timeout: 1500 }).catch(() => ''); if (t) await page.locator('dialog.ask[open] .btn').first().click(); await page.waitForTimeout(300); return t; };
+  const close = async () => { await page.locator('dialog[open] .x').click(); await page.waitForTimeout(300); };
+  await page.goto(BASE); await page.waitForTimeout(900); await signIn(page); await page.waitForTimeout(1200);
+  await page.evaluate(([C1, U1]) => { const base = { section: 'like', category: '曲', body: '', date: null, lat: null, lng: null, photo: null, couple_id: C1, author: U1, created_at: '2026-11-28T00:20:00.000Z' };
+    const old = (id, name) => ({ id, name, artist: 'Oasis', art: 'https://img.example/old.jpg', preview: 'https://audio.example/old.m4a', url: 'https://music.apple.com/x', from: 'Apple Music' });
+    window.__fake.tables.entries.push({ ...base, id: 'eeeeeeee-0000-4000-8000-000000000001', title: 'zqx前の', song: old(2, 'Wonderwall (Live)') },
+      { ...base, id: 'eeeeeeee-0000-4000-8000-000000000002', title: 'zqx予備', song: { ...old(77, 'Zqx Deezer'), from: 'Deezer' } },
+      { ...base, id: 'eeeeeeee-0000-4000-8000-000000000003', title: 'zqxほかの国', song: { provider: 'apple', id: '4', name: 'Elsewhere', artist: 'Zqx', url: 'https://music.apple.com/us/song/4', sf: 'us' } });
+    window.__fake.emit('entries', { id: 'x', couple_id: C1 }); }, [C1, U1]);
+  await page.waitForTimeout(1200);
+  // 一覧：4つのカードの曲を、1回でまとめて引く。前の形（Apple Music）は番号で引ける。Deezer のもの・えらんでいないものは引かない
+  await go(page, '#/more/like'); await page.waitForTimeout(900);
+  const a1 = await asked();
+  check(a1.length === 1 && a1[0].sf === 'jp' && [...a1[0].ids].sort().join() === '2,4', `一覧の曲の引き方がちがう（${JSON.stringify(a1)}）`);
+  const inCard = (t) => page.locator('.card', { hasText: t }).locator('.song');
+  check(await inCard('zqx前の').locator('img').getAttribute('src') === 'https://img.example/b/600x600bb.jpg', '前の形の曲に、引いたジャケットが出ない');
+  check(await inCard('zqxほかの国').locator('.song-btn, img').count() === 0 && (await inCard('zqxほかの国').textContent()).includes('この国の'), 'この国で聴けない曲に、再生かジャケットが出ている');
+  check(await inCard('zqx予備').locator('button').textContent() === 'PICK A SONG', 'Deezer の曲に PICK A SONG が出ない');
+  await snap('list');
+  // 試聴：流す → 進む → 止める → 続き → 終わる。押しただけでは許可を聞かない
+  const btn = inCard('zqx前の').locator('.song-btn');
+  await btn.click(); await page.waitForTimeout(300);
+  check(await played() === 'play:2:url' && await btn.evaluate((b) => b.classList.contains('on')), '▶ で試聴が流れない');
+  await state({ time: 15, duration: 30 });
+  check(await inCard('zqx前の').locator('.song-bar i').evaluate((b) => b.style.width) === '50%', '進みぐあいの線が出ない');
+  await btn.click(); await page.waitForTimeout(200); await btn.click(); await page.waitForTimeout(200);
+  check(await played() === 'pause,resume', '止める・続きから、がちがう');
+  await state({ playing: false, ended: true }); await page.waitForTimeout(100);
+  check(!await btn.evaluate((b) => b.classList.contains('on')), '終わったのに、流れている見た目のまま');
+  // 全曲：許可の窓 → 断った・契約がない・契約がある
+  const full = inCard('zqx前の').locator('button', { hasText: 'FULL SONG' });
+  await music({ after: { auth: 'authorized', full: true, region: 'us' } });
+  await full.click(); await page.waitForTimeout(400);
+  check(await played() === 'connect' && await full.isHidden() && (await inCard('zqx前の').textContent()).includes('全曲'), '許可したのに、全曲にならない');
+  await asked(); await btn.click(); await page.waitForTimeout(300);
+  const a2 = await asked();
+  check(await played() === 'play:2:url' && a2[0]?.sf === 'us', `全曲：国を取りなおしていない（${JSON.stringify(a2)}）`);
+  await state({ time: 60, duration: 240 });
+  // 画面をはなれても、同じ曲の続き。別の曲を押したら入れかわる。流せない・試聴がないときは知らせる
+  await music({ status: { auth: 'authorized', full: false, region: 'jp' }, fail: 'FAILED' });
+  await state({ playing: false, ended: true }); await btn.click();
+  check((await told()).includes('流せませんでした'), '流せなかったのに、知らせがない');
+  await music({ fail: null }); await played();
+  // 曲をえらぶ：さがす → 試聴 → PICK → 保存。ID と曲名だけが入る（ジャケット・試聴の URL は入らない）。写真の候補にもならない
+  await asked(); await inCard('zqx予備').locator('button').click(); await page.waitForTimeout(400);
+  await dlg.locator('.song-q').fill('Wonderwall'); await page.waitForTimeout(1100); await snap('pick');
+  const rows = dlg.locator('.song-row');
+  check(await rows.count() === 3 && await rows.first().locator('img').count() === 1, `候補がちがう（${await rows.count()}）`);
+  await rows.nth(2).locator('.song-btn').click();
+  check((await told()).includes('試聴がありません'), '試聴のない曲で、知らせがない');
+  await rows.first().locator('.song-btn').click(); await page.waitForTimeout(300); await played();
+  await rows.first().locator('.song-choose').click(); await page.waitForTimeout(400);
+  check((await played()).includes('stop'), 'えらんだのに、試聴が止まらない');
+  const arts = await dlg.locator('img[src*="img.example"]:visible').evaluateAll((l) => l.map((x) => x.closest('.song-chosen') ? 'song' : x.parentElement.className));
+  check(arts.join() === 'song', `ジャケットが写真の候補に出ている（${arts}）`); await snap('picked');
+  await submit(page); await page.waitForTimeout(900);
+  const row = await saved('zqx予備');
+  check(JSON.stringify(row) === JSON.stringify({ provider: 'apple', id: '1', name: 'Wonderwall', artist: 'Oasis', url: 'https://music.apple.com/jp/song/1', sf: 'us' }), `保存した中身がちがう（${JSON.stringify(row)}）`);
+  // 上限に届いた・つながらない
+  await inCard('Wonderwall Oasis').locator('button', { hasText: 'PICK A SONG' }).click(); await page.waitForTimeout(400);
+  await page.evaluate(() => { window.__musicFull = true; });
+  await dlg.locator('.song-q').fill('Wonderwall x'); await page.waitForTimeout(1000);
+  check((await dlg.locator('.song-status').textContent()).includes('回数'), '上限に届いたときの字がちがう');
+  await page.evaluate(() => { window.__musicFull = false; });
+  // ためし聴きしたまま閉じたら止まる
+  await dlg.locator('.song-q').fill('Wonderwall'); await page.waitForTimeout(1000);
+  await rows.first().locator('.song-btn').click(); await page.waitForTimeout(300);
+  check(await played() === 'play:1:url', '前に閉じた曲えらびのせいで、ためし聴きが止まる');
+  await close(); await state({ time: 3, duration: 30 }); await page.waitForTimeout(100);
+  { const p = await played(); check(p === 'stop', `閉じたのに、ためし聴きが止まらない（${p}）`); }
+  // 詳細
+  await openCard(page, 'zqx予備'); await page.waitForTimeout(400); check(await dlg.locator('.song-btn').count() === 1, '詳細に再生が出ない'); await snap('detail'); await close();
+  // ボードの小さなボタン：詳細はひらかない
+  await go(page, '#/more'); await page.waitForTimeout(300);
+  for (const b of await page.locator('button.acc-head').all()) await b.click();
+  await page.waitForTimeout(700); await played();
+  await page.locator('.cork-board .pol', { hasText: 'zqx前の' }).locator('.song-play').click(); await page.waitForTimeout(400);
+  check((await played()).startsWith('play:2') && await dlg.count() === 0, 'ボードの再生がちがう'); await snap('board');
+  await ctx.close();
+  // ブラウザ：流せないので、ボタンもジャケットも出さない（リンクだけ）
+  const b = await newPage(browser, 'live', 'en', { locale: 'en-US' });
+  await b.page.goto(BASE); await b.page.waitForTimeout(900); await signIn(b.page); await b.page.waitForTimeout(1200);
+  await b.page.evaluate(() => { const e = window.__fake.tables.entries.find((x) => x.title === 'Wonderwall Oasis'); e.song = { provider: 'apple', id: '1', name: 'Wonderwall', artist: 'Oasis', url: 'https://music.apple.com/jp/song/1' }; window.__fake.emit('entries', { id: 'x', couple_id: e.couple_id }); });
+  await b.page.waitForTimeout(1000); await go(b.page, '#/more/like'); await b.page.waitForTimeout(700);
+  const s = b.page.locator('.card', { hasText: 'Wonderwall Oasis' }).locator('.song');
+  check(await s.locator('button, img').count() === 0 && await s.locator('a').count() === 3, 'ブラウザなのに、再生かジャケットが出ている');
+  await snapper(b.page, 'song-en')('browser');
+  await b.ctx.close();
 }
 
 const browser = await chromium.launch({ executablePath: CHROME, headless: true, args: process.env.MAPKIT_TOKEN ? ['--enable-unsafe-swiftshader'] : [] });
@@ -3005,6 +3123,7 @@ try {
     pick('live', 'errorTextFlow', () => errorTextFlow(browser)), pick('live', 'cardsFlow', () => cardsFlow(browser)), pick('live', 'heroFlow', () => heroFlow(browser, 'ja')), pick('live', 'heroFlow', () => heroFlow(browser, 'en')),
     pick('map', 'realMapFlow', () => realMapFlow(browser)), pick('ja', 'licenseFlow', () => licenseFlow(browser, 'ja')), pick('en', 'licenseFlow', () => licenseFlow(browser, 'en')),
     pick('en', 'deviceFlow', () => deviceFlow(browser)),
+    pick('live', 'songFlow', () => songFlow(browser)),
     pick('live', 'mapFlow', () => mapFlow(browser, 'ja')), pick('live', 'mapFlow', () => mapFlow(browser, 'en'))].filter(Boolean)) {
     try { await f(); } catch (e) { errors.push(`FLOW FAILED: ${e.message.split('\n')[0]}`); if (process.env.STACK) console.log(e.stack); }
   }

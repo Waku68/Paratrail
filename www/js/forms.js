@@ -8,7 +8,7 @@ import { ask, notice, btnLabel } from './ask.js';
 import { editPhoto } from './photo-editor.js';
 import { photoImg, pickFile, pickFiles, maxSide, fitImage, morePhotos } from './photos.js';
 import { geoField, placePhoto, namePhotos, photoCredit, smallThumb } from './places.js';
-import { songPhotos, songPicker, songRow } from './songs.js';
+import { songPicker, songRow } from './songs.js';
 import { SONG_CAT, catLabel } from './cats.js';
 import { refresh } from './shell.js';
 import { scopeTag } from './scope.js';
@@ -108,7 +108,6 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = T('for
   let geoProblem = () => ''; // 場所がえらびかけのままなら、そのわけ
   let onTitle = () => {}; // 名前が変わったとき（写真の欄が名前から写真をさがすのに使う）
   let onSongQuery = () => {}; // 名前が変わったとき（曲の欄が、その名前で曲をさがし直すのに使う）
-  let onSong = () => {};  // 曲をえらんだとき（写真の欄がジャケット写真を入れるのに使う）
   let onCat = () => {};   // 種類が変わったとき（曲の欄は「曲」のときだけ出す）
   let titleEl = null;
   const touch = () => { dirty = true; };
@@ -135,9 +134,6 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = T('for
       // 自分で写真をえらんだら（mine）、自動では置きかえない。候補の列はそのまま出しておくので、あとから選べる
       let mine = !!v.photo, auto = false, seq = 0, picked = -1;
       let geoCand = null, textCands = [], cands = [];
-      // えらんだ曲のジャケット写真は、いつも候補の先頭にする
-      let songCand = v.song?.art ? { url: v.song.art, title: `${v.song.name} / ${v.song.artist}`, from: v.song.from } : null;
-      const withSong = (list) => (songCand ? [songCand, ...list.filter((c) => c.url !== songCand.url)] : list);
       const credit = h('span', { class: 'hint photo-credit', hidden: true });
       const strip = h('div', { class: 'cands', hidden: true });
       const fromDevice = h('button', { type: 'button', class: 'cand dev', onclick: () => choose() }, h('span', {}, '+'), h('small', {}, T('forms.device')));
@@ -170,7 +166,7 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = T('for
       }
       const refresh = () => {
         const seen = new Set();
-        cands = [geoCand, ...withSong(textCands)].filter((c) => c && !seen.has(c.url) && seen.add(c.url)).slice(0, 10);
+        cands = [geoCand, ...textCands].filter((c) => c && !seen.has(c.url) && seen.add(c.url)).slice(0, 10);
         picked = -1; paintStrip();
         if (mine) { say(cands.length ? T('forms.otherPhotosYouCanUse') : ''); return; }
         if (cands.length) pick(0, false);
@@ -194,16 +190,10 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = T('for
           const my = ++seq;
           if (q.length < 2) { textCands = []; refresh(); return; }
           if (!mine && !geoCand) say(T('forms.lookingForPhotos'));
-          // 曲なら、まずジャケット写真を候補にする
-          const found = v.category === SONG_CAT ? [...await songPhotos(q), ...await namePhotos(q)] : await namePhotos(q);
+          const found = await namePhotos(q);   // 曲のジャケットは写真に使えない（Apple の規約）
           if (my !== seq || q !== (v.title || '').trim()) return;
           textCands = found; refresh();
         }, 900);
-      };
-      if (!f.manual) onSong = (t) => {
-        seq++;
-        songCand = t?.art ? { url: t.art, title: `${t.name} / ${t.artist}`, from: t.from } : null;
-        refresh();
       };
       async function choose() {
         if (!(await roomFor(1))) return;   // 写真の上限（設計書 D1）：えらぶ前に知らせる
@@ -285,13 +275,12 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = T('for
       const picker = songPicker({ value: v.song, query: v.category === SONG_CAT ? v.title || '' : '', onPick: (t) => {
         v.song = songRow(t); touch();
         if (t && titleEl && !String(v.title ?? '').trim()) { titleEl.value = t.name; v.title = t.name; }
-        onSong(t);
       } });
       const box = field(f, picker);
       // 曲をさがすのは、種類が「曲」のときだけ
       onSongQuery = (text) => { if (v.category === SONG_CAT) picker.setQuery(text.trim()); };
       const showBox = () => { box.hidden = v.category !== SONG_CAT; };
-      onCat = () => { showBox(); onSong(box.hidden ? null : v.song); if (!box.hidden) picker.setQuery(String(v.title ?? '').trim()); };
+      onCat = () => { showBox(); if (!box.hidden) picker.setQuery(String(v.title ?? '').trim()); };
       showBox();
       return box;
     }

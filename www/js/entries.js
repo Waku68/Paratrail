@@ -108,7 +108,7 @@ function entryCard(e) {
     e.photo && photoImg(e.photo),
     e.title && h('h2', {}, e.title), h('div', { class: 'meta' }, entryMeta(e)),
     e.body && h('p', {}, e.body),
-    isSong(e) ? songPlayer(e) : null,
+    isSong(e) ? songPlayer(e, { choose: canEdit(e) && (() => entryEdit(e)) }) : null,
     n > 0 && svgIcon(h('div', { class: 'card-talk', role: 'img', 'aria-label': T('entries.commentsSay', { n }) }), `${TALK_ICON}${n}`)), entryNew(e));
 }
 // extra：はじめから入れておく値（年表の「足す枠」は、その頃の日付を入れてひらく）
@@ -166,7 +166,7 @@ function openDetail(id) {
       h('div', { class: 'mbody' },
         morePhotos(e).length ? photoGallery(allPhotos(e)) : e.photo && photoImg(e.photo, 'dphoto'), creditLine(e),
         e.body ? h('p', { class: 'dbody' }, e.body) : null,
-        isSong(e) ? songPlayer(e) : null,
+        isSong(e) ? songPlayer(e, { choose: canEdit(e) && (() => entryEdit(e)) }) : null,
         e.section === 'wish' && h('button', { class: 'btn', onclick: () => entryWent(e) }, T('entries.beenTherePlaces')),
         ok && h('div', { class: 'row' },
           !e.photo && SECTIONS[e.section]?.fields().some((f) => f.type === 'photo') && h('button', { class: 'btn ghost small', onclick: () => addPhotoTo(e) }, T('entries.addPhoto')),

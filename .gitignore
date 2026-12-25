@@ -11,9 +11,6 @@ ios/App/output/
 DerivedData/
 xcuserdata/
 
-# Phase 0 のビルドのときだけ作るトークン（リポジトリには入れない）
-www/js/phase0-config.js
-
 # 鍵・証明書（ぜったいにリポジトリに入れない）
 *.p8
 *.p12

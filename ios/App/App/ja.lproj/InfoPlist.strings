@@ -6,3 +6,6 @@
 
 /* 写真に保存（足すだけ）：日数の画像などを共有シートの「画像を保存」で写真アプリに保存するとき、はじめに1回だけ出る */
 "NSPhotoLibraryAddUsageDescription" = "作った画像を写真に保存するために使います。";
+
+/* Apple Music：曲の「FULL SONG」を押したとき、はじめに1回だけ出る。許可しなくても試聴は流れる */
+"NSAppleMusicUsageDescription" = "記録した曲を、Apple Music で全曲流すために使います。";

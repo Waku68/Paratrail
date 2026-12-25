@@ -33,16 +33,6 @@ jobs:
       - run: npm ci 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
       - run: brew install xcodegen 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
 
-      - name: 確かめ用のトークン（7日で切れる。地図と曲）
-        env:
-          APPLE_KEY_ID: ${{ secrets.APPLE_KEY_ID }}
-          APPLE_KEY_P8: ${{ secrets.APPLE_KEY_P8 }}
-          MAPKIT_KEY_ID: ${{ secrets.MAPKIT_KEY_ID }}
-          MAPKIT_KEY_P8: ${{ secrets.MAPKIT_KEY_P8 }}
-          MUSICKIT_KEY_ID: ${{ secrets.MUSICKIT_KEY_ID }}
-          MUSICKIT_KEY_P8: ${{ secrets.MUSICKIT_KEY_P8 }}
-        run: node scripts/make-tokens.mjs
-
       # 画面のファイルを Xcode のプロジェクトに写す（npx cap sync）より前に。秘密の鍵は止める（scripts/set-config.mjs）
       - name: 本物の Supabase につなぐ値を入れる（Secrets になければ、お試しモードのまま）
         env:

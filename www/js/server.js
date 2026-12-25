@@ -24,7 +24,8 @@ export const INTERNAL_RPC = { my_couple: {}, left_recently: { folder: 'text' },
 // アプリが呼べる Edge Functions と、本文の欄
 export const FUNCTIONS = { 'delete-account': { authorizationCode: 'text' }, 'verify-purchase': { jws: 'text' },
   'maps-token': {},   // 画面の地図（MapKit JS）のトークン
-  maps: { q: 'text', lang: 'text', near: 'json', ids: 'json' } };   // 場所さがし（q・near）か、Place ID から引く（ids）
+  maps: { q: 'text', lang: 'text', near: 'json', ids: 'json' },   // 場所さがし（q・near）か、Place ID から引く（ids）
+  music: { q: 'text', ids: 'json', sf: 'text' } };   // 曲をさがす（q）か、ID から引く（ids）。sf は国
 
 // 写真の上限を外す買い切り（設計書 D1。App Store Connect の非消耗型の製品 ID）。
 // Edge Functions（verify-purchase・appstore-notify）は _shared/apple-jws.js に同じ値を書く（check-www.mjs がくらべる）

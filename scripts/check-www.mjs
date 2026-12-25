@@ -15,7 +15,7 @@ const walk = (dir) => readdirSync(dir).flatMap((n) => {
 const files = walk(root);
 let bad = 0;
 
-for (const f of files.filter((p) => /\.(m?js)$/.test(p) && !p.endsWith('phase0-config.js'))) {
+for (const f of files.filter((p) => /\.(m?js)$/.test(p))) {
   try { execFileSync(process.execPath, ['--check', f], { stdio: 'pipe' }); }
   catch (e) { bad++; console.error(`文法エラー：${f}\n${e.stderr}`); }
 }
@@ -41,7 +41,7 @@ for (const f of files.filter((p) => /[\\/]www[\\/]js[\\/].*\.js$/.test(p))) {
 // やめた通信先（地図・場所さがし・CDN。規約で公開するアプリに使えない・アプリに入れることにした）が戻っていないか（docs/phase3.md の 10）
 for (const f of files.filter((p) => /[\\/]www[\\/]/.test(p) && !/[\\/]vendor[\\/]/.test(p) && /\.(js|css|html)$/.test(p))) {
   readFileSync(f, 'utf8').split('\n').forEach((line, i) => {
-    if (/openstreetmap\.org|gsi\.go\.jp|unpkg\.com|esm\.sh|jsdelivr|cdnjs|fonts\.(googleapis|gstatic)\.com/.test(line)) { bad++; console.error(`使わないことにした通信先があります：${f}:${i + 1}`); }
+    if (/openstreetmap\.org|gsi\.go\.jp|unpkg\.com|esm\.sh|jsdelivr|cdnjs|fonts\.(googleapis|gstatic)\.com|itunes\.apple\.com|api\.deezer\.com|js-cdn\.music\.apple\.com/.test(line)) { bad++; console.error(`使わないことにした通信先があります：${f}:${i + 1}`); }
   });
 }
 // ライセンスの画面の一覧（www/vendor/licenses/index.json）に、アプリに入れているものが全部、同じ版で載っているか（設計書 §8.6）
