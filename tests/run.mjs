@@ -1833,6 +1833,18 @@ function fakeCapacitor() {
         selectionEnd: () => { N.haptics.push('selectionEnd'); return later(); },
         vibrate: () => { N.haptics.push('vibrate'); return later(); },
       },
+      // 通知（@capacitor/push-notifications）。window.__native.push の perm（今の許可）・answer（窓で押す答え）・fail（宛先をもらえない）で変える
+      PushNotifications: (() => {
+        const X = N.push = { perm: sessionStorage.getItem('__perm') || 'prompt', answer: 'granted', fail: false, token: 'ab'.repeat(32), calls: [], listeners: {} };
+        const tell = (name, v) => setTimeout(() => (X.listeners[name] || []).forEach((f) => f(v)), 1);
+        return {
+          addListener: (name, cb) => { (X.listeners[name] ||= []).push(cb); return later({ remove() {} }); },
+          checkPermissions: () => later({ receive: X.perm }),
+          requestPermissions: () => { X.calls.push('ask'); if (X.perm === 'prompt') { X.perm = X.answer; sessionStorage.setItem('__perm', X.perm); } return later({ receive: X.perm }); },
+          register: () => { X.calls.push('register'); if (X.fail) tell('registrationError', { error: 'zqx' }); else tell('registration', { value: X.token }); return later(); },
+          unregister: () => { X.calls.push('unregister'); return later(); },
+        };
+      })(),
       // アプリ内課金（StorePlugin.swift。設計書 D1）。window.__native.store の mode（ok・cancel・pending・fail）と restoreMode（ok・cancel）で答えを変える。
       // 取引は、Apple の署名のかわりに「zqxapple」を付けた JWS の形（代役の Supabase の verify-purchase が読む）。
       // owned：この Apple ID の購入（復元・entitlements で返す。読みこみなおしても残す）。approve()：保護者が承認した（アプリの外で決まった取引が届く）
@@ -2180,6 +2192,86 @@ async function nativeFlow(browser) {
 //  → 買うのをやめた → 買えたのにサーバーに届かない（取引は終えない）→ 前に出たとき送りなおして上限が外れる（取引を終える）→ 相手から見ても 5,000 枚
 //  → 返金で外れる → 復元しても古い取引では戻らない → 承認待ち → 承認されたら（アプリの外の取引）外れる → 相手のアカウントで復元すると「別のアカウントで使われています」
 //  ブラウザ（アプリでない）では買えないと出す
+// 記念日の朝の通知（www/js/push.js。設計書 §6.1）：設定のスイッチ・許可の窓・サーバーにあずける中身・サインアウト。送るほうは supabase/tests の notify
+async function notifyFlow(browser) {
+  const check = (ok, msg) => { if (!ok) errors.push(`[notify] ${msg}`); };
+  {   // ブラウザ・お試し：出さない
+    for (const kind of ['live', 'demo']) {
+      const { ctx, page } = await newPage(browser, kind, 'ja');
+      if (kind === 'demo') await page.addInitScript(fakeCapacitor);
+      await page.goto(BASE); await page.waitForTimeout(900); if (kind === 'live') { await signIn(page); await page.waitForTimeout(1200); }
+      await go(page, '#/more/settings'); await page.waitForTimeout(500);
+      check(!(await page.locator('.notify-switch').count()), `${kind}：設定に通知の欄が出た`);
+      await go(page, '#/more/anniv'); await page.waitForTimeout(400);
+      check(!(await page.locator('.anniv-notify').count()), `${kind}：記念日の画面に通知の案内が出た`);
+      await ctx.close();
+    }
+  }
+  const { ctx, page } = await newPage(browser, 'live', 'ja');
+  await page.addInitScript(fakeCapacitor);
+  page.setDefaultTimeout(5000);
+  const snap = snapper(page, 'notify');
+  const S = () => page.evaluate(() => ({ devices: window.__fake.devices, calls: window.__native.push.calls.splice(0), pref: localStorage.getItem('paratrail-notify'), me: window.__fake.session?.user.id }));
+  const sw = page.locator('.notify-switch');
+  const on = async () => (await sw.getAttribute('aria-checked')) === 'true';
+  const note = () => page.locator('.srow-note', { has: sw }).locator('.muted').textContent();
+  const settings = async () => { await go(page, '#/'); await page.waitForTimeout(200); await go(page, '#/more/settings'); await page.waitForTimeout(600); };
+  await page.goto(BASE); await page.waitForTimeout(900); await signIn(page); await page.waitForTimeout(1200);
+  let s = await S();
+  check(!s.calls.length && !Object.keys(s.devices).length, `オンにする前に、許可を聞いた・宛先をあずけた（${s.calls}）`);
+  // 記念日の画面の案内 → 設定
+  await go(page, '#/more/anniv'); await page.waitForTimeout(400); await snap('anniv', 200);
+  await page.locator('.anniv-notify a').click(); await page.waitForTimeout(600);
+  check(await sw.count() === 1 && !(await on()), '設定に通知のスイッチがない・はじめからオン');
+  await sw.scrollIntoViewIfNeeded(); await snap('off', 200);
+  // 許可の窓で「許可しない」→ オフのまま、どこで直すかが出る
+  await page.evaluate(() => { window.__native.push.answer = 'denied'; });
+  await sw.click(); await page.waitForTimeout(400);
+  s = await S();
+  check(!(await on()) && (await note()).includes('通知を許可') && s.calls.join() === 'ask' && !Object.keys(s.devices).length, `許可しなかったときがちがう（${s.calls}・${await note()}）`);
+  await snap('denied', 200);
+  // iPhone の設定で許可した → オンにすると、宛先・言語・時間帯をあずける
+  await page.evaluate(() => { window.__native.push.perm = 'granted'; sessionStorage.setItem('__perm', 'granted'); });
+  await sw.click(); await page.waitForTimeout(400);
+  s = await S();
+  const T1 = 'ab'.repeat(32), tz = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
+  check(await on() && s.pref === s.me && JSON.stringify(s.devices) === JSON.stringify({ [T1]: { user_id: s.me, lang: 'ja', tz } }), `オンにしたときの中身がちがう（${JSON.stringify(s)}）`);
+  check(!(await note()).includes('通知を許可'), `許可したのに、直しかたが出たまま（${await note()}）`);
+  await snap('on', 200);
+  await go(page, '#/more/anniv'); await page.waitForTimeout(400);
+  check(!(await page.locator('.anniv-notify').count()), 'オンなのに、記念日の画面に案内が出る');
+  // 言語を変えると、送る文の言語も変わる
+  await settings(); await openSet(page, 'lang'); await page.locator('.lowsheet .chip').last().click(); await page.waitForTimeout(500);
+  s = await S(); check(s.devices[T1]?.lang === 'en', `言語を変えても、あずけた言語が変わらない（${JSON.stringify(s.devices)}）`);
+  // 開きなおすと、あずけなおす（代役のサーバーは空に、サインインもなしにもどる）。表に戻っただけで変わりがなければ、送りなおさない
+  await page.reload(); await page.waitForTimeout(900); await signIn(page); await page.waitForTimeout(1200);
+  s = await S(); check(s.devices[T1]?.lang === 'en' && !s.calls.includes('ask'), `開きなおしたときに、あずけなおさない（${JSON.stringify(s)}）`);
+  await page.evaluate(() => { window.__fake.devices = {}; window.__native.fire('resume'); }); await page.waitForTimeout(500);
+  s = await S(); check(!Object.keys(s.devices).length, '変わっていないのに、もう一度送った');
+  const T2 = 'cd'.repeat(32);
+  await page.evaluate((t) => { window.__native.push.token = t; window.__native.fire('resume'); }, T2); await page.waitForTimeout(500);
+  s = await S(); check(!!s.devices[T2], '宛先が変わったのに、新しくしない');
+  // オフ：サーバーの宛先を消し、iPhone でもやめる
+  await settings(); await sw.click(); await page.waitForTimeout(500);
+  s = await S(); check(!(await on()) && !Object.keys(s.devices).length && s.calls.includes('unregister') && s.pref === 'off', `オフにしたときがちがう（${JSON.stringify(s)}）`);
+  // 宛先をもらえない：お知らせを出して、オフのまま
+  await page.evaluate(() => { window.__native.push.fail = true; });
+  await sw.click(); await page.waitForTimeout(500);
+  const ask = page.locator('dialog.ask[open]');
+  check(await ask.count() === 1 && !/zqx/.test(await ask.textContent()) && !(await on()), 'もらえなかったときのお知らせがちがう');
+  await ask.locator('.btn').first().click(); await page.waitForTimeout(300);
+  await page.evaluate(() => { window.__native.push.fail = false; });
+  // サインアウト：宛先を消す。ネットがなくて消せなくても、iPhone でやめる。同じ人が戻ったら、またオン
+  await sw.click(); await page.waitForTimeout(500); await S();
+  await page.evaluate(async () => { const { store } = await import('/js/state.js'); await store.signOut(); }); await page.waitForTimeout(300);
+  s = await S(); check(!Object.keys(s.devices).length && s.calls.includes('unregister'), `サインアウトしても、宛先が残った（${JSON.stringify(s)}）`);
+  await page.reload(); await page.waitForTimeout(1200);
+  s = await S(); check(s.calls.join() === 'unregister', `サインインしていないのに、受けとりをやめない（${s.calls}）`);
+  await signIn(page); await page.waitForTimeout(1500);
+  s = await S(); check(Object.keys(s.devices).length === 1 && !s.calls.includes('ask'), `同じ人が戻ったのに、またオンにならない（${JSON.stringify(s)}）`);
+  await ctx.close();
+}
+
 async function quotaFlow(browser) {
   const check = (ok, msg) => { if (!ok) errors.push(`[quota] ${msg}`); };
   {   // ブラウザ
@@ -3170,7 +3262,7 @@ try {
     pick('live', 'appleFlow', () => appleFlow(browser)), pick('live', 'welcomeFlow', () => welcomeFlow(browser)), pick('live', 'welcomeEnFlow', () => welcomeEnFlow(browser)),
     pick('live', 'pairFlow', () => pairFlow(browser)), pick('live', 'pairEnFlow', () => pairEnFlow(browser)), pick('live', 'dateLaterFlow', () => dateLaterFlow(browser)), pick('boot', 'bootFlow', () => bootFlow(browser)),
     pick('native', 'nativeFlow', () => nativeFlow(browser)), pick('native', 'nativeWelcomeFlow', () => nativeWelcomeFlow(browser)),
-    pick('ja', 'corkFlow', () => corkFlow(browser)), pick('native', 'hapticsFlow', () => hapticsFlow(browser)), pick('native', 'quotaFlow', () => quotaFlow(browser)), pick('native', 'tabsFlow', () => tabsFlow(browser)),
+    pick('ja', 'corkFlow', () => corkFlow(browser)), pick('native', 'hapticsFlow', () => hapticsFlow(browser)), pick('native', 'quotaFlow', () => quotaFlow(browser)), pick('native', 'notifyFlow', () => notifyFlow(browser)), pick('native', 'tabsFlow', () => tabsFlow(browser)),
     pick('ja', 'creditFlow', () => creditFlow(browser, 'ja')), pick('en', 'creditFlow', () => creditFlow(browser, 'en')),
     pick('ja', 'tourFlow', () => tourFlow(browser, 'ja')), pick('en', 'tourFlow', () => tourFlow(browser, 'en')), pick('live', 'tourLiveFlow', () => tourLiveFlow(browser)),
     pick('live', 'errorTextFlow', () => errorTextFlow(browser)), pick('live', 'cardsFlow', () => cardsFlow(browser)), pick('live', 'heroFlow', () => heroFlow(browser, 'ja')), pick('live', 'heroFlow', () => heroFlow(browser, 'en')),

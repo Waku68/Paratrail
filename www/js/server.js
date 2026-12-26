@@ -16,6 +16,8 @@ export const RPC = {
   my_closed_couples: {},
   restore_couple: { couple: 'uuid' },
   export_mine: { couple: 'uuid' },
+  save_device: { device: 'text', platform: 'text', lang: 'text', tz: 'text' },   // 記念日の通知の宛先（push.js）。アプリを開くたびに
+  drop_device: { device: 'text' },   // オフにした・サインアウトした
   photo_quota: {},   // 写真の枚数と上限（{ used, limit, free, paid_limit, paid, buyer }。数は SQL の photo_limits() の1か所）
 };
 // ログインした人に与えているが、決まり（RLS）の中で使うだけのもの。アプリからは呼ばない

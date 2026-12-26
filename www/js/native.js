@@ -290,6 +290,32 @@ export function haptic(kind) {
   (async () => HAPTIC[kind](hapticsPlugin))().catch((e) => console.warn(`haptic ${kind}: ${msg(e)}`));
 }
 
+/* ---------- 通知（APNs。@capacitor/push-notifications。設計書 §6.1） ----------
+   status()：許可（granted・denied・prompt）。ask()：まだ聞いていなければ iOS の窓を出して、答えを返す。
+   token()：この端末の宛先（毎回 iOS に聞く。変わることがある）。off()：この端末で受けとるのをやめる（ネットがなくても効く）。
+   宛先はログに出さない。ブラウザでは null（設定に出さない） */
+const pushPlugin = isApp ? (P.PushNotifications ?? null) : null;
+const permission = (r) => (r?.receive === 'granted' || r?.receive === 'denied' ? r.receive : 'prompt');
+let tokenWaiters = null;
+async function pushToken() {
+  if (!tokenWaiters) {
+    tokenWaiters = new Set();
+    const done = (fn) => (v) => { for (const w of [...tokenWaiters]) w[fn](v); tokenWaiters.clear(); };
+    await pushPlugin.addListener('registration', (t) => done('ok')(String(t.value)));
+    await pushPlugin.addListener('registrationError', (e) => done('no')(new Error(`push: ${e?.error || 'registration failed'}`)));
+  }
+  const got = new Promise((ok, no) => tokenWaiters.add({ ok, no }));
+  got.catch(() => {});   // register が先に失敗したとき、受け手のないエラーにしない
+  await pushPlugin.register();
+  return within(got, 15000, 'push token');
+}
+export const push = pushPlugin && {
+  status: async () => permission(await pushPlugin.checkPermissions()),
+  ask: async () => permission(await pushPlugin.requestPermissions()),
+  token: pushToken,
+  off: () => pushPlugin.unregister(),
+};
+
 /* ---------- ファイルを外に出す（バックアップ・日数の画像） ----------
    アプリでは Cache に書いて共有シートを出す（「ファイルに保存」「画像を保存」などをえらべる）。前に出したファイルは、次に出すときに消す。
    ブラウザでは、webShare のときは共有シート（iPhone の Safari。タップしてすぐに呼ぶこと）、できなければダウンロード。

@@ -317,7 +317,7 @@
     }
   },
   "anniv.countedEveryYearWithA": {
-    "desc": "DAYS：記念日を足すフォームの説明（毎年数える。通知ができたら（Phase 4）、当日の朝に知らせることも書く）"
+    "desc": "DAYS：記念日を足すフォームの説明（毎年数えること・設定で通知をオンにしていると当日の朝に届くこと）"
   },
   "anniv.todayIsOurAnniversary": {
     "desc": "DAYS：記念日の当日に出る字",
@@ -333,6 +333,13 @@
   },
   "anniv.noStartDate": {
     "desc": "DAYS（記念日）：付き合いはじめた日がまだないとき、カードのかわりに出す1行の案内（SET はホームと設定のボタン pair.set と同じ言い方）"
+  },
+  "anniv.notifyOff": {
+    "desc": "DAYS（記念日）：通知がオフのときに、いちばん上に出る1行の案内。すぐあとに、設定を開くリンク（anniv.openNotify）が並ぶ"
+  },
+  "anniv.openNotify": {
+    "desc": "DAYS（記念日）：通知がオフのときの案内のとなりのリンク。設定の画面（記念日の通知のスイッチ）を開く",
+    "english": true
   },
   "anniv.whatDay": {
     "desc": "DAYS：記念日のフォームの、なんの日かを書く欄の名前"
@@ -567,6 +574,18 @@
   },
   "settings.hapticsLead": {
     "desc": "設定：振動のスイッチの下の説明。iPhone（iOS）の設定「サウンドと触覚」の「システムの触覚」がオフなら、ここがオンでも振動しないこと。「サウンドと触覚」「システムの触覚」は、その言語の iOS の設定の画面の名前にする"
+  },
+  "settings.notify": {
+    "desc": "設定（DEVICE）：記念日の朝の通知のオン・オフの欄の題。アプリの中だけに出る（設計書 §6.1）"
+  },
+  "settings.notifyLead": {
+    "desc": "設定：記念日の通知のスイッチの下の説明。いつ・何の日に届くか。時間は端末の時間帯の朝8時ごろ。「足した記念日」は、DAYS の画面で自分たちが足した日"
+  },
+  "settings.notifyDenied": {
+    "desc": "設定：記念日の通知をオンにしたいのに、iPhone（iOS）の設定で通知が許可されていないときに、説明のかわりに出る。「通知」「通知を許可」は、その言語の iOS の設定の画面の名前にする"
+  },
+  "settings.notifyFailed": {
+    "desc": "設定：記念日の通知のオン・オフを変えられなかったとき（ネットがないなど）のお知らせの見出し"
   },
   "settings.language": {
     "desc": "設定：表示の言語の欄の題"
@@ -991,6 +1010,32 @@
     "params": {
       "hund": "区切りの日数（100 の倍数）",
       "days": "日数（unit.days）"
+    }
+  },
+  "notify.hundred": {
+    "desc": "通知の文：付き合いはじめた日から100日ごとの日の朝に、iPhone に届く",
+    "params": {
+      "days": "日数（unit.days。100日・200日…）"
+    }
+  },
+  "notify.theDay": {
+    "desc": "通知の文：足した記念日の、ちょうどその日（1回め）の朝に届く",
+    "params": {
+      "title": "記念日の名前（ふたりが書いたもの。例：はじめて旅行した日）"
+    }
+  },
+  "notify.yearsSince": {
+    "desc": "通知の文：足した記念日から、ちょうど◯年の日の朝に届く",
+    "params": {
+      "title": "記念日の名前（ふたりが書いたもの。例：はじめて旅行した日）",
+      "years": "年数（unit.years）"
+    }
+  },
+  "notify.hundredSince": {
+    "desc": "通知の文：足した記念日から100日ごとの日の朝に届く",
+    "params": {
+      "title": "記念日の名前（ふたりが書いたもの。例：はじめて旅行した日）",
+      "days": "日数（unit.days。100日・200日…）"
     }
   },
   "home.aroundMonth": {

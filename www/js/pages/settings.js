@@ -20,6 +20,7 @@ import { inviteItem, startCell, startUndo, unpairParts, closedBlock, deleteParts
 import { readQuota, buy, restorePurchase, fmt } from '../quota.js';
 import { PRODUCT } from '../server.js';
 import { startTour } from '../tour.js';
+import { canNotify, notifyOn, notifyStatus, notifyStart, notifyStop, notifyRefresh } from '../push.js';
 
 // アプリでは共有シート（「ファイルに保存」など）、ブラウザではダウンロード（native.js の shareFile）
 async function backup() {
@@ -167,6 +168,7 @@ function settingsPage() {
       appIcon && appIconItem(),
       boardItem(),
       langItem(),
+      live && canNotify && notifyItem(),
       haptics && hapticsItem()),
     card(T('settings.loginBackup'),
       row('backup', T('settings.backupRestore'), null, null,
@@ -323,9 +325,34 @@ function hapticsItem() {
   render();
   return h('div', { class: 'sitem srow-note' }, sw, h('p', { class: 'muted' }, T('settings.hapticsLead')));
 }
+// 記念日の朝の通知（アプリの中で、ふたりがいるときだけ。push.js）。この端末だけ。はじめはオフで、オンにしたときに iPhone の許可の窓が出る。
+// iPhone の設定で許可されていないときは、説明のかわりに、どこでオンにするかを出す
+function notifyItem() {
+  const uid = store.user().id;
+  const lead = h('p', { class: 'muted' }, T('settings.notifyLead'));
+  const sw = h('button', { type: 'button', class: 'srow notify-switch', role: 'switch', onclick: async () => {
+    sw.disabled = true;
+    try {
+      if (notifyOn(uid)) await notifyStop(uid, store.rpc, { forget: true });
+      else if ((await notifyStart(uid, store.rpc)) === 'on') haptic('select');
+    } catch (e) {
+      console.warn('notify:', e?.message || e);
+      notice(T('settings.notifyFailed'), { text: why(e) });
+    }
+    sw.disabled = false;
+    render();
+  } }, h('span', { class: 'slabel' }, T('settings.notify')), h('span', { class: 'switch', 'aria-hidden': 'true' }));
+  const render = async () => {
+    sw.setAttribute('aria-checked', String(notifyOn(uid)));
+    const denied = (await notifyStatus().catch(() => 'prompt')) === 'denied';
+    lead.textContent = denied ? T('settings.notifyDenied') : T('settings.notifyLead');
+  };
+  render();
+  return h('div', { class: 'sitem srow-note' }, sw, lead);
+}
 // 言語を変えると画面を描きなおすので、開いているシートも新しい言語の中身に入れかえる
 function langItem() {
-  const opt = (v, label) => h('button', { type: 'button', class: `chip${lang === v ? ' on' : ''}`, 'aria-pressed': String(lang === v), onclick: () => { setLang(v); draw(); document.querySelector('dialog.lowsheet[open]')?.refresh(); } }, label);
+  const opt = (v, label) => h('button', { type: 'button', class: `chip${lang === v ? ' on' : ''}`, 'aria-pressed': String(lang === v), onclick: () => { setLang(v); if (store.mode === 'supabase') notifyRefresh(store.user()?.id, store.rpc); draw(); document.querySelector('dialog.lowsheet[open]')?.refresh(); } }, label);
   return deviceRow('lang', T('settings.language'), sval(lang === 'en' ? T('settings.langEnglish') : T('settings.langJpEn')),
     h('div', { class: 'chips' }, opt('ja', T('settings.langJpEn')), opt('en', T('settings.langEnglish'))),
     h('p', { class: 'muted' }, T('settings.jpEnJapaneseTextEnglish')));

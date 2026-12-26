@@ -3,6 +3,7 @@ import { CONFIG } from './config.js';
 import { T } from './i18n.js';
 import { said } from './errors.js';
 import { fileMirror, blobBox, authStorage, onAppState, photoCache, appleSignIn } from './native.js';
+import { notifyStop } from './push.js';
 import { callRpc, callFunction, readCouple, photoPath, bucketOf, inMyFolder, coupleChannel } from './server.js';
 
 // この端末に覚えておくデータの名前。SITE_ID があるときだけうしろに付けて、同じドメインの別のサイトと混ざらないようにする
@@ -493,6 +494,7 @@ async function supaStore() {
     },
     async signOut() {
       stopCh();
+      await notifyStop(uid(), (name, args) => callRpc(sb, name, args));   // 記念日の通知の宛先を消す（ログインしているうちに）
       await sb.auth.signOut(); session = null;
       urlCache = {}; snap = {}; couple = undefined;
       try { localStorage.removeItem(URL_KEY); localStorage.removeItem(CACHE_KEY); } catch { /* なくてもいい */ }
