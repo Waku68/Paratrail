@@ -353,6 +353,17 @@ export async function shareText(text) {
   try { await navigator.clipboard.writeText(text); return 'copied'; } catch { return null; }
 }
 
+/* ---------- 受け取り箱（共有シートで届いたもの。InboxPlugin.swift） ----------
+   list：新しい順の { id, urls, texts, title, places: [{ name, placeId }], images: [{ path, takenAt, latitude, longitude }] }。
+   photo：写真の中身、photoUrl：画面に出す URL。ブラウザには共有シートがないので null */
+const inboxPlugin = isApp && P.Inbox;
+export const inbox = inboxPlugin ? {
+  list: async () => (await within(inboxPlugin.list(), 8000, 'inbox list')).items,
+  remove: (id) => within(inboxPlugin.remove({ id }), 8000, 'inbox remove'),
+  photoUrl: (im) => Cap.convertFileSrc(im.path),
+  photo: async (im) => { const r = await fetch(Cap.convertFileSrc(im.path)); if (!r.ok) throw new Error(`photo ${r.status}`); return r.blob(); },
+} : null;
+
 /* ---------- アプリの版（ログの画面に出す） ----------
    アプリでは { version, build }（App.getInfo）。ブラウザ・取れなかったときは null */
 export async function appInfo() {

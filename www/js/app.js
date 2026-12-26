@@ -10,6 +10,7 @@ import { valuesPage } from './pages/values.js';
 import { annivPage } from './pages/anniv.js';
 import { settingsPage } from './pages/settings.js';
 import { logPage } from './pages/log.js';
+import { inboxPage, inboxBar } from './pages/inbox.js';
 import { licensesPage } from './pages/licenses.js';
 import { welcomePage, holding } from './pages/welcome.js';
 import { tellStartDate } from './pages/pair.js';
@@ -35,7 +36,9 @@ setPages({
   board: boardPage,   // タブにした LIKES・VALUES（#/board/◯◯）
   // MORE の下のページ（#/more/◯◯）
   sub: { like: () => sectionPage('like'), gift: () => sectionPage('gift'), dislike: () => sectionPage('dislike'), secret: () => sectionPage('secret'),
-    values: valuesPage, anniv: annivPage, settings: settingsPage },
+    values: valuesPage, anniv: annivPage, settings: settingsPage, inbox: inboxPage },
+  // タブの上の帯「受け取ったもの ◯件」（なければ null）
+  inboxBar,
   // その下（#/more/◯◯/◯◯）
   deep: { 'settings/log': logPage, 'settings/licenses': licensesPage },
   // どのふたりの場所にもいないときの最初の画面（名前 → 作る／招待コードで入る）

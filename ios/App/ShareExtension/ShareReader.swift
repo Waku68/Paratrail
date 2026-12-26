@@ -9,11 +9,12 @@ enum ShareReader {
     /// Apple マップが渡す場所の種類
     static let mapItemType = "com.apple.mapkit.map-item"
 
-    /// 受け取って保存し、画面に出すひとことを返す
-    static func receive(_ inputs: [NSExtensionItem]) async -> String {
+    /// 受け取って保存する。だめだったときは、画面に出すわけ（文のキー）を返す
+    static func receive(_ inputs: [NSExtensionItem]) async -> Outcome {
         // App Group が使えないと、アプリから見えない一時フォルダに入ってしまうので、ここで止める
         guard FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: Inbox.appGroup) != nil else {
-            return "受け取れませんでした。\nアプリと共有するフォルダ（App Group）が使えません。"
+            Inbox.trace("App Group が使えない")
+            return .failed
         }
         var item = Inbox.Item(id: UUID().uuidString, createdAt: ISO8601DateFormatter().string(from: Date()))
         let dir = Inbox.folder(item.id)
@@ -27,61 +28,103 @@ enum ShareReader {
                 for provider in input.attachments ?? [] {
                     item.types.append(contentsOf: provider.registeredTypeIdentifiers)
                     Inbox.trace("添付：\(provider.registeredTypeIdentifiers.joined(separator: ","))")
-                    // canLoadObject(ofClass: MKMapItem.self) は使わない。MKMapItem はリンク（public.url）からも
-                    // 読めることになっていて、ふつうのリンクまでここに入り、読めずに捨てていた（Phase 0 #8）
-                    if provider.hasItemConformingToTypeIdentifier(mapItemType) {
-                        // Apple マップの場所。名前と座標をそのまま読める（リンクを開かなくていい）
-                        do {
-                            if let place = try await loadPlace(provider) {
-                                item.places = (item.places ?? []) + [place]
-                                Inbox.trace("地図の場所：名前\(place.name == nil ? "なし" : "あり")・住所\(place.address == nil ? "なし" : "あり")・座標あり")
-                            } else {
-                                Inbox.trace("地図の場所：空だった")
-                            }
-                        } catch {
-                            Inbox.trace("地図の場所を読めなかった：\(error.localizedDescription)")
-                        }
-                    } else if provider.hasItemConformingToTypeIdentifier(UTType.image.identifier) {
-                        if let image = await saveImage(provider, into: dir, index: item.images.count) {
-                            item.images.append(image)
-                            Inbox.trace("写真を保存：\(image.width)×\(image.height)")
-                        } else {
-                            Inbox.trace("写真を保存できなかった")
-                        }
-                    } else if provider.hasItemConformingToTypeIdentifier(UTType.vCard.identifier) {
-                        if let data = try? await loadData(provider, UTType.vCard.identifier),
-                           let text = String(data: data, encoding: .utf8) {
-                            item.vcards.append(text)
-                        }
-                    } else if provider.hasItemConformingToTypeIdentifier(UTType.url.identifier) {
-                        do {
-                            if let url = try await loadURL(provider) {
-                                item.urls.append(url.absoluteString)
-                                // どのアプリのリンクかがわかるように、ホスト名だけ記録する
-                                Inbox.trace("リンク：\(url.host ?? url.scheme ?? "?")")
-                            } else {
-                                Inbox.trace("リンク：空だった")
-                            }
-                        } catch {
-                            Inbox.trace("リンクを読めなかった：\(error.localizedDescription)")
-                        }
-                    } else if provider.hasItemConformingToTypeIdentifier(UTType.plainText.identifier) {
-                        let text = await readText(provider)
-                        if !text.isEmpty { item.texts.append(text) }
-                    }
+                    await read(provider, into: &item, dir: dir)
                 }
             }
-            if item.urls.isEmpty && item.texts.isEmpty && item.vcards.isEmpty && item.images.isEmpty && (item.places ?? []).isEmpty {
+            tidyPlaces(&item)
+            if item.urls.isEmpty && item.texts.isEmpty && item.images.isEmpty && (item.places ?? []).isEmpty {
                 try? FileManager.default.removeItem(at: dir)
-                return "受け取れるものがありませんでした。"
+                return .empty
             }
             try Inbox.save(item)
-            Inbox.trace("受け取り箱に入れた：\(item.id)")
-            return "送りました。\nParatrail を開くと続きを書けます。"
+            Inbox.trace("受け取り箱に入れた：リンク \(item.urls.count)・文字 \(item.texts.count)・写真 \(item.images.count)・場所 \(item.places?.count ?? 0)・題名\(item.title == nil ? "なし" : "あり")")
+            return .saved
         } catch {
             try? FileManager.default.removeItem(at: dir)
-            return "受け取れませんでした。\n\(error.localizedDescription)"
+            Inbox.trace("受け取れなかった：\(error.localizedDescription)")
+            return .failed
         }
+    }
+
+    enum Outcome { case saved, empty, failed }
+
+    private static func read(_ provider: NSItemProvider, into item: inout Inbox.Item, dir: URL) async {
+        // canLoadObject(ofClass: MKMapItem.self) は使わない。MKMapItem はリンク（public.url）からも
+        // 読めることになっていて、ふつうのリンクまでここに入り、読めずに捨てていた（Phase 0 #8）
+        if provider.hasItemConformingToTypeIdentifier(mapItemType) {
+            do {
+                if let place = try await loadPlace(provider) {
+                    item.places = (item.places ?? []) + [place]
+                    Inbox.trace("地図の場所：名前\(place.name == nil ? "なし" : "あり")・Place ID \(place.placeId == nil ? "なし" : "あり")")
+                } else {
+                    Inbox.trace("地図の場所：空だった")
+                }
+            } catch {
+                Inbox.trace("地図の場所を読めなかった：\(error.localizedDescription)")
+            }
+        } else if provider.hasItemConformingToTypeIdentifier(UTType.propertyList.identifier) {
+            // Safari：PageInfo.js が読んだ、ページの題名とリンク
+            let page = await loadPage(provider)
+            Inbox.trace("ページ：題名\(page.title == nil ? "なし" : "あり")・リンク\(page.url == nil ? "なし" : "あり")")
+            if let title = page.title { item.title = title }
+            if let url = page.url, !item.urls.contains(url) { item.urls.append(url) }
+        } else if provider.hasItemConformingToTypeIdentifier(UTType.image.identifier) {
+            if let image = await saveImage(provider, into: dir, index: item.images.count) {
+                item.images.append(image)
+                Inbox.trace("写真：\(image.width)×\(image.height)・日時\(image.takenAt == nil ? "なし" : "あり")・位置\(image.latitude == nil ? "なし" : "あり")")
+            } else {
+                Inbox.trace("写真を保存できなかった")
+            }
+        } else if provider.hasItemConformingToTypeIdentifier(UTType.url.identifier) {
+            do {
+                if let url = try await loadURL(provider) {
+                    if !item.urls.contains(url.absoluteString) { item.urls.append(url.absoluteString) }
+                    Inbox.trace("リンクを読んだ")
+                } else {
+                    Inbox.trace("リンク：空だった")
+                }
+            } catch {
+                Inbox.trace("リンクを読めなかった：\(error.localizedDescription)")
+            }
+        } else if provider.hasItemConformingToTypeIdentifier(UTType.plainText.identifier) {
+            let text = await readText(provider)
+            if !text.isEmpty && !item.texts.contains(text) { item.texts.append(text) }
+        }
+    }
+
+    /// Apple マップの場所は、名前と Place ID だけを残す（座標・住所は、Apple の規約で保存できない。端末の中にも置かない）。
+    /// リンク（maps.apple.com/…）には座標や住所が入っているので、Place ID と名前だけ取り出して、リンクは捨てる。
+    /// 一緒に来る文字も、名前か住所なので捨てる。
+    static func tidyPlaces(_ item: inout Inbox.Item) {
+        var fromLinks: [Inbox.Place] = []
+        item.urls = item.urls.filter { text in
+            guard let place = applePlace(text) else { return true }
+            fromLinks.append(place)
+            return false
+        }
+        var places = item.places ?? []
+        guard !places.isEmpty || !fromLinks.isEmpty else { return }
+        if places.isEmpty {
+            places = fromLinks
+        } else if let link = fromLinks.first {
+            if places[0].placeId == nil { places[0].placeId = link.placeId }
+            if places[0].name == nil { places[0].name = link.name }
+        }
+        item.places = places
+        item.texts = []
+    }
+
+    /// maps.apple.com の場所のリンクから、名前と Place ID だけを取り出す。場所のリンクでなければ nil
+    /// （www/js/sort-item.js の applePlace とそろえる。あちらは、貼ったリンクの分）
+    static func applePlace(_ text: String) -> Inbox.Place? {
+        guard let c = URLComponents(string: text), c.host?.lowercased() == "maps.apple.com",
+              !c.path.hasPrefix("/guides") else { return nil }
+        func value(_ key: String) -> String? {
+            c.queryItems?.first { $0.name == key }?.value?.replacingOccurrences(of: "+", with: " ")
+        }
+        let name = [value("name"), value("q")].compactMap { $0 }
+            .first { !$0.isEmpty && $0.range(of: #"^[-\d.,\s]+$"#, options: .regularExpression) == nil }
+        return Inbox.Place(name: name, placeId: value("place-id"))
     }
 
     // MARK: - 読みこみ（NSItemProvider の completion を async にする）
@@ -133,19 +176,26 @@ enum ShareReader {
     }
 
     static func loadPlace(_ provider: NSItemProvider) async throws -> Inbox.Place? {
-        // MKMapItem は、この中で Inbox.Place にしてから渡す
+        // MKMapItem は、この中で Inbox.Place にしてから渡す。Place ID が付くのは iOS 18 から
         try await withCheckedThrowingContinuation { cont in
             _ = provider.loadObject(ofClass: MKMapItem.self) { object, error in
                 if let error { cont.resume(throwing: error); return }
                 guard let mapItem = object as? MKMapItem else { cont.resume(returning: nil); return }
-                let mark = mapItem.placemark
-                cont.resume(returning: Inbox.Place(
-                    name: mapItem.name,
-                    latitude: mark.coordinate.latitude,
-                    longitude: mark.coordinate.longitude,
-                    address: mark.title,
-                    url: mapItem.url?.absoluteString
-                ))
+                var placeId: String?
+                if #available(iOS 18.0, *) { placeId = mapItem.identifier?.rawValue }
+                cont.resume(returning: Inbox.Place(name: mapItem.name, placeId: placeId))
+            }
+        }
+    }
+
+    /// Safari で PageInfo.js が返した { title, url }
+    static func loadPage(_ provider: NSItemProvider) async -> (title: String?, url: String?) {
+        await withCheckedContinuation { cont in
+            provider.loadItem(forTypeIdentifier: UTType.propertyList.identifier, options: nil) { value, _ in
+                let page = (value as? [String: Any])?[NSExtensionJavaScriptPreprocessingResultsKey] as? [String: Any]
+                let title = (page?["title"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+                let url = (page?["url"] as? String).flatMap { $0.hasPrefix("http") ? $0 : nil }
+                cont.resume(returning: (title, url))
             }
         }
     }
@@ -165,7 +215,7 @@ enum ShareReader {
         let dest = dir.appendingPathComponent(name)
         let fromFile: Inbox.Image? = await withCheckedContinuation { cont in
             _ = provider.loadFileRepresentation(forTypeIdentifier: UTType.image.identifier) { url, error in
-                Inbox.trace("写真のファイル：\(url?.lastPathComponent ?? "なし")\(error.map { "・\($0.localizedDescription)" } ?? "")")
+                if let error { Inbox.trace("写真をファイルで受け取れない：\(error.localizedDescription)") }
                 // url はこの中でだけ使える一時ファイル
                 guard let url, let source = CGImageSourceCreateWithURL(url as CFURL, nil) else {
                     cont.resume(returning: nil)

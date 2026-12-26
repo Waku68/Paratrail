@@ -11,6 +11,7 @@ import { catLabel, likeCats, isSong } from '../cats.js';
 import { songBadge } from '../songs.js';
 import { SECTIONS, fromLabel, catText, likeFilter, setLikeFilter, entryCard, addEntry, openDetail } from '../entries.js';
 import { draw, backFrom, pageNav, pageHead } from '../shell.js';
+import { inboxItems } from '../inbox.js';
 import { scopeTag } from '../scope.js';
 import { writeValue } from './values.js';
 import { annivLines, addAnniv } from './anniv.js';
@@ -49,6 +50,7 @@ const MORE = [
   // タブにないときだけ出る（その画面へ行くだけの行）
   { key: 'map', name: 'name.places', sub: 'more.sub.map', link: '#/map' },
   { key: 'mood', name: 'name.mood', sub: 'more.sub.mood', link: '#/mood', scope: 'me' },
+  { key: 'inbox', name: 'name.inbox', sub: 'more.sub.inbox', link: '#/more/inbox' },
   { key: 'settings', name: 'name.settings', sub: 'more.sub.settings', link: '#/more/settings' },
 ];
 
@@ -197,7 +199,7 @@ function morePage() {
       const sub = T(m.sub);
       if (m.link) {
         return h('li', {}, h('a', { class: 'acc-head', href: m.link },
-          h('span', { class: 'en' }, T(m.name)), h('span', { class: 'jp' }, sub, newChip(CHOICES.find((c) => c.id === m.key)?.isNew()), m.scope && scopeTag(m.scope)),
+          h('span', { class: 'en' }, T(m.name)), h('span', { class: 'jp' }, sub, newChip(CHOICES.find((c) => c.id === m.key)?.isNew() || (m.key === 'inbox' && inboxItems().length > 0)), m.scope && scopeTag(m.scope)),
           h('span', { class: 'chev', 'aria-hidden': 'true' }, '→')));
       }
       const p = morePreview(m.key);

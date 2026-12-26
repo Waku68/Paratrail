@@ -218,12 +218,13 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = T('for
       const drop = h('button', { type: 'button', class: v.photo ? 'drop' : 'drop is-empty', onclick: choose }, img, txt);
       // 写真の上限の残りが少ないときだけ「あと◯枚」（設計書 D1）
       const left = h('span', { class: 'hint quota-left', hidden: true });
+      if (v.photoBlob) { show(v.photoBlob, { file: v.photoBlob }); mine = true; }   // 受け取った写真（共有シート）
       readQuota().then((q) => { if (q && q.left <= 10) { left.hidden = false; left.textContent = T('quota.left', { left: q.left }); } }).catch(() => {});
       return field(f, h('div', { class: 'photo-field' }, drop, credit, left, strip, h('div', { class: 'row' }, ed, rm)));
     }
     if (f.type === 'photos') {
       // ほかの写真（何枚でも）。上の「写真」が表紙で、ここはその後ろに並ぶ写真。消すのは保存したときに決まる
-      extras = morePhotos(v).map((path) => ({ path }));
+      extras = [...morePhotos(v).map((path) => ({ path })), ...(v.moreBlobs || []).map((blob) => ({ blob }))];
       const grid = h('div', { class: 'mphotos' });
       const count = h('span', { class: 'hint' });
       const add = h('button', { type: 'button', class: 'mph-add', onclick: async () => {
@@ -338,7 +339,9 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = T('for
       await after();
     } catch (e) { console.warn('save:', e?.message || e); haptic('fail'); err.textContent = why(e); submit.disabled = false; }
   };
-  return { controls: fields.map(control), err, submit, handle, isDirty: () => dirty };
+  const controls = fields.map(control);
+  dirty = false;   // はじめから入れた写真は、書きかけに数えない
+  return { controls, err, submit, handle, isDirty: () => dirty };
 }
 function openForm({ title, en, scope, lead, fields, initial, onSubmit }) {
   const dlg = h('dialog', { class: 'modal', 'aria-label': title });

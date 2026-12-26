@@ -1777,6 +1777,7 @@ function fakeCapacitor() {
     getPlatform: () => 'ios',
     isPluginAvailable: (name) => name in (window.Capacitor.Plugins || {}),
     convertFileSrc: count('convertFileSrc', (uri) => {
+      if (uri.startsWith('/inbox/')) return uri.includes('broken') ? 'data:' : N.inbox.photo;
       const m = /^file:\/\/\/([A-Z]+)\/(.+)$/.exec(uri), f = m && dirs[m[1]]?.[m[2]];
       return f ? `data:image/png;base64,${f.encoding === 'utf8' ? btoa(f.data) : f.data}` : 'data:,';
     }),
@@ -1894,9 +1895,129 @@ function fakeCapacitor() {
           addListener: (name, cb) => { if (name === 'state') M.listeners.push(cb); return later({ remove() {} }); },
         };
       })(),
+      // 受け取り箱（InboxPlugin.swift）。window.__native.inbox の items（item.json の形。新しい順。読みこみなおしても残す）・fail（消せない）
+      Inbox: (() => {
+        const I = N.inbox = { items: JSON.parse(sessionStorage.getItem('__inbox') || '[]'), fail: false, removed: [], photo: '' };
+        const c = document.createElement('canvas'); c.width = 60; c.height = 40; c.getContext('2d').fillRect(0, 0, 60, 40); I.photo = c.toDataURL('image/jpeg');
+        const save = () => sessionStorage.setItem('__inbox', JSON.stringify(I.items));
+        I.put = (o) => { I.items.unshift({ id: `ZQX-${I.items.length + I.removed.length + 1}`, createdAt: '2026-11-28T01:00:00Z', urls: [], texts: [], types: [], places: [], images: [], ...o }); save(); };
+        return {
+          list: () => later({ items: JSON.parse(JSON.stringify(I.items)), appGroup: true, trace: '' }),
+          remove: ({ id }) => { if (I.fail) return fail('remove failed (test)'); I.removed.push(id); I.items = I.items.filter((x) => x.id !== id); save(); return later(); },
+        };
+      })(),
       ...(apple && { AppleSignIn: apple }),
     },
   };
+}
+// 受け取ったもの（共有シート。設計書 §7）：タブの上の帯 → 一覧 → 入れる場所をえらぶ → わかっているものが入ったフォーム → 保存したら箱から消える
+async function inboxFlow(browser) {
+  const check = (ok, msg) => { if (!ok) errors.push(`[inbox] ${msg}`); };
+  {   // ブラウザ（共有シートがない）：帯は出ない。貼るところだけ使える。英語
+    const { ctx, page } = await newPage(browser, 'demo', 'en');
+    await page.goto(BASE); await page.waitForTimeout(900);
+    check(!(await page.locator('.inbox-bar').count()), 'ブラウザで帯が出た');
+    await go(page, '#/more/inbox'); await page.waitForTimeout(400);
+    await page.locator('.inbox-paste input').fill('https://example.com/zqx'); await page.locator('.inbox-paste .btn').click(); await page.waitForTimeout(300);
+    check(await page.locator('.inbox-item').count() === 1 && await page.locator('.inbox-to .btn-sub').count() === 0, '英語だけの画面で貼れない・ボタンに小さな字が付いた');
+    await snapper(page, 'inbox-en')('pasted', 200);
+    await ctx.close();
+  }
+  const { ctx, page } = await newPage(browser, 'live', 'ja');
+  await page.addInitScript(fakeCapacitor);
+  await page.addInitScript(() => { window.__places = [{ id: 'IZQX', name: 'zqx水族館', sub: '', lat: 35.3, lng: 139.4 }]; });
+  page.setDefaultTimeout(5000);
+  const snap = snapper(page, 'inbox');
+  const put = (o) => page.evaluate((x) => window.__native.inbox.put(x), o);
+  const front = async () => { await page.evaluate(() => window.__native.fire('resume')); await page.waitForTimeout(500); };
+  const bar = page.locator('.inbox-bar'), items = page.locator('.inbox-item'), form = page.locator('dialog.modal[open]');
+  const item = (kind) => page.locator(`.inbox-item[data-kind=${kind}]`);
+  const val = (what) => form.locator(what === 'memo' ? 'textarea' : '.mbody input[type=text]').first().inputValue();
+  const mine = () => page.evaluate(() => window.__fake.tables.entries.filter((e) => (e.title || '').startsWith('zqx')).map((e) => ({ ...e })));
+  const save = async () => { await form.locator('button[type=submit]').click(); await page.waitForTimeout(900); };
+  const row = async (title) => (await mine()).find((e) => e.title === title);
+  await page.goto(BASE); await page.waitForTimeout(900); await signIn(page); await page.waitForTimeout(1200);
+  check(!(await bar.count()), '何も届いていないのに帯が出た');
+  // 表に戻ったら、帯が出る
+  await put({ places: [{ name: 'zqx水族館', placeId: 'IZQX' }] });
+  await put({ urls: ['https://tabelog.com/tokyo/A1/1/'], title: 'zqx食堂 （ぜっと） - 銀座/食堂 | 食べログ' });
+  await put({ images: [{ file: 'photo-1.jpg', path: '/inbox/a/photo-1.jpg', width: 60, height: 40, takenAt: '2026:05:03 10:00:00', latitude: 35.1, longitude: 139.2 },
+    { file: 'photo-2.jpg', path: '/inbox/a/photo-2.jpg', width: 60, height: 40 }] });
+  await front();
+  check((await bar.textContent().catch(() => '')).includes('3 件'), `帯の数がちがう（${await bar.textContent().catch(() => 'なし')}）`);
+  await snap('bar', 200);
+  await bar.click(); await page.waitForTimeout(500);
+  check(await items.count() === 3 && !(await bar.count()), '一覧に3つ出ない・一覧の画面にも帯が出た');
+  await snap('list', 300);
+  // ページ → 行きたいところ：題名が名前、リンクがメモ。書かずに閉じたら（何も聞かれず）残っている
+  await item('page').locator('[data-to=wish]').click(); await page.waitForTimeout(500);
+  check(await val('name') === 'zqx食堂' && await val('memo') === 'https://tabelog.com/tokyo/A1/1/', `ページの名前・メモがちがう（${await val('name')}）`);
+  await snap('form-page', 200);
+  await form.locator('.x').click(); await page.waitForTimeout(400);
+  check(!(await page.locator('dialog[open]').count()) && await items.count() === 3, '書かずに閉じたら、聞かれた・消えた');
+  await item('page').locator('[data-to=wish]').click(); await page.waitForTimeout(500); await save();
+  let r = await row('zqx食堂');
+  check(r?.section === 'wish' && r.body === 'https://tabelog.com/tokyo/A1/1/' && await items.count() === 2, `保存がちがう・箱から消えない（${r?.section}・${await items.count()}）`);
+  check((await page.locator('.inbox-saved').textContent()).includes('WISHES'), '入れた場所が出ない');
+  // Apple マップの場所：Place ID だけを保存する（座標は入れない）
+  await item('place').locator('[data-to=wish]').click(); await page.waitForTimeout(600);
+  check((await form.textContent()).includes('場所を設定しました') || await form.locator('.field [role=status]', { hasText: /./ }).count() > 0, '地図の場所が入っていない');
+  await save(); r = await row('zqx水族館');
+  check(r?.place_id === 'IZQX' && r.lat == null && r.lng == null, `Place ID だけの保存でない（${r?.place_id}・${r?.lat}）`);
+  // 写真 → 過ごした場所：表紙＋ほかの写真・いちばん早い日・写真の位置
+  await item('photos').locator('[data-to=place]').click(); await page.waitForTimeout(900);
+  check(await form.locator('.drop-img:not([hidden])').count() === 1 && await form.locator('.mph').count() === 1, '写真が表紙とほかの写真に入っていない');
+  await snap('form-photos', 200);
+  await form.locator('input[type=text]').first().fill('zqx海辺'); await save(); r = await row('zqx海辺');
+  check(r?.section === 'place' && r.date === '2026-05-03' && r.lat === 35.1 && r.lng === 139.2 && !!r.photo && r.more_photos?.length === 1, `写真の保存がちがう（${JSON.stringify([r?.section, r?.date, r?.lat, r?.lng, !!r?.photo, r?.more_photos?.length])}）`);
+  check(!(await items.count()) && (await page.evaluate(() => window.__native.inbox.items.length)) === 0, '保存したのに、箱に残った');
+  // メモの中のリンクは押せる
+  await page.evaluate(async (id) => { (await import('/js/entries.js')).openDetail(id); }, (await row('zqx食堂')).id); await page.waitForTimeout(400);
+  check(await page.locator('.dbody a').getAttribute('href') === 'https://tabelog.com/tokyo/A1/1/', 'メモのリンクが押せない');
+  await page.locator('dialog.detail .x').click(); await page.waitForTimeout(300);
+  // 曲：Likes の「曲」に、曲をえらんだ形で入る。引けない曲は、リンクをメモに入れて知らせる
+  await page.evaluate(() => { window.__songs = [{ id: '1440857786', name: 'zqx曲', artist: 'zqxの人', url: 'https://music.apple.com/jp/song/1440857786', preview: null, art: null }]; });
+  await put({ urls: ['https://music.apple.com/jp/album/x/1?i=999'] }); await put({ urls: ['https://music.apple.com/jp/album/x/1?i=1440857786'] }); await front();
+  await items.first().locator('[data-to=like]').click(); await page.waitForTimeout(700);
+  check((await form.locator('.song-chosen').textContent()).includes('zqx曲'), '曲がえらばれていない');
+  await save(); r = await row('zqx曲');
+  check(r?.section === 'like' && r.category === '曲' && r.song?.id === '1440857786' && !r.body, `曲の保存がちがう（${JSON.stringify([r?.category, r?.song?.id, r?.body])}）`);
+  await items.first().locator('[data-to=like]').click(); await page.waitForTimeout(700);
+  check((await page.locator('dialog.ask[open]').textContent().catch(() => '')).includes('曲を読めなかった'), '引けない曲を知らせない');
+  await page.locator('dialog.ask[open] .btn').first().click(); await page.waitForTimeout(500);
+  check(await val('memo') === 'https://music.apple.com/jp/album/x/1?i=999', '引けない曲のリンクがメモに入らない');
+  await form.locator('.x').click(); await page.waitForTimeout(400);
+  // 捨てる：聞いてから。消せなかったら残して知らせる
+  await items.first().locator('.link').click(); await page.waitForTimeout(300);
+  await page.locator('dialog.ask[open] .btn').last().click(); await page.waitForTimeout(400);
+  check(await items.count() === 1, 'やめたのに捨てた');
+  await page.evaluate(() => { window.__native.inbox.fail = true; });
+  await items.first().locator('.link').click(); await page.waitForTimeout(300);
+  await page.locator('dialog.ask[open] .btn').first().click(); await page.waitForTimeout(500);
+  check((await page.locator('dialog.ask[open]').textContent().catch(() => '')).includes('捨てられません') && await items.count() === 1, '捨てられなかったのに、知らせない・一覧から消えた');
+  await page.locator('dialog.ask[open] .btn').first().click(); await page.waitForTimeout(300);
+  await page.evaluate(() => { window.__native.inbox.fail = false; });
+  await items.first().locator('.link').click(); await page.waitForTimeout(300);
+  await page.locator('dialog.ask[open] .btn').first().click(); await page.waitForTimeout(500);
+  check(!(await items.count()), '捨てられない');
+  // 読めない写真は知らせて、箱に残す
+  await put({ images: [{ file: 'photo-1.jpg', path: '/inbox/broken/photo-1.jpg', width: 60, height: 40 }] }); await front();
+  await items.first().locator('[data-to=place]').click(); await page.waitForTimeout(600);
+  check((await page.locator('dialog.ask[open]').textContent().catch(() => '')).includes('写真を読めません') && await items.count() === 1, '読めない写真を知らせない・箱から消えた');
+  await page.locator('dialog.ask[open] .btn').first().click(); await page.waitForTimeout(300);
+  // 貼る：文の中のリンクも読む。貼ったものは聞かずに捨てられる
+  await page.locator('.inbox-paste input').fill('zqxカフェ https://maps.app.goo.gl/AbC'); await page.keyboard.press('Enter'); await page.waitForTimeout(400);
+  check(await item('gmaps').locator('h2').textContent() === 'zqxカフェ', '貼ったリンクの名前が読めない');
+  await snap('pasted', 200);
+  await item('gmaps').locator('.link').click(); await page.waitForTimeout(400);
+  check(!(await item('gmaps').count()), '貼ったものを捨てられない');
+  // MORE の行に印。中身はログに出ない
+  await go(page, '#/more'); await page.waitForTimeout(500);
+  check((await page.locator('a.acc-head[href="#/more/inbox"]').textContent()).includes('NEW') && await bar.count() === 1, 'MORE の行に印がない・帯がない');
+  await snap('more', 300);
+  const log = await page.evaluate(async () => (await import('/js/log.js')).logText());
+  check(/inbox: 3 \(photos, page, place\)/.test(log) && !/zqx|tabelog|goo\.gl/i.test(log.split('\n').filter((l) => l.includes('inbox')).join()), '受け取ったものがログに出た・数が出ない');
+  await ctx.close();
 }
 
 // アプリの代役で、アプリの中でしか通らない道を流す（native.js）：消えない保存場所・共有・前に出た／裏に回った
@@ -2661,7 +2782,7 @@ async function tabsFlow(browser) {
   await page.goto(BASE); await page.waitForTimeout(900);
   await is('Days* Places Mood More', 'はじめのタブがちがう');
   await go(page, '#/more'); await page.waitForTimeout(500);
-  await is('Likes Gifts Values Dislikes Days Secret Settings', 'MORE の行がちがう', rowNames);
+  await is('Likes Gifts Values Dislikes Days Secret Inbox Settings', 'MORE の行がちがう', rowNames);
   // 設定でえらぶ：先にえらんでいたほうが抜ける。書きかけの名前は消えない。Preferences にも入る
   await go(page, '#/more/settings'); await page.waitForTimeout(500);
   const chip = (name) => page.locator('.tab-chips .chip', { hasText: name });
@@ -2678,7 +2799,7 @@ async function tabsFlow(browser) {
   await closeSet(page);
   // MORE：LIKES が出て、PLACES が入る。PLACES の画面からは MORE へ戻れる
   await go(page, '#/more'); await page.waitForTimeout(500);
-  await is('Gifts Values Dislikes Days Secret Places Settings', 'タブを変えたあとの MORE の行がちがう', rowNames);
+  await is('Gifts Values Dislikes Days Secret Places Inbox Settings', 'タブを変えたあとの MORE の行がちがう', rowNames);
   await snap('more');
   await page.locator('a.acc-head', { hasText: 'Places' }).click(); await page.waitForTimeout(900);
   check(await at('#/map') && await back() === '← MORE', `タブにない PLACES から MORE に戻れない（${await back()}）`);
@@ -3262,7 +3383,7 @@ try {
     pick('live', 'appleFlow', () => appleFlow(browser)), pick('live', 'welcomeFlow', () => welcomeFlow(browser)), pick('live', 'welcomeEnFlow', () => welcomeEnFlow(browser)),
     pick('live', 'pairFlow', () => pairFlow(browser)), pick('live', 'pairEnFlow', () => pairEnFlow(browser)), pick('live', 'dateLaterFlow', () => dateLaterFlow(browser)), pick('boot', 'bootFlow', () => bootFlow(browser)),
     pick('native', 'nativeFlow', () => nativeFlow(browser)), pick('native', 'nativeWelcomeFlow', () => nativeWelcomeFlow(browser)),
-    pick('ja', 'corkFlow', () => corkFlow(browser)), pick('native', 'hapticsFlow', () => hapticsFlow(browser)), pick('native', 'quotaFlow', () => quotaFlow(browser)), pick('native', 'notifyFlow', () => notifyFlow(browser)), pick('native', 'tabsFlow', () => tabsFlow(browser)),
+    pick('ja', 'corkFlow', () => corkFlow(browser)), pick('native', 'hapticsFlow', () => hapticsFlow(browser)), pick('native', 'quotaFlow', () => quotaFlow(browser)), pick('native', 'inboxFlow', () => inboxFlow(browser)), pick('native', 'notifyFlow', () => notifyFlow(browser)), pick('native', 'tabsFlow', () => tabsFlow(browser)),
     pick('ja', 'creditFlow', () => creditFlow(browser, 'ja')), pick('en', 'creditFlow', () => creditFlow(browser, 'en')),
     pick('ja', 'tourFlow', () => tourFlow(browser, 'ja')), pick('en', 'tourFlow', () => tourFlow(browser, 'en')), pick('live', 'tourLiveFlow', () => tourLiveFlow(browser)),
     pick('live', 'errorTextFlow', () => errorTextFlow(browser)), pick('live', 'cardsFlow', () => cardsFlow(browser)), pick('live', 'heroFlow', () => heroFlow(browser, 'ja')), pick('live', 'heroFlow', () => heroFlow(browser, 'en')),

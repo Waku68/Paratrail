@@ -243,4 +243,10 @@ function songPicker({ value, query = '', onPick }) {
   return root;
 }
 
-export { songBadge, songPlayer, songPicker, songRow };
+// 共有で届いた曲のリンク（ID）から、保存できる形の曲を引く。この国で配信していなければ null（pages/inbox.js）
+async function findSong(id) {
+  const t = await lookup(id);
+  return t ? { ...t, sf: await storefront() } : null;
+}
+
+export { songBadge, songPlayer, songPicker, songRow, findSong };

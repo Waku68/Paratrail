@@ -803,5 +803,36 @@
   "licenses.photos": "For photos from Wikipedia and Wikimedia Commons, the author and license are shown below the photo in each entry.",
   "licenses.couldntLoad": "Couldn't load this",
   "store.demoMe": "You",
-  "store.demoPartner": "Partner"
+  "store.demoPartner": "Partner",
+  "more.sub.inbox": "Shared from other apps",
+  "inbox.lead": "Pick Paratrail from the share button in another app, and it lands here.",
+  "inbox.bar": {
+    "one": "{n} item waiting in your inbox",
+    "other": "{n} items waiting in your inbox"
+  },
+  "inbox.where": "Where should it go?",
+  "inbox.toPlace": "Been there",
+  "inbox.toWish": "Want to go",
+  "inbox.empty": "Nothing in your inbox.",
+  "inbox.noName": "You can name it on the next screen.",
+  "inbox.kindSong": "Song on Apple Music",
+  "inbox.kindMusic": "Music link",
+  "inbox.kindPlace": "Place from a map",
+  "inbox.kindGmaps": "Google Maps link",
+  "inbox.kindPage": "Web page",
+  "inbox.kindText": "Text",
+  "inbox.kindPhotos": {
+    "one": "{n} photo",
+    "other": "{n} photos"
+  },
+  "inbox.songNotRead": "Couldn't load the song, so the link is in the note",
+  "inbox.songPickBelow": "You can pick the song under \"Which song?\".",
+  "inbox.couldntReadPhotos": "Couldn't load the photos. Please try again",
+  "inbox.discardThis": "Discard this item?",
+  "inbox.couldntDiscard": "Couldn't discard it. Please try again",
+  "inbox.paste": "Paste a link",
+  "inbox.pasteHint": "If an app can't share to Paratrail, copy the link and paste it here.",
+  "inbox.saved": "Added to {where} →",
+  "name.inbox": "Inbox",
+  "inbox.read": "NEXT"
 }

@@ -2873,5 +2873,91 @@
   },
   "store.demoPartner": {
     "desc": "お試しモードの、相手の名前"
+  },
+  "more.sub.inbox": {
+    "desc": "MORE（その他の一覧）：「Inbox」の行の下の小さな字（ほかのアプリの共有シートから届いたもの）"
+  },
+  "inbox.lead": {
+    "desc": "受け取ったものの画面：見出しの下の説明。iPhone の共有ボタンから送れること"
+  },
+  "inbox.bar": {
+    "desc": "タブの上の帯：共有シートから届いて、まだ書いていないものの数。押すと受け取ったものの画面へ",
+    "params": {
+      "n": "届いたものの数"
+    }
+  },
+  "inbox.where": {
+    "desc": "受け取ったものの画面：下に並ぶボタン（行きたいところ・行った場所・好きなもの・贈りもの）の上の字"
+  },
+  "inbox.toPlace": {
+    "desc": "受け取ったものの画面：入れる場所のボタン PLACES の下に小さく添える字。英語だけの画面では出さない"
+  },
+  "inbox.toWish": {
+    "desc": "受け取ったものの画面：入れる場所のボタン WISHES の下に小さく添える字。英語だけの画面では出さない"
+  },
+  "inbox.empty": {
+    "desc": "受け取ったものの画面：何もないとき"
+  },
+  "inbox.noName": {
+    "desc": "受け取ったものの画面：届いたリンクに名前（店や場所の名前）が付いていなかったとき。入れる場所をえらぶと出るフォームで名前を書く"
+  },
+  "inbox.kindSong": {
+    "desc": "受け取ったものの種類：Apple Music の曲のリンク"
+  },
+  "inbox.kindMusic": {
+    "desc": "受け取ったものの種類：ほかの音楽のリンク（アルバム・Spotify・YouTube Music など）"
+  },
+  "inbox.kindPlace": {
+    "desc": "受け取ったものの種類：Apple マップの場所"
+  },
+  "inbox.kindGmaps": {
+    "desc": "受け取ったものの種類：Google マップのリンク"
+  },
+  "inbox.kindPage": {
+    "desc": "受け取ったものの種類：Web のページ（後ろにサイトのホスト名が付く）"
+  },
+  "inbox.kindText": {
+    "desc": "受け取ったものの種類：リンクのない文章"
+  },
+  "inbox.kindPhotos": {
+    "desc": "受け取ったものの種類：写真",
+    "params": {
+      "n": "写真の枚数"
+    }
+  },
+  "inbox.songNotRead": {
+    "desc": "受け取った曲のリンクから曲を引けなかった（つながらない・この国で配信していない）ときのお知らせ。このあとフォームがひらく"
+  },
+  "inbox.songPickBelow": {
+    "desc": "inbox.songNotRead の下の説明。「どの曲？」は entries.whichSong（曲をえらぶ欄の名前）"
+  },
+  "inbox.couldntReadPhotos": {
+    "desc": "受け取った写真を端末から読めなかったときのお知らせ"
+  },
+  "inbox.discardThis": {
+    "desc": "受け取ったものを、書かずに捨てるときの確認。ボタンは DISCARD"
+  },
+  "inbox.couldntDiscard": {
+    "desc": "受け取ったものを捨てられなかったときのお知らせ"
+  },
+  "inbox.paste": {
+    "desc": "受け取ったものの画面：コピーしたリンクを貼る欄の名前"
+  },
+  "inbox.pasteHint": {
+    "desc": "リンクを貼る欄の説明。iPhone の共有シートを出さないアプリ（食べログなど）のため"
+  },
+  "inbox.saved": {
+    "desc": "受け取ったものの画面：保存できたあと、上に出る字。押すと入れた場所の画面へ",
+    "params": {
+      "where": "入れた場所の英語の名前（WISHES・PLACES・LIKES・GIFTS）"
+    }
+  },
+  "name.inbox": {
+    "desc": "画面の見出しと MORE の行：受け取ったもの（共有シートから届いたもの）",
+    "english": true
+  },
+  "inbox.read": {
+    "desc": "受け取ったものの画面：貼ったリンクを読むボタン",
+    "english": true
   }
 }
