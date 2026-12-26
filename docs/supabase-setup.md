@@ -112,7 +112,7 @@ npx supabase@3.5.0 db push --remote
 
 ## 6. Edge Functions を出す
 
-はじめの4つです（地図の `maps`・`maps-token` は 10、曲の `music` は 11）。1行ずつ実行します。`--use-api` は、Docker を使わずに Supabase の側で組み立てるためのものです（このパソコンには Docker がないので、はじめからつけます）。
+はじめの4つです（地図の `maps`・`maps-token` は 10、曲の `music` は 11、通知の `notify` は 12）。1行ずつ実行します。`--use-api` は、Docker を使わずに Supabase の側で組み立てるためのものです（このパソコンには Docker がないので、はじめからつけます）。
 
 ```powershell
 npx supabase@3.5.0 functions deploy delete-account --use-api
@@ -137,6 +137,7 @@ npx supabase@3.5.0 functions deploy appstore-notify --use-api
   |---|---|---|
   | `delete-account` | オン | ログインした本人（アプリ） |
   | `purge` | **オフ** | データベースの時計（7）。JWT ではない Secret key で呼ぶので、鍵は関数の中でくらべます |
+  | `notify` | **オフ** | データベースの時計（12）。`purge` と同じ |
   | `verify-purchase` | オン | ログインした本人（アプリで買ったとき） |
   | `appstore-notify` | **オフ** | Apple（返金の知らせ）。関数の中で Apple の署名を確かめます |
 
@@ -302,6 +303,59 @@ npx supabase@3.5.0 functions deploy music --use-api
 ```
 
 **Edge Functions** の画面に `music` が出て、**Verify JWT** がオンなら、できています。
+
+## 12. 記念日の通知（Phase 4）
+
+記念日の朝に通知を送るためのものです。関数は `notify` の1つ。データベースの時計が1時間ごとに呼びます（7 で Vault に入れた `project_url` と `purge_key` をそのまま使うので、Vault には何も足しません）。
+
+**12-1.** Apple の **Certificates, Identifiers & Profiles → Keys → ＋**：
+   - 名前：`Paratrail Push`
+   - **Apple Push Notifications service (APNs)** だけにチェック → **Configure** で、Environment は **Sandbox & Production**、Key Restriction は **Team Scoped (All Topics)**
+   - **Download** で `.p8` を `$HOME\Documents\paratrail-keys` に保存します（1回だけ）。**Key ID** を控えます。
+   - 前に作ったほかの鍵とは**別の鍵**にします。APNs の鍵は作れる数に上限があります。`＋` で APNs をえらべないときは、消さずに Claude に伝えてください。
+
+**12-2.** Supabase の **Edge Functions → Secrets** で、次の2つを足します（`APPLE_TEAM_ID` は 9-3 で入れたものを使います）：
+
+| Name | 中身 |
+|---|---|
+| `APPLE_APNS_KEY_ID` | 12-1 の Key ID（10文字） |
+| `APPLE_APNS_KEY_P8` | 12-1 の `.p8` をメモ帳で開いた中身を全部（改行ごと貼ってかまいません） |
+
+**12-3.** `git pull` してから、関数を出します（時計が動きだす前に、関数を先に出します）。
+
+```powershell
+npx supabase@3.5.0 functions deploy notify --use-api
+```
+
+**Edge Functions** の画面に `notify` が出て、**Verify JWT** が**オフ**なら、できています（`purge` と同じく、鍵は関数の中でくらべます）。
+
+**12-4.** データベースの変更を流します（先に `--dry-run` で `20261226120000_notify.sql` だけが出るのを見ます）。
+
+```powershell
+npx supabase@3.5.0 db push --remote --dry-run
+```
+
+```powershell
+npx supabase@3.5.0 db push --remote
+```
+
+**12-5.** 1回呼んで確かめます。**SQL Editor** で次を実行します（鍵は書いていません）：
+
+```sql
+select private.notify_now();
+```
+
+数秒待ってから、次を実行します：
+
+```sql
+select status_code, content from net._http_response order by id desc limit 1;
+```
+
+- `200` と `{"devices":0,"sent":0,"gone":0,"again":0}` のようなら、できています（まだだれもオンにしていないので 0 です）。
+- `503` で `apns_not_configured` なら、12-2 の名前か、`APPLE_TEAM_ID` がちがいます。
+- `502` で `apns_refused` なら、鍵の中身が合っていません。`reason` の字を Claude に伝えてください（鍵の中身は送らないでください）。
+
+本当に届くかは、通知の入った TestFlight で見ます（`docs/phase4.md` の 5）。
 
 ## 公開リポジトリなので気をつけること
 

@@ -9,6 +9,7 @@ import { selfEdited, commitSeen, dropSeenObserver } from './seen.js';
 import { MORE_AT, isTab, tabAt, tabList, CHOICES } from './tabs.js';
 import { onAppState, appleSignIn, haptic } from './native.js';
 import { setupStore } from './quota.js';
+import { notifyRefresh, notifySignedOut } from './push.js';
 import { hideSplash } from './splash.js';
 
 const app = document.getElementById('app');
@@ -224,14 +225,25 @@ function setupSync() {
   setInterval(() => { if (navigator.onLine && store.pending()) store.flush(); }, 30000);
   kick();
 }
+// 記念日の通知（push.js）：開いたとき・表に戻ったときに、この端末の宛先・言語・時間帯を新しくする
+let notifyReady = false;
+function setupNotify() {
+  if (store.mode !== 'supabase') return;
+  const fresh = () => { if (store.user()) notifyRefresh(store.user().id, store.rpc); };
+  fresh();
+  if (notifyReady) return;
+  notifyReady = true;
+  onAppState((front) => { if (front) fresh(); });
+}
 async function start() {
   try {
     if (!store) setStore(await createStore());
-    if (!store.user()) { loggedOut(); return; }
+    if (!store.user()) { loggedOut(); notifySignedOut(); return; }
     await refresh();
     setupSync();
     setupLive();
     setupStore();   // 写真の上限を外す買い切り：買えたのに届かなかった取引を送る・アプリの外で決まった取引を受けとる（quota.js）
+    setupNotify();
   } catch (e) {
     console.warn('start:', e?.message || e);
     // ここでは設定の LOG に行けないので、確かめ用の画面（ログも見られる）へのリンクを置く

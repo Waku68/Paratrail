@@ -23,6 +23,7 @@ const db = window.__fake = {
   tables: { couples: [], couple_members: [], invites: [], ...seed },
   channels: [],
   uploads: [],   // 送れた写真の名前（アプリの代役のテストで見る）
+  devices: {},     // 通知の宛先（notify.sql の device_tokens）
   purchases: [],   // 買ったこと { otid, user_id, revoked, signed }（photo_quota.sql の purchases）
   // 今いるふたり（本物の my_couple() と同じ：抜けていない・解除中でない）
   coupleOf(user) {
@@ -313,6 +314,14 @@ const RPC_BODIES = {
       photos: db.uploads.map((n) => (n.startsWith('secret/') ? { bucket: 'secret', path: n.slice(7) } : { bucket: 'photos', path: n }))
         .filter((p) => p.path.startsWith(`${couple}/${who}/`)) });
   }),
+  // 記念日の通知の宛先（notify.sql。db.devices：宛先 → { user_id, lang, tz }）
+  save_device: signed(({ device, platform, lang, tz }, who) => {
+    if (!/^[0-9a-f]{64,200}$/.test(device) || platform !== 'ios') return raise('check');
+    try { new Intl.DateTimeFormat('en', { timeZone: tz }); } catch { return raise('bad_timezone'); }
+    db.devices[device] = { user_id: who, lang, tz };
+    return ok(null);
+  }),
+  drop_device: signed(({ device }, who) => { if (db.devices[device]?.user_id === who) delete db.devices[device]; return ok(null); }),
   // 写真の枚数と上限（photo_quota.sql の photo_quota）
   photo_quota: signed((_, who) => {
     const c = mine();

@@ -20,3 +20,4 @@ xcuserdata/
 *.pem
 *.mobileprovision
 .sb.env
+supabase/functions/.env

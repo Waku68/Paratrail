@@ -6,6 +6,7 @@ import { store, data, startDate } from '../state.js';
 import { openForm, F } from '../forms.js';
 import { canEdit, removeEntry } from '../entries.js';
 import { pageNav, pageHead } from '../shell.js';
+import { canNotify, notifyOn } from '../push.js';
 
 // つぎに来る記念日を、近い順に並べる（MORE のコルクボード用）
 function annivLines() {
@@ -59,6 +60,9 @@ function annivPage() {
     pageHead(T('name.anniv'), h('button', { class: 'btn', onclick: addAnniv }, T('anniv.addDay'))),
     // 付き合いはじめた日がまだないあいだは、その記念日（月ごと・100日ごと）を出さずに、1行だけ案内する
     !startDate() && h('p', { class: 'muted anniv-nodate' }, T('anniv.noStartDate')),
+    // 朝の通知（アプリの中だけ）がオフなら、できることを1行で知らせる。スイッチは設定にある
+    canNotify && store.mode === 'supabase' && !notifyOn(store.user()?.id) && h('p', { class: 'muted anniv-notify' }, T('anniv.notifyOff'), ' ',
+      h('a', { class: 'link', href: '#/more/settings' }, T('anniv.openNotify'))),
     h('div', { class: 'cards' }, startDate() && block(T('anniv.theDayWeStartedDating'), startDate()), custom.map((e) => block(e.title, e.date, e))));
 }
 function annivFields() {

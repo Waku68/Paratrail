@@ -25,6 +25,7 @@ jobs:
       - run: node scripts/check-www.mjs
       - run: node --test scripts/i18n-format.test.mjs scripts/set-config.test.mjs
       - run: node scripts/i18n-check.mjs
+      - run: node scripts/notify-text.mjs --check
 
   screens:
     runs-on: ubuntu-latest
@@ -88,6 +89,12 @@ jobs:
       - uses: supabase/setup-cli@v3
         with:
           version: 3.5.0
+      # 記念日の通知（notify）に渡す、その場で作ったでたらめな鍵（本物の鍵は CI に渡さない）。Apple まで届いて「鍵がちがう」と断られるのを見る
+      - name: 通知のでたらめな鍵を作る
+        run: |
+          umask 077
+          p8=$(openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 | grep -v -e '-----' | tr -d '\n')
+          printf 'APPLE_TEAM_ID=ZQXTEAM001\nAPPLE_APNS_KEY_ID=ZQXKEY0001\nAPPLE_APNS_KEY_P8=%s\n' "$p8" > supabase/functions/.env
       # どの手順も出力を db.log にためる（失敗したら、最後の手順で注釈にする）。
       # 使わないもの（管理画面・画像の変換・メールの受け箱・ログの集め）は立てない。マイグレーションはここで流れる
       - name: Supabase を立てる

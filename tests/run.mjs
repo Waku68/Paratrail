@@ -1833,6 +1833,18 @@ function fakeCapacitor() {
         selectionEnd: () => { N.haptics.push('selectionEnd'); return later(); },
         vibrate: () => { N.haptics.push('vibrate'); return later(); },
       },
+      // 通知（@capacitor/push-notifications）。window.__native.push の perm（今の許可）・answer（窓で押す答え）・fail（宛先をもらえない）で変える
+      PushNotifications: (() => {
+        const X = N.push = { perm: sessionStorage.getItem('__perm') || 'prompt', answer: 'granted', fail: false, token: 'ab'.repeat(32), calls: [], listeners: {} };
+        const tell = (name, v) => setTimeout(() => (X.listeners[name] || []).forEach((f) => f(v)), 1);
+        return {
+          addListener: (name, cb) => { (X.listeners[name] ||= []).push(cb); return later({ remove() {} }); },
+          checkPermissions: () => later({ receive: X.perm }),
+          requestPermissions: () => { X.calls.push('ask'); if (X.perm === 'prompt') { X.perm = X.answer; sessionStorage.setItem('__perm', X.perm); } return later({ receive: X.perm }); },
+          register: () => { X.calls.push('register'); if (X.fail) tell('registrationError', { error: 'zqx' }); else tell('registration', { value: X.token }); return later(); },
+          unregister: () => { X.calls.push('unregister'); return later(); },
+        };
+      })(),
       // アプリ内課金（StorePlugin.swift。設計書 D1）。window.__native.store の mode（ok・cancel・pending・fail）と restoreMode（ok・cancel）で答えを変える。
       // 取引は、Apple の署名のかわりに「zqxapple」を付けた JWS の形（代役の Supabase の verify-purchase が読む）。
       // owned：この Apple ID の購入（復元・entitlements で返す。読みこみなおしても残す）。approve()：保護者が承認した（アプリの外で決まった取引が届く）
@@ -2180,6 +2192,86 @@ async function nativeFlow(browser) {
 //  → 買うのをやめた → 買えたのにサーバーに届かない（取引は終えない）→ 前に出たとき送りなおして上限が外れる（取引を終える）→ 相手から見ても 5,000 枚
 //  → 返金で外れる → 復元しても古い取引では戻らない → 承認待ち → 承認されたら（アプリの外の取引）外れる → 相手のアカウントで復元すると「別のアカウントで使われています」
 //  ブラウザ（アプリでない）では買えないと出す
+// 記念日の朝の通知（www/js/push.js。設計書 §6.1）：設定のスイッチ・許可の窓・サーバーにあずける中身・サインアウト。送るほうは supabase/tests の notify
+async function notifyFlow(browser) {
+  const check = (ok, msg) => { if (!ok) errors.push(`[notify] ${msg}`); };
+  {   // ブラウザ・お試し：出さない
+    for (const kind of ['live', 'demo']) {
+      const { ctx, page } = await newPage(browser, kind, 'ja');
+      if (kind === 'demo') await page.addInitScript(fakeCapacitor);
+      await page.goto(BASE); await page.waitForTimeout(900); if (kind === 'live') { await signIn(page); await page.waitForTimeout(1200); }
+      await go(page, '#/more/settings'); await page.waitForTimeout(500);
+      check(!(await page.locator('.notify-switch').count()), `${kind}：設定に通知の欄が出た`);
+      await go(page, '#/more/anniv'); await page.waitForTimeout(400);
+      check(!(await page.locator('.anniv-notify').count()), `${kind}：記念日の画面に通知の案内が出た`);
+      await ctx.close();
+    }
+  }
+  const { ctx, page } = await newPage(browser, 'live', 'ja');
+  await page.addInitScript(fakeCapacitor);
+  page.setDefaultTimeout(5000);
+  const snap = snapper(page, 'notify');
+  const S = () => page.evaluate(() => ({ devices: window.__fake.devices, calls: window.__native.push.calls.splice(0), pref: localStorage.getItem('paratrail-notify'), me: window.__fake.session?.user.id }));
+  const sw = page.locator('.notify-switch');
+  const on = async () => (await sw.getAttribute('aria-checked')) === 'true';
+  const note = () => page.locator('.srow-note', { has: sw }).locator('.muted').textContent();
+  const settings = async () => { await go(page, '#/'); await page.waitForTimeout(200); await go(page, '#/more/settings'); await page.waitForTimeout(600); };
+  await page.goto(BASE); await page.waitForTimeout(900); await signIn(page); await page.waitForTimeout(1200);
+  let s = await S();
+  check(!s.calls.length && !Object.keys(s.devices).length, `オンにする前に、許可を聞いた・宛先をあずけた（${s.calls}）`);
+  // 記念日の画面の案内 → 設定
+  await go(page, '#/more/anniv'); await page.waitForTimeout(400); await snap('anniv', 200);
+  await page.locator('.anniv-notify a').click(); await page.waitForTimeout(600);
+  check(await sw.count() === 1 && !(await on()), '設定に通知のスイッチがない・はじめからオン');
+  await sw.scrollIntoViewIfNeeded(); await snap('off', 200);
+  // 許可の窓で「許可しない」→ オフのまま、どこで直すかが出る
+  await page.evaluate(() => { window.__native.push.answer = 'denied'; });
+  await sw.click(); await page.waitForTimeout(400);
+  s = await S();
+  check(!(await on()) && (await note()).includes('通知を許可') && s.calls.join() === 'ask' && !Object.keys(s.devices).length, `許可しなかったときがちがう（${s.calls}・${await note()}）`);
+  await snap('denied', 200);
+  // iPhone の設定で許可した → オンにすると、宛先・言語・時間帯をあずける
+  await page.evaluate(() => { window.__native.push.perm = 'granted'; sessionStorage.setItem('__perm', 'granted'); });
+  await sw.click(); await page.waitForTimeout(400);
+  s = await S();
+  const T1 = 'ab'.repeat(32), tz = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
+  check(await on() && s.pref === s.me && JSON.stringify(s.devices) === JSON.stringify({ [T1]: { user_id: s.me, lang: 'ja', tz } }), `オンにしたときの中身がちがう（${JSON.stringify(s)}）`);
+  check(!(await note()).includes('通知を許可'), `許可したのに、直しかたが出たまま（${await note()}）`);
+  await snap('on', 200);
+  await go(page, '#/more/anniv'); await page.waitForTimeout(400);
+  check(!(await page.locator('.anniv-notify').count()), 'オンなのに、記念日の画面に案内が出る');
+  // 言語を変えると、送る文の言語も変わる
+  await settings(); await openSet(page, 'lang'); await page.locator('.lowsheet .chip').last().click(); await page.waitForTimeout(500);
+  s = await S(); check(s.devices[T1]?.lang === 'en', `言語を変えても、あずけた言語が変わらない（${JSON.stringify(s.devices)}）`);
+  // 開きなおすと、あずけなおす（代役のサーバーは空に、サインインもなしにもどる）。表に戻っただけで変わりがなければ、送りなおさない
+  await page.reload(); await page.waitForTimeout(900); await signIn(page); await page.waitForTimeout(1200);
+  s = await S(); check(s.devices[T1]?.lang === 'en' && !s.calls.includes('ask'), `開きなおしたときに、あずけなおさない（${JSON.stringify(s)}）`);
+  await page.evaluate(() => { window.__fake.devices = {}; window.__native.fire('resume'); }); await page.waitForTimeout(500);
+  s = await S(); check(!Object.keys(s.devices).length, '変わっていないのに、もう一度送った');
+  const T2 = 'cd'.repeat(32);
+  await page.evaluate((t) => { window.__native.push.token = t; window.__native.fire('resume'); }, T2); await page.waitForTimeout(500);
+  s = await S(); check(!!s.devices[T2], '宛先が変わったのに、新しくしない');
+  // オフ：サーバーの宛先を消し、iPhone でもやめる
+  await settings(); await sw.click(); await page.waitForTimeout(500);
+  s = await S(); check(!(await on()) && !Object.keys(s.devices).length && s.calls.includes('unregister') && s.pref === 'off', `オフにしたときがちがう（${JSON.stringify(s)}）`);
+  // 宛先をもらえない：お知らせを出して、オフのまま
+  await page.evaluate(() => { window.__native.push.fail = true; });
+  await sw.click(); await page.waitForTimeout(500);
+  const ask = page.locator('dialog.ask[open]');
+  check(await ask.count() === 1 && !/zqx/.test(await ask.textContent()) && !(await on()), 'もらえなかったときのお知らせがちがう');
+  await ask.locator('.btn').first().click(); await page.waitForTimeout(300);
+  await page.evaluate(() => { window.__native.push.fail = false; });
+  // サインアウト：宛先を消す。ネットがなくて消せなくても、iPhone でやめる。同じ人が戻ったら、またオン
+  await sw.click(); await page.waitForTimeout(500); await S();
+  await page.evaluate(async () => { const { store } = await import('/js/state.js'); await store.signOut(); }); await page.waitForTimeout(300);
+  s = await S(); check(!Object.keys(s.devices).length && s.calls.includes('unregister'), `サインアウトしても、宛先が残った（${JSON.stringify(s)}）`);
+  await page.reload(); await page.waitForTimeout(1200);
+  s = await S(); check(s.calls.join() === 'unregister', `サインインしていないのに、受けとりをやめない（${s.calls}）`);
+  await signIn(page); await page.waitForTimeout(1500);
+  s = await S(); check(Object.keys(s.devices).length === 1 && !s.calls.includes('ask'), `同じ人が戻ったのに、またオンにならない（${JSON.stringify(s)}）`);
+  await ctx.close();
+}
+
 async function quotaFlow(browser) {
   const check = (ok, msg) => { if (!ok) errors.push(`[quota] ${msg}`); };
   {   // ブラウザ
@@ -3105,6 +3197,59 @@ async function songFlow(browser) {
   await b.ctx.close();
 }
 
+// ボード（js/cork.js）：動かしたことのあるボードに足したカードが、前からあるカードの下に隠れない。前からのカードも動かない
+async function corkFlow(browser) {
+  const { ctx, page } = await newPage(browser, 'demo', 'ja');
+  const snap = snapper(page, 'cork');
+  await page.addInitScript(() => localStorage.setItem('paratrail-tabs', '["mood","like"]'));   // LIKES のボードをタブに出す
+  // 読みこみなおしても、足したものの ID が重ならないように（ふだんの代役は 1 から数えなおす）
+  await page.addInitScript(() => { crypto.randomUUID = () => { const n = +(sessionStorage.getItem('__n') || 0) + 1; sessionStorage.setItem('__n', n); return `99999999-0000-4000-8000-${String(n).padStart(12, '0')}`; }; });
+  const check = (ok, msg) => { if (!ok) errors.push(`[cork] ${msg}`); };
+  const pol = (t) => page.locator('.cork-board .pol', { hasText: t });
+  const open = async () => { await go(page, '#/board/like'); await page.waitForTimeout(900); };
+  // どのカードも、見えている面積の8割より多くが、ほかのカードに隠れていない（点をならべて、いちばん上がだれかを見る）
+  const seen = () => page.evaluate(() => { scrollTo(0, 0); return Object.fromEntries([...document.querySelectorAll('.cork-board .pol')].map((el) => {
+    el.scrollIntoView({ block: 'center', inline: 'center' });
+    const r = el.getBoundingClientRect(); let mine = 0, n = 0;
+    for (let i = 1; i < 10; i++) for (let j = 1; j < 10; j++) { const top = document.elementFromPoint(r.left + (r.width * i) / 10, r.top + (r.height * j) / 10); if (!top?.closest('.cork-board')) continue; n++; if (el.contains(top)) mine++; }
+    return [el.querySelector('b').textContent, n ? Math.round((mine / n) * 100) : 0];
+  })); });
+  const spots = () => page.evaluate(() => { const g = document.querySelector('.cork-grid').getBoundingClientRect(); return Object.fromEntries([...document.querySelectorAll('.cork-board .pol')].map((el) => { const r = el.getBoundingClientRect(); return [el.querySelector('b').textContent, [r.left - g.left, r.top - g.top].map(Math.round)]; })); });
+  const drag = async (t, dx, dy) => {
+    await pol(t).scrollIntoViewIfNeeded(); await pol(t).click(); await page.waitForTimeout(250);
+    const b = await pol(t).boundingBox(), [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
+    await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx, y + dy, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(150);
+    await page.locator('.cork-bar .done').click(); await page.waitForTimeout(150);
+  };
+  const add = async (title) => { await page.locator('.btn', { hasText: '+ ADD' }).first().click(); await page.waitForTimeout(400); await fillForm(page, { title, chip: '食べ物' }); await submit(page); await page.waitForTimeout(1000); };
+  const still = (a, b) => Object.keys(a).filter((k) => !b[k] || Math.hypot(a[k][0] - b[k][0], a[k][1] - b[k][1]) > 3);
+  await page.goto(BASE); await page.waitForTimeout(900); await open();
+  // 何も動かしていないボードは、今までどおり：新しいものが左上
+  await add('zqx一つめ');
+  const first = await spots();
+  check(first['zqx一つめ'][0] < 20 && first['zqx一つめ'][1] < 20, `動かしていないボードで、新しいカードが左上でない（${first['zqx一つめ']}）`);
+  // 1枚動かしてから足す：左上は空いていない → 隠れないところへ。ほかは動かない。開きなおしても同じ
+  await drag('zqx一つめ', 25, 30);
+  const before = await spots();
+  await add('zqx二つめ'); await add('zqx三つめ');
+  const after = await spots(), s1 = await seen();
+  check(!still(before, after).length, `足したら、前からあるカードが動いた（${still(before, after)}）`);
+  check(s1['zqx二つめ'] >= 85 && s1['zqx三つめ'] >= 85, `足したカードが隠れている（${JSON.stringify(s1)}）`); await snap('added');
+  await page.reload(); await page.waitForTimeout(900); await open();
+  check(!still(after, await spots()).length, '開きなおすと、場所が変わる');
+  // 前の版で覚えた並び（動かしたカードだけ覚えている）に、隠れているカードがあっても、出てくる
+  await page.evaluate(() => { const l = JSON.parse(localStorage.getItem('paratrail-cork')), k = Object.keys(l.like); const big = k[0];
+    localStorage.setItem('paratrail-cork', JSON.stringify({ like: { [big]: { x: 0, y: 0, k: 2, z: 5 } } })); });
+  await page.reload(); await page.waitForTimeout(900); await open();
+  const s2 = await seen(); check(Object.values(s2).every((v) => v >= 80), `前の版の並びで、隠れているカードがある（${JSON.stringify(s2)}）`); await snap('old-layout');
+  // 段の数を決めたボード（右へ伸びる）
+  await page.evaluate(() => { localStorage.setItem('paratrail-board', JSON.stringify({ sizes: { like: { w: 1, rows: 2 } } })); localStorage.removeItem('paratrail-cork'); });
+  await page.reload(); await page.waitForTimeout(900); await open();
+  await drag('zqx三つめ', 20, 10); await add('zqx四つめ');
+  const s3 = await seen(); check(s3['zqx四つめ'] >= 85, `段を決めたボードで、足したカードが隠れている（${JSON.stringify(s3)}）`); await snap('rows');
+  await ctx.close();
+}
+
 const browser = await chromium.launch({ executablePath: CHROME, headless: true, args: process.env.MAPKIT_TOKEN ? ['--enable-unsafe-swiftshader'] : [] });
 let closed = true;
 try {
@@ -3117,7 +3262,7 @@ try {
     pick('live', 'appleFlow', () => appleFlow(browser)), pick('live', 'welcomeFlow', () => welcomeFlow(browser)), pick('live', 'welcomeEnFlow', () => welcomeEnFlow(browser)),
     pick('live', 'pairFlow', () => pairFlow(browser)), pick('live', 'pairEnFlow', () => pairEnFlow(browser)), pick('live', 'dateLaterFlow', () => dateLaterFlow(browser)), pick('boot', 'bootFlow', () => bootFlow(browser)),
     pick('native', 'nativeFlow', () => nativeFlow(browser)), pick('native', 'nativeWelcomeFlow', () => nativeWelcomeFlow(browser)),
-    pick('native', 'hapticsFlow', () => hapticsFlow(browser)), pick('native', 'quotaFlow', () => quotaFlow(browser)), pick('native', 'tabsFlow', () => tabsFlow(browser)),
+    pick('ja', 'corkFlow', () => corkFlow(browser)), pick('native', 'hapticsFlow', () => hapticsFlow(browser)), pick('native', 'quotaFlow', () => quotaFlow(browser)), pick('native', 'notifyFlow', () => notifyFlow(browser)), pick('native', 'tabsFlow', () => tabsFlow(browser)),
     pick('ja', 'creditFlow', () => creditFlow(browser, 'ja')), pick('en', 'creditFlow', () => creditFlow(browser, 'en')),
     pick('ja', 'tourFlow', () => tourFlow(browser, 'ja')), pick('en', 'tourFlow', () => tourFlow(browser, 'en')), pick('live', 'tourLiveFlow', () => tourLiveFlow(browser)),
     pick('live', 'errorTextFlow', () => errorTextFlow(browser)), pick('live', 'cardsFlow', () => cardsFlow(browser)), pick('live', 'heroFlow', () => heroFlow(browser, 'ja')), pick('live', 'heroFlow', () => heroFlow(browser, 'en')),
