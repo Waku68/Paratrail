@@ -171,6 +171,23 @@ img { max-width: 100%; display: block; }
 .hero-pin.native > .home { animation: hero-out linear both; animation-timeline: scroll(root); animation-range: var(--fade-start, 0px) var(--fade-end, 600px); }
 @keyframes hero-out { to { opacity: 0; transform: translate3d(0, -28px, 0); visibility: hidden; } }
 
+/* 受け取ったもの（pages/inbox.js。設計書 §7）：タブの上の帯と、#/more/inbox */
+.inbox-bar { position: fixed; left: 28px; right: 28px; bottom: calc(74px + env(safe-area-inset-bottom)); z-index: 48; max-width: 360px; margin: 0 auto;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 0 18px; border: var(--line); border-radius: 999px;
+  background: var(--paper); color: var(--navy); font-size: 13px; font-weight: 800; text-decoration: none; box-shadow: 0 8px 22px rgb(var(--navy-rgb) / .25); }
+body:has(.inbox-bar) .sync { bottom: calc(126px + env(safe-area-inset-bottom)); }   /* オフラインの知らせは、帯の上に */
+.inbox-item .meta { margin-bottom: 8px; }
+.inbox-item h2 { margin-bottom: 8px; }
+.inbox-item .flabel { margin: 0 0 6px; }
+.inbox-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.inbox-to { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 4px; }
+.inbox-to .btn { min-height: 52px; letter-spacing: .06em; }
+.inbox-photos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; position: relative; }
+.inbox-photos img { width: 100%; aspect-ratio: 1; object-fit: cover; background: var(--pink-d); }
+.inbox-photos span { position: absolute; right: 6px; bottom: 6px; padding: 2px 7px; border-radius: 999px; background: var(--navy); color: var(--pink); font-size: 12px; font-weight: 800; }
+.inbox-saved { display: block; color: inherit; font-weight: 800; text-decoration: none; }
+.inbox-paste { margin-top: 28px; border-top: var(--line); padding-top: 16px; }
+
 /* 下のタブ */
 .tabbar { position: fixed; left: 28px; right: 28px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 50; max-width: 360px; margin: 0 auto;
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 999px;

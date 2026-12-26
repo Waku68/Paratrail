@@ -76,6 +76,8 @@ function creditLine(e) {
   return h('p', { class: 'pcredit' }, c.by ? Tn('entries.photoBy', { by: String(c.by), license, from }) : Tn('entries.photoNoAuthor', { license, from }),
     c.edited && T('entries.photoEdited'));
 }
+// メモの中のリンク（受け取ったページなど）を押せるようにする。字はそのまま。リンクの後ろの句読点は入れない
+const linkText = (text) => text.split(/(https?:\/\/[A-Za-z0-9\-._~:/?#[\]@!$&'()*+,;=%]*[A-Za-z0-9\-_~/#=&%+])/).map((s, i) => (i % 2 ? h('a', { href: s, target: '_blank', rel: 'noopener' }, s) : s));
 function talk(e, fresh = new Set()) {
   const list = data.comments.filter((c) => c.entry_id === e.id).sort(byCreated);
   const anyNew = list.some((c) => fresh.has(`c:${c.id}`));
@@ -111,11 +113,12 @@ function entryCard(e) {
     isSong(e) ? songPlayer(e, { choose: canEdit(e) && (() => entryEdit(e)) }) : null,
     n > 0 && svgIcon(h('div', { class: 'card-talk', role: 'img', 'aria-label': T('entries.commentsSay', { n }) }), `${TALK_ICON}${n}`)), entryNew(e));
 }
-// extra：はじめから入れておく値（年表の「足す枠」は、その頃の日付を入れてひらく）
-function addEntry(key, extra = {}) {
+// extra：はじめから入れておく値（年表の「足す枠」は、その頃の日付を入れてひらく。受け取ったものは、写真も photoBlob・moreBlobs で）。
+// saved：保存できたとき
+function addEntry(key, extra = {}, saved = null) {
   const S = SECTIONS[key];
   openForm({ title: T('entries.addTitle'), en: T(S.name), scope: S.own && 'me', lead: S.lead(), fields: S.fields(), initial: { ...(key === 'like' && likeFilter ? { category: likeFilter } : key === 'gift' ? { category: 'given' } : {}), ...extra },
-    onSubmit: (v) => store.saveEntry(newEntryRow(key, v)) });
+    onSubmit: async (v) => { await store.saveEntry(newEntryRow(key, v)); await saved?.(); } });
 }
 
 /* ---------- ひとつの思い出の詳細（モーダル） ---------- */
@@ -165,7 +168,7 @@ function openDetail(id) {
         h('button', { type: 'button', class: 'x', 'aria-label': T('ui.close'), onclick: () => closeDialog(dlg) }, '×')),
       h('div', { class: 'mbody' },
         morePhotos(e).length ? photoGallery(allPhotos(e)) : e.photo && photoImg(e.photo, 'dphoto'), creditLine(e),
-        e.body ? h('p', { class: 'dbody' }, e.body) : null,
+        e.body ? h('p', { class: 'dbody' }, linkText(e.body)) : null,
         isSong(e) ? songPlayer(e, { choose: canEdit(e) && (() => entryEdit(e)) }) : null,
         e.section === 'wish' && h('button', { class: 'btn', onclick: () => entryWent(e) }, T('entries.beenTherePlaces')),
         ok && h('div', { class: 'row' },

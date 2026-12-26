@@ -10,6 +10,7 @@ import { MORE_AT, isTab, tabAt, tabList, CHOICES } from './tabs.js';
 import { onAppState, appleSignIn, haptic } from './native.js';
 import { setupStore } from './quota.js';
 import { notifyRefresh, notifySignedOut } from './push.js';
+import { loadInbox } from './inbox.js';
 import { hideSplash } from './splash.js';
 
 const app = document.getElementById('app');
@@ -124,7 +125,7 @@ function draw() {
   commitSeen();
   dropSeenObserver();
   const view = h('main', { class: 'view' }, r.page());
-  app.replaceChildren(view, tabBar(r.tab));
+  app.replaceChildren(...[view, pages.inboxBar?.(), tabBar(r.tab)].filter(Boolean));
   if (dir && !reduceMotion()) view.classList.add(dir > 0 ? 'in-r' : 'in-l');
   pages.tour?.maybe();   // 初めてふだんの画面を描いたら、ツアー（tour.js。見たことがあれば何もしない）
 }
@@ -235,6 +236,21 @@ function setupNotify() {
   notifyReady = true;
   onAppState((front) => { if (front) fresh(); });
 }
+// 共有シートで届いたもの（inbox.js）：開いたとき・表に戻ったときに見る
+let inboxReady = false;
+function setupInbox() {
+  const look = async () => {
+    if (!store.user() || !(await loadInbox()) || !shown) return;
+    if (location.hash === '#/more/inbox') { if (!isEditing()) draw(); return; }   // 貼っている途中・フォームをひらいているときは、次に描くときに出る
+    app.querySelector('.inbox-bar')?.remove();
+    const bar = pages.inboxBar?.();
+    if (bar) app.querySelector('.tabbar')?.before(bar);
+  };
+  look();
+  if (inboxReady) return;
+  inboxReady = true;
+  onAppState((front) => { if (front) look(); });
+}
 async function start() {
   try {
     if (!store) setStore(await createStore());
@@ -244,6 +260,7 @@ async function start() {
     setupLive();
     setupStore();   // 写真の上限を外す買い切り：買えたのに届かなかった取引を送る・アプリの外で決まった取引を受けとる（quota.js）
     setupNotify();
+    setupInbox();
   } catch (e) {
     console.warn('start:', e?.message || e);
     // ここでは設定の LOG に行けないので、確かめ用の画面（ログも見られる）へのリンクを置く
