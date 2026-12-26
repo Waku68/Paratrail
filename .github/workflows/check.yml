@@ -288,7 +288,7 @@ jobs:
             same "$(pb CFBundleDevelopmentRegion "$EXT/Info.plist")" "en" "共有の部品の、どの言語にも合わないときの言語"
             skeys() { plutil -convert json -o - "$1" | node -e 'const m = JSON.parse(require("fs").readFileSync(0, "utf8")); if (Object.values(m).some((v) => !v.trim())) process.exit(1); console.log(Object.keys(m).sort().join(","));'; }
             want=$(skeys "$EXT/ja.lproj/Localizable.strings")
-            for l in en ko; do same "$(skeys "$EXT/$l.lproj/Localizable.strings")" "$want" "共有の部品の文のキー（$l）"; done
+            for l in en ko; do same "$(skeys "$EXT/$l.lproj/Localizable.strings")" "$want" "共有の部品の文のキー（${l}）"; done
             grep -oE '"share\.[A-Za-z]+"' ios/App/ShareExtension/ShareViewController.swift | tr -d '"' | sort -u | while read -r k; do
               case ",$want," in *",$k,"*) ;; *) echo "error: 共有の部品の文に $k がない"; exit 1 ;; esac
             done
