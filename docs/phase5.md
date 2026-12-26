@@ -11,7 +11,7 @@
 |---|---|---|
 | 1 | 共有の部品（Swift）：受け取って箱に置く、小さな画面、言語（日・英・韓） | 作った（2026-12-26）。`ios/App/ShareExtension/`・`ios/App/Shared/Inbox.swift` |
 | 2 | アプリ：タブの上の帯、INBOX の画面、読み分け、値の入ったフォーム、リンクを貼る | 作った（2026-12-26）。`www/js/pages/inbox.js`・`inbox.js`・`sort-item.js` |
-| 3 | TestFlight のビルド | まだ |
+| 3 | TestFlight のビルド | ビルド 18（2026-12-26 に上げた） |
 | 4 | iPhone で見る（下の表） | **ユーザーの作業** |
 
 ## iPhone で見ること
