@@ -1,0 +1,26 @@
+/* ウィジェットの文（ホーム画面・ロック画面）。日数と記念日の文は、アプリが作って渡す（www/js/widget.js） */
+
+/* ウィジェットをえらぶ画面の名前と説明（日数） */
+"widget.days.name" = "Days";
+"widget.days.about" = "Your days together and the next anniversary, on your HOME photo.";
+
+/* ウィジェットをえらぶ画面の名前と説明（写真） */
+"widget.photo.name" = "Memories";
+"widget.photo.about" = "Photos from your entries, pinned to a corkboard.";
+
+/* 「ウィジェットを編集」の欄：写真のどのあたりを見せるか */
+"widget.part" = "Part of the photo";
+"widget.part.upper" = "Top";
+"widget.part.middle" = "Middle";
+"widget.part.lower" = "Bottom";
+
+/* 「ウィジェットを編集」の欄：どの写真を出すか。widget.random はアプリの widget.autoLead・widget.pinLead の「ランダム」とそろえる */
+"widget.photo" = "Photo";
+"widget.random" = "Random";
+"widget.random.about" = "Changes every morning at 5";
+
+/* アプリがまだ何も置いていないとき（サインインしていない・ふたりの場所がない） */
+"widget.empty" = "Set up your space in the app to see it here";
+
+/* 出せる写真が1枚もないとき */
+"widget.noPhotos" = "Add an entry with a photo to see it here";

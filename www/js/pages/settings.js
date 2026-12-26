@@ -20,6 +20,7 @@ import { inviteItem, startCell, startUndo, unpairParts, closedBlock, deleteParts
 import { readQuota, buy, restorePurchase, fmt } from '../quota.js';
 import { PRODUCT } from '../server.js';
 import { startTour } from '../tour.js';
+import { canWidget } from '../widget.js';
 import { canNotify, notifyOn, notifyStatus, notifyStart, notifyStop, notifyRefresh } from '../push.js';
 
 // アプリでは共有シート（「ファイルに保存」など）、ブラウザではダウンロード（native.js の shareFile）
@@ -169,7 +170,10 @@ function settingsPage() {
       boardItem(),
       langItem(),
       live && canNotify && notifyItem(),
-      haptics && hapticsItem()),
+      haptics && hapticsItem(),
+      canWidget && deviceRow('widget', T('widget.title'), null, 
+        h('p', { class: 'muted' }, T('widget.howHome')), h('p', { class: 'muted' }, T('widget.howLock')),
+        h('p', { class: 'muted' }, T('widget.howEdit')), h('p', { class: 'muted' }, T('widget.howPhoto')))),
     card(T('settings.loginBackup'),
       row('backup', T('settings.backupRestore'), null, null,
         h('p', { class: 'muted' }, T('settings.savesEverythingYouWroteAnd')),

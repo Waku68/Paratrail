@@ -14,6 +14,8 @@ import { scopeTag } from './scope.js';
 import { haptic } from './native.js';
 import { roomFor } from './quota.js';
 import { hasPlace } from './places.js';
+import { openSheet } from './sheet.js';
+import { widgetable, widgetChoice, setWidgetChoice } from './widget.js';
 
 // Likes のしぼりこみ（えらんでいる種類）と、ひらいているひとこと欄
 let likeFilter = '';
@@ -121,6 +123,23 @@ function addEntry(key, extra = {}, saved = null) {
     onSubmit: async (v) => { await store.saveEntry(newEntryRow(key, v)); await saved?.(); } });
 }
 
+// 写真をウィジェットに出すか（アプリの中だけ。この端末だけの設定。widget.js）。詳細と HOME の写真の画面から
+const WIDGET_WAYS = [['auto', 'widget.auto', 'widget.autoLead'], ['pin', 'widget.pin', 'widget.pinLead'], ['hide', 'widget.hide', 'widget.hideLead']];
+function widgetLink(e) {
+  if (!widgetable(e)) return null;
+  return h('button', { type: 'button', class: 'link widget-link', onclick: () => {
+    const lead = h('p', { class: 'muted', role: 'status' });
+    const chips = WIDGET_WAYS.map(([v, name]) => h('button', { type: 'button', class: 'chip', 'data-widget': v, onclick: () => { setWidgetChoice(e, v); paint(); } }, T(name)));
+    const paint = () => WIDGET_WAYS.forEach(([v, , text], i) => {
+      const on = widgetChoice(e) === v;
+      chips[i].classList.toggle('on', on); chips[i].setAttribute('aria-pressed', String(on));
+      if (on) lead.textContent = T(text);
+    });
+    paint();
+    openSheet('widget', () => ({ title: T('widget.title'), tag: scopeTag('device'), body: [h('div', { class: 'chips' }, chips), lead] }));
+  } }, T('widget.open'));
+}
+
 /* ---------- ひとつの思い出の詳細（モーダル） ---------- */
 
 function entryEdit(e) {
@@ -168,6 +187,7 @@ function openDetail(id) {
         h('button', { type: 'button', class: 'x', 'aria-label': T('ui.close'), onclick: () => closeDialog(dlg) }, '×')),
       h('div', { class: 'mbody' },
         morePhotos(e).length ? photoGallery(allPhotos(e)) : e.photo && photoImg(e.photo, 'dphoto'), creditLine(e),
+        widgetLink(e),
         e.body ? h('p', { class: 'dbody' }, linkText(e.body)) : null,
         isSong(e) ? songPlayer(e, { choose: canEdit(e) && (() => entryEdit(e)) }) : null,
         e.section === 'wish' && h('button', { class: 'btn', onclick: () => entryWent(e) }, T('entries.beenTherePlaces')),
@@ -182,4 +202,4 @@ function openDetail(id) {
   showDialog(dlg);
 }
 
-export { SECTIONS, fromLabel, catText, canEdit, likeFilter, setLikeFilter, newEntryRow, removeEntry, entryCard, addEntry, openDetail };
+export { SECTIONS, fromLabel, catText, canEdit, likeFilter, setLikeFilter, newEntryRow, removeEntry, entryCard, addEntry, openDetail, widgetLink };

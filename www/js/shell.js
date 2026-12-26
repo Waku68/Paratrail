@@ -11,6 +11,7 @@ import { onAppState, appleSignIn, haptic } from './native.js';
 import { setupStore } from './quota.js';
 import { notifyRefresh, notifySignedOut } from './push.js';
 import { loadInbox } from './inbox.js';
+import { widgetSoon, widgetClear } from './widget.js';
 import { hideSplash } from './splash.js';
 
 const app = document.getElementById('app');
@@ -106,6 +107,7 @@ function route() {
 }
 let shown = null;
 function draw() {
+  widgetSoon();   // ウィジェットに渡すものも新しくする（widget.js。変わっていなければ何もしない）
   if (LEGACY[location.hash]) history.replaceState(null, '', LEGACY[location.hash]);
   // タブから外した LIKES・VALUES のボードの場所を開いた：MORE の下のページへ
   if (location.hash.startsWith('#/board/') && !onBoard()) history.replaceState(null, '', location.hash.replace('board', 'more'));
@@ -192,6 +194,7 @@ function loginPage() {
 const LOG_HASH = '#/more/settings/log';
 function loggedOut() {
   shown = null;
+  widgetClear();
   app.replaceChildren(location.hash === LOG_HASH && pages.deep?.['settings/log']
     ? pages.deep['settings/log']({ href: '#/', label: T('shell.backToLogin') })
     : loginPage());
@@ -251,6 +254,13 @@ function setupInbox() {
   inboxReady = true;
   onAppState((front) => { if (front) look(); });
 }
+// ウィジェット（widget.js）：日付が変わっても開いたままのことがあるので、表に戻ったときにも見る
+let widgetReady = false;
+function setupWidget() {
+  if (widgetReady) return;
+  widgetReady = true;
+  onAppState((front) => { if (front) widgetSoon(); });
+}
 async function start() {
   try {
     if (!store) setStore(await createStore());
@@ -261,6 +271,7 @@ async function start() {
     setupStore();   // 写真の上限を外す買い切り：買えたのに届かなかった取引を送る・アプリの外で決まった取引を受けとる（quota.js）
     setupNotify();
     setupInbox();
+    setupWidget();
   } catch (e) {
     console.warn('start:', e?.message || e);
     // ここでは設定の LOG に行けないので、確かめ用の画面（ログも見られる）へのリンクを置く
