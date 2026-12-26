@@ -3105,6 +3105,59 @@ async function songFlow(browser) {
   await b.ctx.close();
 }
 
+// ボード（js/cork.js）：動かしたことのあるボードに足したカードが、前からあるカードの下に隠れない。前からのカードも動かない
+async function corkFlow(browser) {
+  const { ctx, page } = await newPage(browser, 'demo', 'ja');
+  const snap = snapper(page, 'cork');
+  await page.addInitScript(() => localStorage.setItem('paratrail-tabs', '["mood","like"]'));   // LIKES のボードをタブに出す
+  // 読みこみなおしても、足したものの ID が重ならないように（ふだんの代役は 1 から数えなおす）
+  await page.addInitScript(() => { crypto.randomUUID = () => { const n = +(sessionStorage.getItem('__n') || 0) + 1; sessionStorage.setItem('__n', n); return `99999999-0000-4000-8000-${String(n).padStart(12, '0')}`; }; });
+  const check = (ok, msg) => { if (!ok) errors.push(`[cork] ${msg}`); };
+  const pol = (t) => page.locator('.cork-board .pol', { hasText: t });
+  const open = async () => { await go(page, '#/board/like'); await page.waitForTimeout(900); };
+  // どのカードも、見えている面積の8割より多くが、ほかのカードに隠れていない（点をならべて、いちばん上がだれかを見る）
+  const seen = () => page.evaluate(() => { scrollTo(0, 0); return Object.fromEntries([...document.querySelectorAll('.cork-board .pol')].map((el) => {
+    el.scrollIntoView({ block: 'center', inline: 'center' });
+    const r = el.getBoundingClientRect(); let mine = 0, n = 0;
+    for (let i = 1; i < 10; i++) for (let j = 1; j < 10; j++) { const top = document.elementFromPoint(r.left + (r.width * i) / 10, r.top + (r.height * j) / 10); if (!top?.closest('.cork-board')) continue; n++; if (el.contains(top)) mine++; }
+    return [el.querySelector('b').textContent, n ? Math.round((mine / n) * 100) : 0];
+  })); });
+  const spots = () => page.evaluate(() => { const g = document.querySelector('.cork-grid').getBoundingClientRect(); return Object.fromEntries([...document.querySelectorAll('.cork-board .pol')].map((el) => { const r = el.getBoundingClientRect(); return [el.querySelector('b').textContent, [r.left - g.left, r.top - g.top].map(Math.round)]; })); });
+  const drag = async (t, dx, dy) => {
+    await pol(t).scrollIntoViewIfNeeded(); await pol(t).click(); await page.waitForTimeout(250);
+    const b = await pol(t).boundingBox(), [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
+    await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx, y + dy, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(150);
+    await page.locator('.cork-bar .done').click(); await page.waitForTimeout(150);
+  };
+  const add = async (title) => { await page.locator('.btn', { hasText: '+ ADD' }).first().click(); await page.waitForTimeout(400); await fillForm(page, { title, chip: '食べ物' }); await submit(page); await page.waitForTimeout(1000); };
+  const still = (a, b) => Object.keys(a).filter((k) => !b[k] || Math.hypot(a[k][0] - b[k][0], a[k][1] - b[k][1]) > 3);
+  await page.goto(BASE); await page.waitForTimeout(900); await open();
+  // 何も動かしていないボードは、今までどおり：新しいものが左上
+  await add('zqx一つめ');
+  const first = await spots();
+  check(first['zqx一つめ'][0] < 20 && first['zqx一つめ'][1] < 20, `動かしていないボードで、新しいカードが左上でない（${first['zqx一つめ']}）`);
+  // 1枚動かしてから足す：左上は空いていない → 隠れないところへ。ほかは動かない。開きなおしても同じ
+  await drag('zqx一つめ', 25, 30);
+  const before = await spots();
+  await add('zqx二つめ'); await add('zqx三つめ');
+  const after = await spots(), s1 = await seen();
+  check(!still(before, after).length, `足したら、前からあるカードが動いた（${still(before, after)}）`);
+  check(s1['zqx二つめ'] >= 85 && s1['zqx三つめ'] >= 85, `足したカードが隠れている（${JSON.stringify(s1)}）`); await snap('added');
+  await page.reload(); await page.waitForTimeout(900); await open();
+  check(!still(after, await spots()).length, '開きなおすと、場所が変わる');
+  // 前の版で覚えた並び（動かしたカードだけ覚えている）に、隠れているカードがあっても、出てくる
+  await page.evaluate(() => { const l = JSON.parse(localStorage.getItem('paratrail-cork')), k = Object.keys(l.like); const big = k[0];
+    localStorage.setItem('paratrail-cork', JSON.stringify({ like: { [big]: { x: 0, y: 0, k: 2, z: 5 } } })); });
+  await page.reload(); await page.waitForTimeout(900); await open();
+  const s2 = await seen(); check(Object.values(s2).every((v) => v >= 80), `前の版の並びで、隠れているカードがある（${JSON.stringify(s2)}）`); await snap('old-layout');
+  // 段の数を決めたボード（右へ伸びる）
+  await page.evaluate(() => { localStorage.setItem('paratrail-board', JSON.stringify({ sizes: { like: { w: 1, rows: 2 } } })); localStorage.removeItem('paratrail-cork'); });
+  await page.reload(); await page.waitForTimeout(900); await open();
+  await drag('zqx三つめ', 20, 10); await add('zqx四つめ');
+  const s3 = await seen(); check(s3['zqx四つめ'] >= 85, `段を決めたボードで、足したカードが隠れている（${JSON.stringify(s3)}）`); await snap('rows');
+  await ctx.close();
+}
+
 const browser = await chromium.launch({ executablePath: CHROME, headless: true, args: process.env.MAPKIT_TOKEN ? ['--enable-unsafe-swiftshader'] : [] });
 let closed = true;
 try {
@@ -3117,7 +3170,7 @@ try {
     pick('live', 'appleFlow', () => appleFlow(browser)), pick('live', 'welcomeFlow', () => welcomeFlow(browser)), pick('live', 'welcomeEnFlow', () => welcomeEnFlow(browser)),
     pick('live', 'pairFlow', () => pairFlow(browser)), pick('live', 'pairEnFlow', () => pairEnFlow(browser)), pick('live', 'dateLaterFlow', () => dateLaterFlow(browser)), pick('boot', 'bootFlow', () => bootFlow(browser)),
     pick('native', 'nativeFlow', () => nativeFlow(browser)), pick('native', 'nativeWelcomeFlow', () => nativeWelcomeFlow(browser)),
-    pick('native', 'hapticsFlow', () => hapticsFlow(browser)), pick('native', 'quotaFlow', () => quotaFlow(browser)), pick('native', 'tabsFlow', () => tabsFlow(browser)),
+    pick('ja', 'corkFlow', () => corkFlow(browser)), pick('native', 'hapticsFlow', () => hapticsFlow(browser)), pick('native', 'quotaFlow', () => quotaFlow(browser)), pick('native', 'tabsFlow', () => tabsFlow(browser)),
     pick('ja', 'creditFlow', () => creditFlow(browser, 'ja')), pick('en', 'creditFlow', () => creditFlow(browser, 'en')),
     pick('ja', 'tourFlow', () => tourFlow(browser, 'ja')), pick('en', 'tourFlow', () => tourFlow(browser, 'en')), pick('live', 'tourLiveFlow', () => tourLiveFlow(browser)),
     pick('live', 'errorTextFlow', () => errorTextFlow(browser)), pick('live', 'cardsFlow', () => cardsFlow(browser)), pick('live', 'heroFlow', () => heroFlow(browser, 'ja')), pick('live', 'heroFlow', () => heroFlow(browser, 'en')),
