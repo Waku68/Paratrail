@@ -8,7 +8,7 @@ import { widgets, prefs } from './native.js';
 import { T } from './i18n.js';
 import { today, daysBetween, addDays, addMonths, nextMonthly, nextYearly, spanLabel, dots } from './dates.js';
 import { store, data, byCreated, startDate } from './state.js';
-import { morePhotos } from './photos.js';
+import { morePhotos, fitImage } from './photos.js';
 import { TH } from './theme.js';
 
 const KEY = 'paratrail-widget';   // 記録ごとのえらび方：{ 記録の id: 'pin'（固定用にえらべる）・'hide'（出さない） }。この端末だけ
@@ -82,12 +82,7 @@ async function plan() {
 async function shrink(path, side) {
   const r = await fetch(await store.photoUrl(path));
   if (!r.ok) throw new Error(`photo ${r.status}`);
-  const bmp = await createImageBitmap(await r.blob());
-  const k = Math.min(1, side / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
-  c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
-  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-  bmp.close?.();
-  const blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.82));
+  const blob = await fitImage(await r.blob(), side);
   if (!blob) throw new Error('photo: no blob');
   return blob;
 }
@@ -140,4 +135,6 @@ function widgetSoon() {
   clearTimeout(timer); timer = setTimeout(() => inLine(sync), 1200);
 }
 
-export { canWidget, widgetable, widgetChoice, setWidgetChoice, widgetSoon, widgetClear };
+const widgetIdle = () => chain;   // 置き終わるのを待つ（テスト用）
+
+export { canWidget, widgetIdle, widgetable, widgetChoice, setWidgetChoice, widgetSoon, widgetClear };
