@@ -12,7 +12,7 @@
 | 1 | サーバー：宛先の表（`device_tokens`）、1時間ごとの時計、送る関数（`notify`） | 作った（2026-12-26）。`20261226120000_notify.sql`・`supabase/functions/notify`・`_shared/anniv.js`（文）・`_shared/apns.js`（Apple に送る） |
 | 2 | アプリ：設定のスイッチ、記念日の画面の案内、宛先をあずける・消す | 作った（2026-12-26）。`www/js/push.js`・`native.js` の `push` |
 | 3 | 鍵を作って Supabase に入れ、データベースの変更と関数を出す | **ユーザーの作業**（`docs/supabase-setup.md` の 12） |
-| 4 | TestFlight のビルド | まだ |
+| 4 | TestFlight のビルド | ビルド 17（2026-12-26 に上げた） |
 | 5 | iPhone で見る：スイッチをオン → 次の日の日付で記念日を足す → 朝 8 時ごろに届く。サインアウトした端末・解除したふたりには届かない | **ユーザーの作業** |
 
 ## 決めたこと
