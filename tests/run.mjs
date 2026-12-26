@@ -2782,7 +2782,7 @@ async function tabsFlow(browser) {
   await page.goto(BASE); await page.waitForTimeout(900);
   await is('Days* Places Mood More', 'はじめのタブがちがう');
   await go(page, '#/more'); await page.waitForTimeout(500);
-  await is('Likes Gifts Values Dislikes Days Secret Settings', 'MORE の行がちがう', rowNames);
+  await is('Likes Gifts Values Dislikes Days Secret Inbox Settings', 'MORE の行がちがう', rowNames);
   // 設定でえらぶ：先にえらんでいたほうが抜ける。書きかけの名前は消えない。Preferences にも入る
   await go(page, '#/more/settings'); await page.waitForTimeout(500);
   const chip = (name) => page.locator('.tab-chips .chip', { hasText: name });
@@ -2799,7 +2799,7 @@ async function tabsFlow(browser) {
   await closeSet(page);
   // MORE：LIKES が出て、PLACES が入る。PLACES の画面からは MORE へ戻れる
   await go(page, '#/more'); await page.waitForTimeout(500);
-  await is('Gifts Values Dislikes Days Secret Places Settings', 'タブを変えたあとの MORE の行がちがう', rowNames);
+  await is('Gifts Values Dislikes Days Secret Places Inbox Settings', 'タブを変えたあとの MORE の行がちがう', rowNames);
   await snap('more');
   await page.locator('a.acc-head', { hasText: 'Places' }).click(); await page.waitForTimeout(900);
   check(await at('#/map') && await back() === '← MORE', `タブにない PLACES から MORE に戻れない（${await back()}）`);
