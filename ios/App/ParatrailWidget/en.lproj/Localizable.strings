@@ -17,10 +17,10 @@
 /* 「ウィジェットを編集」の欄：どの写真を出すか。widget.random はアプリの widget.autoLead・widget.pinLead の「ランダム」とそろえる */
 "widget.photo" = "Photo";
 "widget.random" = "Random";
-"widget.random.about" = "Changes every morning at 5";
+"widget.random.about" = "Changes every day at 5 AM";
 
 /* アプリがまだ何も置いていないとき（サインインしていない・ふたりの場所がない） */
-"widget.empty" = "Set up your space in the app to see it here";
+"widget.empty" = "Set up your shared space in the app to see it here";
 
 /* 出せる写真が1枚もないとき */
 "widget.noPhotos" = "Add an entry with a photo to see it here";
