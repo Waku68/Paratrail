@@ -364,6 +364,17 @@ export const inbox = inboxPlugin ? {
   photo: async (im) => { const r = await fetch(Cap.convertFileSrc(im.path)); if (!r.ok) throw new Error(`photo ${r.status}`); return r.blob(); },
 } : null;
 
+/* ---------- ウィジェット（WidgetsPlugin.swift。中身を作るのは widget.js） ----------
+   files：もう置いてある写真の名前。put：写真を置く。save：まとめ（JSON の文字）を置き、keep にない写真を消して、ウィジェットを描きなおす。
+   clear：全部消す。ブラウザにはウィジェットがないので null */
+const widgetsPlugin = isApp && P.Widgets;
+export const widgets = widgetsPlugin ? {
+  files: async () => (await within(widgetsPlugin.files(), 8000, 'widget files')).files,
+  put: async (file, blob) => within(widgetsPlugin.put({ file, data: await toBase64(blob) }), 15000, 'widget photo'),
+  save: (summary, keep) => within(widgetsPlugin.save({ summary, keep }), 8000, 'widget save'),
+  clear: () => within(widgetsPlugin.clear(), 8000, 'widget clear'),
+} : null;
+
 /* ---------- アプリの版（ログの画面に出す） ----------
    アプリでは { version, build }（App.getInfo）。ブラウザ・取れなかったときは null */
 export async function appInfo() {

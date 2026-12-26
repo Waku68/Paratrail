@@ -1906,6 +1906,16 @@ function fakeCapacitor() {
           remove: ({ id }) => { if (I.fail) return fail('remove failed (test)'); I.removed.push(id); I.items = I.items.filter((x) => x.id !== id); save(); return later(); },
         };
       })(),
+      // ウィジェットの置き場（WidgetsPlugin.swift）。window.__native.widgets の files（名前 → base64）・summary（さいごのまとめ）・saves・clears・fail（写真を置けない）
+      Widgets: (() => {
+        const W = N.widgets = { files: {}, summary: null, saves: 0, clears: 0, fail: false };
+        return {
+          files: () => later({ files: Object.keys(W.files) }),
+          put: ({ file, data }) => { if (W.fail) return fail('put failed (test)'); if (!/^[a-z0-9-]+\.jpg$/.test(file) || !data) return fail('bad photo'); W.files[file] = data; return later(); },
+          save: ({ summary, keep }) => { W.summary = JSON.parse(summary); W.saves++; for (const k of Object.keys(W.files)) if (!keep.includes(k)) delete W.files[k]; return later(); },
+          clear: () => { W.files = {}; W.summary = null; W.clears++; return later(); },
+        };
+      })(),
       ...(apple && { AppleSignIn: apple }),
     },
   };
@@ -2771,6 +2781,85 @@ async function errorTextFlow(browser) {
 // 下のタブ（www/js/tabs.js）：まんなかの2つを設定でえらぶ。タブにないものは MORE に入り、タブにしたものは MORE から出る。
 const tabNames = (page) => page.evaluate(() => [...document.querySelectorAll('.tabbar a')].map((a) => a.textContent + (a.classList.contains('on') ? '*' : '') + (a.classList.contains('has-new') ? '!' : '')).join(' '));
 const rowNames = (page) => page.evaluate(() => [...document.querySelectorAll('.acc > li .en')].map((e) => e.textContent).join(' '));
+// ウィジェットに渡すもの（www/js/widget.js）：1日ごとの数字と文・写真えらび・写真ごとの「出す・出さない」・サインアウトと解除で消す
+async function widgetFlow(browser) {
+  const check = (ok, msg) => { if (!ok) errors.push(`[widget] ${msg}`); };
+  const { ctx, page } = await newPage(browser, 'live', 'ja');
+  await page.addInitScript(fakeCapacitor);
+  page.setDefaultTimeout(5000);
+  const logs = []; page.on('console', (m) => logs.push(m.text()));
+  const snap = snapper(page, 'widget');
+  const W = () => page.evaluate(() => { const { summary, files, saves, clears } = window.__native.widgets; return { summary, files: Object.keys(files), saves, clears }; });
+  // 続けて描いたときに1回にまとめる分（1.2 秒）と、置き終わるのを待つ
+  const settle = async () => { await page.waitForTimeout(1400); await page.evaluate(async () => (await import('/js/widget.js')).widgetIdle()); };
+  const redraw = () => page.evaluate(async () => { await (await import('/js/shell.js')).refresh(); });
+  await page.goto(BASE); await page.waitForTimeout(900);
+  // それぞれちがう写真にして、出してはいけないもの（自分だけの写真・Wikipedia の写真・行きたいところ・好きなもの）も混ぜる
+  await page.evaluate(() => {
+    const f = window.__fake.tables, one = f.entries.find((e) => e.section === 'hero'), dir = one.photo.slice(0, one.photo.lastIndexOf('/'));
+    let n = 0; for (const e of f.entries) if (e.photo) e.photo = `${dir}/zqx${++n}.jpg`;
+    const add = (o) => f.entries.push({ ...f.entries[0], id: `zqx-${++n}`, title: '', body: '', date: null, more_photos: null, photo: `${dir}/zqx${n}.jpg`, ...o });
+    add({ section: 'secret', title: 'zqx秘密', photo: `secret/${dir}/zqx${n}.jpg` });
+    add({ id: 'zqx-wiki', title: 'zqx百科', photo_credit: { by: 'zqx', license: 'CC BY 4.0' } });
+  });
+  await signIn(page); await page.waitForTimeout(700); await settle();
+  let w = await W(), s = w.summary;
+  check(!!s, 'まとめを置いていない');
+  if (!s) { await ctx.close(); return; }
+  const n = Math.round((Date.UTC(2026, 10, 28) - Date.UTC(2024, 5, 28)) / 864e5), day = (d) => JSON.stringify(s.days[d]);
+  check(day('2026-11-28') === JSON.stringify({ n, say: `ふたりで${n}日`, next: '2年5ヶ月', left: '今日' }), `今日の分がちがう（${day('2026-11-28')}）`);
+  check(day('2026-11-29') === JSON.stringify({ n: n + 1, say: `ふたりで${n + 1}日`, next: 'クリスマスまで', left: 'あと25日' }), `あしたの分がちがう（${day('2026-11-29')}）`);
+  check(s.days['2027-06-28']?.next === '3周年' && Object.keys(s.days).length === 400 && s.start === '2024-06-28', `先の日の分がちがう（${day('2027-06-28')}）`);
+  const titles = (l) => l.map((x) => x.title).sort().join();
+  check(titles(s.random) === ',,手編みのマフラー,江ノ島の水族館', `ランダムの写真がちがう（${titles(s.random)}）`);
+  check(!s.pinned.length && /^b-[0-9a-f]{24}\.jpg$/.test(s.back || '') && w.files.length === 5 && w.files.includes(s.back), `置いた写真がちがう（${w.files.length}・${s.back}）`);
+  check(/^#[0-9A-F]{6}$/i.test(s.colors.pink) && s.colors.navy === '#16204F', '色がちがう');
+  const size = await page.evaluate(async (f) => { const b = await (await fetch(`data:image/jpeg;base64,${window.__native.widgets.files[f]}`)).blob(); return b.type + (await createImageBitmap(b)).width; }, s.back);
+  check(/^image\/jpeg\d+$/.test(size), `JPEG でない（${size}）`);
+  // 変わっていなければ、もう一度は置かない
+  await redraw(); await settle(); check((await W()).saves === w.saves, '変わっていないのに、また置いた');
+  // 写真ごとのえらび方：固定用 → 出さない
+  const idOf = (t) => page.evaluate((x) => window.__fake.tables.entries.find((e) => e.title === x).id, t);
+  const open = async (id) => { await page.evaluate(async (x) => { (await import('/js/entries.js')).openDetail(x); }, id); await page.waitForTimeout(400); };
+  await open(await idOf('江ノ島の水族館')); await page.locator('.widget-link').click(); await page.waitForTimeout(400);
+  check(await page.locator('[data-widget=auto]').getAttribute('aria-pressed') === 'true', 'はじめが「おまかせ」でない');
+  await page.locator('[data-widget=pin]').click(); await snap('sheet', 300); await settle();
+  s = (await W()).summary; check(titles(s.pinned) === '江ノ島の水族館' && s.pinned[0].date === '2024.08.11', `固定用に入らない（${titles(s.pinned)}）`);
+  await page.locator('[data-widget=hide]').click(); await settle();
+  w = await W(); s = w.summary; check(!s.pinned.length && !titles(s.random).includes('江ノ島') && w.files.length === 4, `「出さない」にしても残った（${titles(s.random)}・${w.files.length}）`);
+  await closeSet(page); await page.locator('dialog.detail .x').click(); await page.waitForTimeout(300);
+  for (const [t, what] of [['zqx百科', 'Wikipedia の写真'], ['抹茶ラテ', '好きなもの'], ['zqx秘密', '自分だけの写真']]) {
+    await open(await idOf(t)); check(!(await page.locator('.widget-link').count()), `${what}に、ウィジェットのリンクが出た`); await page.locator('dialog.detail .x').click(); await page.waitForTimeout(300);
+  }
+  // HOME の左の写真を出さないようにしたら、右の写真になる
+  const back = s.back;
+  await page.locator('.slot.a').click(); await page.waitForTimeout(400); await snap('viewer', 200);
+  await page.locator('dialog.viewer .widget-link').click(); await page.waitForTimeout(400); await page.locator('[data-widget=hide]').click(); await settle();
+  s = (await W()).summary; check(s.back && s.back !== back, `HOME の左の写真を「出さない」にしても、うしろの写真が変わらない（${s.back}・${back}・${JSON.stringify(await page.evaluate(() => localStorage.getItem('paratrail-widget')))}）`);
+  await closeSet(page); await page.locator('dialog.viewer .x').click(); await page.waitForTimeout(300);
+  // 設定の行（置き方）と、英語
+  await go(page, '#/more/settings'); await page.waitForTimeout(400); await openSet(page, 'widget'); await snap('settings', 200);
+  await openSet(page, 'lang'); await page.locator('.lowsheet .chip').nth(1).click(); await closeSet(page); await settle();
+  s = (await W()).summary; check(s.days['2026-11-29'].left === 'in 25 days' && s.days['2026-11-29'].next === 'クリスマス', `英語にしても、文が変わらない（${JSON.stringify(s.days['2026-11-29'])}）`);
+  // 写真を置けなくても、日数は出る。次のときにもう一度ためす
+  await page.evaluate(() => { const w = window.__native.widgets; w.fail = true; w.files = {}; }); await page.evaluate(() => { const e = window.__fake.tables.entries.find((x) => x.title === '手編みのマフラー'); e.title = 'zqxマフラー'; });
+  await redraw(); await settle(); w = await W();
+  check(w.summary.back === null && !w.summary.random.length && w.summary.days['2026-11-28'].n === n, '写真を置けないとき、まとめがちがう');
+  await page.evaluate(() => { window.__native.widgets.fail = false; }); await redraw(); await settle(); w = await W();
+  check(w.summary.back && titles(w.summary.random) === ',zqxマフラー', `写真を、次のときに置きなおさない（${titles(w.summary.random)}）`);
+  // サインアウトで消える（置いている途中でも残らない）。同じ人が戻ったら、また出て、「出さない」は覚えている
+  await redraw(); await page.evaluate(async () => { const { store } = await import('/js/state.js'); await store.signOut(); await (await import('/js/shell.js')).start(); }); await settle();
+  w = await W(); check(w.clears >= 1 && !w.summary && !w.files.length, `サインアウトしても残った（${w.files.length}）`);
+  await signIn(page); await page.waitForTimeout(700); await settle();
+  s = (await W()).summary; check(s && !titles(s.random).includes('江ノ島'), '戻ったら出ない・「出さない」を忘れた');
+  // 解除で消える
+  await page.evaluate(() => { window.__fake.tables.couple_members.forEach((m) => { m.left_at = '2026-11-28T00:00:00Z'; }); });
+  await redraw().catch(() => {}); await settle(); w = await W();
+  check(!w.summary && !w.files.length, '解除しても残った');
+  check(!logs.some((l) => /^widget/.test(l) && /zqx|江ノ島|マフラー|\.jpg/.test(l)), 'ログに、写真の題や名前が出た');
+  check(logs.some((l) => /^widget: \d+ photos/.test(l)), 'ログに枚数が出ていない');
+  await ctx.close();
+}
 async function tabsFlow(browser) {
   const { ctx, page } = await newPage(browser, 'demo', 'ja');
   await page.addInitScript(fakeCapacitor);
@@ -3383,7 +3472,7 @@ try {
     pick('live', 'appleFlow', () => appleFlow(browser)), pick('live', 'welcomeFlow', () => welcomeFlow(browser)), pick('live', 'welcomeEnFlow', () => welcomeEnFlow(browser)),
     pick('live', 'pairFlow', () => pairFlow(browser)), pick('live', 'pairEnFlow', () => pairEnFlow(browser)), pick('live', 'dateLaterFlow', () => dateLaterFlow(browser)), pick('boot', 'bootFlow', () => bootFlow(browser)),
     pick('native', 'nativeFlow', () => nativeFlow(browser)), pick('native', 'nativeWelcomeFlow', () => nativeWelcomeFlow(browser)),
-    pick('ja', 'corkFlow', () => corkFlow(browser)), pick('native', 'hapticsFlow', () => hapticsFlow(browser)), pick('native', 'quotaFlow', () => quotaFlow(browser)), pick('native', 'inboxFlow', () => inboxFlow(browser)), pick('native', 'notifyFlow', () => notifyFlow(browser)), pick('native', 'tabsFlow', () => tabsFlow(browser)),
+    pick('ja', 'corkFlow', () => corkFlow(browser)), pick('native', 'hapticsFlow', () => hapticsFlow(browser)), pick('native', 'quotaFlow', () => quotaFlow(browser)), pick('native', 'inboxFlow', () => inboxFlow(browser)), pick('native', 'widgetFlow', () => widgetFlow(browser)), pick('native', 'notifyFlow', () => notifyFlow(browser)), pick('native', 'tabsFlow', () => tabsFlow(browser)),
     pick('ja', 'creditFlow', () => creditFlow(browser, 'ja')), pick('en', 'creditFlow', () => creditFlow(browser, 'en')),
     pick('ja', 'tourFlow', () => tourFlow(browser, 'ja')), pick('en', 'tourFlow', () => tourFlow(browser, 'en')), pick('live', 'tourLiveFlow', () => tourLiveFlow(browser)),
     pick('live', 'errorTextFlow', () => errorTextFlow(browser)), pick('live', 'cardsFlow', () => cardsFlow(browser)), pick('live', 'heroFlow', () => heroFlow(browser, 'ja')), pick('live', 'heroFlow', () => heroFlow(browser, 'en')),

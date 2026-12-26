@@ -8,7 +8,7 @@ import { ask, btnLabel } from '../ask.js';
 import { showDialog, closeDialog } from '../forms.js';
 import { photoImg, pickPhoto } from '../photos.js';
 import { act, fadeIn } from '../shell.js';
-import { openDetail, addEntry } from '../entries.js';
+import { openDetail, addEntry, widgetLink } from '../entries.js';
 import { todaysTapes, saveDays, cheer } from '../keepsake.js';
 import { startDateDialog } from './pair.js';
 import { haptic } from '../native.js';
@@ -371,7 +371,8 @@ function viewHero(k) {
       h('div', { class: 'row' },
         h('button', { type: 'button', class: 'btn', onclick: async () => { if (await setHero(k, hero(k))) closeDialog(dlg, true); } }, T('home.changePhoto')),
         mine && h('button', { type: 'button', class: 'btn ghost', onclick: async () => { if (await removeHero(k)) closeDialog(dlg, true); } }, T('entries.delete'))),
-      !mine && h('p', { class: 'viewer-note' }, T('home.photoNotYours', { name }))].filter(Boolean));
+      !mine && h('p', { class: 'viewer-note' }, T('home.photoNotYours', { name })),
+      widgetLink(e)].filter(Boolean));
   };
   dlg.refresh();
   showDialog(dlg);

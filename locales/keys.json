@@ -2959,5 +2959,62 @@
   "inbox.read": {
     "desc": "受け取ったものの画面：貼ったリンクを読むボタン",
     "english": true
+  },
+  "widget.title": {
+    "desc": "ウィジェットのシートの題と、設定の行の名前（iPhone のホーム画面・ロック画面のウィジェット）"
+  },
+  "widget.open": {
+    "desc": "写真の詳細のリンク。押すと、この写真をウィジェットに出すかをえらぶシートが出る"
+  },
+  "widget.auto": {
+    "desc": "写真をウィジェットに出すかのえらび方の1つ：ランダムに出ることがある（はじめはこれ）"
+  },
+  "widget.pin": {
+    "desc": "えらび方の1つ：ウィジェットの編集の一覧に入れて、いつも同じ写真を出せるようにする"
+  },
+  "widget.hide": {
+    "desc": "えらび方の1つ：この写真をウィジェットに出さない"
+  },
+  "widget.autoLead": {
+    "desc": "「おまかせ」の説明。「ランダム」はウィジェットの編集に出る名前（ios/App/ParatrailWidget の widget.random）とそろえる"
+  },
+  "widget.pinLead": {
+    "desc": "「固定用」の説明。「ウィジェットを編集」は iOS のメニューの名前"
+  },
+  "widget.hideLead": {
+    "desc": "「出さない」の説明"
+  },
+  "widget.howHome": {
+    "desc": "設定のウィジェットのシート：ホーム画面への置き方。「編集」「ウィジェットを追加」は iOS のメニューの名前"
+  },
+  "widget.howLock": {
+    "desc": "設定のウィジェットのシート：ロック画面への置き方。「カスタマイズ」は iOS のボタンの名前"
+  },
+  "widget.howEdit": {
+    "desc": "設定のウィジェットのシート：中身の変え方"
+  },
+  "widget.howPhoto": {
+    "desc": "設定のウィジェットのシート：どの写真が出るか。引用のところは widget.open と同じ字にする"
+  },
+  "widget.say": {
+    "desc": "日数のウィジェットの、読み上げの文（VoiceOver）",
+    "params": {
+      "n": "日数"
+    }
+  },
+  "widget.next": {
+    "desc": "ウィジェット：つぎの記念日の名前。すぐ下の行に widget.left（あと◯日）が出る",
+    "params": {
+      "what": "記念日の名前（2年9ヶ月・3周年・自分で付けた名前）"
+    }
+  },
+  "widget.left": {
+    "desc": "ウィジェット：つぎの記念日までの日数。すぐ上の行に widget.next が出る",
+    "params": {
+      "days": "日数（unit.days）"
+    }
+  },
+  "widget.today": {
+    "desc": "ウィジェット：記念日の当日に、記念日の名前の下に出る"
   }
 }

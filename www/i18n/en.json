@@ -834,5 +834,24 @@
   "inbox.pasteHint": "If an app can't share to Paratrail, copy the link and paste it here.",
   "inbox.saved": "Added to {where} →",
   "name.inbox": "Inbox",
-  "inbox.read": "NEXT"
+  "inbox.read": "NEXT",
+  "widget.title": "Widgets",
+  "widget.open": "Widget options",
+  "widget.auto": "Automatic",
+  "widget.pin": "To pin",
+  "widget.hide": "Never",
+  "widget.autoLead": "It may come up when a photo widget is set to Random.",
+  "widget.pinLead": "Touch and hold the widget, choose Edit Widget, and this photo will be in the list. It may also come up in Random.",
+  "widget.hideLead": "This photo won’t appear in any widget on this iPhone. Your partner’s iPhone isn’t affected.",
+  "widget.howHome": "Home Screen: touch and hold the Home Screen → Edit (top left) → Add Widget → Paratrail",
+  "widget.howLock": "Lock Screen: touch and hold the Lock Screen → Customize → Lock Screen → the area below the clock → Paratrail",
+  "widget.howEdit": "Change the photo or which part shows: touch and hold the widget → Edit Widget",
+  "widget.howPhoto": "The day count sits on the left photo from HOME. Photos only you can see and moods never appear in widgets. To keep a photo out, open it and tap “Widget options”.",
+  "widget.say": {
+    "one": "{n} day together",
+    "other": "{n} days together"
+  },
+  "widget.next": "{what}",
+  "widget.left": "in {days}",
+  "widget.today": "Today"
 }

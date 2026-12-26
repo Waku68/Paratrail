@@ -159,9 +159,9 @@ jobs:
             # プラグインの入れ物も iOS 17 以上（project.yml の deploymentTarget から cap sync が書く）
             grep -qF 'platforms: [.iOS(.v17)]' CapApp-SPM/Package.swift || { echo "error: CapApp-SPM/Package.swift の platforms が iOS 17 でない：$(grep platforms CapApp-SPM/Package.swift)"; exit 1; }
             # プライバシー・マニフェスト（アプリと共有の部品）と、許可を求める文（言語ごと）。plist として読めて、Resources に入ったか（アーカイブより先に気づけるように）
-            plutil -lint App/PrivacyInfo.xcprivacy ShareExtension/PrivacyInfo.xcprivacy App/*.lproj/InfoPlist.strings ShareExtension/*.lproj/Localizable.strings
+            plutil -lint App/PrivacyInfo.xcprivacy ShareExtension/PrivacyInfo.xcprivacy ParatrailWidget/PrivacyInfo.xcprivacy App/*.lproj/InfoPlist.strings ShareExtension/*.lproj/Localizable.strings ParatrailWidget/*.lproj/Localizable.strings
             # （部品ごとに1つ。部品を足したら、その部品にもマニフェストを置く）
-            [ "$(grep -c 'PrivacyInfo.xcprivacy in Resources \*/ = {isa = PBXBuildFile' App.xcodeproj/project.pbxproj || true)" -ge 2 ] || { echo "error: PrivacyInfo.xcprivacy が、アプリと共有の部品の Resources に入っていない：$(grep 'PrivacyInfo.xcprivacy' App.xcodeproj/project.pbxproj | head -n 8)"; exit 1; }
+            [ "$(grep -c 'PrivacyInfo.xcprivacy in Resources \*/ = {isa = PBXBuildFile' App.xcodeproj/project.pbxproj || true)" -ge 3 ] || { echo "error: PrivacyInfo.xcprivacy が、アプリと共有の部品の Resources に入っていない：$(grep 'PrivacyInfo.xcprivacy' App.xcodeproj/project.pbxproj | head -n 8)"; exit 1; }
             grep -q 'InfoPlist.strings in Resources' App.xcodeproj/project.pbxproj || { echo "error: InfoPlist.strings（許可を求める文）が Resources に入っていない"; exit 1; }
           } 2>&1 | tee -a "$RUNNER_TEMP/ci.log"
       - name: 使う Xcode
@@ -179,6 +179,7 @@ jobs:
             echo "$APP"
             ls "$APP/PlugIns"
             test -d "$APP/PlugIns/ShareExtension.appex"
+            test -d "$APP/PlugIns/ParatrailWidget.appex"
             test -f "$APP/public/index.html"
             test -f "$APP/capacitor.config.json"
             # プライバシー・マニフェストと、許可を求める文（中身はアーカイブのところで見る）
@@ -293,6 +294,26 @@ jobs:
               case ",$want," in *",$k,"*) ;; *) echo "error: 共有の部品の文に $k がない"; exit 1 ;; esac
             done
             test -f "$EXT/$(pb CFBundleExecutable "$EXT/Info.plist")"
+            # ウィジェットの部品（Phase 5b）：ID・版・最低の iOS・数字の字・絵・文（言語ごとに同じキー。Swift に書いてあるキーが全部ある）
+            WID="$APP/PlugIns/ParatrailWidget.appex"
+            [ -d "$WID" ] || { echo "error: アプリにウィジェットの部品（ParatrailWidget.appex）がない"; exit 1; }
+            same "$(pb CFBundleIdentifier "$WID/Info.plist")" "com.waku68.paratrail.widget" "ウィジェットの ID"
+            same "$(pb NSExtension:NSExtensionPointIdentifier "$WID/Info.plist")" "com.apple.widgetkit-extension" "ウィジェットの種類"
+            same "$(pb MinimumOSVersion "$WID/Info.plist")" "17.0" "ウィジェットの最低の iOS（MinimumOSVersion）"
+            same "$(pb CFBundleShortVersionString "$WID/Info.plist")" "$(pb CFBundleShortVersionString "$APP/Info.plist")" "ウィジェットの版"
+            same "$(pb CFBundleVersion "$WID/Info.plist")" "$(pb CFBundleVersion "$APP/Info.plist")" "ウィジェットのビルド番号"
+            same "$(pb CFBundleDevelopmentRegion "$WID/Info.plist")" "en" "ウィジェットの、どの言語にも合わないときの言語"
+            for f in "$(pb UIAppFonts:0 "$WID/Info.plist")" Assets.car Metadata.appintents PrivacyInfo.xcprivacy; do
+              [ -e "$WID/$f" ] || { echo "error: ウィジェットの部品に $f がない"; exit 1; }
+            done
+            mw=$(privacy "$WID/PrivacyInfo.xcprivacy")
+            echo "マニフェスト：ウィジェット $mw"
+            case "$mw" in "tracking=false domains=0"*) ;; *) echo "error: ウィジェットのマニフェストが「追跡なし」になっていない"; exit 1 ;; esac
+            wants=$(skeys "$WID/ja.lproj/Localizable.strings")
+            for l in en ko; do same "$(skeys "$WID/$l.lproj/Localizable.strings")" "$wants" "ウィジェットの文のキー（${l}）"; done
+            cat ios/App/ParatrailWidget/*.swift | grep -oE '"widget\.[A-Za-z.]+"' | tr -d '"' | sort -u | while read -r k; do
+              case ",$wants," in *",$k,"*) ;; *) echo "error: ウィジェットの文に $k がない"; exit 1 ;; esac
+            done
             echo "共有の部品の名前：$(pb CFBundleName "$EXT/Info.plist")／表示名：$(pb CFBundleDisplayName "$EXT/Info.plist")／対応機種：$(plutil -extract UIDeviceFamily json -o - "$EXT/Info.plist" 2>/dev/null | tr -d ' \n')"
             echo "アプリ：$(lipo -archs "$APP/App")／最低の iOS：$(pb MinimumOSVersion "$APP/Info.plist")／Frameworks：$(ls "$APP/Frameworks" 2>/dev/null | tr '\n' ' ')"
           } 2>&1 | tee -a "$RUNNER_TEMP/ci.log"

@@ -34,6 +34,7 @@ node run.mjs ../www out-new            # 変更後
 - PLACES と場所えらびは `mapFlow`（`live` の組。`places-*`）：地図は Apple の MapKit JS の代役（`fake-mapkit.js`）、場所さがしは代役の `maps`（`window.__places`）。Place ID だけを保存すること・座標が端末に残らないこと・まとめて引くこと・吹き出しがピンについてくること・見ていたところに戻ること・トークンがとれないときや上限のときの文。`realMapFlow`（`ONLY=map`）は、同じ画面を本物の Apple の地図で動かすためのもので、GitHub Actions の「Music check」から `MAPKIT_TOKEN` をつけて流す（手元ではつけずに代役で流せる）
 - ボードに足したカードは `corkFlow`（`ja` の組。`cork-*`）：動かしたことのあるボードでも、足したカードが前からあるカードに隠れない・前からのカードは動かない・開きなおしても同じ場所
 - 受け取ったもの（共有シート）は `inboxFlow`（`native` の組。`inbox-*`）：代役の `InboxPlugin`（`window.__native.inbox.put(…)` で届く）。帯・一覧・入れる場所ごとに入っている値・保存したら箱から消える・捨てる・読めない写真・貼ったリンク。リンクの読み分けは `scripts/sort-item.test.mjs`。Swift の部品はここでは動かない（ビルドは Check、動きは iPhone で）
+- ウィジェットに渡すものは `widgetFlow`（`native` の組。`widget-*`）：代役の `WidgetsPlugin`（`window.__native.widgets` の `summary`・`files`）。1日ごとの数字と文・えらぶ写真（Secret と作者の表示が要る写真が入らない）・固定用と「出さない」・写真を置けないとき・サインアウトと解除で消える。ウィジェットそのものの見た目は iPhone で見る（`docs/phase5b.md`）。
 - 記念日の通知のスイッチは `notifyFlow`（`native` の組。`notify-*`）：許可の窓・あずける中身（言語・時間帯）・オフ・サインアウト。通知そのものは `supabase/tests/notify.test.mjs` と `notify-text.test.mjs`
 - 曲は `songFlow`（`live` の組。`song-*`）：曲は代役の `music`（`window.__songs`）、流すのは代役の `MusicPlugin`（`fakeCapacitor` の `Music`。`window.__native.music` で契約・許可・失敗を変える）。まとめて1回で引くこと、試聴・全曲・止める・終わる、保存する中身に試聴とジャケットの URL が入らないこと、この国にない曲、ブラウザでは流せないこと
 - ライセンスの画面は `licenseFlow`（`licenses-*`）、はじめの言語・地図のはじめの場所・お試しモードの名前（端末に合わせる）は `deviceFlow`（`newPage` の `locale`・`zone`）

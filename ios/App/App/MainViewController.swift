@@ -9,5 +9,6 @@ class MainViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(AppIconPlugin())
         bridge?.registerPluginInstance(StorePlugin())
         bridge?.registerPluginInstance(MusicPlugin())
+        bridge?.registerPluginInstance(WidgetsPlugin())
     }
 }

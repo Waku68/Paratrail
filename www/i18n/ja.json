@@ -562,5 +562,21 @@
   "inbox.couldntDiscard": "捨てられませんでした。もう一度ためしてください",
   "inbox.paste": "リンクを貼る",
   "inbox.pasteHint": "共有ボタンに Paratrail が出ないアプリは、リンクをコピーしてここに貼ってください。",
-  "inbox.saved": "{where} に入れました →"
+  "inbox.saved": "{where} に入れました →",
+  "widget.title": "ウィジェット",
+  "widget.open": "ウィジェットに出す・出さない",
+  "widget.auto": "おまかせ",
+  "widget.pin": "固定用",
+  "widget.hide": "出さない",
+  "widget.autoLead": "写真のウィジェットを「ランダム」にしていると、出てくることがあります。",
+  "widget.pinLead": "ウィジェットを長押しして「ウィジェットを編集」をえらぶと、写真の一覧にこの写真が出ます。ランダムにも出ることがあります。",
+  "widget.hideLead": "この写真は、この iPhone のどのウィジェットにも出ません。相手の iPhone の設定は変わりません。",
+  "widget.howHome": "ホーム画面に置く：ホーム画面を長押し → 左上の「編集」→「ウィジェットを追加」→ Paratrail",
+  "widget.howLock": "ロック画面に置く：ロック画面を長押し →「カスタマイズ」→ ロック画面 → 時計の下の枠 → Paratrail",
+  "widget.howEdit": "写真や位置を変える：置いたウィジェットを長押し →「ウィジェットを編集」",
+  "widget.howPhoto": "日数のうしろには、HOME の左の写真が出ます。自分だけの写真と気分は、ウィジェットには出ません。写真ごとに出さないようにするには、写真を開いて「ウィジェットに出す・出さない」を押します。",
+  "widget.say": "ふたりで{n}日",
+  "widget.next": "{what}まで",
+  "widget.left": "あと{days}",
+  "widget.today": "今日"
 }
