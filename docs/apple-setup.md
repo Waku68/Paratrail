@@ -123,6 +123,21 @@ Get-Content -Raw "$HOME\Documents\paratrail-keys\AuthKey_YYYYYYYYYY.p8" | Set-Cl
 3. iPhone に **TestFlight** アプリ（App Store にある Apple のアプリ）を入れ、Paratrail を入れます。
 4. 確かめることは `docs/phase0.md`。終わったら、アプリの「9. ログ」の **COPY** を Claude に渡してください。
 
+## 8. ウィジェットの部品を足す（Phase 5b）
+
+3つ目の部品なので、ID とプロファイルを1つずつ足します。証明書は 3 で作ったものをそのまま使います。
+
+1. **Identifiers → ＋ → App IDs → App**：Description は `Paratrail Widget`、Bundle ID（Explicit）は `com.waku68.paratrail.widget`。Capabilities の **App Groups** にチェックを入れて **Register**。
+2. できた `Paratrail Widget` を開き、**App Groups** の **Configure** で `group.com.waku68.paratrail` をえらんで **Save**（1 の途中でえらべたら、ここは飛ばす）。
+3. **Profiles → ＋ → Distribution → App Store Connect**：App ID は `com.waku68.paratrail.widget`、証明書は 3 で作ったもの、名前は `Paratrail Widget App Store`。**Download** して `paratrail-keys` のフォルダに置く。
+4. PowerShell で base64 にしてクリップボードに入れる：
+
+   ```powershell
+   [Convert]::ToBase64String([IO.File]::ReadAllBytes("$HOME\Documents\paratrail-keys\Paratrail_Widget_App_Store.mobileprovision")) | Set-Clipboard
+   ```
+
+5. GitHub の Secrets に `WIDGET_PROFILE_BASE64` という名前で登録する。
+
 ## 公開リポジトリなので気をつけること
 
 - Actions のログはだれでも見られます。ログに出るのは、署名の名前（本名）、Team ID、ビルド番号くらいです。鍵とトークンは出しません。
