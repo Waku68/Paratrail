@@ -116,7 +116,7 @@ struct DaysFace: View {
     private var circle: some View {
         ZStack {
             AccessoryWidgetBackground()
-            Text(day.n.map { "\($0)" } ?? "–").font(.anton(24)).lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, 7)
+            Text(day.n.map { String($0) } ?? "–").font(.anton(24)).lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, 7)
         }
         .accessibilityElement(children: .ignore).accessibilityLabel(day.say ?? "")
     }
