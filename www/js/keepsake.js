@@ -89,6 +89,14 @@ function flower(ctx, img, x, w) {
   g.fillStyle = fade; g.fillRect(0, 0, w, ht);
   ctx.drawImage(o, x, D - ht);
 }
+// 絵の形のまま、1色にぬる（飛行機の絵はピンクなので、テーマの紺に）
+function tinted(img, w, ht, color) {
+  const o = document.createElement('canvas'); o.width = w; o.height = ht;
+  const g = o.getContext('2d');
+  g.drawImage(img, 0, 0, w, ht);
+  g.globalCompositeOperation = 'source-in'; g.fillStyle = color; g.fillRect(0, 0, w, ht);
+  return o;
+}
 // テープ：1本目・3本目は紙（ストライプ）、2本目は紺。字は流れないので、まんなかで読めるように置く
 function tape(ctx, t, i, { cy, r, hgt, tx = 0 }) {
   const navy = i % 2 === 1;
@@ -130,9 +138,9 @@ async function render(t) {
     Promise.all([document.fonts.load(EN(100), '0123456789DAYS'), document.fonts.load(JA(40), '記念日から年')]),
     new Promise((r) => setTimeout(r, 4000)),
   ]).catch(() => {});
-  const [a, b, blue, pink] = await Promise.all([
+  const [a, b, blue, pink, plane] = await Promise.all([
     ...['a', 'b'].map((k) => store.photoUrl(heroPhoto(k)).then(loadImage).catch(() => null)),
-    loadImage('assets/tulip-blue.webp'), loadImage('assets/tulip-pink.webp')]);
+    loadImage('assets/tulip-blue.webp'), loadImage('assets/tulip-pink.webp'), loadImage('assets/plane.svg').catch(() => null)]);
 
   H = screenH();
   const c = document.createElement('canvas'); c.width = W; c.height = H;
@@ -147,13 +155,13 @@ async function render(t) {
   if (pink) flower(ctx, pink, W + 240 - 670, 670);
 
   // はじめた日（紺地にピンク）
-  const tagAt = (text, y, filled) => {
-    ctx.font = EN(36); spacing(ctx, 4);
-    const tw = ctx.measureText(text).width + 64;
-    ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(W / 2 - tw / 2, y, tw, 90, 9); else ctx.rect(W / 2 - tw / 2, y, tw, 90);
+  const tagW = (text) => { ctx.font = EN(36); spacing(ctx, 4); return ctx.measureText(text).width + 64; };
+  const tagAt = (text, y, filled, cx = W / 2) => {
+    const tw = tagW(text);
+    ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(cx - tw / 2, y, tw, 90, 9); else ctx.rect(cx - tw / 2, y, tw, 90);
     if (filled) { ctx.fillStyle = TH.navy; ctx.fill(); } else { ctx.lineWidth = 5; ctx.strokeStyle = TH.navy; ctx.stroke(); }
     ctx.fillStyle = filled ? TH.pink : TH.navy; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(text, W / 2 + 2, y + 47);
+    ctx.fillText(text, cx + 2, y + 47);
     spacing(ctx, 0);
   };
   tagAt(`SINCE ${dots(startDate())}`, 200, true);
@@ -181,13 +189,21 @@ async function render(t) {
   const unitTop = barTop + barH + 60;
   ctx.fillText(unit, W / 2, unitTop + uasc);
 
-  // 写真の台：写真2枚 → テープ。いちばん下に、保存した日
+  // 写真の台：写真2枚 → テープ。いちばん下に、保存した日とアプリの名前
   const stage = unitTop + uasc + 40;
   if (a) polaroid(ctx, a, { x: 136, y: stage + 35, w: 510, h: 656, r: -4 });
   if (b) polaroid(ctx, b, { x: 512, y: stage + 132, w: 472, h: 594, r: 5 });
   tapes.forEach((x, i) => { const p = CARD_TAPES[tapes.length][i]; tape(ctx, x, i, { ...p, cy: stage + p.cy }); });
-  tagAt(dots(t), Math.min(D - 130, stage + 840), false);
-  [a, b, blue, pink].forEach((im) => im?.close?.());
+  // アプリの名前（SNS に載せたときに、何のアプリかわかるように。ユーザーが決めた、2026-12-27）：日付の右に、飛行機と PARATRAIL を小さく。日付と合わせてまんなかにそろえる
+  const footY = Math.min(D - 130, stage + 840), dw = tagW(dots(t)), GAP = 34, PW = 84, PH = 36;
+  const mw = ctx.measureText('PARATRAIL').width, pw = plane ? PW + 14 : 0;
+  const left = (W - (dw + GAP + pw + mw)) / 2;
+  tagAt(dots(t), footY, false, left + dw / 2);
+  if (plane) ctx.drawImage(tinted(plane, PW * 2, PH * 2, TH.navy), left + dw + GAP, footY + 45 - PH / 2, PW, PH);
+  ctx.font = EN(36); spacing(ctx, 4); ctx.fillStyle = TH.navy; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillText('PARATRAIL', left + dw + GAP + pw, footY + 47);
+  spacing(ctx, 0);
+  [a, b, blue, pink, plane].forEach((im) => im?.close?.());
 
   return new Promise((ok, ng) => c.toBlob((blob) => (blob ? ok(blob) : ng(new Error('toBlob'))), 'image/png'));
 }
