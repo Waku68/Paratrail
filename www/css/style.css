@@ -988,7 +988,7 @@ dialog.ask.closing::backdrop { animation: fade .15s ease reverse forwards; }
 .sval + .schev, .set-value .schev { margin-left: 0; }
 .sval { display: inline-flex; align-items: center; justify-content: flex-end; gap: 7px; min-width: 0; margin-left: auto; font-size: 13px; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
 .sval .sw { width: 22px; height: 22px; border: 1.5px solid var(--navy); border-radius: 50%; flex: none; }
-.sval .app-icon { width: 24px; height: 24px; border-radius: 22.4%; flex: none; }
+.sval .app-icon { width: 24px; height: 24px; border-radius: 26.7%; flex: none; }
 .schev { flex: none; margin-left: auto; width: 8px; height: 14px; opacity: .55; }
 .schev svg { display: block; width: 100%; height: 100%; }
 .srow-note { padding: 0 0 12px; }
@@ -1019,7 +1019,7 @@ dialog.lowsheet::backdrop { background: rgb(var(--navy-rgb) / .4); }
 .picks { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 9px; padding: 5px; }
 .pick { appearance: none; -webkit-appearance: none; height: 48px; padding: 0; border: 1.5px solid var(--navy); border-radius: 13px; overflow: hidden; }
 .pick[aria-pressed=true] { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4.5px var(--navy); }
-.icon-picks .pick { height: auto; aspect-ratio: 1; border: none; border-radius: 22.4%; }
+.icon-picks .pick { height: auto; aspect-ratio: 1; border: none; border-radius: 26.7%; }
 .icon-picks .app-icon { width: 100%; height: 100%; }
 .pick-name { min-height: 1.5em; margin: 8px 0 0; font-size: 15px; font-weight: 800; line-height: 1.5; text-align: center; }
 .lowsheet .hue-row { display: block; margin-top: 8px; font-size: 14px; font-weight: 800; }
