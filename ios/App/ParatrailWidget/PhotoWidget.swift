@@ -53,7 +53,7 @@ struct PhotoEntry: TimelineEntry {
 struct PhotoProvider: AppIntentTimelineProvider {
     private func entry(_ date: Date, _ summary: WidgetStore.Summary?, _ choices: [PhotoChoice?]) -> PhotoEntry {
         let fixed = choices.map { c in c.flatMap { c in summary?.pinned.first { $0.file == c.id } } }
-        var rest = summary?.randomPhotos(date, count: fixed.filter { $0 == nil }.count, except: Set(fixed.compactMap { $0?.file })) ?? []
+        var rest = summary?.randomPhotos(PhotoTurn.number(date, opened: WidgetStore.opened()), count: fixed.filter { $0 == nil }.count, except: Set(fixed.compactMap { $0?.file })) ?? []
         let photos = fixed.compactMap { $0 ?? (rest.isEmpty ? nil : rest.removeFirst()) }
         return PhotoEntry(date: date, summary: summary, photos: photos)
     }
@@ -66,10 +66,10 @@ struct PhotoProvider: AppIntentTimelineProvider {
         entry(Date(), WidgetStore.load(), configuration.choices)
     }
 
-    /// 0 時（日数）と 5 時（ランダムの写真）で区切る
+    /// 30 分ごとに区切る。先に作っておく数は、大で3時間・ほかは6時間ぶん（使えるメモリが 30MB しかないので、大きい写真ほど少なく）
     func timeline(for configuration: PhotoIntent, in context: Context) async -> Timeline<PhotoEntry> {
-        let summary = WidgetStore.load(), now = Date()
-        let dates = [now] + Clock.next([0, WidgetStore.Summary.changeHour], after: now, count: 3)
+        let summary = WidgetStore.load()
+        let dates = PhotoTurn.dates(after: Date(), count: context.family == .systemLarge ? 6 : 12)
         return Timeline(entries: dates.map { entry($0, summary, configuration.choices) }, policy: .atEnd)
     }
 }

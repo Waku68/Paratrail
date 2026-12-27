@@ -259,7 +259,7 @@ let widgetReady = false;
 function setupWidget() {
   if (widgetReady) return;
   widgetReady = true;
-  onAppState((front) => { if (front) widgetSoon(); });
+  onAppState((front) => { if (front) widgetSoon(true); });
 }
 async function start() {
   try {

@@ -92,6 +92,7 @@ async function shrink(path, side) {
 let gen = 0;              // 消したら進める。作っている途中のものを、消したあとに置かないため
 let saved = null;         // さいごに置いた中身（同じなら、もう一度は置かない）
 let cleared = false;
+let turnDue = true;       // アプリを開いた・表に戻った：ランダムの写真を次の組にする（置いたあとに1回）
 let chain = Promise.resolve(), timer = 0;
 const inLine = (fn) => { chain = chain.then(fn).catch((e) => console.warn('widget:', e?.message || e)); return chain; };
 
@@ -117,10 +118,12 @@ async function sync() {
   const rows = (list) => list.filter((p) => have.has(p.file)).map((p) => p.row);
   const summary = JSON.stringify({ v: 1, start: startDate(), days, back: back && have.has(back.file) ? back.file : null,
     random: rows(random), pinned: rows(pinned), colors: { pink: TH.pink, navy: TH.navy } });
-  if (summary === saved) return;
-  await widgets.save(summary, [...new Set([back, ...pinned, ...random].filter((p) => p && have.has(p.file)).map((p) => p.file))]);
-  if (at === gen) saved = summary;
-  console.log(`widget: ${random.length} photos, ${pinned.length} pinned${lost.size ? `, ${lost.size} not ready` : ''}`);
+  if (summary !== saved) {
+    await widgets.save(summary, [...new Set([back, ...pinned, ...random].filter((p) => p && have.has(p.file)).map((p) => p.file))]);
+    if (at === gen) saved = summary;
+    console.log(`widget: ${random.length} photos, ${pinned.length} pinned${lost.size ? `, ${lost.size} not ready` : ''}`);
+  }
+  if (turnDue && !stale()) { turnDue = false; await widgets.turn(); }
 }
 // サインアウト・解除・退会：すぐに消す
 function widgetClear() {
@@ -128,9 +131,10 @@ function widgetClear() {
   gen++; saved = null; cleared = true; clearTimeout(timer);
   inLine(() => widgets.clear().catch((e) => { cleared = false; throw e; }));   // 消せなかったら、次に描くときにもう一度
 }
-// 画面を描いたあと・表に戻ったとき・えらび方を変えたとき。続けて呼ばれたら、最後の1回だけ
-function widgetSoon() {
+// 画面を描いたあと・表に戻ったとき（opened）・えらび方を変えたとき。続けて呼ばれたら、最後の1回だけ
+function widgetSoon(opened) {
   if (!widgets) return;
+  if (opened === true) turnDue = true;
   if (!store?.user() || data.couple === null) { widgetClear(); return; }
   if (!data.couple) return;   // まだ読めていない
   clearTimeout(timer); timer = setTimeout(() => inLine(sync), 1200);

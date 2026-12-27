@@ -12,6 +12,7 @@ public class WidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "files", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "put", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "save", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "turn", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "clear", returnType: CAPPluginReturnPromise),
     ]
 
@@ -68,6 +69,17 @@ public class WidgetsPlugin: CAPPlugin, CAPBridgedPlugin {
             if let old = WidgetStore.photos()?.appendingPathComponent(name) { try? FileManager.default.removeItem(at: old) }
         }
         WidgetCenter.shared.reloadAllTimelines()
+        call.resolve()
+    }
+
+    /// ランダムの写真を次の組にする（アプリを開いたとき）。まだ何も置いていなければ、何もしない
+    @objc func turn(_ call: CAPPluginCall) {
+        guard let url = WidgetStore.summaryURL(), FileManager.default.fileExists(atPath: url.path) else { call.resolve(); return }
+        do { try WidgetStore.countOpened() } catch {
+            call.reject(error.localizedDescription, "FAILED", error)
+            return
+        }
+        WidgetCenter.shared.reloadTimelines(ofKind: "Photo")
         call.resolve()
     }
 

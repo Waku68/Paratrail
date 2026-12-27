@@ -372,6 +372,7 @@ export const widgets = widgetsPlugin ? {
   files: async () => (await within(widgetsPlugin.files(), 8000, 'widget files')).files,
   put: async (file, blob) => within(widgetsPlugin.put({ file, data: await toBase64(blob) }), 15000, 'widget photo'),
   save: (summary, keep) => within(widgetsPlugin.save({ summary, keep }), 8000, 'widget save'),
+  turn: () => within(widgetsPlugin.turn(), 8000, 'widget turn'),
   clear: () => within(widgetsPlugin.clear(), 8000, 'widget clear'),
 } : null;
 
