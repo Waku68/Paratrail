@@ -2513,7 +2513,7 @@ async function notifyFlow(browser) {
   await go(page, '#/more/anniv'); await page.waitForTimeout(400);
   check(!(await page.locator('.anniv-notify').count()), 'オンなのに、記念日の画面に案内が出る');
   // 言語を変えると、送る文の言語も変わる
-  await settings(); await openSet(page, 'lang'); await page.locator('.lowsheet .chip').last().click(); await page.waitForTimeout(500);
+  await settings(); await openSet(page, 'lang'); await page.locator('.lowsheet .chip', { hasText: 'ALL ENGLISH' }).click(); await page.waitForTimeout(500);
   s = await S(); check(s.devices[T1]?.lang === 'en', `言語を変えても、あずけた言語が変わらない（${JSON.stringify(s.devices)}）`);
   // 開きなおすと、あずけなおす（代役のサーバーは空に、サインインもなしにもどる）。表に戻っただけで変わりがなければ、送りなおさない
   await page.reload(); await page.waitForTimeout(900); await signIn(page); await page.waitForTimeout(1200);
@@ -3054,7 +3054,7 @@ async function widgetFlow(browser) {
   await closeSet(page); await page.locator('dialog.viewer .x').click(); await page.waitForTimeout(300);
   // 設定の行（置き方）と、英語
   await go(page, '#/more/settings'); await page.waitForTimeout(400); await openSet(page, 'widget'); await snap('settings', 200);
-  await openSet(page, 'lang'); await page.locator('.lowsheet .chip').nth(1).click(); await closeSet(page); await settle();
+  await openSet(page, 'lang'); await page.locator('.lowsheet .chip', { hasText: 'ALL ENGLISH' }).click(); await closeSet(page); await settle();
   s = (await W()).summary; check(s.days['2026-11-29'].left === 'in 25 days' && s.days['2026-11-29'].next === 'クリスマス', `英語にしても、文が変わらない（${JSON.stringify(s.days['2026-11-29'])}）`);
   // 写真を置けなくても、日数は出る。次のときにもう一度ためす
   await page.evaluate(() => { const w = window.__native.widgets; w.fail = true; w.files = {}; }); await page.evaluate(() => { const e = window.__fake.tables.entries.find((x) => x.title === '手編みのマフラー'); e.title = 'zqxマフラー'; });
