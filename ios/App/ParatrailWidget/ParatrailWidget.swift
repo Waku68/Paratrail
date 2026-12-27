@@ -7,6 +7,7 @@ import WidgetKit
 struct ParatrailWidgets: WidgetBundle {
     var body: some Widget {
         DaysWidget()
+        PassWidget()
         PhotoWidget()
     }
 }
