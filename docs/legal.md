@@ -43,17 +43,17 @@
 
 ### ユーザーが入れるもの（仮の印）
 
-ページには仮の印が2つある。入るまでは `pages.yml` が止まる（出せない）。
+運営者の名前は入れた（ユーザーが決めた、2026-12-27。英語・韓国語のページも漢字のまま）。残る仮の印は `{{CONTACT_EMAIL}}` だけ。入るまでは `pages.yml` が止まる（出せない）。
 
 | 印 | 入れるもの | メモ |
 |---|---|---|
 | `{{CONTACT_EMAIL}}` | アプリ専用の連絡先のメール（D3。ユーザーが作る） | 個人のメールは書かない。アプリにはメールを書いていない（アプリはサポートのページを開く）ので、ページだけ直せばよい |
-| `{{OPERATOR_NAME}}` | ページに出す運営者の名前 | 個人情報保護法では、保有個人データについて事業者の氏名または名称を本人が知りうる状態にしておく（住所は 2022 年の改正から求められる。個人なら住所は問い合わせに答える形でもよい、と言われることが多い — 未確認）。本名を出したくないときの書き方は専門家に聞く。屋号でもよいかも含めて、ユーザーが決める |
+| 運営者の名前（**済み**） | ページにだけ書く | 個人情報保護法では、保有個人データについて事業者の氏名または名称を本人が知りうる状態にしておく（住所は 2022 年の改正から求められる。個人なら住所は問い合わせに答える形でもよい、と言われることが多い — 未確認）。変えるときは、3つの言語のポリシーと規約をそろえる |
 
 入れかえ（例。PowerShell）：
 
 ```
-Get-ChildItem docs/site -Recurse -Filter *.html | ForEach-Object { (Get-Content $_ -Raw -Encoding utf8).Replace('{{CONTACT_EMAIL}}', 'ここにメール').Replace('{{OPERATOR_NAME}}', 'ここに名前') | Set-Content $_ -NoNewline -Encoding utf8 }
+Get-ChildItem docs/site -Recurse -Filter *.html | ForEach-Object { (Get-Content $_ -Raw -Encoding utf8).Replace('{{CONTACT_EMAIL}}', 'ここにメール') | Set-Content $_ -NoNewline -Encoding utf8 }
 ```
 
 ### ユーザーが決めること（ページの中身）
