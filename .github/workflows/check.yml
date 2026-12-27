@@ -3,6 +3,7 @@
 #  ・画面のテスト：ヘッドレス Chrome で全画面と主な操作を流す（Linux。tests/run.mjs。代役の Supabase とアプリで）
 #  ・データベースのテスト：Supabase をその場で立てて（Docker）、マイグレーションを流し、supabase/tests/ を流す（Linux）
 #  ・ウィジェットの本物のコードを、シミュレーターで画像にする（Mac。手で動かしたときだけ。画像はログに入れる）
+#  ・アイコンを、シミュレーターのホーム画面で撮る（Mac。手で動かして only に icon と書いたときだけ）
 #  ・署名なしで iPhone のシミュレーター用にビルドできるか（Mac。Apple のアカウントは要らない）
 name: Check
 
@@ -13,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: widget と書くと、ウィジェットを画像にするところ（widget-shots）だけを流す
+        description: widget と書くとウィジェットを画像にするところ（widget-shots）だけ、icon と書くとホーム画面のアイコンを撮るところ（icon-shots）だけを流す
         default: ''
 
 permissions:
@@ -21,7 +22,7 @@ permissions:
 
 jobs:
   www:
-    if: ${{ inputs.only != 'widget' }}
+    if: ${{ inputs.only != 'widget' && inputs.only != 'icon' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -34,7 +35,7 @@ jobs:
       - run: node scripts/notify-text.mjs --check
 
   screens:
-    if: ${{ inputs.only != 'widget' }}
+    if: ${{ inputs.only != 'widget' && inputs.only != 'icon' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -82,7 +83,7 @@ jobs:
           if-no-files-found: ignore
 
   db:
-    if: ${{ inputs.only != 'widget' }}
+    if: ${{ inputs.only != 'widget' && inputs.only != 'icon' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -131,7 +132,7 @@ jobs:
           echo "::error title=データベースのテストが通らない::$msg"
 
   ios-unsigned:
-    if: ${{ inputs.only != 'widget' }}
+    if: ${{ inputs.only != 'widget' && inputs.only != 'icon' }}
     runs-on: xcode-27
     timeout-minutes: 40
     defaults:
@@ -355,7 +356,7 @@ jobs:
   # ウィジェットの見た目（Mac がなくても見られるように）。ios/WidgetShots/ が ParatrailWidget のコードで1つずつ画像を作る。
   # 画像はログに base64 で出す（SHOT <名前> … END。中身は見本だけ）。Actions の画面からも7日とれる
   widget-shots:
-    if: ${{ github.event_name == 'workflow_dispatch' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.only != 'icon' }}
     runs-on: xcode-27
     timeout-minutes: 30
     defaults:
@@ -388,5 +389,52 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: widget-shots
+          path: ${{ runner.temp }}/shots
+          retention-days: 7
+
+  icon-shots:
+    if: ${{ inputs.only == 'icon' }}
+    runs-on: xcode-27
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: ios/IconShots
+    steps:
+      - uses: actions/checkout@v5
+      - run: brew install xcodegen
+      - name: ビルド
+        run: |
+          # 角を測るための、無地（マゼンタ）のアイコン
+          D=Probe.xcassets/AppIcon.appiconset; mkdir -p "$D"
+          cp ../App/App/Assets.xcassets/AppIcon.appiconset/Contents.json "$D/"; cp ../App/App/Assets.xcassets/Contents.json Probe.xcassets/
+          python3 - "$D/AppIcon.png" <<'PY'
+          import sys, zlib, struct
+          n = 1024; chunk = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d))
+          open(sys.argv[1], 'wb').write(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', n, n, 8, 2, 0, 0, 0))
+              + chunk(b'IDAT', zlib.compress((b'\0' + b'\xff\0\xff' * n) * n)) + chunk(b'IEND', b''))
+          PY
+          xcodegen generate
+          xcodebuild -project IconShots.xcodeproj -scheme IconShots -configuration Debug -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO build -quiet
+      - name: ホーム画面を撮る
+        timeout-minutes: 12
+        run: |
+          # 画面が2つある機種（iPhone Duo）は simctl で撮れないので、ふつうの iPhone をえらぶ
+          D=$(xcrun simctl list devices available -j | node -e 'const d = JSON.parse(require("fs").readFileSync(0, "utf8")).devices; console.log(Object.keys(d).filter((k) => /iOS/.test(k)).sort().reverse().flatMap((k) => d[k]).find((x) => /^iPhone \d+( Pro)?$/.test(x.name)).udid)')
+          xcrun simctl list devices | grep -B99 "$D" | grep -E "^--|$D" | tail -n 2
+          xcrun simctl boot "$D"; xcrun simctl bootstatus "$D" > /dev/null; mkdir -p "$RUNNER_TEMP/shots"
+          for a in Probe Icon; do xcrun simctl install "$D" "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/$a.app"; done
+          sleep 15
+          # 開いて終わらせると、そのアイコンのあるページのホーム画面に戻る
+          for a in icon probe; do
+            xcrun simctl launch "$D" com.waku68.iconshots.$a; sleep 8
+            xcrun simctl terminate "$D" com.waku68.iconshots.$a; sleep 6
+            xcrun simctl io "$D" screenshot "$RUNNER_TEMP/shots/home-$a.png"
+          done
+          for f in "$RUNNER_TEMP"/shots/*.png; do echo "SHOT $(basename "$f")"; base64 -i "$f" | fold -w 2000; echo; echo END; done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: icon-shots
           path: ${{ runner.temp }}/shots
           retention-days: 7
