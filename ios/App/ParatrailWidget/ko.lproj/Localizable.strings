@@ -2,16 +2,15 @@
 
 /* ウィジェットをえらぶ画面の名前と説明（日数） */
 "widget.days.name" = "함께한 날";
-"widget.days.about" = "함께한 날수와 다음 기념일을 HOME 사진이나 탑승권 스타일로 보여줘요.";
+"widget.days.about" = "함께한 날수와 다음 기념일을 HOME 사진 위에 보여줘요.";
 
 /* ウィジェットをえらぶ画面の名前と説明（写真） */
 "widget.photo.name" = "추억 사진";
 "widget.photo.about" = "둘의 기록 속 사진을 네 장 나란히 보여줘요.";
 
-/* 「ウィジェットを編集」の欄：日数の見た目 */
-"widget.look" = "스타일";
-"widget.look.photo" = "HOME 사진";
-"widget.look.pass" = "탑승권";
+/* ウィジェットをえらぶ画面の名前と説明（搭乗券） */
+"widget.pass.name" = "탑승권";
+"widget.pass.about" = "함께한 날수와 이륙한 날, 다음 기념일을 탑승권 모양으로 보여줘요.";
 
 /* 「ウィジェットを編集」の欄：写真のどのあたりを見せるか */
 "widget.part" = "사진에서 보여줄 부분";

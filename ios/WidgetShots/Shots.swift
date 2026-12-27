@@ -46,9 +46,9 @@ struct ShotsApp: App {
                     save("photo-small-\(name)-\(tag)-\(back.prefix(4))", s, DaysFace(entry: e, family: .systemSmall, full: true), out)
                     save("photo-medium-\(name)-\(tag)-\(back.prefix(4))", m, DaysFace(entry: e, family: .systemMedium, full: true), out)
                 }
-                let p = DaysEntry(date: now, summary: summary(day, back: nil), look: .pass)
-                save("pass-small-\(name)-\(tag)", s, DaysFace(entry: p, family: .systemSmall, full: true), out)
-                save("pass-medium-\(name)-\(tag)", m, DaysFace(entry: p, family: .systemMedium, full: true), out)
+                let p = DaysEntry(date: now, summary: summary(day, back: nil))
+                save("pass-small-\(name)-\(tag)", s, PassFace(entry: p, family: .systemSmall, full: true), out)
+                save("pass-medium-\(name)-\(tag)", m, PassFace(entry: p, family: .systemMedium, full: true), out)
                 func four(_ files: [String]) -> PhotoEntry { PhotoEntry(date: now, summary: summary(day, back: nil), photos: files.map { .init(file: $0, title: "", date: "2025.05.03") }) }
                 let ph = four(["wide.jpg", "tulip-pink.jpg", "tall.jpg", "tulip-blue.jpg"])
                 save("four-small-\(name)-\(tag)", s, PhotoFace(entry: ph, family: .systemSmall, full: true), out)
@@ -65,7 +65,7 @@ struct ShotsApp: App {
                         save("four-only\(n)-medium-\(name)", m, PhotoFace(entry: few, family: .systemMedium, full: true), out)
                     }
                     save("four-large-\(name)", l, PhotoFace(entry: ph, family: .systemLarge, full: true), out)
-                    save("tint-pass-medium-\(name)", m, DaysFace(entry: p, family: .systemMedium, full: false), out, ground: .gray)
+                    save("tint-pass-medium-\(name)", m, PassFace(entry: p, family: .systemMedium, full: false), out, ground: .gray)
                 }
                 save("lock-circle-\(name)-\(tag)", CGSize(width: 72, height: 72), DaysFace(entry: p, family: .accessoryCircular, full: false).foregroundStyle(.white), out, ground: .gray)
                 save("lock-line-\(name)-\(tag)", CGSize(width: name == "l" ? 172 : 153, height: name == "l" ? 76 : 68), DaysFace(entry: p, family: .accessoryRectangular, full: false).foregroundStyle(.white), out, ground: .gray)

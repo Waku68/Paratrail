@@ -2,16 +2,15 @@
 
 /* ウィジェットをえらぶ画面の名前と説明（日数） */
 "widget.days.name" = "Days";
-"widget.days.about" = "Your days together and the next anniversary, on your HOME photo or a boarding pass.";
+"widget.days.about" = "Your days together and the next anniversary, on your HOME photo.";
 
 /* ウィジェットをえらぶ画面の名前と説明（写真） */
 "widget.photo.name" = "Memories";
 "widget.photo.about" = "Four photos from your entries, side by side.";
 
-/* 「ウィジェットを編集」の欄：日数の見た目 */
-"widget.look" = "Style";
-"widget.look.photo" = "HOME photo";
-"widget.look.pass" = "Boarding pass";
+/* ウィジェットをえらぶ画面の名前と説明（搭乗券） */
+"widget.pass.name" = "Boarding Pass";
+"widget.pass.about" = "Your days together, your takeoff date, and the next anniversary.";
 
 /* 「ウィジェットを編集」の欄：写真のどのあたりを見せるか */
 "widget.part" = "Part of the photo";
