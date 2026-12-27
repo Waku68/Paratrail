@@ -1041,6 +1041,8 @@ dialog.lowsheet::backdrop { background: rgb(var(--navy-rgb) / .4); }
 /* 設定のいちばん下（LOG の画面へ）と、LOG の画面 */
 .sfoot { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 26px; }
 .sfoot .link { flex-basis: 100%; justify-content: center; text-align: center; }
+.sfoot .legal-links { flex-basis: 100%; justify-content: center; }
+.sfoot .legal-links .link { flex-basis: auto; }   /* ポリシー・規約・問題を報告は1行に */
 .log-ver { margin: 4px 0 0; }
 .log-status { min-height: 1.7em; margin: 6px 0 0; }
 .logbox { margin-top: 4px; max-height: 60vh; overflow: auto; border: var(--line); border-radius: 3px; }
