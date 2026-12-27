@@ -22,4 +22,5 @@ xcuserdata/
 .sb.env
 supabase/functions/.env
 ios/WidgetShots/WidgetShots.xcodeproj/
-ios/WidgetShots/wide.jpg
+ios/WidgetShots/*.jpg
+ios/WidgetShots/*.png

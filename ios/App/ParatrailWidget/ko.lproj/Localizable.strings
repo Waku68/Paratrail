@@ -6,7 +6,7 @@
 
 /* ウィジェットをえらぶ画面の名前と説明（写真） */
 "widget.photo.name" = "추억 사진";
-"widget.photo.about" = "둘의 기록 속 사진을 코르크 보드에 꽂아 보여줘요.";
+"widget.photo.about" = "둘의 기록 속 사진을 네 장 나란히 보여줘요.";
 
 /* 「ウィジェットを編集」の欄：日数の見た目 */
 "widget.look" = "스타일";
@@ -23,6 +23,12 @@
 "widget.photo" = "사진";
 "widget.random" = "랜덤";
 "widget.random.about" = "매일 아침 5시에 바뀌어요";
+
+/* 「ウィジェットを編集」の欄：4枚の写真のそれぞれ */
+"widget.photo.first" = "첫 번째 사진";
+"widget.photo.second" = "두 번째 사진";
+"widget.photo.third" = "세 번째 사진";
+"widget.photo.fourth" = "네 번째 사진";
 
 /* アプリがまだ何も置いていないとき（サインインしていない・ふたりの場所がない） */
 "widget.empty" = "앱에서 둘의 공간을 만들면 여기에 표시돼요";

@@ -6,7 +6,7 @@
 
 /* ウィジェットをえらぶ画面の名前と説明（写真） */
 "widget.photo.name" = "思い出の写真";
-"widget.photo.about" = "ふたりの記録の写真を、コルクボードにとめて出します。";
+"widget.photo.about" = "ふたりの記録の写真を、4枚ならべて出します。";
 
 /* 「ウィジェットを編集」の欄：日数の見た目 */
 "widget.look" = "見た目";
@@ -23,6 +23,12 @@
 "widget.photo" = "写真";
 "widget.random" = "ランダム";
 "widget.random.about" = "毎朝5時に入れかわります";
+
+/* 「ウィジェットを編集」の欄：4枚の写真のそれぞれ */
+"widget.photo.first" = "1枚目";
+"widget.photo.second" = "2枚目";
+"widget.photo.third" = "3枚目";
+"widget.photo.fourth" = "4枚目";
 
 /* アプリがまだ何も置いていないとき（サインインしていない・ふたりの場所がない） */
 "widget.empty" = "アプリでふたりの場所を作ると、ここに出ます";

@@ -14,7 +14,7 @@ import { TH } from './theme.js';
 const KEY = 'paratrail-widget';   // 記録ごとのえらび方：{ 記録の id: 'pin'（固定用にえらべる）・'hide'（出さない） }。この端末だけ
 const DAYS_AHEAD = 400;           // アプリを開かなくても、ここまでは記念日の文が出る（そのあとは日数だけ）
 const RANDOM_MAX = 20, PIN_MAX = 12;
-const BACK_SIDE = 1400, SNAP_SIDE = 800;   // 日数のうしろに敷く写真と、ポラロイドの写真の長い辺（px）
+const BACK_SIDE = 1400, SNAP_SIDE = 800;   // 日数のうしろに敷く写真と、4コマの写真の長い辺（px）
 const SECTIONS = ['hero', 'place', 'gift'];
 
 const canWidget = !!widgets;

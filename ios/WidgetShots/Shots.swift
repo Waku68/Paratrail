@@ -20,6 +20,14 @@ struct ShotsApp: App {
         // wide.jpg は、流す前に CI が www/assets の絵から作って入れる
         guard let wide = Bundle.main.url(forResource: "wide", withExtension: "jpg"), let data = try? Data(contentsOf: wide) else { finish("SHOTS FAILED: no wide.jpg", out); return }
         try? data.write(to: photos.appendingPathComponent("wide.jpg"))
+        // チューリップの絵を色の地に置いたものと、夕日の下のほうだけを切りとったもの（4コマの見本）
+        for (name, ground) in [("tulip-pink", "#CFE0EE"), ("tulip-blue", "#F6DDE2")] {
+            guard let url = Bundle.main.url(forResource: name, withExtension: "png"), let tulip = UIImage(contentsOfFile: url.path) else { finish("SHOTS FAILED: no \(name).png", out); return }
+            let box = CGSize(width: 600, height: 700)
+            draw(box) { UIColor(Color(hex: ground)).setFill(); $0.fill(CGRect(origin: .zero, size: box)); tulip.draw(in: CGRect(x: -60, y: 30, width: 720, height: 720 * tulip.size.height / tulip.size.width)) }
+                .write(photos, "\(name).jpg")
+        }
+        if let sea = UIImage(data: data) { draw(CGSize(width: 600, height: 600)) { _ in sea.draw(in: CGRect(x: -500, y: -480, width: 1800, height: 1200)) }.write(photos, "wide2.jpg") }
         try? tall().jpegData(compressionQuality: 0.9)?.write(to: photos.appendingPathComponent("tall.jpg"))
 
         let now = Date(), key = Clock.key(now)
@@ -41,11 +49,22 @@ struct ShotsApp: App {
                 let p = DaysEntry(date: now, summary: summary(day, back: nil), look: .pass)
                 save("pass-small-\(name)-\(tag)", s, DaysFace(entry: p, family: .systemSmall, full: true), out)
                 save("pass-medium-\(name)-\(tag)", m, DaysFace(entry: p, family: .systemMedium, full: true), out)
-                let ph = PhotoEntry(date: now, summary: summary(day, back: nil), photo: .init(file: "wide.jpg", title: tag == "ja" ? "海の見えるカフェ" : "The café by the sea with the blue door", date: "2025.05.03"))
-                save("pola-small-\(name)-\(tag)", s, PhotoFace(entry: ph, family: .systemSmall, full: true), out)
-                save("pola-medium-\(name)-\(tag)", m, PhotoFace(entry: ph, family: .systemMedium, full: true), out)
+                func four(_ files: [String]) -> PhotoEntry { PhotoEntry(date: now, summary: summary(day, back: nil), photos: files.map { .init(file: $0, title: "", date: "2025.05.03") }) }
+                let ph = four(["wide.jpg", "tulip-pink.jpg", "tall.jpg", "tulip-blue.jpg"])
+                save("four-small-\(name)-\(tag)", s, PhotoFace(entry: ph, family: .systemSmall, full: true), out)
+                save("four-medium-\(name)-\(tag)", m, PhotoFace(entry: ph, family: .systemMedium, full: true), out)
                 if tag == "ja" {
-                    save("pola-large-\(name)", name == "l" ? CGSize(width: 364, height: 382) : CGSize(width: 321, height: 324), PhotoFace(entry: ph, family: .systemLarge, full: true), out)
+                    let l = name == "l" ? CGSize(width: 364, height: 382) : CGSize(width: 321, height: 324)
+                    let nice = four(["wide.jpg", "tulip-pink.jpg", "tulip-blue.jpg", "wide2.jpg"])
+                    save("four-nice-small-\(name)", s, PhotoFace(entry: nice, family: .systemSmall, full: true), out)
+                    save("four-nice-medium-\(name)", m, PhotoFace(entry: nice, family: .systemMedium, full: true), out)
+                    save("four-nice-large-\(name)", l, PhotoFace(entry: nice, family: .systemLarge, full: true), out)
+                    for n in 1...3 {
+                        let few = four(["wide.jpg", "tulip-pink.jpg", "tall.jpg"].prefix(n).map { $0 })
+                        save("four-only\(n)-small-\(name)", s, PhotoFace(entry: few, family: .systemSmall, full: true), out)
+                        save("four-only\(n)-medium-\(name)", m, PhotoFace(entry: few, family: .systemMedium, full: true), out)
+                    }
+                    save("four-large-\(name)", l, PhotoFace(entry: ph, family: .systemLarge, full: true), out)
                     save("tint-pass-medium-\(name)", m, DaysFace(entry: p, family: .systemMedium, full: false), out, ground: .gray)
                 }
                 save("lock-circle-\(name)-\(tag)", CGSize(width: 72, height: 72), DaysFace(entry: p, family: .accessoryCircular, full: false).foregroundStyle(.white), out, ground: .gray)
@@ -68,6 +87,11 @@ struct ShotsApp: App {
         try? data.write(to: out.appendingPathComponent("\(name).jpg"))
     }
 
+    static func draw(_ size: CGSize, _ body: (UIGraphicsImageRendererContext) -> Void) -> UIImage {
+        let f = UIGraphicsImageRendererFormat(); f.scale = 1; f.opaque = true
+        return UIGraphicsImageRenderer(size: size, format: f).image(actions: body)
+    }
+
     /// たて長の見本：上から 0〜9 の目盛りと、上から3割のところに丸（顔のつもり）
     static func tall() -> UIImage {
         let f = UIGraphicsImageRendererFormat(); f.scale = 1; f.opaque = true
@@ -81,4 +105,8 @@ struct ShotsApp: App {
             c.cgContext.fillEllipse(in: CGRect(x: 375, y: 270, width: 300, height: 300))
         }
     }
+}
+
+private extension UIImage {
+    func write(_ folder: URL, _ name: String) { try? jpegData(compressionQuality: 0.9)?.write(to: folder.appendingPathComponent(name)) }
 }

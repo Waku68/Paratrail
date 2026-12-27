@@ -13,6 +13,10 @@ targets:
       - path: Shots.swift
       - path: wide.jpg
         buildPhase: resources
+      - path: tulip-pink.png
+        buildPhase: resources
+      - path: tulip-blue.png
+        buildPhase: resources
       - path: ../App/WidgetShared
       - path: ../App/ParatrailWidget
         excludes:
@@ -27,7 +31,6 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: "DEBUG WIDGET_SHOTS"
         TARGETED_DEVICE_FAMILY: "1"
-        ASSETCATALOG_COMPILER_APPICON_NAME: ""
 schemes:
   WidgetShots:
     build:

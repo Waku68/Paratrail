@@ -6,7 +6,7 @@
 
 /* ウィジェットをえらぶ画面の名前と説明（写真） */
 "widget.photo.name" = "Memories";
-"widget.photo.about" = "Photos from your entries, pinned to a corkboard.";
+"widget.photo.about" = "Four photos from your entries, side by side.";
 
 /* 「ウィジェットを編集」の欄：日数の見た目 */
 "widget.look" = "Style";
@@ -23,6 +23,12 @@
 "widget.photo" = "Photo";
 "widget.random" = "Random";
 "widget.random.about" = "Changes every day at 5 AM";
+
+/* 「ウィジェットを編集」の欄：4枚の写真のそれぞれ */
+"widget.photo.first" = "Photo 1";
+"widget.photo.second" = "Photo 2";
+"widget.photo.third" = "Photo 3";
+"widget.photo.fourth" = "Photo 4";
 
 /* アプリがまだ何も置いていないとき（サインインしていない・ふたりの場所がない） */
 "widget.empty" = "Set up your shared space in the app to see it here";

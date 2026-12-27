@@ -303,7 +303,7 @@ jobs:
               case ",$want," in *",$k,"*) ;; *) echo "error: 共有の部品の文に $k がない"; exit 1 ;; esac
             done
             test -f "$EXT/$(pb CFBundleExecutable "$EXT/Info.plist")"
-            # ウィジェットの部品（Phase 5b）：ID・版・最低の iOS・数字の字・絵・文（言語ごとに同じキー。Swift に書いてあるキーが全部ある）
+            # ウィジェットの部品（Phase 5b）：ID・版・最低の iOS・数字の字・文（言語ごとに同じキー。Swift に書いてあるキーが全部ある）
             WID="$APP/PlugIns/ParatrailWidget.appex"
             [ -d "$WID" ] || { echo "error: アプリにウィジェットの部品（ParatrailWidget.appex）がない"; exit 1; }
             same "$(pb CFBundleIdentifier "$WID/Info.plist")" "com.waku68.paratrail.widget" "ウィジェットの ID"
@@ -312,7 +312,7 @@ jobs:
             same "$(pb CFBundleShortVersionString "$WID/Info.plist")" "$(pb CFBundleShortVersionString "$APP/Info.plist")" "ウィジェットの版"
             same "$(pb CFBundleVersion "$WID/Info.plist")" "$(pb CFBundleVersion "$APP/Info.plist")" "ウィジェットのビルド番号"
             same "$(pb CFBundleDevelopmentRegion "$WID/Info.plist")" "en" "ウィジェットの、どの言語にも合わないときの言語"
-            for f in "$(pb UIAppFonts:0 "$WID/Info.plist")" Assets.car Metadata.appintents PrivacyInfo.xcprivacy; do
+            for f in "$(pb UIAppFonts:0 "$WID/Info.plist")" Metadata.appintents PrivacyInfo.xcprivacy; do
               [ -e "$WID/$f" ] || { echo "error: ウィジェットの部品に $f がない"; exit 1; }
             done
             mw=$(privacy "$WID/PrivacyInfo.xcprivacy")
@@ -368,6 +368,7 @@ jobs:
       - name: ビルド
         run: |
           sips -s format jpeg ../../www/assets/mood-bg.webp --out wide.jpg > /dev/null
+          for t in tulip-pink tulip-blue; do sips -s format png ../../www/assets/$t.webp --out $t.png > /dev/null; done
           xcodegen generate
           xcodebuild -project WidgetShots.xcodeproj -scheme WidgetShots -configuration Debug -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO build -quiet
