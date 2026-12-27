@@ -1,13 +1,14 @@
 // ダイアログと入力フォーム（日付の帯、写真の欄、地図の欄など）。
 import { h, reduceMotion } from './dom.js';
 import { T } from './i18n.js';
+import { why } from './errors.js';
 import { monthShort, weekdayShort, pad, ymd, parse, today, utc, md, lastDay } from './dates.js';
 import { store } from './state.js';
 import { ask, notice, btnLabel } from './ask.js';
 import { editPhoto } from './photo-editor.js';
 import { photoImg, pickFile, pickFiles, maxSide, fitImage, morePhotos } from './photos.js';
-import { geoField, placePhoto, namePhotos, smallThumb } from './places.js';
-import { songPhotos, songPicker, songRow } from './songs.js';
+import { geoField, placePhoto, namePhotos, photoCredit, smallThumb } from './places.js';
+import { songPicker, songRow } from './songs.js';
 import { SONG_CAT, catLabel } from './cats.js';
 import { refresh } from './shell.js';
 import { scopeTag } from './scope.js';
@@ -104,9 +105,9 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = T('for
   let extrasLoading = null; // まとめてえらんだ写真を読みこんでいるあいだ
   let dirty = false;
   let onGeo = () => {};   // 地図の場所が決まったとき（写真の欄が自動で写真を入れるのに使う）
+  let geoProblem = () => ''; // 場所がえらびかけのままなら、そのわけ
   let onTitle = () => {}; // 名前が変わったとき（写真の欄が名前から写真をさがすのに使う）
   let onSongQuery = () => {}; // 名前が変わったとき（曲の欄が、その名前で曲をさがし直すのに使う）
-  let onSong = () => {};  // 曲をえらんだとき（写真の欄がジャケット写真を入れるのに使う）
   let onCat = () => {};   // 種類が変わったとき（曲の欄は「曲」のときだけ出す）
   let titleEl = null;
   const touch = () => { dirty = true; };
@@ -115,7 +116,7 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = T('for
     f.label && h('span', { class: 'flabel' }, f.label, f.required && !f.readonly && h('span', { class: 'req' }, T('forms.required')), extra),
     inner, f.hint && h('span', { class: 'hint' }, f.hint));
   const control = (f) => {
-    if (f.type === 'geo') return field(f, geoField(v, (info) => onGeo(info)));
+    if (f.type === 'geo') { const geo = geoField(v, (info) => onGeo(info)); geoProblem = geo.problem; return field(f, geo.el); }
     if (f.type === 'date') {
       return field(f, dayStrip({ value: v[f.name], allowNone: !f.required, onChange: (d) => { v[f.name] = d; touch(); } }));
     }
@@ -127,15 +128,12 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = T('for
         img.src = URL.createObjectURL(blob); img.hidden = false; txt.hidden = true; rm.hidden = false; ed.hidden = false; drop.classList.remove('is-empty'); touch();
       };
       const clearPhoto = () => {
-        newPhoto = null; draft = null; v.photo = null; img.hidden = true; img.removeAttribute('src'); txt.hidden = false; rm.hidden = true; ed.hidden = true; drop.classList.add('is-empty');
+        newPhoto = null; draft = null; v.photo = null; v.photo_credit = null; img.hidden = true; img.removeAttribute('src'); txt.hidden = false; rm.hidden = true; ed.hidden = true; drop.classList.add('is-empty');
       };
       // 拾ってきた写真の候補。地図の場所から見つけたもの（いちばん確か）を先頭に、名前で探したものを後ろに並べる
       // 自分で写真をえらんだら（mine）、自動では置きかえない。候補の列はそのまま出しておくので、あとから選べる
       let mine = !!v.photo, auto = false, seq = 0, picked = -1;
       let geoCand = null, textCands = [], cands = [];
-      // えらんだ曲のジャケット写真は、いつも候補の先頭にする
-      let songCand = v.song?.art ? { url: v.song.art, title: `${v.song.name} / ${v.song.artist}`, from: v.song.from } : null;
-      const withSong = (list) => (songCand ? [songCand, ...list.filter((c) => c.url !== songCand.url)] : list);
       const credit = h('span', { class: 'hint photo-credit', hidden: true });
       const strip = h('div', { class: 'cands', hidden: true });
       const fromDevice = h('button', { type: 'button', class: 'cand dev', onclick: () => choose() }, h('span', {}, '+'), h('small', {}, T('forms.device')));
@@ -146,13 +144,15 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = T('for
           'aria-label': T('forms.option', { num: i + 1, title: c.title }), 'aria-pressed': String(i === picked), onclick: () => pick(i, true) },
           h('img', { src: smallThumb(c.url), alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }))), fromDevice);
       };
-      const creditOf = (c) => T('forms.addedAPhotoFromYou', { from: c.from, title: c.title });
+      const pickedNote = (c) => T('forms.addedAPhotoFromYou', { from: c.from, title: c.title });
       async function pick(i, byHand) {
         const c = cands[i]; if (!c) return;
         const my = ++seq;
         picked = i; paintStrip(); say(T('forms.loadingPhoto'));
-        let blob = null;
-        try { blob = await fitImage(await (await fetch(c.url)).blob()); } catch { blob = null; }
+        let blob = null, by = null;
+        // Wikipedia などの写真は、作者とライセンスがわかったものだけ使う
+        try { [blob, by] = await Promise.all([fetch(c.url).then((r) => r.blob()).then(fitImage), c.file ? photoCredit(c) : null]); } catch { blob = null; }
+        if (c.file && !by) blob = null;
         if (my !== seq) return;
         if (!blob) {   // 読めなかった候補は外して、次へ
           cands.splice(i, 1); picked = -1; paintStrip();
@@ -161,12 +161,12 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = T('for
           say(cands.length ? '' : T('forms.noPhotoFound'));
           return;
         }
-        show(blob, { file: blob }); auto = true; mine = false;
-        say(creditOf(c));
+        show(blob, { file: blob }); v.photo_credit = by; auto = true; mine = false;
+        say(pickedNote(c));
       }
       const refresh = () => {
         const seen = new Set();
-        cands = [geoCand, ...withSong(textCands)].filter((c) => c && !seen.has(c.url) && seen.add(c.url)).slice(0, 10);
+        cands = [geoCand, ...textCands].filter((c) => c && !seen.has(c.url) && seen.add(c.url)).slice(0, 10);
         picked = -1; paintStrip();
         if (mine) { say(cands.length ? T('forms.otherPhotosYouCanUse') : ''); return; }
         if (cands.length) pick(0, false);
@@ -190,22 +190,16 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = T('for
           const my = ++seq;
           if (q.length < 2) { textCands = []; refresh(); return; }
           if (!mine && !geoCand) say(T('forms.lookingForPhotos'));
-          // 曲なら、まずジャケット写真を候補にする
-          const found = v.category === SONG_CAT ? [...await songPhotos(q), ...await namePhotos(q)] : await namePhotos(q);
+          const found = await namePhotos(q);   // 曲のジャケットは写真に使えない（Apple の規約）
           if (my !== seq || q !== (v.title || '').trim()) return;
           textCands = found; refresh();
         }, 900);
-      };
-      if (!f.manual) onSong = (t) => {
-        seq++;
-        songCand = t?.art ? { url: t.art, title: `${t.name} / ${t.artist}`, from: t.from } : null;
-        refresh();
       };
       async function choose() {
         if (!(await roomFor(1))) return;   // 写真の上限（設計書 D1）：えらぶ前に知らせる
         const file = await pickFile(); if (!file) return;
         const out = await editPhoto(file, { maxSide: maxSide(), withState: true });
-        if (out) { seq++; show(out.blob, { file, state: out.state }); mine = true; auto = false; picked = -1; paintStrip(); say(''); }
+        if (out) { seq++; show(out.blob, { file, state: out.state }); v.photo_credit = null; mine = true; auto = false; picked = -1; paintStrip(); say(''); }
       }
       // 今の写真をもう一度ひらいて直す
       const reedit = async () => {
@@ -215,7 +209,7 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = T('for
         }
         if (!src) return;
         const out = await editPhoto(src, { maxSide: maxSide(), withState: true, state });
-        if (out) { show(out.blob, { file: src, state: out.state }); mine = true; auto = false; }
+        if (out) { show(out.blob, { file: src, state: out.state }); if (v.photo_credit) v.photo_credit = { ...v.photo_credit, edited: true }; mine = true; auto = false; }
       };
       const rm = h('button', { type: 'button', class: 'link', hidden: !v.photo, onclick: () => {
         seq++; clearPhoto(); touch(); mine = false; auto = false; picked = -1; paintStrip(); say('');
@@ -224,12 +218,13 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = T('for
       const drop = h('button', { type: 'button', class: v.photo ? 'drop' : 'drop is-empty', onclick: choose }, img, txt);
       // 写真の上限の残りが少ないときだけ「あと◯枚」（設計書 D1）
       const left = h('span', { class: 'hint quota-left', hidden: true });
+      if (v.photoBlob) { show(v.photoBlob, { file: v.photoBlob }); mine = true; }   // 受け取った写真（共有シート）
       readQuota().then((q) => { if (q && q.left <= 10) { left.hidden = false; left.textContent = T('quota.left', { left: q.left }); } }).catch(() => {});
       return field(f, h('div', { class: 'photo-field' }, drop, credit, left, strip, h('div', { class: 'row' }, ed, rm)));
     }
     if (f.type === 'photos') {
       // ほかの写真（何枚でも）。上の「写真」が表紙で、ここはその後ろに並ぶ写真。消すのは保存したときに決まる
-      extras = morePhotos(v).map((path) => ({ path }));
+      extras = [...morePhotos(v).map((path) => ({ path })), ...(v.moreBlobs || []).map((blob) => ({ blob }))];
       const grid = h('div', { class: 'mphotos' });
       const count = h('span', { class: 'hint' });
       const add = h('button', { type: 'button', class: 'mph-add', onclick: async () => {
@@ -281,13 +276,12 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = T('for
       const picker = songPicker({ value: v.song, query: v.category === SONG_CAT ? v.title || '' : '', onPick: (t) => {
         v.song = songRow(t); touch();
         if (t && titleEl && !String(v.title ?? '').trim()) { titleEl.value = t.name; v.title = t.name; }
-        onSong(t);
       } });
       const box = field(f, picker);
       // 曲をさがすのは、種類が「曲」のときだけ
       onSongQuery = (text) => { if (v.category === SONG_CAT) picker.setQuery(text.trim()); };
       const showBox = () => { box.hidden = v.category !== SONG_CAT; };
-      onCat = () => { showBox(); onSong(box.hidden ? null : v.song); if (!box.hidden) picker.setQuery(String(v.title ?? '').trim()); };
+      onCat = () => { showBox(); if (!box.hidden) picker.setQuery(String(v.title ?? '').trim()); };
       showBox();
       return box;
     }
@@ -317,6 +311,7 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = T('for
         return;
       }
     }
+    if (geoProblem()) { err.textContent = geoProblem(); return; }
     submit.disabled = true;
     // 写真の上限（設計書 D1）：足す写真が入りきらなければ、知らせて保存しない（フォームはそのまま）
     if (extras) await extrasLoading;
@@ -333,7 +328,7 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = T('for
         // 前にためして保存に失敗していたら、そのときの入れかえをいったんもどしてからやり直す
         if (promoted && v.photo === promoted) v.photo = null;
         promoted = null;
-        if (!v.photo && v.more_photos.length) { [v.photo, ...v.more_photos] = v.more_photos; promoted = v.photo; }
+        if (!v.photo && v.more_photos.length) { [v.photo, ...v.more_photos] = v.more_photos; promoted = v.photo; v.photo_credit = null; }
       }
       for (const f of fields) if (f.type === 'date' && !v[f.name]) v[f.name] = null;
       await onSubmit(v);
@@ -342,9 +337,11 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = T('for
       const keep = new Set([v.photo, ...morePhotos(v)]);
       for (const p of [initial.photo, ...morePhotos(initial)]) if (p && !keep.has(p)) store.removePhoto(p).catch(() => {});
       await after();
-    } catch (e) { console.warn('save:', e?.message || e); haptic('fail'); err.textContent = e.message || String(e); submit.disabled = false; }
+    } catch (e) { console.warn('save:', e?.message || e); haptic('fail'); err.textContent = why(e); submit.disabled = false; }
   };
-  return { controls: fields.map(control), err, submit, handle, isDirty: () => dirty };
+  const controls = fields.map(control);
+  dirty = false;   // はじめから入れた写真は、書きかけに数えない
+  return { controls, err, submit, handle, isDirty: () => dirty };
 }
 function openForm({ title, en, scope, lead, fields, initial, onSubmit }) {
   const dlg = h('dialog', { class: 'modal', 'aria-label': title });

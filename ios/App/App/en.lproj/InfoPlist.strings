@@ -5,3 +5,6 @@
 
 /* 写真に保存（足すだけ）：日数の画像などを共有シートの「画像を保存」で写真アプリに保存するとき、はじめに1回だけ出る */
 "NSPhotoLibraryAddUsageDescription" = "Lets you save images you create in Paratrail to Photos.";
+
+/* Apple Music：曲の「FULL SONG」を押したとき、はじめに1回だけ出る。許可しなくても試聴は流れる */
+"NSAppleMusicUsageDescription" = "Paratrail uses Apple Music to play full songs from your entries.";

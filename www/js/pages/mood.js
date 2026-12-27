@@ -8,7 +8,7 @@ import { ask, btnLabel } from '../ask.js';
 import { scopeTag } from '../scope.js';
 import { dayStrip } from '../forms.js';
 import { levels, moodChart } from '../mood-chart.js';
-import { act, draw, pageNav, pageHead } from '../shell.js';
+import { act, draw, backFrom, pageNav, pageHead } from '../shell.js';
 import { haptic } from '../native.js';
 
 let moodSel = null;
@@ -67,7 +67,7 @@ function moodPage() {
       err, h('div', { class: 'row' }, saveBtn, del)));
   loadDay(moodSel);
 
-  return h('div', {}, pageNav(),
+  return h('div', {}, pageNav(backFrom('mood')),
     h('div', { class: 'mood-top' }, pageHead(T('name.mood'), scopeTag('me')), moodChart(mine, editFromChart)),
     h('p', { class: 'muted mhint' }, T('mood.tapADotToSee')),
     h('button', { class: 'down', type: 'button', onclick: () => form.scrollIntoView({ behavior: 'smooth', block: 'start' }) }, T('mood.addMood'), h('span', { 'aria-hidden': 'true' }, '↓')),

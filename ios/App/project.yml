@@ -49,10 +49,12 @@ targets:
         buildPhase: resources
         optional: true
       - path: Shared
+      - path: WidgetShared
     dependencies:
       - package: CapApp-SPM
         product: CapApp-SPM
       - target: ShareExtension
+      - target: ParatrailWidget
     settings:
       base:
         PRODUCT_NAME: App
@@ -92,6 +94,28 @@ targets:
       configs:
         Release:
           PROVISIONING_PROFILE_SPECIFIER: "$(SHARE_PROFILE_NAME)"
+  # ウィジェット（Phase 5b。設計書 §7.4）。WidgetShared/ はアプリと同じもの（App Group の置き場の形）
+  ParatrailWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ParatrailWidget
+      - path: WidgetShared
+    dependencies:
+      - sdk: WidgetKit.framework
+      - sdk: SwiftUI.framework
+    settings:
+      base:
+        PRODUCT_NAME: ParatrailWidget
+        PRODUCT_BUNDLE_IDENTIFIER: com.waku68.paratrail.widget
+        TARGETED_DEVICE_FAMILY: "1"
+        INFOPLIST_FILE: ParatrailWidget/Info.plist
+        CODE_SIGN_ENTITLEMENTS: ParatrailWidget/ParatrailWidget.entitlements
+        APPLICATION_EXTENSION_API_ONLY: YES
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks"
+      configs:
+        Release:
+          PROVISIONING_PROFILE_SPECIFIER: "$(WIDGET_PROFILE_NAME)"
 schemes:
   App:
     build:

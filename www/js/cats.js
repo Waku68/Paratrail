@@ -13,7 +13,7 @@ const catLabel = (c) => { const i = LIKE_CATS.indexOf(c); return i >= 0 ? T(LIKE
 const likeCats = () => [...new Set([...LIKE_CATS, ...data.entries.filter((e) => e.section === 'like' && e.category).map((e) => e.category)])]
   .filter((c) => c !== OTHER_CAT).concat(OTHER_CAT);
 
-const SONG_CAT = '曲';
+const SONG_CAT = '曲', PLACE_CAT = '場所';
 const isSong = (e) => e?.section === 'like' && e.category === SONG_CAT;
 
-export { catLabel, likeCats, SONG_CAT, isSong };
+export { catLabel, likeCats, SONG_CAT, PLACE_CAT, isSong };

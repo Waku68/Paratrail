@@ -1,0 +1,36 @@
+/* ウィジェットの文（ホーム画面・ロック画面）。日数と記念日の文は、アプリが作って渡す（www/js/widget.js） */
+
+/* ウィジェットをえらぶ画面の名前と説明（日数） */
+"widget.days.name" = "Days";
+"widget.days.about" = "Your days together and the next anniversary, on your HOME photo.";
+
+/* ウィジェットをえらぶ画面の名前と説明（写真） */
+"widget.photo.name" = "Memories";
+"widget.photo.about" = "Four photos from your entries, side by side.";
+
+/* ウィジェットをえらぶ画面の名前と説明（搭乗券） */
+"widget.pass.name" = "Boarding Pass";
+"widget.pass.about" = "Your days together, your takeoff date, and the next anniversary.";
+
+/* 「ウィジェットを編集」の欄：写真のどのあたりを見せるか */
+"widget.part" = "Part of the photo";
+"widget.part.upper" = "Top";
+"widget.part.middle" = "Middle";
+"widget.part.lower" = "Bottom";
+
+/* 「ウィジェットを編集」の欄：どの写真を出すか。widget.random はアプリの widget.autoLead・widget.pinLead の「ランダム」とそろえる */
+"widget.photo" = "Photo";
+"widget.random" = "Random";
+"widget.random.about" = "Changes about every 30 minutes";
+
+/* 「ウィジェットを編集」の欄：4枚の写真のそれぞれ */
+"widget.photo.first" = "Photo 1";
+"widget.photo.second" = "Photo 2";
+"widget.photo.third" = "Photo 3";
+"widget.photo.fourth" = "Photo 4";
+
+/* アプリがまだ何も置いていないとき（サインインしていない・ふたりの場所がない） */
+"widget.empty" = "Set up your shared space in the app to see it here";
+
+/* 出せる写真が1枚もないとき */
+"widget.noPhotos" = "Add an entry with a photo to see it here";

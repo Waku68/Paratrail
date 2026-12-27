@@ -237,6 +237,31 @@ export const storeKit = storePlugin && {
   onTransaction(cb) { storePlugin.addListener?.('transaction', cb); },
 };
 
+/* ---------- 曲を流す（設計書 §8.4） ----------
+   アプリでは自作の MusicPlugin.swift。契約していて許可した人は全曲、ほかの人は試聴。ブラウザでは流せないので null（画面はボタンを出さない）。
+   画面のテストだけは、代役の window.Capacitor.Plugins.Music を使う */
+const musicPlugin = isApp
+  ? (P.Music ?? {
+    ...Object.fromEntries(['status', 'connect', 'play', 'pause', 'resume', 'stop'].map((m) => [m, (o) => Cap.nativePromise('Music', m, o || {})])),
+    addListener: (eventName, cb) => Cap.nativeCallback?.('Music', 'addListener', { eventName }, cb),
+  })
+  : (Cap?.Plugins?.Music ?? null);
+export const musicPlayer = musicPlugin && {
+  // { auth: 'authorized'・'notDetermined'・'denied', full, region }。許可は聞かない。読めなければ、まだ聞いていないのと同じ
+  async status() {
+    try { return await within(musicPlugin.status(), 15000, 'music status'); } catch (e) { console.warn('music status:', msg(e)); return { auth: 'notDetermined', full: false, region: '' }; }
+  },
+  connect: () => within(musicPlugin.connect(), 10 * 60000, 'music connect'),   // iOS の許可の窓を出す
+  // { mode: 'full'・'preview' }。次の曲を押して取りやめになったら null。失敗したら投げる
+  async play(id, preview) {
+    try { return await within(musicPlugin.play({ id, ...(preview ? { preview } : {}) }), 30000, 'music play'); } catch (e) { if (e?.code === 'CANCELED') return null; throw e; }
+  },
+  pause: () => within(musicPlugin.pause(), 5000, 'music pause'),
+  resume: () => within(musicPlugin.resume(), 15000, 'music resume'),
+  stop: () => within(musicPlugin.stop(), 5000, 'music stop').catch((e) => console.warn('music stop:', msg(e))),
+  onState(cb) { musicPlugin.addListener?.('state', cb); },   // { playing, time, duration, ended, failed? }
+};
+
 /* ---------- 振動（設計書 §3.8。効果音はつけない） ----------
    Apple の用意した型だけを使う。haptic(型)：
    select＝えらんだ（気分の5段階）、lift＝ボードの写真の長押し・動かしはじめ、drop＝ボードの写真を置いた、
@@ -264,6 +289,32 @@ export function haptic(kind) {
   if (!HAPTIC[kind]) { console.warn(`haptic: ${kind}?`); return; }
   (async () => HAPTIC[kind](hapticsPlugin))().catch((e) => console.warn(`haptic ${kind}: ${msg(e)}`));
 }
+
+/* ---------- 通知（APNs。@capacitor/push-notifications。設計書 §6.1） ----------
+   status()：許可（granted・denied・prompt）。ask()：まだ聞いていなければ iOS の窓を出して、答えを返す。
+   token()：この端末の宛先（毎回 iOS に聞く。変わることがある）。off()：この端末で受けとるのをやめる（ネットがなくても効く）。
+   宛先はログに出さない。ブラウザでは null（設定に出さない） */
+const pushPlugin = isApp ? (P.PushNotifications ?? null) : null;
+const permission = (r) => (r?.receive === 'granted' || r?.receive === 'denied' ? r.receive : 'prompt');
+let tokenWaiters = null;
+async function pushToken() {
+  if (!tokenWaiters) {
+    tokenWaiters = new Set();
+    const done = (fn) => (v) => { for (const w of [...tokenWaiters]) w[fn](v); tokenWaiters.clear(); };
+    await pushPlugin.addListener('registration', (t) => done('ok')(String(t.value)));
+    await pushPlugin.addListener('registrationError', (e) => done('no')(new Error(`push: ${e?.error || 'registration failed'}`)));
+  }
+  const got = new Promise((ok, no) => tokenWaiters.add({ ok, no }));
+  got.catch(() => {});   // register が先に失敗したとき、受け手のないエラーにしない
+  await pushPlugin.register();
+  return within(got, 15000, 'push token');
+}
+export const push = pushPlugin && {
+  status: async () => permission(await pushPlugin.checkPermissions()),
+  ask: async () => permission(await pushPlugin.requestPermissions()),
+  token: pushToken,
+  off: () => pushPlugin.unregister(),
+};
 
 /* ---------- ファイルを外に出す（バックアップ・日数の画像） ----------
    アプリでは Cache に書いて共有シートを出す（「ファイルに保存」「画像を保存」などをえらべる）。前に出したファイルは、次に出すときに消す。
@@ -301,6 +352,29 @@ export async function shareText(text) {
   }
   try { await navigator.clipboard.writeText(text); return 'copied'; } catch { return null; }
 }
+
+/* ---------- 受け取り箱（共有シートで届いたもの。InboxPlugin.swift） ----------
+   list：新しい順の { id, urls, texts, title, places: [{ name, placeId }], images: [{ path, takenAt, latitude, longitude }] }。
+   photo：写真の中身、photoUrl：画面に出す URL。ブラウザには共有シートがないので null */
+const inboxPlugin = isApp && P.Inbox;
+export const inbox = inboxPlugin ? {
+  list: async () => (await within(inboxPlugin.list(), 8000, 'inbox list')).items,
+  remove: (id) => within(inboxPlugin.remove({ id }), 8000, 'inbox remove'),
+  photoUrl: (im) => Cap.convertFileSrc(im.path),
+  photo: async (im) => { const r = await fetch(Cap.convertFileSrc(im.path)); if (!r.ok) throw new Error(`photo ${r.status}`); return r.blob(); },
+} : null;
+
+/* ---------- ウィジェット（WidgetsPlugin.swift。中身を作るのは widget.js） ----------
+   files：もう置いてある写真の名前。put：写真を置く。save：まとめ（JSON の文字）を置き、keep にない写真を消して、ウィジェットを描きなおす。
+   clear：全部消す。ブラウザにはウィジェットがないので null */
+const widgetsPlugin = isApp && P.Widgets;
+export const widgets = widgetsPlugin ? {
+  files: async () => (await within(widgetsPlugin.files(), 8000, 'widget files')).files,
+  put: async (file, blob) => within(widgetsPlugin.put({ file, data: await toBase64(blob) }), 15000, 'widget photo'),
+  save: (summary, keep) => within(widgetsPlugin.save({ summary, keep }), 8000, 'widget save'),
+  turn: () => within(widgetsPlugin.turn(), 8000, 'widget turn'),
+  clear: () => within(widgetsPlugin.clear(), 8000, 'widget clear'),
+} : null;
 
 /* ---------- アプリの版（ログの画面に出す） ----------
    アプリでは { version, build }（App.getInfo）。ブラウザ・取れなかったときは null */

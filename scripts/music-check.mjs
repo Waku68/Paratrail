@@ -2,8 +2,10 @@
 // 1) 利用者の契約なし（開発者のトークンだけ）でカタログをさがせるか
 // 2) 試聴の URL（previews）が返ってくるか
 // 3) iTunes Search API の曲の ID と、Apple Music の曲の ID が同じか（今の Our Odyssey の曲を移すため）
+// 4) Edge Function music の部品（supabase/functions/_shared/apple-music.js）が、本物の Apple で通るか（さがす・ID から引く・Apple Music がない国）
 // 環境変数：MUSICKIT_KEY_ID・MUSICKIT_KEY_P8・APPLE_TEAM_ID（Secrets）
 import { appleJwt, envKey } from './jwt.mjs';
+import { musicServer } from '../supabase/functions/_shared/apple-music.js';
 
 const key = envKey('MUSICKIT');
 if (!key) { console.error('MUSICKIT_KEY_ID / MUSICKIT_KEY_P8 / APPLE_TEAM_ID がそろっていません'); process.exit(1); }
@@ -44,5 +46,16 @@ for (const [sf, term] of terms) {
     } catch (e) { say(`  iTunes Search を読めませんでした：${e.message}`); }
   }
 }
+try {
+  const m = musicServer({ keys: key });
+  const full = (x) => x.id && x.name && x.artist && x.url?.startsWith('https://') && x.preview?.startsWith('https://') && /600x600/.test(x.art);
+  const found = await m.search({ q: terms[0][1], sf: 'jp' });
+  const same = await m.songs({ ids: found.map((x) => x.id), sf: 'jp' });
+  const nowhere = await m.search({ q: terms[2][1], sf: 'zz' });   // ない国 → us
+  const none = await m.songs({ ids: ['1'], sf: 'jp' });
+  const good = found.length > 0 && found.some(full) && same.length === found.length && nowhere.length > 0 && none.length === 0;
+  if (!good) failed = true;
+  say(`\nmusic の部品：${good ? 'OK' : 'NG'}（さがす ${found.length}・全部そろった曲 ${found.filter(full).length}・ID から ${same.length}・ない国 ${nowhere.length}・ない ID ${none.length}）`);
+} catch (e) { failed = true; say(`\nmusic の部品：NG（${e.code || e.message} ${e.status || ''}）`); }
 annotate(failed ? 'error' : 'notice', 'Music check', out);
 process.exit(failed ? 1 : 0);

@@ -93,18 +93,19 @@ function seed(a, b, photo) {
   const comments = [C(entries[0].id, b, 'また行こう'), C(entries[0].id, a, 'うん'), C(entries[5].id, b, '覚えててくれた')];
   return { entries, moods, comments };
 }
-const ITUNES = { results: [
-  { trackId: 1, trackName: 'Wonderwall', artistName: 'Oasis', previewUrl: 'https://audio.example/1.m4a', artworkUrl100: 'https://img.example/a/100x100bb.jpg', trackViewUrl: 'https://music.apple.com/1' },
-  { trackId: 2, trackName: 'Wonderwall (Live)', artistName: 'Oasis', previewUrl: 'https://audio.example/2.m4a', artworkUrl100: 'https://img.example/b/100x100bb.jpg', trackViewUrl: 'https://music.apple.com/2' }] };
-const NOMINATIM = [
-  { lat: '35.6586', lon: '139.7454', name: '東京タワー', display_name: '東京タワー, 芝公園, 港区, 東京都, 日本', extratags: { wikipedia: 'ja:東京タワー' } },
-  { lat: '35.6600', lon: '139.7300', name: '東京タワー前', display_name: '東京タワー前, 港区, 東京都, 日本', extratags: {} }];
+// 代役の Apple Music の曲（fake-supabase.js の music が返す）
+const SONGS = [
+  { id: '1', name: 'Wonderwall', artist: 'Oasis', url: 'https://music.apple.com/jp/song/1', preview: 'https://audio.example/1.m4a', art: 'https://img.example/a/600x600bb.jpg' },
+  { id: '2', name: 'Wonderwall (Live)', artist: 'Oasis', url: 'https://music.apple.com/jp/song/2', preview: 'https://audio.example/2.m4a', art: 'https://img.example/b/600x600bb.jpg' },
+  { id: '3', name: 'Wonderwall (No preview)', artist: 'Oasis', url: 'https://music.apple.com/jp/song/3', preview: null, art: 'https://img.example/c/600x600bb.jpg' },
+  { id: '4', name: 'Elsewhere', artist: 'Zqx', url: 'https://music.apple.com/us/song/4', preview: 'https://audio.example/4.m4a', art: 'https://img.example/d/600x600bb.jpg', only: 'us' }];
 
 const errors = [];
 // 流れが途中で落ちると、その先で待っていたもの（ダウンロード待ちなど）があとで時間切れになる。ここで落ちると結果が出ないので、エラーとして残して続ける
 process.on('unhandledRejection', (e) => { errors.push(`UNHANDLED: ${String(e?.message ?? e).split('\n')[0]}`); });
-// 設定のたたんである所（バックアップ・色のこまかい調整）を開いておく
-const openFolds = (page) => page.evaluate(() => document.querySelectorAll('details.sfold').forEach((d) => { d.open = true; }));
+// 設定の行を押して、下から出るシートを開く（前のシートが開いていたら閉じてから）
+const closeSet = async (page) => { if (await page.locator('.lowsheet[open]').count()) { await page.locator('.lowsheet .x').click(); await page.waitForTimeout(300); } };
+const openSet = async (page, key) => { await closeSet(page); await page.locator(`[data-row=${key}]`).click(); await page.waitForTimeout(350); };
 
 // Apple でサインインの代役（ios/App/App/AppleSignInPlugin.swift のかわり。ページの中で動く）。
 // window.Capacitor.Plugins.AppleSignIn に入れる（isNativePlatform は入れないので、ほかはブラウザのまま。アプリの代役 fakeCapacitor は、これを引きつぐ）。
@@ -138,16 +139,17 @@ const APPLE_NAME = { givenName: 'Zqxgiven', familyName: 'Zqxfamily', fullName: '
 const loginErr = (page) => page.locator('.login-box .err').textContent().catch(() => '');
 
 // tour：初めての人へのツアー（www/js/tour.js）を出す。ふだんは見たことにしておく（ほかの流れの邪魔をしない。ツアーは tourFlow で見る）
-async function newPage(browser, mode, lang, { apple = true, tour = false } = {}) {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, timezoneId: 'Asia/Tokyo', locale: 'ja-JP', serviceWorkers: 'block' });
+// locale・zone：端末の言語と時間帯（ふだんは日本）
+async function newPage(browser, mode, lang, { apple = true, tour = false, locale = 'ja-JP', zone = 'Asia/Tokyo' } = {}) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, timezoneId: zone, locale, serviceWorkers: 'block' });
   const page = await ctx.newPage();
   await page.clock.setFixedTime(new Date('2026-11-28T10:00:00+09:00'));
   const demo = { me: A, profiles: [{ id: A, display_name: 'あお', notify: false }, { id: B, display_name: 'はる', notify: false }], ...seed(A, B, DATA_PX) };
   const live = { profiles: [{ id: U1, display_name: 'ao', notify: false }, { id: U2, display_name: 'haru', notify: false }],
     couples: [COUPLE], couple_members: [U1, U2].map((user_id) => ({ couple_id: C1, user_id, joined_at: COUPLE.created_at, left_at: null })),
     ...inCouple(seed(U1, U2, `${C1}/${U1}/p.jpg`)) };
-  await page.addInitScript(({ mode, lang, demo, live, schema, limits, tour }) => {
-    window.__schema = schema; window.__limits = limits;
+  await page.addInitScript(({ mode, lang, demo, live, schema, limits, tour, songs }) => {
+    window.__schema = schema; window.__limits = limits; window.__songs = songs;
     let n = 0; crypto.randomUUID = () => `99999999-0000-4000-8000-${String(++n).padStart(12, '0')}`;
     let s = 42; Math.random = () => { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296; };
     if (!sessionStorage.getItem('seeded')) {
@@ -157,7 +159,7 @@ async function newPage(browser, mode, lang, { apple = true, tour = false } = {})
       if (!tour) localStorage.setItem('paratrail-tour', 'done');
     }
     window.__seed = live;
-  }, { mode, lang, demo, live, schema: SCHEMA, limits: LIMITS, tour });
+  }, { mode, lang, demo, live, schema: SCHEMA, limits: LIMITS, tour, songs: SONGS });
   if (mode === 'live' && apple) await page.addInitScript(appleStandIn);
   page.on('pageerror', (e) => errors.push(`[${mode}/${lang}] pageerror: ${e.message}`));
   page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text())) errors.push(`[${mode}/${lang}] console: ${m.text()}`); });
@@ -182,16 +184,10 @@ async function newPage(browser, mode, lang, { apple = true, tour = false } = {})
     // ここから下の esm.sh・unpkg は、前の版（ライブラリを CDN から読んでいたころ）をくらべる元として流すときのため
     if (url.hostname === 'esm.sh' && url.pathname.includes('supabase')) return route.fulfill({ status: 200, contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: fs.readFileSync(path.join(here, 'fake-supabase.js'), 'utf8') });
     if (process.env.EXTRA && url.hostname === 'esm.sh' && url.pathname.includes('jszip')) return route.fulfill({ status: 200, contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: fs.readFileSync(path.join(here, 'node_modules/jszip/dist/jszip.min.js'), 'utf8') + '\nexport default window.JSZip;' });
-    if (url.hostname === 'unpkg.com' && url.pathname.includes('/leaflet@')) {
-      const f = path.join(here, 'node_modules/leaflet/dist', url.pathname.split('/dist/')[1]);
-      return route.fulfill({ status: 200, contentType: MIME[path.extname(f)] || 'application/octet-stream', body: fs.readFileSync(f) });
-    }
-    if (url.hostname === 'tile.openstreetmap.org' || url.hostname === 'fake.supabase.co' || url.hostname === 'img.example') return route.fulfill({ status: 200, contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: PX });
-    if (url.hostname === 'itunes.apple.com') {
-      const cb = url.searchParams.get('callback');
-      return cb ? route.fulfill({ status: 200, contentType: 'text/javascript', body: `${cb}(${JSON.stringify(ITUNES)})` }) : json(ITUNES);
-    }
-    if (url.hostname === 'nominatim.openstreetmap.org') return json(url.pathname.includes('reverse') ? { extratags: {} } : NOMINATIM);
+    // Apple の地図（MapKit JS）は、代役（fake-mapkit.js）。MAPKIT_TOKEN があるときだけ本物（realMapFlow。scripts/mapkit-check.mjs から）
+    if (process.env.MAPKIT_TOKEN && /\.(apple-mapkit|apple)\.com$/.test(url.hostname)) return route.continue();
+    if (url.href === 'https://cdn.apple-mapkit.com/mk/6/mapkit.core.js') return route.fulfill({ status: 200, contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: fs.readFileSync(path.join(here, 'fake-mapkit.js'), 'utf8') });
+    if (url.hostname === 'fake.supabase.co' || url.hostname === 'img.example') return route.fulfill({ status: 200, contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: PX });
     if (/wikipedia\.org|wikimedia\.org/.test(url.hostname)) return json({});
     return route.abort();
   });
@@ -208,7 +204,6 @@ function snapper(page, prefix) {
     const html = await page.evaluate(() => {
       const c = document.body.cloneNode(true);
       c.querySelector('#splash')?.removeAttribute('style');
-      c.querySelectorAll('.leaflet-tile-pane').forEach((e) => e.replaceChildren());
       return `<!-- hash=${location.hash} htmlclass=${document.documentElement.className} htmlstyle=${document.documentElement.getAttribute('style') || ''} lang=${document.documentElement.lang} -->\n${c.innerHTML}`;
     });
     fs.writeFileSync(path.join(out, `${prefix}-${String(++i).padStart(2, '0')}-${name}.html`), norm(html));
@@ -223,6 +218,11 @@ async function fillForm(page, { title, body, chip }) {
   if (title != null) await dlg.locator('.field input[type=text]:not([readonly]):not(.song-q)').last().fill(title);
   if (body != null) await dlg.locator('textarea').first().fill(body);
 }
+// HOME の写真（もう入っているほう）をひらいて、CHANGE で写真選びにする
+const changeHero = async (page) => { await page.locator('.slot.a').click(); await page.waitForTimeout(300); await page.locator('dialog.viewer[open] button', { hasText: 'CHANGE' }).click(); };
+// 一覧のカードを押して、詳細をひらく（直す・消す・写真を足すは詳細の中）
+const openCard = async (page, title) => { await page.locator('.card', { hasText: title }).locator('.card-open').first().click(); await page.waitForTimeout(400); return page.locator('dialog.detail[open]'); };
+const closeCard = async (page) => { await page.locator('dialog.detail[open] .x').click(); await page.waitForTimeout(350); };
 const submit = (page) => page.locator('dialog.modal[open] button[type=submit]').last().click();
 // PLACES の一覧の行をひらく（5件にしぼられて隠れていたら、先に MORE で全部ひらく）
 async function openRow(page, title) {
@@ -265,14 +265,11 @@ async function demoFlow(browser, lang) {
   await snap('more-open', 900);
   // コルクボードのカードは長押しで詳細（タップはえらぶだけ）
   await page.locator('.cork-board .pol', { hasText: '抹茶ラテ' }).click({ delay: 600 }); await snap('detail-like');
-  await page.locator('dialog[open] .talk summary').click().catch(() => {});
   await page.locator('dialog[open] .talk input').fill('テストのひとこと'); await page.locator('dialog[open] .talk button[type=submit]').click(); await snap('detail-commented');
   await page.locator('dialog[open] .talk .c button').last().click(); await page.locator('dialog.ask[open] .btn').first().click(); await snap('detail-comment-deleted');
   await page.locator('dialog[open] .x').click(); await page.waitForTimeout(300);
   await page.locator('.cork-board .pol', { hasText: 'Wonderwall' }).click({ delay: 600 }); await snap('detail-song', 900);
-  await page.locator('dialog[open] .song .chip').first().click(); await snap('detail-song-next');
   await page.locator('dialog[open] .x').click(); await page.waitForTimeout(300);
-  await page.locator('.cork-board .song-play').first().click(); await snap('song-badge-tap', 600);
   // MORE の + ADD（Values / Days）
   await page.locator('li', { hasText: 'Values' }).locator('button', { hasText: '+ ADD' }).click(); await snap('value-form');
   await fillForm(page, { title: '将来住みたい場所', body: '海の近く' }); await submit(page); await snap('value-added');
@@ -288,12 +285,12 @@ async function demoFlow(browser, lang) {
   await fillForm(page, { title: 'ラーメン', body: 'しょうゆ', chip: lang === 'en' ? 'Food' : '食べ物' }); await snap('like-form-filled', 1300);
   await submit(page); await snap('like-added');
   await page.locator('.chips .chip').first().click(); await page.waitForTimeout(200);
-  await page.locator('.card', { hasText: 'ラーメン' }).locator('button', { hasText: 'EDIT' }).click(); await snap('like-edit-form');
+  await (await openCard(page, 'ラーメン')).locator('button', { hasText: 'EDIT' }).click(); await snap('like-edit-form');
   await fillForm(page, { title: 'みそラーメン' });
-  await page.locator('dialog[open] .x').click(); await snap('like-edit-guard', 300);
+  await page.locator('dialog[open] .x').last().click(); await snap('like-edit-guard', 300);
   await page.locator('dialog.ask[open] .btn.ghost').click(); await page.waitForTimeout(250);
   await submit(page); await snap('like-edited');
-  await page.locator('.card', { hasText: 'みそラーメン' }).locator('button', { hasText: 'DELETE' }).click(); await snap('like-delete-ask', 300);
+  await page.locator('dialog.detail[open] button', { hasText: 'DELETE' }).click(); await snap('like-delete-ask', 300);
   await page.locator('dialog.ask[open] .btn').first().click(); await snap('like-deleted');
   // 写真を足す（編集画面を通す）
   await go(page, '#/more/dislike'); await page.waitForTimeout(300);
@@ -313,7 +310,7 @@ async function demoFlow(browser, lang) {
   await go(page, '#/map'); await page.waitForTimeout(1200);
   await page.locator('.chips .chip.wish').click(); await snap('map-wish', 900);
   await page.locator('.chips .chip.all').click(); await page.waitForTimeout(900);
-  await page.locator('.leaflet-marker-icon').first().click({ force: true }); await snap('map-bubble');
+  await page.locator('.big-map .pin-box').first().click({ force: true }); await snap('map-bubble');
   await page.locator('.mpop-more').click(); await snap('map-detail');
   await page.locator('dialog[open] .x').click(); await page.waitForTimeout(300);
   await openRow(page, '富士急ハイランド'); await snap('wish-detail');
@@ -322,8 +319,8 @@ async function demoFlow(browser, lang) {
   await page.locator('dialog[open] .x').click().catch(() => {}); await page.waitForTimeout(300);
   await page.locator('.addbox .seg button').nth(1).click(); await snap('map-add-wish');
   await page.locator('.addbox .field input[type=text]').first().fill('東京タワー');
-  await page.locator('.addbox button', { hasText: 'PICK ON MAP' }).click(); await snap('map-add-geo', 1800);
-  await page.locator('.addbox .geo-hit').nth(1).click(); await snap('map-add-geo2', 600);
+  await page.locator('.addbox button', { hasText: 'PICK ON MAP' }).click(); await snap('map-add-geo', 900);
+  await page.locator('.addbox .map.pick').click({ position: { x: 120, y: 90 } }); await snap('map-add-geo2', 600);
   await page.locator('.addbox button[type=submit]').click(); await snap('map-added', 1300);
   // MOOD：点 → 吹き出し → 編集 → 保存 → 拡大 → 削除
   await go(page, '#/mood'); await page.waitForTimeout(500);
@@ -336,13 +333,50 @@ async function demoFlow(browser, lang) {
   await page.locator('#mood-add .strip .day').nth(14).click(); await snap('mood-dup-day');
   await page.locator('#mood-add button', { hasText: 'DELETE THIS DAY' }).click(); await page.locator('dialog.ask[open] .btn').first().click(); await snap('mood-deleted');
   await page.locator('#mood-add button[type=submit]').click(); await snap('mood-error', 200);
-  // SETTINGS：名前・色・言語・人の切りかえ
-  await go(page, '#/more/settings'); await page.waitForTimeout(300); await openFolds(page);
-  await page.locator('.sitem input[type=text]').first().fill('あおくん'); await page.locator('.sitem .btn').first().click(); await snap('settings-name');
-  await page.locator('.theme-chips .chip').nth(3).click(); await snap('settings-theme');
-  await go(page, '#/mood'); await snap('mood-themed'); await go(page, '#/map'); await snap('map-themed', 1200);
-  await go(page, '#/more/settings'); await page.waitForTimeout(300); await openFolds(page);
-  await page.locator('.sitem .chips .chip', { hasText: lang === 'en' ? 'JP + EN' : 'ALL ENGLISH' }).click(); await snap('settings-lang');
+  // SETTINGS：どの行にも今の値が出ていて、押すとシートが下から出る。変えると行の値も変わる
+  await go(page, '#/more/settings'); await page.waitForTimeout(300);
+  {
+    const bad = (msg) => errors.push(`[${lang}] ${msg}`);
+    const vals = () => page.locator('.srow .sval').allTextContents(), val = (key) => page.locator(`[data-row=${key}] .sval`).textContent();
+    const want = lang === 'en' ? ['PLACES・MOOD', 'ORIGINAL', 'CORK & PINS', 'ALL ENGLISH'] : ['PLACES・MOOD', 'いつもの', 'コルクと画鋲', 'JP + EN'];
+    if (JSON.stringify(await vals()) !== JSON.stringify(want) || await page.locator('.lowsheet').count()) bad(`設定の行の値がちがう・初めからシートが開いている（${JSON.stringify(await vals())}）`);
+    if (await page.locator('.set-me').textContent() !== 'あお' || await page.locator('.pair-name').textContent() !== 'はる') bad('設定のカードに、ふたりの名前が出ていない');
+    await openSet(page, 'board'); await page.locator('.lowsheet .chip').nth(1).click();
+    if (await val('board') !== (lang === 'en' ? 'WHITEBOARD & MAGNETS' : 'ホワイトボードと磁石')) bad(`ボードを変えても、設定の行の値が変わらない（${await val('board')}）`);
+    await page.locator('.lowsheet .chip').nth(0).click();
+    // 閉じる：外側をタップ・持ち手を下へ引く
+    await page.mouse.click(195, 40); await page.waitForTimeout(300);
+    if (await page.locator('.lowsheet').count()) bad('外側をタップしても、設定のシートが閉じない');
+    // 色のテーマ：6色のボタンとスライダーが、はじめから両方出ている。どちらでえらんでも、もう片方と行の値がついてくる
+    await openSet(page, 'theme');
+    const picks = page.locator('.theme-picks .pick'), hue = page.locator('.lowsheet .hue');
+    const pressed = () => page.locator('.theme-picks .pick[aria-pressed=true]').evaluateAll((l) => l.map((b) => b.dataset.pick).join());
+    const pink = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--pink').trim());
+    if (await picks.count() !== 6 || !(await picks.last().isVisible()) || !(await hue.isVisible())) bad('色のシートに、6色のボタンとスライダーが両方出ていない');
+    const first = await pink();
+    await hue.fill('100');
+    if (await pink() === first || await pressed() !== '' || await val('theme') !== 'CUSTOM' || await page.locator('.pick-name').textContent() !== 'CUSTOM') bad(`スライダーで色が変わらない・値が CUSTOM にならない（${await pressed()} ${await val('theme')}）`);
+    await snap('settings-hue', 200);
+    await picks.nth(4).click();
+    if (await hue.inputValue() !== '205' || await pressed() !== 'sky') bad(`色のボタンを押しても、スライダーがついてこない（${await hue.inputValue()} ${await pressed()}）`);
+    await page.locator('.lowsheet button', { hasText: 'RESET' }).click();
+    if (await pressed() !== 'original' || await pink() !== first) bad(`RESET で、いつもの色に戻らない（${await pressed()}）`);
+    const head = await page.locator('.low-head h2').boundingBox();
+    await page.mouse.move(head.x + 10, head.y + 10); await page.mouse.down(); await page.mouse.move(head.x + 10, head.y + 130, { steps: 5 }); await page.mouse.up(); await page.waitForTimeout(300);
+    if (await page.locator('.lowsheet').count()) bad('持ち手を下へ引いても、設定のシートが閉じない');
+  }
+  // 名前・色・言語・人の切りかえ
+  await openSet(page, 'name');
+  await page.locator('.lowsheet input[type=text]').fill('あおくん'); await page.locator('.lowsheet .btn').click(); await snap('settings-name');
+  if (await page.locator('.lowsheet').count() || await page.locator('.set-me').textContent() !== 'あおくん') errors.push(`[${lang}] 名前を変えても、シートが閉じない・カードの名前が変わらない`);
+  await openSet(page, 'theme'); await page.locator('.theme-picks .pick').nth(3).click(); await snap('settings-theme');
+  await go(page, '#/mood'); await snap('mood-themed');
+  if (await page.locator('.lowsheet').count()) errors.push(`[${lang}] ほかの画面へ動いても、設定のシートが残る`);
+  await go(page, '#/map'); await snap('map-themed', 1200);
+  await go(page, '#/more/settings'); await page.waitForTimeout(300); await openSet(page, 'lang');
+  await page.locator('.lowsheet .chip', { hasText: lang === 'en' ? 'JP + EN' : 'ALL ENGLISH' }).click(); await snap('settings-lang');
+  if (await page.locator('.low-head h2').textContent() !== (lang === 'en' ? '表示の言語' : 'Language')) errors.push(`[${lang}] 言語を変えても、開いているシートが前の言語のまま`);
+  await closeSet(page);
   await page.locator('button', { hasText: 'SWITCH TO' }).click(); await snap('settings-switched');
   await routesTour(page, snap);
   // 再読みこみしても同じ
@@ -363,21 +397,21 @@ async function demoFlow(browser, lang) {
   await ed().locator('button', { hasText: 'DONE' }).click(); await snap('editor-done', 800);
   await fillForm(page, { title: '写真つきの贈りもの' }); await submit(page); await snap('photo-added', 800);
   // カードの ADD PHOTO（写真のない記録に、あとから足す）
-  await choose(() => page.locator('.card', { hasText: '腕時計' }).locator('button', { hasText: 'ADD PHOTO' }).click());
-  await page.waitForTimeout(600); await ed().locator('button', { hasText: 'DONE' }).click(); await snap('card-photo-added', 900);
+  await choose(async () => (await openCard(page, '腕時計')).locator('button', { hasText: 'ADD PHOTO' }).click());
+  await page.waitForTimeout(600); await ed().locator('button', { hasText: 'DONE' }).click(); await snap('card-photo-added', 900); await closeCard(page);
   // 編集フォームの EDIT PHOTO（続きから直す）→ やめる
-  await page.locator('.card', { hasText: '写真つきの贈りもの' }).locator('button', { hasText: 'EDIT' }).first().click(); await page.waitForTimeout(400);
+  await (await openCard(page, '写真つきの贈りもの')).locator('button', { hasText: 'EDIT' }).first().click(); await page.waitForTimeout(400);
   await page.locator('dialog.modal[open] button', { hasText: 'EDIT PHOTO' }).click(); await snap('photo-reedit', 900);
   await ed().locator('button', { hasText: 'CANCEL' }).click(); await page.waitForTimeout(400);
-  await page.locator('dialog.modal[open] button', { hasText: 'REMOVE PHOTO' }).click(); await submit(page); await snap('photo-removed', 700);
+  await page.locator('dialog.modal[open] button', { hasText: 'REMOVE PHOTO' }).click(); await submit(page); await snap('photo-removed', 700); await closeCard(page);
   // HOME の写真
   await go(page, '#/'); await page.waitForTimeout(400);
-  await choose(() => page.locator('.slot.a').click());
+  await choose(() => changeHero(page));
   await page.waitForTimeout(600); await ed().locator('button', { hasText: 'DONE' }).click(); await snap('hero-set', 900);
   // バックアップ（まとめる部品は読みこめないので、文章だけのファイルになる）
-  await go(page, '#/more/settings'); await page.waitForTimeout(300); await openFolds(page);
+  await go(page, '#/more/settings'); await page.waitForTimeout(300); await openSet(page, 'backup');
   const dl = page.waitForEvent('download');
-  await page.locator('button', { hasText: 'SAVE BACKUP' }).click();
+  await page.locator('.lowsheet button', { hasText: 'SAVE BACKUP' }).click();
   const d = await dl; fs.writeFileSync(path.join(out, `demo-${lang}-backup-${d.suggestedFilename()}.json`), fs.readFileSync(await d.path()));
   await snap('backup', 500);
   await page.locator('dialog.ask[open] .btn').first().click().catch(() => {});
@@ -385,35 +419,37 @@ async function demoFlow(browser, lang) {
     const db = () => page.evaluate(() => JSON.parse(localStorage.getItem('paratrail-demo')));
     const log = (...a) => console.log(`[${lang}]`, ...a);
     const dz = page.waitForEvent('download');
-    await page.locator('button', { hasText: 'SAVE BACKUP' }).click();
+    await page.locator('.lowsheet button', { hasText: 'SAVE BACKUP' }).click();
     const z = await dz; const zipPath = path.join(out, `demo-${lang}-${z.suggestedFilename()}`); await z.saveAs(zipPath);
     log('backup file:', z.suggestedFilename(), fs.statSync(zipPath).size, 'bytes');
     const before = await db();
     const target = before.entries.find((e) => e.title === '腕時計');
     const tc = before.comments.filter((c) => c.entry_id === target.id).length;
     await go(page, '#/more/gift'); await page.waitForTimeout(300);
-    await page.locator('.card', { hasText: '腕時計' }).locator('button', { hasText: 'DELETE' }).click(); await page.waitForTimeout(300);
+    await (await openCard(page, '腕時計')).locator('button', { hasText: 'DELETE' }).click(); await page.waitForTimeout(300);
     await page.locator('dialog.ask[open] .btn').first().click(); await page.waitForTimeout(500);
     const mid = await db();
     log('deleted:', !mid.entries.some((e) => e.id === target.id), 'entries', before.entries.length, '→', mid.entries.length);
-    await go(page, '#/more/settings'); await page.waitForTimeout(300); await openFolds(page);
+    await go(page, '#/more/settings'); await page.waitForTimeout(300); await openSet(page, 'backup');
     let fc = page.waitForEvent('filechooser');
-    await page.locator('button', { hasText: 'RESTORE' }).click(); await (await fc).setFiles(zipPath);
+    await page.locator('.lowsheet button', { hasText: 'RESTORE' }).click(); await (await fc).setFiles(zipPath);
     await snap('restore-ask', 900);
     log('ask text:', await page.locator('dialog.ask[open] .ask-text').textContent());
     await page.locator('dialog.ask[open] .btn').first().click(); await snap('restored', 900);
     const after = await db(); const back = after.entries.find((e) => e.id === target.id);
     log('restored:', !!back, 'same date/created:', back?.created_at === target.created_at && back?.date === target.date, 'photo:', String(back?.photo).slice(0, 22),
       'comments back:', after.comments.filter((c) => c.entry_id === target.id).length, 'of', tc, 'entries', after.entries.length);
+    if (await page.locator('.lowsheet').count()) errors.push(`[${lang}] 戻し終えたのに、シートが開いたまま`);
+    await openSet(page, 'backup');
     fc = page.waitForEvent('filechooser');
-    await page.locator('button', { hasText: 'RESTORE' }).click(); await (await fc).setFiles(zipPath);
+    await page.locator('.lowsheet button', { hasText: 'RESTORE' }).click(); await (await fc).setFiles(zipPath);
     await snap('restore-nothing', 900);
     log('2nd time:', await page.locator('dialog.ask[open] .ask-title, dialog.ask[open] h2').first().textContent());
     await page.locator('dialog.ask[open] .btn').first().click(); await page.waitForTimeout(300);
     // こわれたファイル
     const bad = path.join(out, 'bad.json'); fs.writeFileSync(bad, '{"x":1}');
     fc = page.waitForEvent('filechooser');
-    await page.locator('button', { hasText: 'RESTORE' }).click(); await (await fc).setFiles(bad);
+    await page.locator('.lowsheet button', { hasText: 'RESTORE' }).click(); await (await fc).setFiles(bad);
     await page.waitForTimeout(600);
     log('bad file:', await page.locator('dialog.ask[open] .ask-title, dialog.ask[open] h2').first().textContent());
     await page.locator('dialog.ask[open] .btn').first().click(); await page.waitForTimeout(300);
@@ -422,13 +458,13 @@ async function demoFlow(browser, lang) {
     log('hero a before:', await heroes());
     for (let k = 0; k < 2; k++) {
       await go(page, '#/'); await page.waitForTimeout(400);
-      await choose(() => page.locator('.slot.a').click());
+      await choose(() => changeHero(page));
       await page.waitForTimeout(600); await ed().locator('button', { hasText: 'DONE' }).click(); await page.waitForTimeout(900);
     }
     await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('paratrail-demo')); d.me = d.me === 'a' ? 'b' : 'a'; localStorage.setItem('paratrail-demo', JSON.stringify(d)); });
     await page.reload(); await page.waitForTimeout(900);
     for (let k = 0; k < 2; k++) {
-      await choose(() => page.locator('.slot.a').click());
+      await choose(() => changeHero(page));
       await page.waitForTimeout(600); await ed().locator('button', { hasText: 'DONE' }).click(); await page.waitForTimeout(900);
     }
     await snap('hero-replaced', 500);
@@ -553,18 +589,18 @@ async function placesMorePhotos(page, snap, lang, IMG, choose, ed) {
     await page.locator('dialog.modal[open] .mph-add').click(); await (await fc).setFiles([IMG, IMG2]); await page.waitForTimeout(600);
     await submit(page); await page.waitForTimeout(900);
     await page.locator('dialog[open] .x').click(); await page.waitForTimeout(300);
-    await go(page, '#/more/settings'); await page.waitForTimeout(300); await openFolds(page);
+    await go(page, '#/more/settings'); await page.waitForTimeout(300); await openSet(page, 'backup');
     const dz = page.waitForEvent('download');
-    await page.locator('button', { hasText: 'SAVE BACKUP' }).click();
+    await page.locator('.lowsheet button', { hasText: 'SAVE BACKUP' }).click();
     const zipPath = path.join(out, `demo-${lang}-more-photos-backup.zip`); await (await dz).saveAs(zipPath);
     await go(page, '#/map'); await page.waitForTimeout(900);
     await openRow(page, '写真がたくさんの場所'); await page.waitForTimeout(400);
     await page.locator('dialog[open] button', { hasText: 'DELETE' }).click(); await page.waitForTimeout(300);
     await page.locator('dialog.ask[open] .btn').first().click(); await page.waitForTimeout(600);
     check(!(await db()).entries.some((e) => e.title === '写真がたくさんの場所'), 'バックアップの確認：消せていない');
-    await go(page, '#/more/settings'); await page.waitForTimeout(300); await openFolds(page);
+    await go(page, '#/more/settings'); await page.waitForTimeout(300); await openSet(page, 'backup');
     fc = page.waitForEvent('filechooser');
-    await page.locator('button', { hasText: 'RESTORE' }).click(); await (await fc).setFiles(zipPath); await page.waitForTimeout(900);
+    await page.locator('.lowsheet button', { hasText: 'RESTORE' }).click(); await (await fc).setFiles(zipPath); await page.waitForTimeout(900);
     await page.locator('dialog.ask[open] .btn').first().click(); await page.waitForTimeout(900);
     row = (await db()).entries.find((e) => e.title === '写真がたくさんの場所');
     console.log(`[${lang}] more_photos restored:`, row?.more_photos?.length, 'cover:', !!row?.photo);
@@ -572,6 +608,76 @@ async function placesMorePhotos(page, snap, lang, IMG, choose, ed) {
   } else {   // 開いたままの詳細を閉じる（閉じないと、次の HOME の SAVE が押せない）
     await page.locator('dialog[open] .x').click(); await page.waitForTimeout(300);
   }
+}
+
+// Wikipedia・Commons の写真：作者とライセンスを保存して、詳細に出す（設計書 §8.5）。
+// 代役の Wikimedia：ライセンスのない写真・自由でない写真は使わない／作者の欄の HTML は文字だけにする／リンクは http(s) だけ
+async function creditFlow(browser, lang) {
+  const { ctx, page } = await newPage(browser, 'demo', lang);
+  const snap = snapper(page, `credit-${lang}`);
+  const check = (ok, msg) => { if (!ok) errors.push(`[credit/${lang}] ${msg}`); };
+  const asked = [];
+  const meta = (o) => Object.fromEntries(Object.entries(o).map(([k, value]) => [k, { value }]));
+  const INFO = {
+    'File:NoLicense.jpg': { extmetadata: meta({ Artist: 'だれか' }) },
+    'File:NonFree.jpg': { extmetadata: meta({ Artist: 'だれか', LicenseShortName: 'Fair use', NonFree: 'true' }) },
+    'File:Tower.jpg': { descriptionurl: 'https://commons.wikimedia.org/wiki/File:Tower.jpg', extmetadata: meta({
+      Artist: '<a href="//commons.wikimedia.org/wiki/User:Zqx" onclick="window.__hit=1">Zqx <b>Photo</b></a><img src=x onerror="window.__hit=1">', LicenseShortName: 'CC BY-SA 4.0', LicenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0' }) },
+    'File:Plain.jpg': { descriptionurl: 'https://commons.wikimedia.org/wiki/File:Plain.jpg', extmetadata: meta({ LicenseShortName: 'Public domain', LicenseUrl: 'javascript:alert(1)' }) } };
+  await ctx.route(/wikipedia\.org|wikimedia\.org/, async (route) => {
+    const url = new URL(route.request().url()), q = url.searchParams;
+    asked.push({ host: url.hostname, q: Object.fromEntries(q) });
+    if (url.hostname === 'upload.wikimedia.org') return route.fulfill({ status: 200, contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: PX });
+    const json = (o) => route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: JSON.stringify(o) });
+    if (q.get('titles')) return json({ query: { pages: { 1: { title: q.get('titles'), imagerepository: 'shared', imageinfo: [INFO[q.get('titles')] || {}] } } } });
+    if (q.get('prop') === 'pageimages') return json({ query: { pages: Object.fromEntries(['NoLicense', 'NonFree', 'Tower'].map((n, i) => [i + 1, { index: i, title: n, pageimage: `${n}.jpg`, thumbnail: { source: `https://upload.wikimedia.org/${n}/1280px-${n}.jpg` } }])) } });
+    return json({ query: { pages: { 9: { index: 1, title: 'File:Plain.jpg', imageinfo: [{ mime: 'image/jpeg', thumburl: 'https://upload.wikimedia.org/Plain/1280px-Plain.jpg' }] } } } });
+  });
+  const row = () => page.evaluate(() => JSON.parse(localStorage.getItem('paratrail-demo')).entries.find((e) => e.title === 'タワー'));
+  // カードには出さない（写真・名前・ひとことだけ。設計書 §3.11）。押してひらいた詳細に出す
+  const dlg = () => page.locator('dialog.detail[open]');
+  const line = () => dlg().locator('.pcredit');
+  const open = async () => { if (!(await dlg().count())) { await page.locator('.card', { hasText: 'タワー' }).locator('.card-open').click(); await page.waitForTimeout(500); } };
+  const edit = async () => { await open(); await dlg().locator('button', { hasText: 'EDIT' }).first().click(); await page.waitForTimeout(500); };
+  await page.goto(BASE); await page.waitForTimeout(900);
+  await go(page, '#/more/gift'); await page.waitForTimeout(300);
+  await page.locator('.head .btn').click(); await page.waitForTimeout(300);
+  await fillForm(page, { title: 'タワー' }); await snap('picked', 2500);
+  check(await page.locator('dialog.modal[open] .cand:not(.dev)').count() === 2, 'ライセンスのわからない写真・自由でない写真が、候補から外れない');
+  await submit(page); await page.waitForTimeout(900); await open();
+  let c = (await row())?.photo_credit;
+  check(JSON.stringify(c) === JSON.stringify({ by: 'Zqx Photo', license: 'CC BY-SA 4.0', license_url: 'https://creativecommons.org/licenses/by-sa/4.0', url: 'https://commons.wikimedia.org/wiki/File:Tower.jpg', from: 'Wikimedia Commons' }), `保存した作者がちがう（${JSON.stringify(c)}）`);
+  const want = lang === 'ja' ? '写真：Zqx Photo／CC BY-SA 4.0（Wikimedia Commons）' : 'Photo: Zqx Photo / CC BY-SA 4.0 (Wikimedia Commons)';
+  check(await line().textContent() === want && await line().locator('a').count() === 2, `詳細の作者の表示がちがう（${await line().textContent()}）`);
+  check(!(await page.evaluate(() => window.__hit)), '作者の欄の HTML が動いた');
+  check(await page.locator('.card .pcredit').count() === 0, 'カードに作者が出ている');
+  await snap('detail');
+  // 飾りつけをしたら「加工あり」
+  await edit(); await page.locator('dialog.modal[open] button', { hasText: 'EDIT PHOTO' }).click(); await page.waitForTimeout(900);
+  await page.locator('dialog[open]').last().locator('button', { hasText: 'DONE' }).click(); await page.waitForTimeout(600);
+  await submit(page); await page.waitForTimeout(900);
+  c = (await row())?.photo_credit;
+  check(c?.edited === true && c.by === 'Zqx Photo' && (await line().textContent()) === want + (lang === 'ja' ? ' ・ 加工あり' : ' ・ edited'), `「加工あり」にならない（${JSON.stringify(c)}）`);
+  // 作者の書いていない写真（Commons）。http(s) でないリンクは出さない
+  await edit(); await page.locator('dialog.modal[open] button', { hasText: 'REMOVE PHOTO' }).click();
+  await page.locator('dialog.modal[open] .field input[type=text]').last().fill('タワ'); await page.locator('dialog.modal[open] .field input[type=text]').last().fill('タワー'); await page.waitForTimeout(2500);
+  await page.locator('dialog.modal[open] .cand:not(.dev)').last().click(); await page.waitForTimeout(700);
+  await submit(page); await page.waitForTimeout(900);
+  c = (await row())?.photo_credit;
+  check(c?.by === null && c.license === 'Public domain' && c.license_url === null && await line().locator('a').count() === 1, `作者のない写真の保存がちがう（${JSON.stringify(c)}）`);
+  await snap('no-author');
+  // 自分の写真にかえたら、作者の表示は消える
+  await edit();
+  const fc = page.waitForEvent('filechooser'); await page.locator('dialog.modal[open] .drop').click(); await (await fc).setFiles(path.join(root, 'assets/tulip-pink.webp')); await page.waitForTimeout(900);
+  await page.locator('dialog[open]').last().locator('button', { hasText: 'DONE' }).click(); await page.waitForTimeout(600);
+  await submit(page); await page.waitForTimeout(900);
+  const last = await row();
+  check(last?.photo && last.photo_credit === null && await line().count() === 0, `自分の写真にかえても、前の作者が残る（${JSON.stringify(last?.photo_credit)}）`);
+  // 聞く先：アプリの言語の Wikipedia と Commons だけ。記事の写真は、自由なライセンスのものだけをたのむ
+  const hosts = [...new Set(asked.map((a) => a.host))].sort().join();
+  check(hosts === ['commons.wikimedia.org', `${lang}.wikipedia.org`, 'upload.wikimedia.org'].sort().join(), `聞く先がちがう（${hosts}）`);
+  check(asked.filter((a) => a.q.prop === 'pageimages').every((a) => a.q.pilicense === 'free'), 'pilicense=free をつけていない');
+  await ctx.close();
 }
 
 async function liveFlow(browser) {
@@ -630,7 +736,7 @@ async function liveFlow(browser) {
   const loose = await page.evaluate((C1) => ['entries', 'comments', 'moods'].flatMap((t) => window.__fake.tables[t].filter((r) => r.couple_id !== C1).map((r) => `${t}:${r.title ?? r.id}`)), C1);
   check(!loose.length, `ふたりの付いていない行がある（${loose.join(', ')}）`);
   check(await page.evaluate((C1) => window.__fake.channels.some((c) => c.joined && c.name === `couple:${C1}` && c.opts?.config?.private), C1), '相手の更新の知らせ（今のふたりの非公開チャンネル）に入っていない');
-  await go(page, '#/more/settings'); await page.waitForTimeout(300); await openFolds(page);
+  await go(page, '#/more/settings'); await page.waitForTimeout(300);
   await snap('settings-open');
   check(!(await page.locator('input[type=password], .pwform').count()), '設定にパスワードの欄が残っている（Apple でサインインだけになった）');
   await page.locator('button', { hasText: 'LOG OUT' }).click(); await snap('logged-out', 700);
@@ -833,7 +939,7 @@ async function welcomeFlow(browser) {
   const uid = () => fake(() => window.__fake.session?.user.id);
   const nameOf = (id) => fake((id) => window.__fake.tables.profiles.find((p) => p.id === id)?.display_name, id);
   const logOut = async () => {
-    await go(page, '#/more/settings'); await page.waitForTimeout(300); await openFolds(page);
+    await go(page, '#/more/settings'); await page.waitForTimeout(300);
     await page.locator('button', { hasText: 'LOG OUT' }).click(); await page.waitForTimeout(700);
   };
   // 共有シートのかわり：送ろうとした文を覚えておく
@@ -1014,8 +1120,8 @@ async function welcomeEnFlow(browser) {
   check(/^Valid until .+\. Works once\.$/.test(await page.locator('.welcome-invite .muted').first().textContent().catch(() => '')), '英語の招待コードの期限の文がちがう');
   const code = await page.locator('.invite-code').textContent().catch(() => '');
   await page.locator('.welcome-go .btn', { hasText: 'START' }).click(); await page.waitForTimeout(1200);
-  await go(page, '#/more/settings'); await page.waitForTimeout(300); await openFolds(page);
-  await legalLinks(page, 'en', '英語の設定', check); await fits('settings');
+  await go(page, '#/more/settings'); await page.waitForTimeout(300);
+  await legalLinks(page, 'en', '英語の設定', check);
   await page.locator('button', { hasText: 'LOG OUT' }).click(); await page.waitForTimeout(700);
   await signIn(page, 'en2'); await page.waitForTimeout(1200);
   await page.locator('.welcome-form input').fill('zqxBo'); await next();
@@ -1057,13 +1163,14 @@ async function pairFlow(browser) {
   const cancelAsk = async () => { await asked().locator('.btn.ghost').click(); await page.waitForTimeout(400); };
   const sheet = () => page.locator('dialog.pair-sheet[open]');
   const sheetErr = async () => (await sheet().locator('p.err').textContent().catch(() => '')) || '';
-  const settings = async () => { await go(page, '#/more/settings'); await page.waitForTimeout(600); await openFolds(page); await page.waitForTimeout(100); };
+  const settings = async () => { await go(page, '#/more/settings'); await page.waitForTimeout(600); await closeSet(page); };
   const focus = async (wait = 1200) => { await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await page.waitForTimeout(wait); };
   const row = (id) => fake((id) => ({ ...window.__fake.tables.couples.find((c) => c.id === id) }), id);
   const members = (id) => fake((id) => window.__fake.tables.couple_members.filter((m) => m.couple_id === id && !m.left_at).map((m) => m.user_id).sort(), id);
   const uid = () => fake(() => window.__fake.session?.user.id);
   const days = async () => Number(await page.locator('.big.first').textContent().catch(() => 'NaN'));
-  const inDanger = (text) => page.locator('.fold-body button.btn.danger', { hasText: text });
+  // いちばん下の赤い字（unpair・delete）を押して、シートの赤いボタン
+  const inDanger = async (key) => { await openSet(page, key); return page.locator('.lowsheet .btn.danger'); };
   const closed = () => page.locator('.welcome-closed');
   const offline = async (on) => { await fake((on) => { window.__fake.offline = on; if (!on) window.dispatchEvent(new Event('online')); }, on); await page.waitForTimeout(on ? 100 : 1200); };
   const writeDislike = async (title) => {
@@ -1083,12 +1190,13 @@ async function pairFlow(browser) {
   await snap('settings');
   check((await page.locator('.pair-name').textContent().catch(() => '')) === 'haru', '設定に相手の名前が出ていない');
   check((await page.locator('.pair-day').textContent().catch(() => '')) === '2024.06.28', '設定に付き合いはじめた日が出ていない');
-  check(await inDanger('UNPAIR').count() === 1 && await inDanger('DELETE ACCOUNT').count() === 1, 'ペアを解除・アカウントを削除のボタンがない');
-  check(await page.locator('.fold-body button', { hasText: 'SAVE BACKUP' }).count() === 2, 'ペアを解除のところに、バックアップをすすめるボタンがない');
+  check(((await (await inDanger('delete')).textContent()) || '').includes('DELETE ACCOUNT') && ((await (await inDanger('unpair')).textContent()) || '').includes('UNPAIR'), 'ペアを解除・アカウントを削除のボタンがない');
+  check(await page.locator('.lowsheet button', { hasText: 'SAVE BACKUP' }).count() === 1, 'ペアを解除のところに、バックアップをすすめるボタンがない');
+  await snap('settings-unpair', 100); await closeSet(page);
   check(!(await page.locator('.pair-invite').count()), '相手がいるのに、招待コードの欄が出ている');
 
   /* 付き合いはじめた日をなおす：「前 → 新しい」とホームの日数を見せて確かめる。やめたら変えない */
-  await page.locator('.pair-date button', { hasText: 'CHANGE' }).click(); await page.waitForTimeout(400);
+  await page.locator('.pair-date').click(); await page.waitForTimeout(400);
   check(await sheet().locator('input.month-native').getAttribute('max') === '2026-11-28', '付き合いはじめた日に、先の日がえらべる');
   await sheet().locator('input.month-native').fill('2024-07-01'); await page.waitForTimeout(200);
   await snap('date-sheet', 100);
@@ -1164,7 +1272,7 @@ async function pairFlow(browser) {
   await writeDislike('zqx送る前');
   check(await pending() === 1, 'つながらないのに、書きこみが送る予定に入らない');
   await settings();
-  await inDanger('UNPAIR').click(); await page.waitForTimeout(300);
+  await (await inDanger('unpair')).click(); await page.waitForTimeout(300);
   await okAsk(1500);
   check((await askText()).includes('まだ送っていない書きこみがあります'), `送っていない書きこみがあるのに、止めずに解除しようとした（${(await askText()).slice(0, 80)}）`);
   check(!(await row(C1)).closing_at, '送っていない書きこみがあるのに、解除した');
@@ -1177,17 +1285,17 @@ async function pairFlow(browser) {
   await settings();
   // 解除の前にすすめるバックアップ（SAVE BACKUP）。あとで新しいふたりに戻す
   const dlB = page.waitForEvent('download');
-  await page.locator('.fold-body', { has: page.locator('button.btn.danger', { hasText: 'UNPAIR' }) }).locator('button', { hasText: 'SAVE BACKUP' }).click();
+  await openSet(page, 'unpair'); await page.locator('.lowsheet button', { hasText: 'SAVE BACKUP' }).click();
   const fileB = await dlB;
   const backupPath = path.join(out, 'live-pair-backup.zip'); await fileB.saveAs(backupPath); await page.waitForTimeout(600);
   check(fileB.suggestedFilename().endsWith('.zip') && !(await asked().count()), `解除の前のバックアップが zip にならない（${fileB.suggestedFilename()}）`);
   if (await asked().count()) await okAsk(300);
-  await inDanger('UNPAIR').click(); await page.waitForTimeout(300);
+  await (await inDanger('unpair')).click(); await page.waitForTimeout(300);
   check((await askText()).includes('ペアを解除しますか？') && await asked().locator('.btn.danger').count() === 1, 'ペアを解除する前に、赤いボタンで確かめていない');
   await snap('unpair-ask', 100);
   await cancelAsk();
   check(!(await row(C1)).closing_at, 'やめたのに解除した');
-  await inDanger('UNPAIR').click(); await page.waitForTimeout(300);
+  await (await inDanger('unpair')).click(); await page.waitForTimeout(300);
   await fake(() => { window.__fake.loseOnce = new Set(['unpair']); });   // 解除できたのに返事が届かない
   await okAsk(1800);
   check(!(await askText()).includes('うまくいきませんでした'), `解除できたのに返事が届かなかっただけで、うまくいかなかったと出る（${(await askText()).slice(0, 60)}）`);
@@ -1248,9 +1356,9 @@ async function pairFlow(browser) {
   await settings();
   check(((await page.locator('.sitem', { hasText: '相手' }).first().textContent().catch(() => '')) || '').includes('まだ相手がいません'), '1人なのに、まだ相手がいないと出ていない');
   check(code1 && (await page.locator('.pair-invite .invite-code').textContent().catch(() => '')) === shownCode(code1), '設定に、今の招待コードが出ていない');
-  check((await page.locator('details.sfold summary', { hasText: 'ふたりの場所をとじる' }).count()) === 1 && await inDanger('CLOSE THIS SPACE').count() === 1, '1人なのに「ペアを解除」になっている');
+  check((await page.locator('[data-row=unpair]').textContent()) === 'ふたりの場所をとじる' && ((await (await inDanger('unpair')).textContent()) || '').includes('CLOSE THIS SPACE'), '1人なのに「ペアを解除」になっている');
   check(((await page.locator('.sitem', { hasText: 'とじたふたりの場所' }).textContent().catch(() => '')) || '').includes('11月28日からとじています'), '設定に、とじたふたりが出ていない');
-  await snap('settings-solo');
+  await closeSet(page); await snap('settings-solo');
   /* 新しいふたりに戻す：解除の前の SAVE BACKUP と、自分の分（SAVE MY ENTRIES）。前のふたりに同じ記録が残っていても戻る（ID を作りなおす）。
      どちらのファイルでも同じ ID になるので、両方戻しても・2回戻しても増えない */
   {
@@ -1259,7 +1367,7 @@ async function pairFlow(browser) {
     const j = await readJ(zipPath), jb = await readJ(backupPath);
     const myB = jb.entries.filter((e) => e.author === U1);
     check(jb.entries.length > 0 && jb.entries.every((e) => e.couple_id === C1) && myB.length === j.entries.length, `解除の前のバックアップに、ふたりの ID がない・自分の分の数が合わない（${myB.length}／${j.entries.length}）`);
-    const restoreZip = async (p) => { const fc = page.waitForEvent('filechooser'); await page.getByRole('button', { name: 'RESTORE', exact: true }).click(); await (await fc).setFiles(p); await page.waitForTimeout(900); };
+    const restoreZip = async (p) => { await openSet(page, 'backup'); const fc = page.waitForEvent('filechooser'); await page.getByRole('button', { name: 'RESTORE', exact: true }).click(); await (await fc).setFiles(p); await page.waitForTimeout(900); };
     await restoreZip(backupPath);
     check((await askText()).includes(`記録 ${myB.length}件`), `解除の前のバックアップを、新しいふたりに戻すと言わない（${(await askText()).slice(0, 80)}）`);
     await okAsk(2500);
@@ -1282,7 +1390,7 @@ async function pairFlow(browser) {
     // あとで相手のコードで入る（記録があると断られる）ので、戻したものを消しておく
     await fake((c) => { const t = window.__fake.tables; for (const k of ['entries', 'comments', 'moods']) t[k] = t[k].filter((x) => x.couple_id !== c);
       window.__fake.uploads = window.__fake.uploads.filter((n) => !n.replace(/^secret\//, '').startsWith(`${c}/`)); }, mine);
-    await focus(); await settings();
+    await closeSet(page); await focus(); await settings();
   }
   await page.locator('.pair-invite .btn', { hasText: 'SHARE' }).click(); await page.waitForTimeout(300);
   check((await fake(() => window.__shared || [])).some((t) => t.includes(shownCode(code1))), '設定の SHARE で、招待コードの入った文を送っていない');
@@ -1379,7 +1487,7 @@ async function pairFlow(browser) {
   await fake(() => { window.__fake.offline = false; });   // つながったが、送りなおすきっかけはまだない
   await settings();
   const calls = await page.evaluate(() => window.__apple.calls.length);
-  await inDanger('DELETE ACCOUNT').click(); await page.waitForTimeout(300); await okAsk(2000);
+  await (await inDanger('delete')).click(); await page.waitForTimeout(300); await okAsk(2000);
   const last = await page.evaluate(() => window.__apple.calls.at(-1));
   check(await page.evaluate(() => window.__apple.calls.length) === calls + 1 && Array.isArray(last?.scopes) && !last.scopes.length && /^[0-9a-f]{64}$/.test(last?.nonce || ''), 'アカウントを削除する前に、名前もメールもいらない Apple を出していない');
   check(await fake(() => JSON.stringify(window.__fake.deleted?.at(-1))) === JSON.stringify({ who: fresh, code: true }), '設定から削除できない・Apple のコードを渡していない');
@@ -1438,9 +1546,9 @@ async function dateLaterFlow(browser) {
   check(await page.locator('.card').count() > 0, '日付がないと、足した記念日まで消える');
   await snap('anniv-empty');
 
-  /* 設定：まだ入っていません ＋ SET（CHANGE ではない） */
+  /* 設定：まだ入っていません ＋ SET */
   await go(page, '#/more/settings'); await page.waitForTimeout(600);
-  check((await page.locator('.pair-day').textContent().catch(() => '')) === 'まだ入っていません' && await page.locator('.pair-date button', { hasText: 'SET' }).count() === 1 && !(await page.locator('.pair-date button', { hasText: 'CHANGE' }).count()), '設定に「まだ入っていません」と SET が出ていない');
+  check((await page.locator('.pair-day').textContent().catch(() => '')) === 'まだ入っていません' && await page.locator('.pair-date .set-go').textContent().catch(() => '') === 'SET', '設定に「まだ入っていません」と SET が出ていない');
   check(!(await page.locator('.pair-prev').count()), '日付がないのに、前の日付に戻すが出ている');
   await snap('settings-empty');
 
@@ -1514,11 +1622,13 @@ async function pairEnFlow(browser) {
   const okAsk = async (wait = 1000) => { await asked().locator('.btn').first().click(); await page.waitForTimeout(wait); };
   const cancelAsk = async () => { await asked().locator('.btn.ghost').click(); await page.waitForTimeout(400); };
   const sheet = () => page.locator('dialog.pair-sheet[open]');
-  const settings = async () => { await go(page, '#/more/settings'); await page.waitForTimeout(600); await openFolds(page); await page.waitForTimeout(100); };
+  const settings = async () => { await go(page, '#/more/settings'); await page.waitForTimeout(600); await closeSet(page); };
   await page.goto(BASE); await page.waitForTimeout(600);
   await signIn(page); await page.waitForTimeout(1200);
   await settings(); await snap('settings'); await fits('settings');
-  await page.locator('.pair-date button', { hasText: 'CHANGE' }).click(); await page.waitForTimeout(400);
+  for (const key of ['name', 'quota', 'tabs', 'theme', 'board', 'lang', 'backup', 'unpair', 'delete']) { await openSet(page, key); await snap(`sheet-${key}`, 50); await fits(`sheet ${key}`); }
+  await closeSet(page);
+  await page.locator('.pair-date').click(); await page.waitForTimeout(400);
   await sheet().locator('input.month-native').fill('2024-07-01'); await page.waitForTimeout(200);
   await snap('date-sheet', 100); await fits('date sheet');
   await sheet().locator('button[type=submit]').click(); await page.waitForTimeout(400);
@@ -1530,7 +1640,7 @@ async function pairEnFlow(browser) {
   check((await askText()).includes('haru changed the day you started dating'), `英語の「相手がなおした」がちがう（${(await askText()).slice(0, 80)}）`);
   await snap('partner-changed', 100); await fits('partner changed');
   await okAsk(300);
-  await page.locator('.fold-body button.btn.danger', { hasText: 'UNPAIR' }).click(); await page.waitForTimeout(300);
+  await openSet(page, 'unpair'); await page.locator('.lowsheet .btn.danger').click(); await page.waitForTimeout(300);
   await snap('unpair-ask', 100); await fits('unpair ask');
   await okAsk(1800);
   await snap('welcome-closed'); await fits('welcome closed');
@@ -1634,9 +1744,9 @@ async function coupleFlow(browser) {
     entries: [{ id: eid, couple_id: foreign, section: 'like', category: '食べ物', title: '戻した好き', body: '', date: null, lat: null, lng: null, photo: null, author: U1, created_at: '2026-10-01T00:00:00.000Z' }],
     moods: [{ id: 'eeeeeeee-0000-4000-8000-000000000002', couple_id: foreign, user_id: U1, date: '2026-10-02', level: 3, note: '', shared: false, created_at: '2026-10-02T00:00:00.000Z' }],
     comments: [{ id: 'eeeeeeee-0000-4000-8000-000000000003', couple_id: foreign, entry_id: eid, body: '戻したひとこと', author: U1, created_at: '2026-10-03T00:00:00.000Z' }] }));
-  await go(page, '#/more/settings'); await page.waitForTimeout(300); await openFolds(page);
+  await go(page, '#/more/settings'); await page.waitForTimeout(300); await openSet(page, 'backup');
   const fc = page.waitForEvent('filechooser');
-  await page.locator('button', { hasText: 'RESTORE' }).click(); await (await fc).setFiles(backup); await page.waitForTimeout(600);
+  await page.locator('.lowsheet button', { hasText: 'RESTORE' }).click(); await (await fc).setFiles(backup); await page.waitForTimeout(600);
   await page.locator('dialog.ask[open] .btn').first().click(); await page.waitForTimeout(1200);
   // よそのふたりの記録なので、ID は作りなおして入る（設定の movedId）。中身で探す
   const back = await fake((U1) => { const t = window.__fake.tables; return {
@@ -1683,6 +1793,7 @@ function fakeCapacitor() {
     getPlatform: () => 'ios',
     isPluginAvailable: (name) => name in (window.Capacitor.Plugins || {}),
     convertFileSrc: count('convertFileSrc', (uri) => {
+      if (uri.startsWith('/inbox/')) return uri.includes('broken') ? 'data:' : N.inbox.photo;
       const m = /^file:\/\/\/([A-Z]+)\/(.+)$/.exec(uri), f = m && dirs[m[1]]?.[m[2]];
       return f ? `data:image/png;base64,${f.encoding === 'utf8' ? btoa(f.data) : f.data}` : 'data:,';
     }),
@@ -1739,6 +1850,18 @@ function fakeCapacitor() {
         selectionEnd: () => { N.haptics.push('selectionEnd'); return later(); },
         vibrate: () => { N.haptics.push('vibrate'); return later(); },
       },
+      // 通知（@capacitor/push-notifications）。window.__native.push の perm（今の許可）・answer（窓で押す答え）・fail（宛先をもらえない）で変える
+      PushNotifications: (() => {
+        const X = N.push = { perm: sessionStorage.getItem('__perm') || 'prompt', answer: 'granted', fail: false, token: 'ab'.repeat(32), calls: [], listeners: {} };
+        const tell = (name, v) => setTimeout(() => (X.listeners[name] || []).forEach((f) => f(v)), 1);
+        return {
+          addListener: (name, cb) => { (X.listeners[name] ||= []).push(cb); return later({ remove() {} }); },
+          checkPermissions: () => later({ receive: X.perm }),
+          requestPermissions: () => { X.calls.push('ask'); if (X.perm === 'prompt') { X.perm = X.answer; sessionStorage.setItem('__perm', X.perm); } return later({ receive: X.perm }); },
+          register: () => { X.calls.push('register'); if (X.fail) tell('registrationError', { error: 'zqx' }); else tell('registration', { value: X.token }); return later(); },
+          unregister: () => { X.calls.push('unregister'); return later(); },
+        };
+      })(),
       // アプリ内課金（StorePlugin.swift。設計書 D1）。window.__native.store の mode（ok・cancel・pending・fail）と restoreMode（ok・cancel）で答えを変える。
       // 取引は、Apple の署名のかわりに「zqxapple」を付けた JWS の形（代役の Supabase の verify-purchase が読む）。
       // owned：この Apple ID の購入（復元・entitlements で返す。読みこみなおしても残す）。approve()：保護者が承認した（アプリの外で決まった取引が届く）
@@ -1770,9 +1893,158 @@ function fakeCapacitor() {
           addListener: (name, cb) => { if (name === 'transaction') S.listeners.push(cb); return later({ remove() {} }); },
         };
       })(),
+      // 曲（MusicPlugin.swift）。window.__native.music の status・after（connect のあとの status）・fail（play のエラーの code）で答えを変える。
+      // state(…)：進みぐあいの知らせを届ける
+      Music: (() => {
+        const M = N.music = { status: { auth: 'notDetermined', full: false, region: 'jp' }, after: null, fail: null, calls: [], listeners: [] };
+        M.state = (s) => M.listeners.forEach((f) => f({ playing: true, ended: false, time: 0, duration: 0, ...s }));
+        const call = (name) => () => { M.calls.push(name); return later(); };
+        return {
+          status: () => later({ ...M.status }),
+          connect: () => { M.calls.push('connect'); if (M.after) M.status = M.after; return later({ ...M.status }); },
+          play: ({ id, preview }) => {
+            M.calls.push(`play:${id}:${preview ? 'url' : '-'}`);
+            if (M.fail) return failCode(M.fail, 'music failed (test)');
+            return M.status.full ? later({ mode: 'full' }) : preview ? later({ mode: 'preview' }) : failCode('NO_PREVIEW', 'no preview (test)');
+          },
+          pause: call('pause'), resume: call('resume'), stop: call('stop'),
+          addListener: (name, cb) => { if (name === 'state') M.listeners.push(cb); return later({ remove() {} }); },
+        };
+      })(),
+      // 受け取り箱（InboxPlugin.swift）。window.__native.inbox の items（item.json の形。新しい順。読みこみなおしても残す）・fail（消せない）
+      Inbox: (() => {
+        const I = N.inbox = { items: JSON.parse(sessionStorage.getItem('__inbox') || '[]'), fail: false, removed: [], photo: '' };
+        const c = document.createElement('canvas'); c.width = 60; c.height = 40; c.getContext('2d').fillRect(0, 0, 60, 40); I.photo = c.toDataURL('image/jpeg');
+        const save = () => sessionStorage.setItem('__inbox', JSON.stringify(I.items));
+        I.put = (o) => { I.items.unshift({ id: `ZQX-${I.items.length + I.removed.length + 1}`, createdAt: '2026-11-28T01:00:00Z', urls: [], texts: [], types: [], places: [], images: [], ...o }); save(); };
+        return {
+          list: () => later({ items: JSON.parse(JSON.stringify(I.items)), appGroup: true, trace: '' }),
+          remove: ({ id }) => { if (I.fail) return fail('remove failed (test)'); I.removed.push(id); I.items = I.items.filter((x) => x.id !== id); save(); return later(); },
+        };
+      })(),
+      // ウィジェットの置き場（WidgetsPlugin.swift）。window.__native.widgets の files（名前 → base64）・summary（さいごのまとめ）・saves・turns（ランダムの写真を次の組にした回数）・clears・fail（写真を置けない）
+      Widgets: (() => {
+        const W = N.widgets = { files: {}, summary: null, saves: 0, turns: 0, clears: 0, fail: false };
+        return {
+          files: () => later({ files: Object.keys(W.files) }),
+          put: ({ file, data }) => { if (W.fail) return fail('put failed (test)'); if (!/^[a-z0-9-]+\.jpg$/.test(file) || !data) return fail('bad photo'); W.files[file] = data; return later(); },
+          save: ({ summary, keep }) => { W.summary = JSON.parse(summary); W.saves++; for (const k of Object.keys(W.files)) if (!keep.includes(k)) delete W.files[k]; return later(); },
+          turn: () => { W.turns++; return later(); },
+          clear: () => { W.files = {}; W.summary = null; W.clears++; return later(); },
+        };
+      })(),
       ...(apple && { AppleSignIn: apple }),
     },
   };
+}
+// 受け取ったもの（共有シート。設計書 §7）：タブの上の帯 → 一覧 → 入れる場所をえらぶ → わかっているものが入ったフォーム → 保存したら箱から消える
+async function inboxFlow(browser) {
+  const check = (ok, msg) => { if (!ok) errors.push(`[inbox] ${msg}`); };
+  {   // ブラウザ（共有シートがない）：帯は出ない。貼るところだけ使える。英語
+    const { ctx, page } = await newPage(browser, 'demo', 'en');
+    await page.goto(BASE); await page.waitForTimeout(900);
+    check(!(await page.locator('.inbox-bar').count()), 'ブラウザで帯が出た');
+    await go(page, '#/more/inbox'); await page.waitForTimeout(400);
+    await page.locator('.inbox-paste input').fill('https://example.com/zqx'); await page.locator('.inbox-paste .btn').click(); await page.waitForTimeout(300);
+    check(await page.locator('.inbox-item').count() === 1 && await page.locator('.inbox-to .btn-sub').count() === 0, '英語だけの画面で貼れない・ボタンに小さな字が付いた');
+    await snapper(page, 'inbox-en')('pasted', 200);
+    await ctx.close();
+  }
+  const { ctx, page } = await newPage(browser, 'live', 'ja');
+  await page.addInitScript(fakeCapacitor);
+  await page.addInitScript(() => { window.__places = [{ id: 'IZQX', name: 'zqx水族館', sub: '', lat: 35.3, lng: 139.4 }]; });
+  page.setDefaultTimeout(5000);
+  const snap = snapper(page, 'inbox');
+  const put = (o) => page.evaluate((x) => window.__native.inbox.put(x), o);
+  const front = async () => { await page.evaluate(() => window.__native.fire('resume')); await page.waitForTimeout(500); };
+  const bar = page.locator('.inbox-bar'), items = page.locator('.inbox-item'), form = page.locator('dialog.modal[open]');
+  const item = (kind) => page.locator(`.inbox-item[data-kind=${kind}]`);
+  const val = (what) => form.locator(what === 'memo' ? 'textarea' : '.mbody input[type=text]').first().inputValue();
+  const mine = () => page.evaluate(() => window.__fake.tables.entries.filter((e) => (e.title || '').startsWith('zqx')).map((e) => ({ ...e })));
+  const save = async () => { await form.locator('button[type=submit]').click(); await page.waitForTimeout(900); };
+  const row = async (title) => (await mine()).find((e) => e.title === title);
+  await page.goto(BASE); await page.waitForTimeout(900); await signIn(page); await page.waitForTimeout(1200);
+  check(!(await bar.count()), '何も届いていないのに帯が出た');
+  // 表に戻ったら、帯が出る
+  await put({ places: [{ name: 'zqx水族館', placeId: 'IZQX' }] });
+  await put({ urls: ['https://tabelog.com/tokyo/A1/1/'], title: 'zqx食堂 （ぜっと） - 銀座/食堂 | 食べログ' });
+  await put({ images: [{ file: 'photo-1.jpg', path: '/inbox/a/photo-1.jpg', width: 60, height: 40, takenAt: '2026:05:03 10:00:00', latitude: 35.1, longitude: 139.2 },
+    { file: 'photo-2.jpg', path: '/inbox/a/photo-2.jpg', width: 60, height: 40 }] });
+  await front();
+  check((await bar.textContent().catch(() => '')).includes('3 件'), `帯の数がちがう（${await bar.textContent().catch(() => 'なし')}）`);
+  await snap('bar', 200);
+  await bar.click(); await page.waitForTimeout(500);
+  check(await items.count() === 3 && !(await bar.count()), '一覧に3つ出ない・一覧の画面にも帯が出た');
+  await snap('list', 300);
+  // ページ → 行きたいところ：題名が名前、リンクがメモ。書かずに閉じたら（何も聞かれず）残っている
+  await item('page').locator('[data-to=wish]').click(); await page.waitForTimeout(500);
+  check(await val('name') === 'zqx食堂' && await val('memo') === 'https://tabelog.com/tokyo/A1/1/', `ページの名前・メモがちがう（${await val('name')}）`);
+  await snap('form-page', 200);
+  await form.locator('.x').click(); await page.waitForTimeout(400);
+  check(!(await page.locator('dialog[open]').count()) && await items.count() === 3, '書かずに閉じたら、聞かれた・消えた');
+  await item('page').locator('[data-to=wish]').click(); await page.waitForTimeout(500); await save();
+  let r = await row('zqx食堂');
+  check(r?.section === 'wish' && r.body === 'https://tabelog.com/tokyo/A1/1/' && await items.count() === 2, `保存がちがう・箱から消えない（${r?.section}・${await items.count()}）`);
+  check((await page.locator('.inbox-saved').textContent()).includes('WISHES'), '入れた場所が出ない');
+  // Apple マップの場所：Place ID だけを保存する（座標は入れない）
+  await item('place').locator('[data-to=wish]').click(); await page.waitForTimeout(600);
+  check((await form.textContent()).includes('場所を設定しました') || await form.locator('.field [role=status]', { hasText: /./ }).count() > 0, '地図の場所が入っていない');
+  await save(); r = await row('zqx水族館');
+  check(r?.place_id === 'IZQX' && r.lat == null && r.lng == null, `Place ID だけの保存でない（${r?.place_id}・${r?.lat}）`);
+  // 写真 → 過ごした場所：表紙＋ほかの写真・いちばん早い日・写真の位置
+  await item('photos').locator('[data-to=place]').click(); await page.waitForTimeout(900);
+  check(await form.locator('.drop-img:not([hidden])').count() === 1 && await form.locator('.mph').count() === 1, '写真が表紙とほかの写真に入っていない');
+  await snap('form-photos', 200);
+  await form.locator('input[type=text]').first().fill('zqx海辺'); await save(); r = await row('zqx海辺');
+  check(r?.section === 'place' && r.date === '2026-05-03' && r.lat === 35.1 && r.lng === 139.2 && !!r.photo && r.more_photos?.length === 1, `写真の保存がちがう（${JSON.stringify([r?.section, r?.date, r?.lat, r?.lng, !!r?.photo, r?.more_photos?.length])}）`);
+  check(!(await items.count()) && (await page.evaluate(() => window.__native.inbox.items.length)) === 0, '保存したのに、箱に残った');
+  // メモの中のリンクは押せる
+  await page.evaluate(async (id) => { (await import('/js/entries.js')).openDetail(id); }, (await row('zqx食堂')).id); await page.waitForTimeout(400);
+  check(await page.locator('.dbody a').getAttribute('href') === 'https://tabelog.com/tokyo/A1/1/', 'メモのリンクが押せない');
+  await page.locator('dialog.detail .x').click(); await page.waitForTimeout(300);
+  // 曲：Likes の「曲」に、曲をえらんだ形で入る。引けない曲は、リンクをメモに入れて知らせる
+  await page.evaluate(() => { window.__songs = [{ id: '1440857786', name: 'zqx曲', artist: 'zqxの人', url: 'https://music.apple.com/jp/song/1440857786', preview: null, art: null }]; });
+  await put({ urls: ['https://music.apple.com/jp/album/x/1?i=999'] }); await put({ urls: ['https://music.apple.com/jp/album/x/1?i=1440857786'] }); await front();
+  await items.first().locator('[data-to=like]').click(); await page.waitForTimeout(700);
+  check((await form.locator('.song-chosen').textContent()).includes('zqx曲'), '曲がえらばれていない');
+  await save(); r = await row('zqx曲');
+  check(r?.section === 'like' && r.category === '曲' && r.song?.id === '1440857786' && !r.body, `曲の保存がちがう（${JSON.stringify([r?.category, r?.song?.id, r?.body])}）`);
+  await items.first().locator('[data-to=like]').click(); await page.waitForTimeout(700);
+  check((await page.locator('dialog.ask[open]').textContent().catch(() => '')).includes('曲を読めなかった'), '引けない曲を知らせない');
+  await page.locator('dialog.ask[open] .btn').first().click(); await page.waitForTimeout(500);
+  check(await val('memo') === 'https://music.apple.com/jp/album/x/1?i=999', '引けない曲のリンクがメモに入らない');
+  await form.locator('.x').click(); await page.waitForTimeout(400);
+  // 捨てる：聞いてから。消せなかったら残して知らせる
+  await items.first().locator('.link').click(); await page.waitForTimeout(300);
+  await page.locator('dialog.ask[open] .btn').last().click(); await page.waitForTimeout(400);
+  check(await items.count() === 1, 'やめたのに捨てた');
+  await page.evaluate(() => { window.__native.inbox.fail = true; });
+  await items.first().locator('.link').click(); await page.waitForTimeout(300);
+  await page.locator('dialog.ask[open] .btn').first().click(); await page.waitForTimeout(500);
+  check((await page.locator('dialog.ask[open]').textContent().catch(() => '')).includes('捨てられません') && await items.count() === 1, '捨てられなかったのに、知らせない・一覧から消えた');
+  await page.locator('dialog.ask[open] .btn').first().click(); await page.waitForTimeout(300);
+  await page.evaluate(() => { window.__native.inbox.fail = false; });
+  await items.first().locator('.link').click(); await page.waitForTimeout(300);
+  await page.locator('dialog.ask[open] .btn').first().click(); await page.waitForTimeout(500);
+  check(!(await items.count()), '捨てられない');
+  // 読めない写真は知らせて、箱に残す
+  await put({ images: [{ file: 'photo-1.jpg', path: '/inbox/broken/photo-1.jpg', width: 60, height: 40 }] }); await front();
+  await items.first().locator('[data-to=place]').click(); await page.waitForTimeout(600);
+  check((await page.locator('dialog.ask[open]').textContent().catch(() => '')).includes('写真を読めません') && await items.count() === 1, '読めない写真を知らせない・箱から消えた');
+  await page.locator('dialog.ask[open] .btn').first().click(); await page.waitForTimeout(300);
+  // 貼る：文の中のリンクも読む。貼ったものは聞かずに捨てられる
+  await page.locator('.inbox-paste input').fill('zqxカフェ https://maps.app.goo.gl/AbC'); await page.keyboard.press('Enter'); await page.waitForTimeout(400);
+  check(await item('gmaps').locator('h2').textContent() === 'zqxカフェ', '貼ったリンクの名前が読めない');
+  await snap('pasted', 200);
+  await item('gmaps').locator('.link').click(); await page.waitForTimeout(400);
+  check(!(await item('gmaps').count()), '貼ったものを捨てられない');
+  // MORE の行に印。中身はログに出ない
+  await go(page, '#/more'); await page.waitForTimeout(500);
+  check((await page.locator('a.acc-head[href="#/more/inbox"]').textContent()).includes('NEW') && await bar.count() === 1, 'MORE の行に印がない・帯がない');
+  await snap('more', 300);
+  const log = await page.evaluate(async () => (await import('/js/log.js')).logText());
+  check(/inbox: 3 \(photos, page, place\)/.test(log) && !/zqx|tabelog|goo\.gl/i.test(log.split('\n').filter((l) => l.includes('inbox')).join()), '受け取ったものがログに出た・数が出ない');
+  await ctx.close();
 }
 
 // アプリの代役で、アプリの中でしか通らない道を流す（native.js）：消えない保存場所・共有・前に出た／裏に回った
@@ -1787,9 +2059,9 @@ async function nativeFlow(browser) {
     const snap = snapper(page, 'native-demo');
     await page.goto(BASE); await snap('start', 900);
     // 言語と色のテーマは Preferences にも書く
-    await go(page, '#/more/settings'); await page.waitForTimeout(300);
+    await go(page, '#/more/settings'); await page.waitForTimeout(300); await openSet(page, 'lang');
     await page.locator('.chip', { hasText: 'ALL ENGLISH' }).click(); await page.waitForTimeout(200);
-    await page.locator('.theme-chips .chip', { hasText: 'MINT' }).click(); await page.waitForTimeout(200);
+    await openSet(page, 'theme'); await page.locator('.theme-picks [data-pick=mint]').click(); await page.waitForTimeout(200);
     const p1 = await page.evaluate(() => ({ ...window.__native.prefs }));
     check(p1['paratrail-lang'] === 'en', `言語が Preferences に入らない（${p1['paratrail-lang']}）`);
     check(JSON.parse(p1['paratrail-theme'] || '{}').hue === 150 && /--pink:/.test(p1['paratrail-theme-css'] || ''), '色のテーマが Preferences に入らない');
@@ -1802,16 +2074,16 @@ async function nativeFlow(browser) {
     check(await page.evaluate(() => localStorage.getItem('paratrail-lang')) === 'en', '戻した言語が localStorage に入らない');
     // ホーム画面のアイコン（設定の APP ICON）：テーマを変えただけでは変えない → タップでプラグインに名前を渡す →
     // 開きなおしても iOS に聞いた今のアイコンがえらばれている → ORIGINAL で null（いつものアイコン）→ 失敗したらお知らせで、えらんだことにしない
-    await go(page, '#/more/settings'); await page.waitForTimeout(400);
-    const iconChip = (name) => page.locator('.icon-chips .chip', { hasText: name });
-    const pressedIcon = () => page.locator('.icon-chips .chip[aria-pressed=true]').textContent().catch(() => '');
+    await go(page, '#/more/settings'); await page.waitForTimeout(400); await openSet(page, 'icon');
+    const iconChip = (name) => page.locator(`.icon-picks .pick[aria-label=${name}]`);
+    const pressedIcon = () => page.locator('.icon-picks .pick[aria-pressed=true]').getAttribute('aria-label', { timeout: 3000 }).catch(() => '');
     const iconSets = () => page.evaluate(() => window.__native.iconSets);
-    check(await page.locator('.icon-chips .chip').count() === 6, `アプリのアイコンの選択肢が6つでない（${await page.locator('.icon-chips .chip').count()}）`);
+    check(await page.locator('.icon-picks .pick').count() === 6, `アプリのアイコンの選択肢が6つでない（${await page.locator('.icon-picks .pick').count()}）`);
     check(!(await iconSets()).length && (await pressedIcon()).includes('ORIGINAL'), `テーマを変えただけでアイコンが変わった・いつものアイコンがえらばれていない（${await pressedIcon()}）`);
     await iconChip('LAVENDER').click(); await page.waitForTimeout(300);
     check(JSON.stringify(await iconSets()) === '["AppIcon-Lavender"]' && (await pressedIcon()).includes('LAVENDER'), `アイコンの切りかえで名前を渡していない（${JSON.stringify(await iconSets())}）`);
-    await openFolds(page); await snap('app-icon', 200);
-    await page.reload(); await page.waitForTimeout(900); await go(page, '#/more/settings'); await page.waitForTimeout(400);
+    await openSet(page, 'icon'); await snap('app-icon', 200);
+    await page.reload(); await page.waitForTimeout(900); await go(page, '#/more/settings'); await page.waitForTimeout(400); await openSet(page, 'icon');
     check((await pressedIcon()).includes('LAVENDER'), `開きなおすと、今のアイコンがえらばれていない（${await pressedIcon()}）`);
     await iconChip('ORIGINAL').click(); await page.waitForTimeout(300);
     check(JSON.stringify(await iconSets()) === '[null]', `ORIGINAL で、いつものアイコン（null）に戻していない（${JSON.stringify(await iconSets())}）`);
@@ -1840,8 +2112,8 @@ async function nativeFlow(browser) {
     await page.evaluate(() => { window.__native.cancelShare = false; });
     await page.locator('dialog[open] .x').click(); await page.waitForTimeout(300);
     // バックアップ：zip を Cache に書いて共有シート。前に出した画像は消えている
-    await go(page, '#/more/settings'); await page.waitForTimeout(300); await openFolds(page);
-    await page.locator('button', { hasText: 'SAVE BACKUP' }).click(); await page.waitForTimeout(1500);
+    await go(page, '#/more/settings'); await page.waitForTimeout(300); await openSet(page, 'backup');
+    await page.locator('.lowsheet button', { hasText: 'SAVE BACKUP' }).click(); await page.waitForTimeout(1500);
     sh = await shared(page);
     check(sh.list[2] === 'file:///CACHE/share/paratrail-2026-11-28.zip', `バックアップの共有がちがう（${sh.list[2]}）`);
     check(JSON.stringify(Object.keys(sh.cache)) === '["share/paratrail-2026-11-28.zip"]' && sh.cache['share/paratrail-2026-11-28.zip'].startsWith('UEsDB'),
@@ -1857,9 +2129,9 @@ async function nativeFlow(browser) {
     fs.writeFileSync(oldZip, await z.generateAsync({ type: 'nodebuffer' }));
     const demoDb = () => page.evaluate(() => JSON.parse(localStorage.getItem('paratrail-demo')));
     await page.evaluate(() => { const d = JSON.parse(localStorage.getItem('paratrail-demo')); d.entries = d.entries.filter((e) => e.title !== '満員電車'); localStorage.setItem('paratrail-demo', JSON.stringify(d)); });
-    await page.reload(); await page.waitForTimeout(900); await openFolds(page);
+    await page.reload(); await page.waitForTimeout(900); await openSet(page, 'backup');
     const fc = page.waitForEvent('filechooser');
-    await page.locator('button', { hasText: 'RESTORE' }).click(); await (await fc).setFiles(oldZip); await page.waitForTimeout(600);
+    await page.locator('.lowsheet button', { hasText: 'RESTORE' }).click(); await (await fc).setFiles(oldZip); await page.waitForTimeout(600);
     await page.locator('dialog.ask[open] .btn').first().click(); await page.waitForTimeout(900);
     check((await demoDb()).entries.some((e) => e.title === '満員電車'), '前の Our Odyssey のバックアップ（our-odyssey.json）から戻せない');
     // 大きなファイルは 3 MB ずつに分けて書く。つなげたものが元と同じか
@@ -2068,13 +2340,93 @@ async function nativeFlow(browser) {
 //  → 買うのをやめた → 買えたのにサーバーに届かない（取引は終えない）→ 前に出たとき送りなおして上限が外れる（取引を終える）→ 相手から見ても 5,000 枚
 //  → 返金で外れる → 復元しても古い取引では戻らない → 承認待ち → 承認されたら（アプリの外の取引）外れる → 相手のアカウントで復元すると「別のアカウントで使われています」
 //  ブラウザ（アプリでない）では買えないと出す
+// 記念日の朝の通知（www/js/push.js。設計書 §6.1）：設定のスイッチ・許可の窓・サーバーにあずける中身・サインアウト。送るほうは supabase/tests の notify
+async function notifyFlow(browser) {
+  const check = (ok, msg) => { if (!ok) errors.push(`[notify] ${msg}`); };
+  {   // ブラウザ・お試し：出さない
+    for (const kind of ['live', 'demo']) {
+      const { ctx, page } = await newPage(browser, kind, 'ja');
+      if (kind === 'demo') await page.addInitScript(fakeCapacitor);
+      await page.goto(BASE); await page.waitForTimeout(900); if (kind === 'live') { await signIn(page); await page.waitForTimeout(1200); }
+      await go(page, '#/more/settings'); await page.waitForTimeout(500);
+      check(!(await page.locator('.notify-switch').count()), `${kind}：設定に通知の欄が出た`);
+      await go(page, '#/more/anniv'); await page.waitForTimeout(400);
+      check(!(await page.locator('.anniv-notify').count()), `${kind}：記念日の画面に通知の案内が出た`);
+      await ctx.close();
+    }
+  }
+  const { ctx, page } = await newPage(browser, 'live', 'ja');
+  await page.addInitScript(fakeCapacitor);
+  page.setDefaultTimeout(5000);
+  const snap = snapper(page, 'notify');
+  const S = () => page.evaluate(() => ({ devices: window.__fake.devices, calls: window.__native.push.calls.splice(0), pref: localStorage.getItem('paratrail-notify'), me: window.__fake.session?.user.id }));
+  const sw = page.locator('.notify-switch');
+  const on = async () => (await sw.getAttribute('aria-checked')) === 'true';
+  const note = () => page.locator('.srow-note', { has: sw }).locator('.muted').textContent();
+  const settings = async () => { await go(page, '#/'); await page.waitForTimeout(200); await go(page, '#/more/settings'); await page.waitForTimeout(600); };
+  await page.goto(BASE); await page.waitForTimeout(900); await signIn(page); await page.waitForTimeout(1200);
+  let s = await S();
+  check(!s.calls.length && !Object.keys(s.devices).length, `オンにする前に、許可を聞いた・宛先をあずけた（${s.calls}）`);
+  // 記念日の画面の案内 → 設定
+  await go(page, '#/more/anniv'); await page.waitForTimeout(400); await snap('anniv', 200);
+  await page.locator('.anniv-notify a').click(); await page.waitForTimeout(600);
+  check(await sw.count() === 1 && !(await on()), '設定に通知のスイッチがない・はじめからオン');
+  await sw.scrollIntoViewIfNeeded(); await snap('off', 200);
+  // 許可の窓で「許可しない」→ オフのまま、どこで直すかが出る
+  await page.evaluate(() => { window.__native.push.answer = 'denied'; });
+  await sw.click(); await page.waitForTimeout(400);
+  s = await S();
+  check(!(await on()) && (await note()).includes('通知を許可') && s.calls.join() === 'ask' && !Object.keys(s.devices).length, `許可しなかったときがちがう（${s.calls}・${await note()}）`);
+  await snap('denied', 200);
+  // iPhone の設定で許可した → オンにすると、宛先・言語・時間帯をあずける
+  await page.evaluate(() => { window.__native.push.perm = 'granted'; sessionStorage.setItem('__perm', 'granted'); });
+  await sw.click(); await page.waitForTimeout(400);
+  s = await S();
+  const T1 = 'ab'.repeat(32), tz = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
+  check(await on() && s.pref === s.me && JSON.stringify(s.devices) === JSON.stringify({ [T1]: { user_id: s.me, lang: 'ja', tz } }), `オンにしたときの中身がちがう（${JSON.stringify(s)}）`);
+  check(!(await note()).includes('通知を許可'), `許可したのに、直しかたが出たまま（${await note()}）`);
+  await snap('on', 200);
+  await go(page, '#/more/anniv'); await page.waitForTimeout(400);
+  check(!(await page.locator('.anniv-notify').count()), 'オンなのに、記念日の画面に案内が出る');
+  // 言語を変えると、送る文の言語も変わる
+  await settings(); await openSet(page, 'lang'); await page.locator('.lowsheet .chip').last().click(); await page.waitForTimeout(500);
+  s = await S(); check(s.devices[T1]?.lang === 'en', `言語を変えても、あずけた言語が変わらない（${JSON.stringify(s.devices)}）`);
+  // 開きなおすと、あずけなおす（代役のサーバーは空に、サインインもなしにもどる）。表に戻っただけで変わりがなければ、送りなおさない
+  await page.reload(); await page.waitForTimeout(900); await signIn(page); await page.waitForTimeout(1200);
+  s = await S(); check(s.devices[T1]?.lang === 'en' && !s.calls.includes('ask'), `開きなおしたときに、あずけなおさない（${JSON.stringify(s)}）`);
+  await page.evaluate(() => { window.__fake.devices = {}; window.__native.fire('resume'); }); await page.waitForTimeout(500);
+  s = await S(); check(!Object.keys(s.devices).length, '変わっていないのに、もう一度送った');
+  const T2 = 'cd'.repeat(32);
+  await page.evaluate((t) => { window.__native.push.token = t; window.__native.fire('resume'); }, T2); await page.waitForTimeout(500);
+  s = await S(); check(!!s.devices[T2], '宛先が変わったのに、新しくしない');
+  // オフ：サーバーの宛先を消し、iPhone でもやめる
+  await settings(); await sw.click(); await page.waitForTimeout(500);
+  s = await S(); check(!(await on()) && !Object.keys(s.devices).length && s.calls.includes('unregister') && s.pref === 'off', `オフにしたときがちがう（${JSON.stringify(s)}）`);
+  // 宛先をもらえない：お知らせを出して、オフのまま
+  await page.evaluate(() => { window.__native.push.fail = true; });
+  await sw.click(); await page.waitForTimeout(500);
+  const ask = page.locator('dialog.ask[open]');
+  check(await ask.count() === 1 && !/zqx/.test(await ask.textContent()) && !(await on()), 'もらえなかったときのお知らせがちがう');
+  await ask.locator('.btn').first().click(); await page.waitForTimeout(300);
+  await page.evaluate(() => { window.__native.push.fail = false; });
+  // サインアウト：宛先を消す。ネットがなくて消せなくても、iPhone でやめる。同じ人が戻ったら、またオン
+  await sw.click(); await page.waitForTimeout(500); await S();
+  await page.evaluate(async () => { const { store } = await import('/js/state.js'); await store.signOut(); }); await page.waitForTimeout(300);
+  s = await S(); check(!Object.keys(s.devices).length && s.calls.includes('unregister'), `サインアウトしても、宛先が残った（${JSON.stringify(s)}）`);
+  await page.reload(); await page.waitForTimeout(1200);
+  s = await S(); check(s.calls.join() === 'unregister', `サインインしていないのに、受けとりをやめない（${s.calls}）`);
+  await signIn(page); await page.waitForTimeout(1500);
+  s = await S(); check(Object.keys(s.devices).length === 1 && !s.calls.includes('ask'), `同じ人が戻ったのに、またオンにならない（${JSON.stringify(s)}）`);
+  await ctx.close();
+}
+
 async function quotaFlow(browser) {
   const check = (ok, msg) => { if (!ok) errors.push(`[quota] ${msg}`); };
   {   // ブラウザ
     const { ctx, page } = await newPage(browser, 'live', 'ja');
     await page.goto(BASE); await page.waitForTimeout(900); await signIn(page); await page.waitForTimeout(1200);
-    await go(page, '#/more/settings'); await page.waitForTimeout(800);
-    const t = (await page.locator('.quota-count').locator('..').textContent().catch(() => '')) || '';
+    await go(page, '#/more/settings'); await page.waitForTimeout(800); await openSet(page, 'quota');
+    const t = (await page.locator('.lowsheet').textContent().catch(() => '')) || '';
     check(t.includes('0 / 100 枚') && t.includes('iPhone のアプリから') && !(await page.locator('.quota-btns').count()), `ブラウザの設定の写真の枚数がちがう（${t.slice(0, 80)}）`);
     await ctx.close();
   }
@@ -2086,8 +2438,8 @@ async function quotaFlow(browser) {
   const asked = () => page.locator('dialog.ask[open]');
   const askText = async () => (await asked().textContent().catch(() => '')) || '';
   const closeAsk = async () => { await asked().locator('.btn').last().click(); await page.waitForTimeout(400); };
-  const settings = async () => { await go(page, '#/'); await page.waitForTimeout(200); await go(page, '#/more/settings'); await page.waitForTimeout(800); };
-  const card = async () => (await page.locator('.quota-count').locator('..').textContent().catch(() => '')) || '';
+  const settings = async () => { await go(page, '#/'); await page.waitForTimeout(200); await go(page, '#/more/settings'); await page.waitForTimeout(800); await openSet(page, 'quota'); };
+  const card = async () => (await page.locator('.lowsheet').textContent().catch(() => '')) || '';
   const S = () => fake(() => ({ finished: window.__native.store.finished, calls: window.__native.store.calls, purchases: window.__fake.purchases }));
   const upload = () => fake(async () => {
     const { store } = await import('/js/state.js');
@@ -2096,14 +2448,14 @@ async function quotaFlow(browser) {
   await page.goto(BASE); await page.waitForTimeout(900); await signIn(page); await page.waitForTimeout(1200);
   await settings();
   let c = await card();
-  check(c.includes('0 / 100 枚') && c.includes('100 枚まで無料'), `はじめの写真の枚数がちがう（${c.slice(0, 80)}）`);
+  check(await page.locator('.quota-count').textContent() === '0 / 100' && c.includes('0 / 100 枚') && c.includes('100 枚まで無料'), `はじめの写真の枚数がちがう（${c.slice(0, 80)}）`);
   check(await page.locator('.quota-btns .btn').textContent() === '上限を外す（¥980）' && await page.locator('.quota-btns .link').textContent() === '購入を復元', '上限を外す（値段つき）・購入を復元のボタンがない');
-  await page.locator('.quota-count').scrollIntoViewIfNeeded(); await snap('settings-free', 200);
+  await snap('settings-free', 200);
   // バックアップから戻すとき、写真が上限に入りきらない：先に知らせて、文字は全部戻し、入りきらない写真の記録は写真なしで戻す
   {
-    await openFolds(page); await page.waitForTimeout(100);
+    await openSet(page, 'backup');
     // アプリでは zip を Cache に書いて共有シートに渡す（そこから取り出す）
-    await page.locator('.fold-body button', { hasText: 'SAVE BACKUP' }).last().click(); await page.waitForTimeout(1500);
+    await page.locator('.lowsheet button', { hasText: 'SAVE BACKUP' }).click(); await page.waitForTimeout(1500);
     if (await asked().count()) await closeAsk();   // 読めなかった写真の知らせ
     const zipPath = path.join(out, 'quota-backup.zip');
     fs.writeFileSync(zipPath, Buffer.from(await page.evaluate(() => Object.entries(window.__native.dirs.CACHE).find(([k]) => k.endsWith('.zip'))?.[1].data || ''), 'base64'));
@@ -2111,8 +2463,8 @@ async function quotaFlow(browser) {
     const gone = await fake(([c1, u1, f]) => { const ids = new Set(eval(f)(c1, u1).map((e) => e.id));
       window.__fake.tables.entries = window.__fake.tables.entries.filter((e) => !ids.has(e.id)); return ids.size; }, [C1, U1, mineWithPhotos.toString()]);
     await fake((c1) => { for (let i = 0; i < 99; i++) window.__fake.uploads.push(`${c1}/22222222-2222-4222-8222-222222222222/b${i}.jpg`); }, C1);
-    await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await page.waitForTimeout(1200);
-    await settings(); await openFolds(page); await page.waitForTimeout(100);
+    await closeSet(page); await page.evaluate(() => window.dispatchEvent(new Event('focus'))); await page.waitForTimeout(1200);
+    await settings(); await openSet(page, 'backup');
     const fc = page.waitForEvent('filechooser'); await page.getByRole('button', { name: 'RESTORE', exact: true }).click(); await (await fc).setFiles(zipPath); await page.waitForTimeout(900);
     const ra = await askText();
     check(gone >= 2 && /写真は \d+ 枚ですが、写真の上限まであと 1 枚です/.test(ra), `戻す写真が上限に入りきらないのに、先に知らせない（${gone}・${ra.slice(0, 160)}）`);
@@ -2164,7 +2516,7 @@ async function quotaFlow(browser) {
   await settings();
   c = await card();
   check(c.includes('100 / 5,000 枚') && c.includes('上限を外しました') && !(await page.locator('.quota-btns').count()), `買ったあとの設定がちがう（${c.slice(0, 80)}）`);
-  await page.locator('.quota-count').scrollIntoViewIfNeeded(); await snap('settings-paid', 200);
+  await snap('settings-paid', 200);
   const theirs = await rpcAs(U2, 'photo_quota');
   check(theirs?.limit === 5000 && theirs?.buyer === 'partner', `相手から見て上限が外れていない（${JSON.stringify(theirs)}）`);
   check(await upload() === 'ok', '買ったあとに 101 枚目を置けない');
@@ -2197,7 +2549,7 @@ async function quotaFlow(browser) {
   await closeAsk();
   // 相手のアカウント（同じ端末・同じ Apple ID）で復元：もう ao の購入なので「別のアカウントで使われています」。ふたりの上限も外れない
   await fake(() => { for (const p of window.__fake.purchases) { p.revoked = true; p.signed += 1; } });
-  await page.locator('button', { hasText: 'LOG OUT' }).click(); await page.waitForTimeout(700);
+  await closeSet(page); await page.locator('button', { hasText: 'LOG OUT' }).click(); await page.waitForTimeout(700);
   await signIn(page, 'haru'); await page.waitForTimeout(1500);
   await settings();
   await page.locator('.quota-btns .link').click(); await page.waitForTimeout(800);
@@ -2215,7 +2567,7 @@ async function hapticsFlow(browser) {
     const { ctx, page } = await newPage(browser, 'demo', 'ja');
     await page.goto(BASE); await page.waitForTimeout(900);
     await go(page, '#/more/settings'); await page.waitForTimeout(300);
-    check(!(await page.locator('.haptics-chips').count()), 'ブラウザなのに、設定に振動の欄が出た');
+    check(!(await page.locator('.haptics-switch').count()), 'ブラウザなのに、設定に振動の欄が出た');
     await page.goto(`${BASE}check.html`); await page.waitForTimeout(600);
     await page.locator('#haptics button[data-kind=done]').click(); await page.waitForTimeout(300);
     const said = await page.locator('#haptics .results').textContent();
@@ -2256,7 +2608,6 @@ async function hapticsFlow(browser) {
   await page.waitForTimeout(600); await felt(0);
   const card = page.locator('.cork-board .pol', { hasText: '抹茶ラテ' });
   await card.click({ delay: 600 }); f = await felt(); check(f === 'impact:MEDIUM', `ボードの長押しの振動がちがう（${f}）`);
-  await page.locator('dialog[open] .talk summary').click().catch(() => {});
   await page.locator('dialog[open] .talk input').fill('zqx ひとこと'); await page.locator('dialog[open] .talk button[type=submit]').click();
   f = await felt(600); check(f === DONE, `ひとことを送ったときの振動がちがう（${f}）`);
   await page.locator('dialog[open] .x').click(); await page.waitForTimeout(300);
@@ -2269,10 +2620,11 @@ async function hapticsFlow(browser) {
   f = await felt(); check(f === 'impact:MEDIUM,impact:LIGHT', `ボードのカードを動かしたときの振動がちがう（${f}）`);
   // 設定：はじめは ON → OFF にすると Preferences に off、どこでも振動しない → ON にすると1回ためしに振動する
   await go(page, '#/more/settings'); await page.waitForTimeout(400);
-  const pressed = () => page.locator('.haptics-chips .chip[aria-pressed=true]').textContent().catch(() => '');
+  const hapticsSwitch = page.locator('.haptics-switch[role=switch]');
+  const pressed = async () => ((await hapticsSwitch.getAttribute('aria-checked')) === 'true' ? 'ON' : 'OFF');
   check(await pressed() === 'ON', `振動の設定が、はじめから ON でない（${await pressed()}）`);
-  await page.locator('.haptics-chips').scrollIntoViewIfNeeded(); await snap('setting', 200);
-  await page.locator('.haptics-chips .chip', { hasText: 'OFF' }).click(); f = await felt();
+  await hapticsSwitch.scrollIntoViewIfNeeded(); await snap('setting', 200);
+  await hapticsSwitch.click(); f = await felt();
   check(f === '' && await pressed() === 'OFF' && await page.evaluate(() => window.__native.prefs['paratrail-haptics']) === 'off', `OFF にできない・Preferences に入らない（${f}）`);
   await go(page, '#/mood'); await page.waitForTimeout(300);
   await page.locator('#mood-add .levels button').nth(1).click(); await page.locator('#mood-add button[type=submit]').click();
@@ -2281,7 +2633,7 @@ async function hapticsFlow(browser) {
   f = await felt(); check(f === '', `OFF なのに、記念日に開いたときに振動した（${f}）`);
   await go(page, '#/more/settings'); await page.waitForTimeout(400);
   check(await pressed() === 'OFF', `開きなおすと OFF が残っていない（${await pressed()}）`);
-  await page.locator('.haptics-chips .chip', { hasText: 'ON' }).click(); f = await felt();
+  await hapticsSwitch.click(); f = await felt();
   check(f === SELECT && await page.evaluate(() => window.__native.prefs['paratrail-haptics']) === 'on', `ON にしたときに、ためしの振動がない（${f}）`);
   // check.html の「振動」：型ごとのボタンが、アプリと同じ道（haptic）でその型を呼ぶ。設定が OFF なら呼ばずに NG
   await page.goto(`${BASE}check.html`); await page.waitForTimeout(800); await felt(0);
@@ -2299,7 +2651,7 @@ async function hapticsFlow(browser) {
 }
 // 初めての人へのツアー（www/js/tour.js）と、ロード画面（index.html の #splash・js/splash.js）：
 //  開くとロード画面 → 消えてからツアー。HOME の写真 → 年表 → PLACES のタブを押す → 地図 → MOOD のタブ → グラフ → MORE のタブ → 一覧（DONE で HOME）。
-//  うしろの画面は押せない。光らせたタブだけ押せる。終える・飛ばすと二度と出ない。設定の GUIDE の TAKE THE TOUR で、もう一度（Esc・SKIP で閉じる）
+//  うしろの画面は押せない。光らせたタブだけ押せる。終える・飛ばすと二度と出ない。設定の TAKE THE TOUR で、もう一度（Esc・SKIP で閉じる）
 const tourState = (page) => page.evaluate(() => {
   const t = document.querySelector('.tour'), ring = t?.querySelector('.tour-ring')?.getBoundingClientRect();
   return t && { n: t.querySelector('.tour-n').textContent, text: t.querySelector('.tour-text').textContent,
@@ -2374,10 +2726,10 @@ async function tourFlow(browser, lang) {
   // 開きなおしても、もう出ない
   await page.reload(); await page.waitForTimeout(2000);
   check(!(await tourState(page)) && await page.locator('.tabbar').count() === 1, '終えたのに、開きなおすとまたツアーが出る');
-  // 設定の GUIDE から、もう一度（HOME にもどって、はじめから）。Esc で閉じる
+  // 設定から、もう一度（HOME にもどって、はじめから）。Esc で閉じる
   const again = async () => { await go(page, '#/more/settings'); await page.waitForTimeout(500); await page.locator('button', { hasText: 'TAKE THE TOUR' }).click(); await page.waitForTimeout(600); };
   await go(page, '#/more/settings'); await page.waitForTimeout(500);
-  check(await page.locator('.sgroup h2', { hasText: /^Guide$/ }).count() === 1, '設定に GUIDE がない');
+  check(await page.locator('.srow', { hasText: 'TAKE THE TOUR' }).count() === 1, '設定に TAKE THE TOUR がない');
   await snap('settings-guide');
   await again();
   let st = await tourState(page);
@@ -2411,10 +2763,728 @@ async function tourLiveFlow(browser) {
   await ctx.close();
 }
 
-const browser = await chromium.launch({ executablePath: CHROME, headless: true });
+// 画面に出すエラーの文（js/errors.js）と、上の行のロゴの位置。ログインあり
+//  ・サーバーやブラウザの英語の原文は画面に出さない（ログには残す）。自分で書いた文（said）はそのまま出す
+//  ・ロゴは、左の「戻る」があってもなくても画面のまんなか
+async function errorTextFlow(browser) {
+  const { ctx, page } = await newPage(browser, 'live', 'ja');
+  const check = (ok, msg) => { if (!ok) errors.push(`[error text] ${msg}`); };
+  const logo = async (where) => {
+    const off = await page.evaluate(() => { const r = document.querySelector('.nav .word')?.getBoundingClientRect(); return r ? (r.left + r.right) / 2 - document.documentElement.clientWidth / 2 : null; });
+    check(off !== null && Math.abs(off) <= 1, `${where}：ロゴがまんなかにない（ずれ ${off}px）`);
+  };
+  await page.goto(BASE); await page.waitForTimeout(1500);
+  await logo('ログイン');
+  await signIn(page); await page.waitForSelector('.tabbar', { timeout: 8000 });
+  for (const hash of ['#/map', '#/more', '#/more/like', '#/more/settings', '#/more/settings/log']) { await go(page, hash); await page.waitForTimeout(500); await logo(hash); }
+  const shown = async (make) => {
+    await page.evaluate(async (src) => {
+      const { act } = await import('/js/shell.js'), { said } = await import('/js/errors.js');
+      const e = src === 'raw' ? new Error('new row violates row-level security policy') : said('zqx自分で書いた理由');
+      await act(() => { throw e; });
+    }, make);
+    await page.waitForTimeout(300);
+    const text = await page.locator('dialog.ask').textContent();
+    await page.locator('dialog.ask .btn').click(); await page.waitForTimeout(400);
+    return text;
+  };
+  const raw = await shown('raw'), mine = await shown('said');
+  check(!raw.includes('row-level') && raw.includes('もう一度ためしてください'), `サーバーの英語の原文が画面に出た（${raw}）`);
+  check(mine.includes('zqx自分で書いた理由'), `自分で書いた理由が出ない（${mine}）`);
+  check(await page.evaluate(() => (localStorage.getItem('paratrail-log') || '').includes('row-level')), 'エラーの原文がログに残っていない');
+  await ctx.close();
+}
+
+// 下のタブ（www/js/tabs.js）：まんなかの2つを設定でえらぶ。タブにないものは MORE に入り、タブにしたものは MORE から出る。
+const tabNames = (page) => page.evaluate(() => [...document.querySelectorAll('.tabbar a')].map((a) => a.textContent + (a.classList.contains('on') ? '*' : '') + (a.classList.contains('has-new') ? '!' : '')).join(' '));
+const rowNames = (page) => page.evaluate(() => [...document.querySelectorAll('.acc > li .en')].map((e) => e.textContent).join(' '));
+// ウィジェットに渡すもの（www/js/widget.js）：1日ごとの数字と文・写真えらび・写真ごとの「出す・出さない」・サインアウトと解除で消す
+async function widgetFlow(browser) {
+  const check = (ok, msg) => { if (!ok) errors.push(`[widget] ${msg}`); };
+  const { ctx, page } = await newPage(browser, 'live', 'ja');
+  await page.addInitScript(fakeCapacitor);
+  page.setDefaultTimeout(5000);
+  const logs = []; page.on('console', (m) => logs.push(m.text()));
+  const snap = snapper(page, 'widget');
+  const W = () => page.evaluate(() => { const { summary, files, saves, turns, clears } = window.__native.widgets; return { summary, files: Object.keys(files), saves, turns, clears }; });
+  // 続けて描いたときに1回にまとめる分（1.2 秒）と、置き終わるのを待つ
+  const settle = async () => { await page.waitForTimeout(1400); await page.evaluate(async () => (await import('/js/widget.js')).widgetIdle()); };
+  const redraw = () => page.evaluate(async () => { await (await import('/js/shell.js')).refresh(); });
+  await page.goto(BASE); await page.waitForTimeout(900);
+  // それぞれちがう写真にして、出してはいけないもの（自分だけの写真・Wikipedia の写真・行きたいところ・好きなもの）も混ぜる
+  await page.evaluate(() => {
+    const f = window.__fake.tables, one = f.entries.find((e) => e.section === 'hero'), dir = one.photo.slice(0, one.photo.lastIndexOf('/'));
+    let n = 0; for (const e of f.entries) if (e.photo) e.photo = `${dir}/zqx${++n}.jpg`;
+    const add = (o) => f.entries.push({ ...f.entries[0], id: `zqx-${++n}`, title: '', body: '', date: null, more_photos: null, photo: `${dir}/zqx${n}.jpg`, ...o });
+    add({ section: 'secret', title: 'zqx秘密', photo: `secret/${dir}/zqx${n}.jpg` });
+    add({ id: 'zqx-wiki', title: 'zqx百科', photo_credit: { by: 'zqx', license: 'CC BY 4.0' } });
+  });
+  await signIn(page); await page.waitForTimeout(700); await settle();
+  let w = await W(), s = w.summary;
+  check(!!s, 'まとめを置いていない');
+  if (!s) { await ctx.close(); return; }
+  const n = Math.round((Date.UTC(2026, 10, 28) - Date.UTC(2024, 5, 28)) / 864e5), day = (d) => JSON.stringify(s.days[d]);
+  check(day('2026-11-28') === JSON.stringify({ n, say: `ふたりで${n}日`, next: '2年5ヶ月', what: '2年5ヶ月', on: '2026.11.28', left: '今日' }), `今日の分がちがう（${day('2026-11-28')}）`);
+  check(day('2026-11-29') === JSON.stringify({ n: n + 1, say: `ふたりで${n + 1}日`, next: 'クリスマスまで', what: 'クリスマス', on: '2026.12.24', left: 'あと25日' }), `あしたの分がちがう（${day('2026-11-29')}）`);
+  check(s.days['2027-06-28']?.next === '3周年' && Object.keys(s.days).length === 400 && s.start === '2024-06-28', `先の日の分がちがう（${day('2027-06-28')}）`);
+  const titles = (l) => l.map((x) => x.title).sort().join();
+  check(titles(s.random) === ',,手編みのマフラー,江ノ島の水族館', `ランダムの写真がちがう（${titles(s.random)}）`);
+  check(!s.pinned.length && /^b-[0-9a-f]{24}\.jpg$/.test(s.back || '') && w.files.length === 5 && w.files.includes(s.back), `置いた写真がちがう（${w.files.length}・${s.back}）`);
+  check(/^#[0-9A-F]{6}$/i.test(s.colors.pink) && s.colors.navy === '#16204F', '色がちがう');
+  const size = await page.evaluate(async (f) => { const b = await (await fetch(`data:image/jpeg;base64,${window.__native.widgets.files[f]}`)).blob(); return b.type + (await createImageBitmap(b)).width; }, s.back);
+  check(/^image\/jpeg\d+$/.test(size), `JPEG でない（${size}）`);
+  // 変わっていなければ、もう一度は置かない
+  await redraw(); await settle(); check((await W()).saves === w.saves, '変わっていないのに、また置いた');
+  // ランダムの写真は、アプリを開いたときに1回だけ次の組にする。画面を描いただけでは変えず、表に戻ったらもう一度
+  check(w.turns === 1 && (await W()).turns === 1, `開いたときの、写真の入れかえがちがう（${w.turns}・${(await W()).turns}）`);
+  await page.evaluate(() => window.__native.fire('resume')); await settle();
+  { const x = await W(); check(x.turns === 2 && x.saves === w.saves, `表に戻ったときの、写真の入れかえがちがう（${x.turns}・${x.saves}）`); }
+  // 写真ごとのえらび方：固定用 → 出さない
+  const idOf = (t) => page.evaluate((x) => window.__fake.tables.entries.find((e) => e.title === x).id, t);
+  const open = async (id) => { await page.evaluate(async (x) => { (await import('/js/entries.js')).openDetail(x); }, id); await page.waitForTimeout(400); };
+  await open(await idOf('江ノ島の水族館')); await page.locator('.widget-link').click(); await page.waitForTimeout(400);
+  check(await page.locator('[data-widget=auto]').getAttribute('aria-pressed') === 'true', 'はじめが「おまかせ」でない');
+  await page.locator('[data-widget=pin]').click(); await snap('sheet', 300); await settle();
+  s = (await W()).summary; check(titles(s.pinned) === '江ノ島の水族館' && s.pinned[0].date === '2024.08.11', `固定用に入らない（${titles(s.pinned)}）`);
+  await page.locator('[data-widget=hide]').click(); await settle();
+  w = await W(); s = w.summary; check(!s.pinned.length && !titles(s.random).includes('江ノ島') && w.files.length === 4, `「出さない」にしても残った（${titles(s.random)}・${w.files.length}）`);
+  await closeSet(page); await page.locator('dialog.detail .x').click(); await page.waitForTimeout(300);
+  for (const [t, what] of [['zqx百科', 'Wikipedia の写真'], ['抹茶ラテ', '好きなもの'], ['zqx秘密', '自分だけの写真']]) {
+    await open(await idOf(t)); check(!(await page.locator('.widget-link').count()), `${what}に、ウィジェットのリンクが出た`); await page.locator('dialog.detail .x').click(); await page.waitForTimeout(300);
+  }
+  // HOME の左の写真を出さないようにしたら、右の写真になる
+  const back = s.back;
+  await page.locator('.slot.a').click(); await page.waitForTimeout(400); await snap('viewer', 200);
+  await page.locator('dialog.viewer .widget-link').click(); await page.waitForTimeout(400); await page.locator('[data-widget=hide]').click(); await settle();
+  s = (await W()).summary; check(s.back && s.back !== back, `HOME の左の写真を「出さない」にしても、うしろの写真が変わらない（${s.back}・${back}・${JSON.stringify(await page.evaluate(() => localStorage.getItem('paratrail-widget')))}）`);
+  await closeSet(page); await page.locator('dialog.viewer .x').click(); await page.waitForTimeout(300);
+  // 設定の行（置き方）と、英語
+  await go(page, '#/more/settings'); await page.waitForTimeout(400); await openSet(page, 'widget'); await snap('settings', 200);
+  await openSet(page, 'lang'); await page.locator('.lowsheet .chip').nth(1).click(); await closeSet(page); await settle();
+  s = (await W()).summary; check(s.days['2026-11-29'].left === 'in 25 days' && s.days['2026-11-29'].next === 'クリスマス', `英語にしても、文が変わらない（${JSON.stringify(s.days['2026-11-29'])}）`);
+  // 写真を置けなくても、日数は出る。次のときにもう一度ためす
+  await page.evaluate(() => { const w = window.__native.widgets; w.fail = true; w.files = {}; }); await page.evaluate(() => { const e = window.__fake.tables.entries.find((x) => x.title === '手編みのマフラー'); e.title = 'zqxマフラー'; });
+  await redraw(); await settle(); w = await W();
+  check(w.summary.back === null && !w.summary.random.length && w.summary.days['2026-11-28'].n === n, '写真を置けないとき、まとめがちがう');
+  await page.evaluate(() => { window.__native.widgets.fail = false; }); await redraw(); await settle(); w = await W();
+  check(w.summary.back && titles(w.summary.random) === ',zqxマフラー', `写真を、次のときに置きなおさない（${titles(w.summary.random)}）`);
+  // サインアウトで消える（置いている途中でも残らない）。同じ人が戻ったら、また出て、「出さない」は覚えている
+  await redraw(); await page.evaluate(async () => { const { store } = await import('/js/state.js'); await store.signOut(); await (await import('/js/shell.js')).start(); }); await settle();
+  w = await W(); check(w.clears >= 1 && !w.summary && !w.files.length, `サインアウトしても残った（${w.files.length}）`);
+  await signIn(page); await page.waitForTimeout(700); await settle();
+  s = (await W()).summary; check(s && !titles(s.random).includes('江ノ島'), '戻ったら出ない・「出さない」を忘れた');
+  // 解除で消える
+  await page.evaluate(() => { window.__fake.tables.couple_members.forEach((m) => { m.left_at = '2026-11-28T00:00:00Z'; }); });
+  await redraw().catch(() => {}); await settle(); w = await W();
+  check(!w.summary && !w.files.length, '解除しても残った');
+  check(!logs.some((l) => /^widget/.test(l) && /zqx|江ノ島|マフラー|\.jpg/.test(l)), 'ログに、写真の題や名前が出た');
+  check(logs.some((l) => /^widget: \d+ photos/.test(l)), 'ログに枚数が出ていない');
+  await ctx.close();
+}
+async function tabsFlow(browser) {
+  const { ctx, page } = await newPage(browser, 'demo', 'ja');
+  await page.addInitScript(fakeCapacitor);
+  const snap = snapper(page, 'tabs');
+  const check = (ok, msg) => { if (!ok) errors.push(`[tabs] ${msg}`); };
+  const is = async (want, msg, get = tabNames) => { const got = await get(page); check(got === want, `${msg}（${got}）`); };
+  const back = () => page.locator('.nav a').textContent().catch(() => null);
+  const at = (hash) => page.evaluate((h) => location.hash === h, hash);
+  await page.goto(BASE); await page.waitForTimeout(900);
+  await is('Days* Places Mood More', 'はじめのタブがちがう');
+  await go(page, '#/more'); await page.waitForTimeout(500);
+  await is('Likes Gifts Values Dislikes Days Secret Inbox Settings', 'MORE の行がちがう', rowNames);
+  // 設定でえらぶ：先にえらんでいたほうが抜ける。書きかけの名前は消えない。Preferences にも入る
+  await go(page, '#/more/settings'); await page.waitForTimeout(500);
+  const chip = (name) => page.locator('.tab-chips .chip', { hasText: name });
+  const draft = page.locator('.lowsheet input[type=text]'), now = () => page.locator('[data-row=tabs] .sval').textContent();
+  await openSet(page, 'name'); await draft.fill('zqx書きかけ');
+  await openSet(page, 'tabs'); check(await now() === 'PLACES・MOOD', `行に、今のタブが出ない（${await now()}）`);
+  await chip('MOOD').click(); await is('Days Places Mood More*', 'もうタブにあるものを押したら、変わった');
+  await chip('LIKES').click(); await is('Days Mood Likes More*', 'LIKES をえらんでも、下のタブが変わらない');
+  check(await chip('LIKES').getAttribute('aria-pressed') === 'true' && await chip('PLACES').getAttribute('aria-pressed') === 'false', 'えらんだものの印がちがう');
+  check(await now() === 'MOOD・LIKES', `えらんでも、行の今の値が変わらない（${await now()}）`);
+  check(await page.evaluate(() => window.__native.prefs['paratrail-tabs']) === '["mood","like"]', 'えらんだタブが Preferences に入らない');
+  await snap('settings', 200);
+  await openSet(page, 'name'); check(await draft.inputValue() === 'zqx書きかけ', 'タブを変えたら、書きかけの名前が消えた');
+  await closeSet(page);
+  // MORE：LIKES が出て、PLACES が入る。PLACES の画面からは MORE へ戻れる
+  await go(page, '#/more'); await page.waitForTimeout(500);
+  await is('Gifts Values Dislikes Days Secret Places Inbox Settings', 'タブを変えたあとの MORE の行がちがう', rowNames);
+  await snap('more');
+  await page.locator('a.acc-head', { hasText: 'Places' }).click(); await page.waitForTimeout(900);
+  check(await at('#/map') && await back() === '← MORE', `タブにない PLACES から MORE に戻れない（${await back()}）`);
+  await is('Days Mood Likes More*', 'タブにない PLACES で、MORE のタブが光らない');
+  // LIKES のタブ：ボードの画面 → VIEW ALL → LIKES に戻る
+  await page.locator('.tabbar a', { hasText: 'Likes' }).click(); await page.waitForTimeout(600);
+  await is('Days Mood Likes* More', 'LIKES のタブが光らない');
+  check(await at('#/board/like') && await page.locator('.board-tab .cork-grid .pol').count() > 3 && await back() === null, 'LIKES のタブに、ボードが出ない');
+  await snap('board');
+  await page.locator('.acc-all').click(); await page.waitForTimeout(500);
+  check(await at('#/more/like') && await back() === '← LIKES', `LIKES の一覧から、タブに戻れない（${await back()}）`);
+  await is('Days Mood Likes* More', 'LIKES の一覧で、LIKES のタブが光らない');
+  await page.locator('.nav a').click(); await page.waitForTimeout(400);
+  check(await at('#/board/like'), '← LIKES で、ボードの画面にもどらない');
+  // 開きなおしても残る。ツアーは、タブになっているものだけを回る（PLACES がないので6つ）
+  await page.reload(); await page.waitForTimeout(900);
+  await is('Days Mood Likes* More', '開きなおすと、えらんだタブが残っていない');
+  await go(page, '#/more/settings'); await page.waitForTimeout(400);
+  await page.locator('button', { hasText: 'TAKE THE TOUR' }).click(); await page.waitForTimeout(700);
+  let st = await tourState(page);
+  check(st?.n === '1 / 6', `タブにない画面が、ツアーに入っている（${st?.n}）`);
+  await page.locator('.tour-btns .btn').click(); await page.waitForTimeout(400); await page.locator('.tour-btns .btn').click(); await page.waitForTimeout(500);
+  check(await ringOn(page, '.tabbar a[href="#/mood"]'), 'PLACES がないとき、ツアーが次に MOOD のタブを光らせない');
+  await page.locator('.tour-hole').click(); await page.waitForTimeout(800); st = await tourState(page);
+  check(st?.n === '4 / 6' && st.text.includes('SETTINGS でほかのタブに変えられます'), `MOOD の説明に、タブを変えられることが出ない（${JSON.stringify(st)}）`);
+  await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+  // タブから外したら、前のボードの場所は MORE の下の一覧へ。控えがおかしいときは、はじめの2つ
+  await page.evaluate(() => localStorage.setItem('paratrail-tabs', '["map","values"]'));
+  await go(page, '#/board/like'); await page.waitForTimeout(400);
+  check(await at('#/more/like') && await back() === '← MORE', 'タブから外した LIKES のボードの場所が、一覧へ行かない');
+  await go(page, '#/board/values'); await page.waitForTimeout(400);
+  await is('Days Places Values* More', 'VALUES のタブが光らない'); await snap('board-values');
+  for (const bad of ['["map"]', '["map","map"]', '["map","zqx"]', '{"0":"map"}', 'zqx']) {
+    await page.evaluate((v) => localStorage.setItem('paratrail-tabs', v), bad);
+    await go(page, '#/more'); await page.waitForTimeout(150); await go(page, '#/'); await page.waitForTimeout(250);
+    await is('Days* Places Mood More', `控えがおかしい（${bad}）のに、はじめのタブにならない`);
+  }
+  await ctx.close();
+  // NEW の点は、そのものがいる所に出る：LIKES がタブなら LIKES に、PLACES がタブになければ MORE に（行には NEW）
+  const live = await newPage(browser, 'live', 'ja');
+  await live.page.addInitScript(() => localStorage.setItem('paratrail-tabs', '["mood","like"]'));
+  await live.page.goto(BASE); await live.page.waitForTimeout(900); await signIn(live.page); await live.page.waitForSelector('.tabbar', { timeout: 8000 });
+  const add = (id, section, title) => live.page.evaluate((row) => window.__fake.partnerInsert('entries', row),
+    { id: `cccccccc-0000-4000-8000-00000000000${id}`, couple_id: C1, section, category: section === 'like' ? '食べ物' : null, title, body: '', date: null, lat: null, lng: null, photo: null, author: U2, created_at: '2026-11-28T00:30:00.000Z' });
+  await go(live.page, '#/more/settings'); await add(1, 'like', 'zqxたこ焼き'); await live.page.waitForTimeout(1500);
+  let dots = await tabNames(live.page); check(dots === 'Days Mood Likes! More*', `相手が LIKES に足したときの点がちがう（${dots}）`);
+  await add(2, 'wish', 'zqx行きたい'); await live.page.waitForTimeout(1500);
+  dots = await tabNames(live.page); check(dots === 'Days Mood Likes! More*!', `タブにない PLACES に足したときの点がちがう（${dots}）`);
+  await go(live.page, '#/more'); await live.page.waitForTimeout(500);
+  const chips = await live.page.evaluate(() => [...document.querySelectorAll('.acc > li')].filter((l) => l.querySelector('.newchip')).map((l) => l.querySelector('.en').textContent).join());
+  check(chips === 'Places', `NEW のつく行がちがう（${chips}）`);
+  await live.ctx.close();
+}
+
+// ライセンスの画面（設定のいちばん下）と、はじめの言語・地図のはじめの場所（端末に合わせる。設計書 §8.8）
+async function licenseFlow(browser, lang) {
+  const { ctx, page } = await newPage(browser, 'demo', lang);
+  const snap = snapper(page, `licenses-${lang}`);
+  const check = (ok, msg) => { if (!ok) errors.push(`[licenses ${lang}] ${msg}`); };
+  await page.goto(BASE); await page.waitForTimeout(900); await go(page, '#/more/settings'); await page.waitForTimeout(400);
+  await page.locator('.sfoot a', { hasText: 'LICENSES' }).click(); await page.waitForSelector('.lic', { timeout: 5000 });
+  const want = JSON.parse(fs.readFileSync(path.join(root, 'vendor/licenses/index.json'), 'utf8'));
+  check(await page.locator('.lic').count() === want.length, `一覧の数がちがう（${await page.locator('.lic').count()}／${want.length}）`);
+  await snap('list', 200);
+  const one = page.locator('.lic', { hasText: 'jszip' }); await one.locator('summary').click(); await page.waitForTimeout(500);
+  const text = await one.locator('.lic-text').textContent();
+  check(text.includes('Copyright (c) 2009') && !text.includes('GENERAL PUBLIC'), 'JSZip の全文（MIT だけ）が出ない');
+  await snap('open', 200);
+  check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), '長い行で、画面が横にはみ出す');
+  await page.locator('.nav a').click(); await page.waitForTimeout(300); check(page.url().endsWith('#/more/settings'), '設定に戻れない');
+  await ctx.close();
+}
+async function deviceFlow(browser) {
+  const check = (ok, msg) => { if (!ok) errors.push(`[device] ${msg}`); };
+  for (const [locale, saved, want] of [['ja-JP', '', 'ja'], ['en-US', '', 'en'], ['fr-FR', '', 'en'], ['en-US', 'ja', 'ja']]) {
+    const { ctx, page } = await newPage(browser, 'demo', 'ja', { locale, zone: 'America/New_York' });
+    if (saved) await page.addInitScript((v) => localStorage.setItem('paratrail-lang', v), saved);
+    await page.goto(BASE); await page.waitForTimeout(700);
+    check(await page.evaluate(() => document.documentElement.lang) === want, `端末が ${locale}・設定が「${saved || 'まだ'}」のとき、${want} にならない`);
+    if (locale === 'en-US' && !saved) {
+      // 場所の記録がなければ、時間帯のあたりから。1つでもあれば、そのあたりから
+      const start = () => page.evaluate(async () => (await import('/js/places.js')).startAt());
+      check(Math.abs((await start()).at.lat - 35.4872) < 0.1, `記録のあるところから始まらない（${JSON.stringify(await start())}）`);
+      await page.evaluate(() => localStorage.removeItem('paratrail-demo')); await page.reload(); await page.waitForTimeout(700);
+      check(Math.abs((await start()).at.lng + 75) < 20, `記録がないとき、端末の地域から始まらない（${JSON.stringify(await start())}）`);
+      await go(page, '#/more/settings'); await page.waitForTimeout(400);
+      check(await page.locator('.set-me').textContent() === 'You' && await page.locator('.pair-name').textContent() === 'Partner', 'お試しモードの名前が、その言語になっていない');
+    }
+    await ctx.close();
+  }
+}
+
+// PLACES と場所えらび（mapkit.js・places.js・pages/map.js）。地図は代役（fake-mapkit.js）。
+// さがしてえらんだ場所は Place ID だけを保存し、座標はどこにも残さない（Apple の規約。docs/phase3.md）
+async function mapFlow(browser, lang) {
+  const { ctx, page } = await newPage(browser, 'live', lang);
+  const snap = snapper(page, `places-${lang}`);
+  const check = (ok, msg) => { if (!ok) errors.push(`[places ${lang}] ${msg}`); };
+  const L = (ja, en) => (lang === 'en' ? en : ja);
+  const PLACES = [
+    { id: 'PZQXTOWER1', name: 'タワー', sub: '港区', lat: 35.658611, lng: 139.745411 }, { id: 'PZQXTOWER2', name: 'タワー前', sub: '港区', lat: 35.661222, lng: 139.731122 },
+    { id: null, name: 'タワー通り1丁目', sub: '港区', lat: 35.671133, lng: 139.761133 }, { id: 'PZQXFAR', name: '遠い海', sub: 'LA', lat: 34.011344, lng: -118.491344 }];
+  await page.addInitScript((p) => { window.__places = p; }, PLACES);
+  const asked = () => page.evaluate(() => (window.__mapsAsked || []).splice(0));
+  const maps = () => page.evaluate(() => (window.mapkit?.maps || []).length);
+  const view = () => page.evaluate(() => { const m = window.mapkit.maps.at(-1); return [m.center.latitude, m.center.longitude, m.cameraDistance].map((x) => +x.toFixed(3)).join(); });
+  const pins = () => page.locator('.big-map .pin-box').count();
+  const row = (title) => page.evaluate((t) => window.__fake.tables.entries.find((e) => e.title === t), title);
+  const places = async () => { await go(page, '#/'); await page.waitForTimeout(250); await go(page, '#/map'); await page.waitForTimeout(700); };
+  await page.goto(BASE); await page.waitForTimeout(900); await signIn(page); await page.waitForSelector('.tabbar', { timeout: 8000 });
+  check(!(await page.evaluate(() => !!window.mapkit)), '地図をひらく前から、Apple の地図を読んでいる');
+
+  /* トークンがとれないときは知らせて、次にひらいたら出る */
+  await page.evaluate(() => { window.__fake.failOnce = new Set(['maps-token']); });
+  await go(page, '#/map'); await page.waitForTimeout(700);
+  check((await page.locator('.big-map').textContent()).includes(L('地図を読みこめませんでした', "Couldn't load the map")), 'トークンがとれないとき、地図が出ないわけが出ない');
+  await places();
+  const first = await pins();
+  check(first > 0 && await maps() === 1, `次にひらいても、地図が出ない（ピン ${first}）`);
+  check(!(await asked()).length, 'Place ID の記録がないのに、場所を引いている');
+
+  /* 相手がさがしてえらんだ場所（Place ID だけ）：まとめて1回で引いて、ピンを出す。なくなった場所は「地図なし」 */
+  for (const [i, place_id] of ['PZQXTOWER1', 'PZQXFAR', 'PZQXGONE'].entries()) {
+    await page.evaluate((r) => window.__fake.partnerInsert('entries', r), { id: `dddddddd-0000-4000-8000-00000000000${i}`, couple_id: C1, section: 'place', category: null, title: `ID の場所${i}`, body: '', date: null, lat: null, lng: null, place_id, photo: null, author: U2, created_at: `2026-11-28T00:3${i}:00.000Z` });
+  }
+  await page.waitForTimeout(1500); await places();
+  let a = (await asked()).filter((x) => x.ids);
+  check(a.length === 1 && a[0].ids.length === 3 && a[0].lang === lang, `Place ID を、まとめて1回で引いていない（${JSON.stringify(a)}）`);
+  check(await pins() === first + 2, `引いた場所のピンが出ない（${await pins()}）`);
+  const small = (t) => page.locator('.lrow', { hasText: t }).locator('small').textContent();
+  check((await small('ID の場所2')).includes(L('地図なし', 'no pin')) && !(await small('ID の場所0')).includes(L('地図なし', 'no pin')), 'なくなった場所だけに「地図なし」が出ていない');
+  await snap('pins', 300);
+  await places(); check(!(await asked()).length, 'ひらくたびに、同じ場所を引いている');
+  // Apple のロゴとボタンは、見出しにも凡例にもかからない（隠さない決まり）
+  const box = (s) => page.locator(s).first().boundingBox();
+  const [logo, zoom, leg, head] = [await box('.big-map .mk-logo'), await box('.big-map .mk-zoom-control'), await box('.legend'), await box('.places-top > .head')];
+  check(logo.y + logo.height <= leg.y && zoom.y + zoom.height <= leg.y && zoom.y >= head.y + head.height, 'Apple のロゴかボタンが、凡例や見出しにかかっている');
+
+  /* ピンの吹き出し：ピンの上に出て、引っぱっている途中もついてくる。地図か同じピンをタップすると閉じる */
+  await page.locator('.places-top > .chips .chip.wish').click(); await page.waitForTimeout(700);
+  const pin = page.locator('.big-map .pin-box').first(), pop = page.locator('.mpop-bubble');
+  const gap = async () => { const p = await pin.boundingBox(), b = await pop.boundingBox(); return [Math.round(p.x - b.x), Math.round(p.y - b.y)].join(); };
+  await pin.click(); await page.waitForTimeout(400);
+  check(await pop.isVisible(), 'ピンをタップしても、吹き出しが出ない');
+  const g0 = await gap(), m = await box('.big-map'), y = leg.y - 60;
+  await page.mouse.move(m.x + 250, y); await page.mouse.down(); await page.mouse.move(m.x + 235, y - 12, { steps: 4 }); await page.waitForTimeout(80);
+  check(await gap() === g0, `引っぱっている途中、吹き出しがピンからずれる（${g0} → ${await gap()}）`);
+  await page.mouse.up(); await page.waitForTimeout(200);
+  check(await pop.isVisible(), '地図を動かしただけで、吹き出しが閉じた');
+  await page.mouse.click(m.x + 60, y); await page.waitForTimeout(150); check(!(await pop.isVisible()), '地図をタップしても、吹き出しが閉じない');
+  await pin.focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(150); check(await pop.isVisible(), 'ピンを Enter で押せない');
+  await pin.click(); await page.waitForTimeout(150); check(!(await pop.isVisible()), '同じピンをもう一度タップしても、閉じない');
+  // 動かしたあとは、はなれて戻っても同じところ。はなれたら地図をかたづける
+  const v0 = await view(); await go(page, '#/more'); await page.waitForTimeout(400);
+  check(await maps() === 0, `画面をはなれても、地図が残っている（${await maps()}）`);
+  await go(page, '#/map'); await page.waitForTimeout(700);
+  check(await view() === v0 && await maps() === 1, `はなれて戻ると、見ていたところが変わる（${v0} → ${await view()}）`);
+  await page.locator('.places-top > .chips .chip').first().click(); await page.waitForTimeout(500);
+
+  /* 場所えらび：書いた名前でさがす。勝手にはえらばない。えらぶと Place ID だけを保存する */
+  const add = page.locator('.addbox'), status = add.locator('[role=status]'), hit = add.locator('.geo-hit');
+  const title = async (t) => { await add.locator('.field input[type=text]').first().fill(t); };
+  const pick = async () => { await add.locator('button', { hasText: 'PICK ON MAP' }).click(); await page.waitForTimeout(700); };
+  const save = async () => { await add.locator('button[type=submit]').click(); await page.waitForTimeout(1200); };
+  const SET = L('場所をえらんであります', 'Location set');
+  await asked(); await title('タワー'); await pick();
+  a = await asked();
+  check(a.length === 1 && a[0].q === 'タワー' && !a[0].near, `書いた名前でさがしていない・広く見ているのに近くを送っている（${JSON.stringify(a)}）`);
+  check(await hit.count() === 3 && await add.locator('.pin-num').count() === 3 && await add.locator('.geo-hit.on').count() === 0 && !(await status.textContent()).includes(SET), 'さがしただけで、勝手にえらんでいる（か、候補が出ない）');
+  await snap('search', 200);
+  await add.locator('.pin-num').nth(1).click({ force: true }); await page.waitForTimeout(300);
+  check(await hit.nth(1).getAttribute('aria-pressed') === 'true' && (await status.textContent()).includes(SET), '地図の番号のピンで、えらべない');
+  await snap('picked', 200); await title('タワーの思い出'); await save();
+  let r = await row('タワーの思い出');
+  check(r?.place_id === 'PZQXTOWER2' && r.lat === null && r.lng === null, `Place ID だけを保存していない（${JSON.stringify(r)}）`);
+  check(!(await asked()).filter((x) => x.ids).length, 'えらんだばかりの場所を、もう一度引いている');
+  check(await page.locator('.big-map .pin-box', { hasText: 'タワーの思い出' }).count() === 1, 'えらんだ場所のピンが、PLACES に出ない');
+
+  /* 保存できない場所（Place ID なし）は動くだけ。タップして置くと座標を保存する。2回目は、見ているところの近くをさがす */
+  await title('自分のピン'); await pick();
+  check((await status.textContent()).includes(L('見つかりませんでした', 'Not found')), '見つからないときの文が出ない');
+  await asked(); await add.locator('.search-row input').fill('タワー通り'); await add.locator('.search-row button').click(); await page.waitForTimeout(400);
+  await hit.first().click(); await page.waitForTimeout(300);
+  const note = add.locator('.geo-note');
+  check((await note.textContent()).includes(L('「タワー通り1丁目」は、このままでは保存できません', "can't be saved as is")), 'Place ID のない場所をえらんだのに、わけが出ない');
+  check(await add.locator('.geo-hit.on, .pin-num.on, .map.pick .pin.place').count() === 0 && !(await status.textContent()).includes(SET), 'Place ID のない場所なのに、えらんだ印が付く');
+  await snap('no-id');
+  await add.locator('button[type=submit]').click(); await page.waitForTimeout(500);
+  check((await add.locator('.err').allTextContents()).join().includes(L('場所がまだ決まっていません', "isn't set yet")) && !(await row('自分のピン')), 'ピンを置いていないのに、だまって保存した');
+  await asked(); await add.locator('.search-row input').fill('タワー'); await add.locator('.search-row input').press('Enter'); await page.waitForTimeout(400);
+  a = await asked(); check(Math.abs(a[0]?.near?.lat - 35.671) < 0.05, `見ているところの近くを送っていない（${JSON.stringify(a)}）`);
+  await add.locator('.map.pick').click({ position: { x: 60, y: 60 } }); await page.waitForTimeout(300);
+  check(await add.locator('.geo-hit.on, .pin-num.on').count() === 0 && await add.locator('.pin.place').count() === 1 && (await status.textContent()).includes(SET), '地図をタップしても、置けない（か、前にえらんだ印が残る）');
+  check(await note.textContent() === '', 'ピンを置いたのに、保存できないわけが残っている');
+  await save(); r = await row('自分のピン');
+  check(r?.place_id === null && Math.abs(r.lat - 35.66) < 0.05 && Math.abs(r.lng - 139.745) < 0.05, `タップした場所の座標が保存されない（${JSON.stringify([r?.lat, r?.lng, r?.place_id])}）`);
+
+  /* なおす：前の場所が出て、CLEAR で消せる。1日の上限に届いたら、そう出る */
+  await openRow(page, 'タワーの思い出'); await page.waitForTimeout(400); await page.locator('dialog.detail[open] button', { hasText: 'EDIT' }).first().click(); await page.waitForTimeout(400);
+  const dlg = page.locator('dialog.modal[open]').last();
+  check((await dlg.locator('[role=status]').first().textContent()).includes(SET), 'なおす画面で、場所がえらんであることが出ない');
+  await dlg.locator('button', { hasText: 'PICK ON MAP' }).click(); await page.waitForTimeout(500);
+  check(await dlg.locator('.map.pick .pin.place').count() === 1, 'なおす画面の地図に、今の場所のピンが出ない');
+  await page.evaluate(() => { window.__mapsFull = true; });
+  await dlg.locator('.search-row input').fill('海'); await dlg.locator('.search-row button').click(); await page.waitForTimeout(300);
+  check((await dlg.locator('[role=status]').first().textContent()).includes(L('回数をこえました', 'search limit')), '上限に届いたことが出ない');
+  await page.evaluate(() => { window.__mapsFull = false; });
+  await dlg.locator('button', { hasText: 'CLEAR' }).click(); await submit(page); await page.waitForTimeout(1200);
+  r = await row('タワーの思い出'); check(r.place_id === null && r.lat === null, `CLEAR しても、場所が消えない（${JSON.stringify([r.place_id, r.lat])}）`);
+
+  /* 「行った！」で場所を足す：自分の「行きたいところ」でも、相手のでも、場所が残ってピンが出る */
+  for (const [who, name, i] of [[U1, '自分の行きたい', 8], [U2, '相手の行きたい', 9]]) {
+    await page.locator('dialog[open] .x').click({ timeout: 1500 }).catch(() => {}); await page.waitForTimeout(300);
+    await page.evaluate((r) => window.__fake.partnerInsert('entries', r), { id: `dddddddd-0000-4000-8000-00000000000${i}`, couple_id: C1, section: 'wish', category: null, title: name, body: '', date: null, lat: null, lng: null, place_id: null, photo: null, author: who, created_at: `2026-11-28T00:4${i}:00.000Z` });
+    await page.waitForTimeout(1500); await places();
+    await openRow(page, name); await page.waitForTimeout(400); await page.locator('dialog.detail[open] button', { hasText: 'BEEN THERE' }).click(); await page.waitForTimeout(400);
+    const went = page.locator('dialog.modal[open]').last();
+    await went.locator('button', { hasText: 'PICK ON MAP' }).click(); await page.waitForTimeout(600);
+    await went.locator('.search-row input').fill('タワー'); await went.locator('.search-row button').click(); await page.waitForTimeout(400);
+    await went.locator('.geo-hit').first().click(); await page.waitForTimeout(300);
+    await submit(page); await page.waitForTimeout(1500); r = await row(name);
+    check(r?.section === 'place' && r.place_id === 'PZQXTOWER1', `${name}：「行った！」で足した場所が残らない（${JSON.stringify([r?.section, r?.place_id, r?.lat])}）`);
+    await places(); check(await page.locator('.big-map .pin-box', { hasText: name }).count() === 1, `${name}：「行った！」のあと、ピンが出ない`);
+  }
+  /* バックアップの中の Place ID も戻る */
+  await page.locator('dialog[open] .x').click({ timeout: 1500 }).catch(() => {}); await page.waitForTimeout(300);
+  await go(page, '#/more/settings'); await page.waitForTimeout(400); await openSet(page, 'backup');
+  const file = page.waitForEvent('filechooser'); await page.locator('.lowsheet button', { hasText: 'RESTORE' }).click();
+  await (await file).setFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ moods: [], comments: [], entries: [
+    { id: 'eeeeeeee-0000-4000-8000-000000000001', couple_id: C1, author: U1, section: 'place', title: '戻した場所', body: '', date: null, category: null, lat: null, lng: null, place_id: 'PZQXTOWER1', photo: null, created_at: '2026-10-01T00:00:00.000Z' }] })) });
+  await page.waitForTimeout(500); await page.locator('dialog.ask[open] .btn').first().click(); await page.waitForTimeout(1200);
+  r = await row('戻した場所'); check(r?.place_id === 'PZQXTOWER1', `バックアップから、Place ID が戻らない（${JSON.stringify(r)}）`);
+
+  /* さがした場所の座標・住所は、端末のどこにも残さない */
+  const kept = await page.evaluate(async () => {
+    const out = [JSON.stringify({ ...localStorage }), JSON.stringify({ ...sessionStorage })];
+    for (const { name } of await indexedDB.databases()) {
+      const db = await new Promise((ok) => { const q = indexedDB.open(name); q.onsuccess = () => ok(q.result); });
+      for (const s of db.objectStoreNames) out.push(JSON.stringify(await new Promise((ok) => { const q = db.transaction(s).objectStore(s).getAll(); q.onsuccess = () => ok(q.result); })));
+      db.close();
+    }
+    return out.join(' ');
+  });
+  check(!/35\.6586|139\.7454|35\.6612|139\.7311|34\.0113|118\.4913|遠い海|zqxmaptoken/.test(kept), 'さがした場所の座標か名前（かトークン）が、端末に残っている');
+  // 出したあとで Apple に断られたら、わけを出す
+  await places(); await page.evaluate(() => window.mapkit.refuse()); await page.waitForTimeout(100);
+  check((await page.locator('.big-map').textContent()).includes(L('地図を読みこめませんでした', "Couldn't load the map")), 'Apple に断られたのに、わけが出ない');
+  await ctx.close();
+}
+
+// アプリの画面を、本物の Apple の地図で動かす（GitHub Actions の「Music check」から。ONLY=map）。
+// MAPKIT_TOKEN がなければ代役で流れるので、代役と本物が同じようにふるまうかも分かる。
+// 記録・場所さがしは代役のデータ。トークンは出さない
+async function realMapFlow(browser) {
+  const { ctx, page } = await newPage(browser, 'live', 'ja');
+  const snap = snapper(page, 'realmap');
+  const say = (s) => console.log(`[map] ${s}`);
+  const check = (ok, msg) => { say(`${ok ? 'OK' : 'NG'} ${msg}`); if (!ok) errors.push(`[map] ${msg}`); };
+  const settle = process.env.MAPKIT_TOKEN ? 3500 : 300;
+  await page.addInitScript(({ t, p }) => { window.__mapToken = t; window.__places = p; }, { t: process.env.MAPKIT_TOKEN || '', p: [
+    { id: 'PZQXTOWER1', name: 'タワー', sub: '港区', lat: 35.658611, lng: 139.745411 }, { id: 'PZQXTOWER2', name: 'タワー前', sub: '港区', lat: 35.661222, lng: 139.731122 },
+    { id: 'PZQXFAR', name: '遠い海', sub: 'LA', lat: 34.011344, lng: -118.491344 }] });
+  await page.goto(BASE); await page.waitForTimeout(900); await signIn(page); await page.waitForSelector('.tabbar', { timeout: 8000 });
+  await page.evaluate((r) => window.__fake.partnerInsert('entries', r), { id: 'dddddddd-0000-4000-8000-000000000000', couple_id: C1, section: 'place', category: null, title: 'ID の場所', body: '', date: null, lat: null, lng: null, place_id: 'PZQXFAR', photo: null, author: U2, created_at: '2026-11-28T00:30:00.000Z' });
+  await page.waitForTimeout(1200);
+  const box = (s) => page.locator(s).first().boundingBox();
+  // ピンの足もとが、地図のいう場所にあるか（いちばん大きいずれ、px）
+  const off = () => page.evaluate(() => { const m = window.mapkit.maps.at(-1); return Math.max(...m.annotations.map((a) => {
+    const r = a.element.getBoundingClientRect(), p = m.convertCoordinateToPointOnPage(a.coordinate), middle = r.height < 40;
+    return Math.hypot(r.left + r.width / 2 + scrollX - p.x, (middle ? r.top + r.height / 2 : r.bottom) + scrollY - p.y);
+  })); });
+  const inside = () => page.evaluate(() => { const b = document.querySelector('.big-map').getBoundingClientRect(), leg = document.querySelector('.legend').getBoundingClientRect().top, head = document.querySelector('.places-top > .head').getBoundingClientRect().bottom;
+    const r = [...document.querySelectorAll('.big-map .pin-box')].map((e) => e.getBoundingClientRect()); return [r.length, r.filter((x) => x.left >= b.left && x.right <= b.right && x.top >= head - 1 && x.bottom <= leg + 1).length]; });
+  await go(page, '#/map'); await page.waitForSelector('.big-map .pin-box', { timeout: 20000 }); await page.waitForTimeout(settle);
+  const [n, seen] = await inside();
+  check(n > 2 && seen === n, `ピンが全部、見えるところに入る（日本とロサンゼルス。${seen}/${n}）`);
+  check(await off() < 2, `ピンの足もとが場所と合う（ずれ ${(await off()).toFixed(1)}px）`);
+  // ロゴ・規約のリンク・ズームボタンは、この入れ物の中に出る（中身は外から読めない）。見出しにも凡例にもかからないか
+  const leg = await box('.legend'), top = await box('.places-top > .head'), ctl = await box('.big-map .mk-controls-container');
+  check(ctl.height > 100 && ctl.y >= top.y + top.height - 1 && ctl.y + ctl.height <= leg.y + 1, `ロゴとボタンの入れ物が、見出しと凡例のあいだに入る（${Math.round(ctl.y)}〜${Math.round(ctl.y + ctl.height)}／${Math.round(top.y + top.height)}〜${Math.round(leg.y)}）`);
+  await snap('all');
+  // しぼりこむと1つの場所に寄る → 吹き出し → 引っぱってもついてくる
+  await page.locator('.places-top > .chips .chip.wish').click(); await page.waitForTimeout(settle);
+  const pin = page.locator('.big-map .pin-box').first(), pop = page.locator('.mpop-bubble');
+  const gap = async () => page.evaluate(() => { const p = document.querySelector('.big-map .pin-box').getBoundingClientRect(), b = document.querySelector('.mpop-bubble').getBoundingClientRect(); return [p.x - b.x, p.y - b.y].map(Math.round); });
+  const pb = await pin.boundingBox();
+  await page.mouse.click(pb.x + pb.width / 2, pb.y + pb.height / 2); await page.waitForTimeout(500);
+  check(await pop.isVisible(), 'ピンをタップすると、吹き出しが出る');
+  await snap('bubble');
+  const g0 = await gap(), y = leg.y - 60;
+  await page.mouse.move(250, y); await page.mouse.down(); await page.mouse.move(235, y - 14, { steps: 6 }); await page.waitForTimeout(120);
+  const g1 = await gap(); check(Math.hypot(g0[0] - g1[0], g0[1] - g1[1]) <= 3 && (await pin.boundingBox()).x !== pb.x, `引っぱっている途中も、吹き出しがついてくる（${g0} → ${g1}）`);
+  await page.mouse.up(); await page.waitForTimeout(settle);
+  await page.mouse.click(60, y); await page.waitForTimeout(700); check(!(await pop.isVisible()), '地図をタップすると閉じる');
+  const view = () => page.evaluate(() => { const m = window.mapkit.maps.at(-1); return [m.center.latitude, m.center.longitude, m.cameraDistance]; });
+  const v0 = await view(); await go(page, '#/more'); await page.waitForTimeout(500);
+  check(await page.evaluate(() => window.mapkit.maps.length) === 0, '画面をはなれると、地図がかたづく');
+  await go(page, '#/map'); await page.waitForTimeout(settle); const v1 = await view();
+  check(Math.abs(v0[0] - v1[0]) < 0.002 && Math.abs(v0[1] - v1[1]) < 0.002 && Math.abs(v0[2] / v1[2] - 1) < 0.02, `戻ると、見ていたところのまま（${v0.map((x) => x.toFixed(3))} → ${v1.map((x) => x.toFixed(3))}）`);
+  // 場所えらび
+  const add = page.locator('.addbox'), status = add.locator('[role=status]');
+  await add.locator('.field input[type=text]').first().fill('タワー'); await add.locator('button', { hasText: 'PICK ON MAP' }).click(); await page.waitForTimeout(settle);
+  await add.locator('.map.pick').scrollIntoViewIfNeeded(); await page.waitForTimeout(200);
+  check(await add.locator('.pin-num').count() === 2 && await off() < 2, `候補の番号が、場所の上に出る（ずれ ${(await off()).toFixed(1)}px）`);
+  const nb = await add.locator('.pin-num').nth(1).boundingBox(); await page.mouse.click(nb.x + 13, nb.y + 13); await page.waitForTimeout(settle);
+  check((await status.textContent()).includes('場所をえらんであります') && await add.locator('.geo-hit.on').count() === 1, '番号をタップしてえらべる');
+  await snap('pick');
+  const mb = await add.locator('.map.pick').boundingBox();
+  await page.evaluate(() => { const m = window.mapkit.maps.at(-1); window.__seen = []; for (const n of ['single-tap', 'double-tap', 'long-press', 'select', 'deselect']) m.addEventListener(n, () => window.__seen.push(n)); });
+  await page.mouse.click(mb.x + 70, mb.y + 50); await page.waitForTimeout(settle);
+  say(`タップの知らせ：${await page.evaluate(() => window.__seen.join())}・${await status.textContent()}・触ったもの ${await page.evaluate(([x, y]) => document.elementsFromPoint(x, y).slice(0, 6).map((e) => `${e.tagName}.${e.className?.baseVal ?? e.className}`).join(' < '), [mb.x + 70, mb.y + 50])}`);
+  const put = await page.evaluate(() => { const e = document.querySelector('.map.pick .pin.place'); if (!e) return null; const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+  check(put && Math.hypot(put[0] - mb.x - 70, put[1] - mb.y - 50) < 2 && await add.locator('.geo-hit.on').count() === 0, `タップしたところにピンが置ける（${put?.map((x) => x.toFixed(1))}／${[mb.x + 70, mb.y + 50]}）`);
+  await ctx.close();
+}
+
+// HOME の写真を大きく見る画面：見る・変える・消す。相手の写真は消せず、変えても残る
+async function heroFlow(browser, lang) {
+  const { ctx, page } = await newPage(browser, 'live', lang);
+  const snap = snapper(page, `hero-${lang}`);
+  const check = (ok, msg) => { if (!ok) errors.push(`[hero ${lang}] ${msg}`); };
+  const IMG = path.join(root, 'assets/tulip-pink.webp');
+  await page.goto(BASE); await page.waitForTimeout(900); await signIn(page); await page.waitForSelector('.home .slot.a.has', { timeout: 8000 });
+  const dlg = page.locator('dialog.viewer[open]'), btn = (t) => dlg.locator('.btn', { hasText: t }), confirm = page.locator('dialog.ask[open]');
+  const db = () => page.evaluate(() => ({ rows: window.__fake.tables.entries.filter((e) => e.section === 'hero'), uploads: window.__fake.uploads }));
+  const of = async (k, who) => (await db()).rows.filter((e) => e.category === k && e.author === who);
+  const open = async (k) => { await page.locator(`.slot.${k}`).click(); await page.waitForTimeout(400); };
+  const put = async (click) => { const fc = page.waitForEvent('filechooser'); await click(); await (await fc).setFiles(IMG); await page.waitForTimeout(700);
+    await page.locator('dialog[open]').last().locator('button', { hasText: 'DONE' }).click(); await page.waitForTimeout(1200); };
+  let picks = 0; page.on('filechooser', () => { picks++; });
+  // 自分の写真：押したら大きく出るだけ（写真選びは出ない）。変える・消すができる
+  await open('a'); await snap('mine');
+  check(await dlg.count() === 1 && picks === 0, '写真を押したら、大きく見る画面にならない');
+  check((await dlg.textContent()).includes('ao') && await btn('CHANGE').count() === 1 && await btn('DELETE').count() === 1, '自分の写真の画面がちがう');
+  const fits = () => page.evaluate(() => { const d = document.querySelector('dialog.viewer'); return d.scrollWidth <= innerWidth && d.scrollHeight <= innerHeight; });
+  check(await fits(), '大きく見る画面が、画面に入りきらない');
+  check((await dlg.textContent()) === (lang === 'en' ? '×Added by aoCHANGEDELETE' : '×aoが入れた写真CHANGEDELETE'), `自分の写真の画面に、よけいな字がある（${await dlg.textContent()}）`);
+  const x = await dlg.locator('.x').boundingBox(); check(x.width >= 44 && x.height >= 44, `× が小さい（${x.width}×${x.height}）`);
+  await page.setViewportSize({ width: 320, height: 568 }); await page.waitForTimeout(200); check(await fits(), '小さい画面で、大きく見る画面が入りきらない');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await btn('CHANGE').click(); await page.waitForTimeout(400);
+  check(picks === 1 && await dlg.count() === 1, 'CHANGE で写真選びにならない（やめたら、大きく見る画面のまま）');
+  await btn('DELETE').click(); await page.waitForTimeout(400); await confirm.locator('.btn.ghost').click(); await page.waitForTimeout(400);
+  check((await of('a', U1)).length === 1 && await dlg.count() === 1, '消すのをやめたのに、消えた・閉じた');
+  await dlg.locator('.x').click(); await page.waitForTimeout(400); check(await dlg.count() === 0, '× で閉じない');
+  // 相手の写真：消すボタンがない。変えても相手の写真は残る
+  await open('b'); await snap('partner');
+  check((await dlg.textContent()).includes('haru') && await btn('DELETE').count() === 0 && await dlg.locator('.viewer-note').count() === 1, '相手の写真の画面がちがう');
+  await put(() => btn('CHANGE').click());
+  check(await dlg.count() === 0 && (await of('b', U2)).length === 1 && (await of('b', U1)).length === 1, '変えたあと、相手の写真が残っていない・画面が閉じない');
+  // 自分の写真を消す：保存先の写真も消えて、相手の写真がまた出る
+  const mine = (await of('b', U1))[0]?.photo;
+  check(!!mine && (await db()).uploads.includes(mine), '変えた写真が送られていない');
+  await open('b'); await btn('DELETE').click(); await page.waitForTimeout(400);
+  check((await confirm.textContent()).includes('haru'), '消す前に、相手の写真がまた出ることを知らせない'); await snap('confirm');
+  await confirm.locator('.btn.danger').click(); await page.waitForTimeout(1200);
+  check(await dlg.count() === 0 && (await of('b', U1)).length === 0 && !(await db()).uploads.includes(mine), '消した写真が残っている');
+  await open('b'); check((await dlg.textContent()).includes('haru') && await btn('DELETE').count() === 0, '自分の写真を消しても、相手の写真にもどらない');
+  await page.keyboard.press('Escape'); await page.waitForTimeout(400); check(await dlg.count() === 0, 'Esc で閉じない');
+  // 見ているあいだに相手が入れても、見ている写真は変わらない（開いているあいだは描きなおさない決まり）。閉じると、相手の写真になる
+  await open('a');
+  await page.evaluate((row) => window.__fake.partnerInsert('entries', row), { id: 'cccccccc-0000-4000-8000-000000000009', couple_id: C1, section: 'hero', category: 'a', title: '', body: '', date: null, lat: null, lng: null, photo: `${C1}/${U2}/q.jpg`, author: U2, created_at: '2026-11-28T00:30:00.000Z' });
+  await page.waitForTimeout(1000); await dlg.locator('.x').click();
+  check(await page.waitForSelector('.slot.a.is-new', { timeout: 8000 }).then(() => true, () => false), '相手が入れた写真に、NEW がつかない');
+  await open('a'); check((await dlg.textContent()).includes('haru') && await btn('DELETE').count() === 0, '相手が入れた写真に変わらない');
+  await dlg.locator('.x').click(); await page.waitForTimeout(400);
+  // 空の枠：今までどおり、すぐ写真選び
+  await page.evaluate((id) => { const f = window.__fake, t = f.tables; t.entries = t.entries.filter((e) => e.section !== 'hero'); f.emit('entries', { id, couple_id: t.couples[0].id }, 'delete'); }, 'x');
+  await page.waitForSelector('.slot.a:not(.has)', { timeout: 8000 }); const n = picks;
+  await open('a'); check(picks === n + 1 && await dlg.count() === 0, '空の枠を押しても、写真選びにならない');
+  await ctx.close();
+}
+
+// 一覧のカード（LIKES・GIFTS・DISLIKES・SECRET）：見るだけの形。押すと詳細がひらき、直す・消す・コメントはその中
+async function cardsFlow(browser) {
+  const { ctx, page } = await newPage(browser, 'live', 'ja');
+  const snap = snapper(page, 'cards');
+  const check = (ok, msg) => { if (!ok) errors.push(`[cards] ${msg}`); };
+  await page.goto(BASE); await page.waitForTimeout(900); await signIn(page); await page.waitForSelector('.tabbar', { timeout: 8000 });
+  const card = (t) => page.locator('.card', { hasText: t }), dlg = page.locator('dialog.detail[open]');
+  await page.evaluate(([U2, C1, U1]) => { const e = window.__fake.tables.entries, base = { body: '', date: null, lat: null, lng: null, photo: null, couple_id: C1, created_at: '2026-11-28T00:20:00.000Z' };
+    e.push({ ...base, id: 'dddddddd-0000-4000-8000-000000000001', section: 'like', category: '食べ物', title: 'zqx相手の', author: U2 }, { ...base, id: 'dddddddd-0000-4000-8000-000000000002', section: 'like', category: '食べ物', title: 'zqx自分の', author: U1 },
+      { ...base, id: 'dddddddd-0000-4000-8000-000000000003', section: 'secret', category: null, title: '', photo: `${C1}/${U1}/p.jpg`, author: U1, created_at: '2026-11-28T00:21:00.000Z' });
+    window.__fake.emit('entries', { id: 'x', couple_id: C1 }); }, [U2, C1, U1]);
+  await page.waitForTimeout(1200);
+  for (const k of ['like', 'gift', 'dislike', 'secret']) {
+    await go(page, `#/more/${k}`); await page.waitForTimeout(500);
+    const r = await page.evaluate(() => ({ cards: document.querySelectorAll('.card').length, extra: [...document.querySelectorAll('.card button, .card details')].filter((b) => !b.matches('.card-open') && !b.closest('.song')).length, open: document.querySelectorAll('.card > .card-open').length }));
+    check(r.cards > 0 && r.extra === 0 && r.open === r.cards, `${k} の一覧に、よけいなボタンがある（${JSON.stringify(r)}）`);
+    await snap(k);
+  }
+  // 名前のない SECRET もひらける。ひとことの欄はない
+  await page.locator('.card-open').first().click(); await page.waitForTimeout(400);
+  check(await dlg.locator('.dtitle').count() === 0 && await dlg.locator('.talk').count() === 0 && await dlg.locator('button', { hasText: 'DELETE' }).count() === 1, '名前のない SECRET の詳細がちがう');
+  await closeCard(page);
+  // 相手の記録：直す・消すはない。ひとことはすぐ書けて、数がカードに出る（0 のときは出ない）
+  await go(page, '#/more/like'); await page.waitForTimeout(500);
+  check(await card('zqx相手の').locator('.card-talk').count() === 0, 'ひとことがないのに、数が出ている');
+  await openCard(page, 'zqx相手の');
+  check(await dlg.locator('button', { hasText: /EDIT|DELETE|ADD PHOTO/ }).count() === 0, '相手の記録に、直す・消すが出ている');
+  await dlg.locator('.talk input').fill('zqxいいね'); await dlg.locator('.talk button[type=submit]').click(); await page.waitForTimeout(900); await snap('detail');
+  await closeCard(page);
+  check(await card('zqx相手の').locator('.card-talk').textContent() === '1' && await card('zqx相手の').locator('.card-talk').getAttribute('aria-label') === 'ひとこと 1件', 'ひとことの数がカードに出ない');
+  // カードのどこを押してもひらく（字の上・下の数の上）。曲の再生は、詳細をひらかない
+  const at = await card('zqx相手の').locator('.card-talk svg').boundingBox(); await page.mouse.click(at.x + 5, at.y + 5); await page.waitForTimeout(400);
+  check(await dlg.count() === 1, 'カードの下のほうを押しても、ひらかない'); await closeCard(page);
+  await card('Wonderwall').locator('.song button').first().click(); await page.waitForTimeout(400);
+  check(await page.locator('dialog.modal[open] .song-pick').count() === 1 && await dlg.count() === 0, '曲の PICK A SONG を押しても、えらぶ画面がひらかない');
+  await page.locator('dialog.modal[open] .x').click(); await page.waitForTimeout(350);
+  // 自分の記録：写真を足す・直す・消すは詳細の中。消したら詳細も閉じる
+  await openCard(page, 'zqx自分の'); check(await dlg.locator('button', { hasText: /^(ADD PHOTO|EDIT|DELETE)$/ }).count() === 3, '自分の記録の詳細に、写真を足す・直す・消すがそろっていない'); await snap('mine');
+  await dlg.locator('button', { hasText: 'DELETE' }).click(); await page.waitForTimeout(400); await page.locator('dialog.ask[open] .btn.danger').click(); await page.waitForTimeout(1200);
+  check(await dlg.count() === 0 && await card('zqx自分の').count() === 0, '消したのに、詳細か一覧に残っている');
+  await ctx.close();
+}
+
+// 曲（設計書 §8.4、docs/phase3.md の 9）：アプリの中（代役の MusicPlugin）と、ブラウザ（流せない）
+async function songFlow(browser) {
+  const { ctx, page } = await newPage(browser, 'live', 'ja');
+  await page.addInitScript(fakeCapacitor);
+  const snap = snapper(page, 'song-ja');
+  const check = (ok, msg) => { if (!ok) errors.push(`[song] ${msg}`); };
+  const dlg = page.locator('dialog[open]:not(.ask)');
+  const played = () => page.evaluate(() => window.__native.music.calls.splice(0).join());
+  const asked = () => page.evaluate(() => (window.__musicAsked || []).splice(0));
+  const saved = (t) => page.evaluate((t) => window.__fake.tables.entries.find((e) => e.title === t)?.song, t);
+  const music = (o) => page.evaluate((o) => Object.assign(window.__native.music, o), o);
+  const state = (o) => page.evaluate((o) => window.__native.music.state(o), o);
+  const told = async () => { const t = await page.locator('dialog.ask[open]').textContent({ timeout: 1500 }).catch(() => ''); if (t) await page.locator('dialog.ask[open] .btn').first().click(); await page.waitForTimeout(300); return t; };
+  const close = async () => { await page.locator('dialog[open] .x').click(); await page.waitForTimeout(300); };
+  await page.goto(BASE); await page.waitForTimeout(900); await signIn(page); await page.waitForTimeout(1200);
+  await page.evaluate(([C1, U1]) => { const base = { section: 'like', category: '曲', body: '', date: null, lat: null, lng: null, photo: null, couple_id: C1, author: U1, created_at: '2026-11-28T00:20:00.000Z' };
+    const old = (id, name) => ({ id, name, artist: 'Oasis', art: 'https://img.example/old.jpg', preview: 'https://audio.example/old.m4a', url: 'https://music.apple.com/x', from: 'Apple Music' });
+    window.__fake.tables.entries.push({ ...base, id: 'eeeeeeee-0000-4000-8000-000000000001', title: 'zqx前の', song: old(2, 'Wonderwall (Live)') },
+      { ...base, id: 'eeeeeeee-0000-4000-8000-000000000002', title: 'zqx予備', song: { ...old(77, 'Zqx Deezer'), from: 'Deezer' } },
+      { ...base, id: 'eeeeeeee-0000-4000-8000-000000000003', title: 'zqxほかの国', song: { provider: 'apple', id: '4', name: 'Elsewhere', artist: 'Zqx', url: 'https://music.apple.com/us/song/4', sf: 'us' } });
+    window.__fake.emit('entries', { id: 'x', couple_id: C1 }); }, [C1, U1]);
+  await page.waitForTimeout(1200);
+  // 一覧：4つのカードの曲を、1回でまとめて引く。前の形（Apple Music）は番号で引ける。Deezer のもの・えらんでいないものは引かない
+  await go(page, '#/more/like'); await page.waitForTimeout(900);
+  const a1 = await asked();
+  check(a1.length === 1 && a1[0].sf === 'jp' && [...a1[0].ids].sort().join() === '2,4', `一覧の曲の引き方がちがう（${JSON.stringify(a1)}）`);
+  const inCard = (t) => page.locator('.card', { hasText: t }).locator('.song');
+  check(await inCard('zqx前の').locator('img').getAttribute('src') === 'https://img.example/b/600x600bb.jpg', '前の形の曲に、引いたジャケットが出ない');
+  check(await inCard('zqxほかの国').locator('.song-btn, img').count() === 0 && (await inCard('zqxほかの国').textContent()).includes('この国の'), 'この国で聴けない曲に、再生かジャケットが出ている');
+  check(await inCard('zqx予備').locator('button').textContent() === 'PICK A SONG', 'Deezer の曲に PICK A SONG が出ない');
+  await snap('list');
+  // 試聴：流す → 進む → 止める → 続き → 終わる。押しただけでは許可を聞かない
+  const btn = inCard('zqx前の').locator('.song-btn');
+  await btn.click(); await page.waitForTimeout(300);
+  check(await played() === 'play:2:url' && await btn.evaluate((b) => b.classList.contains('on')), '▶ で試聴が流れない');
+  await state({ time: 15, duration: 30 });
+  check(await inCard('zqx前の').locator('.song-bar i').evaluate((b) => b.style.width) === '50%', '進みぐあいの線が出ない');
+  await btn.click(); await page.waitForTimeout(200); await btn.click(); await page.waitForTimeout(200);
+  check(await played() === 'pause,resume', '止める・続きから、がちがう');
+  await state({ playing: false, ended: true }); await page.waitForTimeout(100);
+  check(!await btn.evaluate((b) => b.classList.contains('on')), '終わったのに、流れている見た目のまま');
+  // 全曲：許可の窓 → 断った・契約がない・契約がある
+  const full = inCard('zqx前の').locator('button', { hasText: 'FULL SONG' });
+  await music({ after: { auth: 'authorized', full: true, region: 'us' } });
+  await full.click(); await page.waitForTimeout(400);
+  check(await played() === 'connect' && await full.isHidden() && (await inCard('zqx前の').textContent()).includes('全曲'), '許可したのに、全曲にならない');
+  await asked(); await btn.click(); await page.waitForTimeout(300);
+  const a2 = await asked();
+  check(await played() === 'play:2:url' && a2[0]?.sf === 'us', `全曲：国を取りなおしていない（${JSON.stringify(a2)}）`);
+  await state({ time: 60, duration: 240 });
+  // 画面をはなれても、同じ曲の続き。別の曲を押したら入れかわる。流せない・試聴がないときは知らせる
+  await music({ status: { auth: 'authorized', full: false, region: 'jp' }, fail: 'FAILED' });
+  await state({ playing: false, ended: true }); await btn.click();
+  check((await told()).includes('流せませんでした'), '流せなかったのに、知らせがない');
+  await music({ fail: null }); await played();
+  // 曲をえらぶ：さがす → 試聴 → PICK → 保存。ID と曲名だけが入る（ジャケット・試聴の URL は入らない）。写真の候補にもならない
+  await asked(); await inCard('zqx予備').locator('button').click(); await page.waitForTimeout(400);
+  await dlg.locator('.song-q').fill('Wonderwall'); await page.waitForTimeout(1100); await snap('pick');
+  const rows = dlg.locator('.song-row');
+  check(await rows.count() === 3 && await rows.first().locator('img').count() === 1, `候補がちがう（${await rows.count()}）`);
+  await rows.nth(2).locator('.song-btn').click();
+  check((await told()).includes('試聴がありません'), '試聴のない曲で、知らせがない');
+  await rows.first().locator('.song-btn').click(); await page.waitForTimeout(300); await played();
+  await rows.first().locator('.song-choose').click(); await page.waitForTimeout(400);
+  check((await played()).includes('stop'), 'えらんだのに、試聴が止まらない');
+  const arts = await dlg.locator('img[src*="img.example"]:visible').evaluateAll((l) => l.map((x) => x.closest('.song-chosen') ? 'song' : x.parentElement.className));
+  check(arts.join() === 'song', `ジャケットが写真の候補に出ている（${arts}）`); await snap('picked');
+  await submit(page); await page.waitForTimeout(900);
+  const row = await saved('zqx予備');
+  check(JSON.stringify(row) === JSON.stringify({ provider: 'apple', id: '1', name: 'Wonderwall', artist: 'Oasis', url: 'https://music.apple.com/jp/song/1', sf: 'us' }), `保存した中身がちがう（${JSON.stringify(row)}）`);
+  // 上限に届いた・つながらない
+  await inCard('Wonderwall Oasis').locator('button', { hasText: 'PICK A SONG' }).click(); await page.waitForTimeout(400);
+  await page.evaluate(() => { window.__musicFull = true; });
+  await dlg.locator('.song-q').fill('Wonderwall x'); await page.waitForTimeout(1000);
+  check((await dlg.locator('.song-status').textContent()).includes('回数'), '上限に届いたときの字がちがう');
+  await page.evaluate(() => { window.__musicFull = false; });
+  // ためし聴きしたまま閉じたら止まる
+  await dlg.locator('.song-q').fill('Wonderwall'); await page.waitForTimeout(1000);
+  await rows.first().locator('.song-btn').click(); await page.waitForTimeout(300);
+  check(await played() === 'play:1:url', '前に閉じた曲えらびのせいで、ためし聴きが止まる');
+  await close(); await state({ time: 3, duration: 30 }); await page.waitForTimeout(100);
+  { const p = await played(); check(p === 'stop', `閉じたのに、ためし聴きが止まらない（${p}）`); }
+  // 詳細
+  await openCard(page, 'zqx予備'); await page.waitForTimeout(400); check(await dlg.locator('.song-btn').count() === 1, '詳細に再生が出ない'); await snap('detail'); await close();
+  // ボードの小さなボタン：詳細はひらかない
+  await go(page, '#/more'); await page.waitForTimeout(300);
+  for (const b of await page.locator('button.acc-head').all()) await b.click();
+  await page.waitForTimeout(700); await played();
+  await page.locator('.cork-board .pol', { hasText: 'zqx前の' }).locator('.song-play').click(); await page.waitForTimeout(400);
+  check((await played()).startsWith('play:2') && await dlg.count() === 0, 'ボードの再生がちがう'); await snap('board');
+  await ctx.close();
+  // ブラウザ：流せないので、ボタンもジャケットも出さない（リンクだけ）
+  const b = await newPage(browser, 'live', 'en', { locale: 'en-US' });
+  await b.page.goto(BASE); await b.page.waitForTimeout(900); await signIn(b.page); await b.page.waitForTimeout(1200);
+  await b.page.evaluate(() => { const e = window.__fake.tables.entries.find((x) => x.title === 'Wonderwall Oasis'); e.song = { provider: 'apple', id: '1', name: 'Wonderwall', artist: 'Oasis', url: 'https://music.apple.com/jp/song/1' }; window.__fake.emit('entries', { id: 'x', couple_id: e.couple_id }); });
+  await b.page.waitForTimeout(1000); await go(b.page, '#/more/like'); await b.page.waitForTimeout(700);
+  const s = b.page.locator('.card', { hasText: 'Wonderwall Oasis' }).locator('.song');
+  check(await s.locator('button, img').count() === 0 && await s.locator('a').count() === 3, 'ブラウザなのに、再生かジャケットが出ている');
+  await snapper(b.page, 'song-en')('browser');
+  await b.ctx.close();
+}
+
+// ボード（js/cork.js）：動かしたことのあるボードに足したカードが、前からあるカードの下に隠れない。前からのカードも動かない
+async function corkFlow(browser) {
+  const { ctx, page } = await newPage(browser, 'demo', 'ja');
+  const snap = snapper(page, 'cork');
+  await page.addInitScript(() => localStorage.setItem('paratrail-tabs', '["mood","like"]'));   // LIKES のボードをタブに出す
+  // 読みこみなおしても、足したものの ID が重ならないように（ふだんの代役は 1 から数えなおす）
+  await page.addInitScript(() => { crypto.randomUUID = () => { const n = +(sessionStorage.getItem('__n') || 0) + 1; sessionStorage.setItem('__n', n); return `99999999-0000-4000-8000-${String(n).padStart(12, '0')}`; }; });
+  const check = (ok, msg) => { if (!ok) errors.push(`[cork] ${msg}`); };
+  const pol = (t) => page.locator('.cork-board .pol', { hasText: t });
+  const open = async () => { await go(page, '#/board/like'); await page.waitForTimeout(900); };
+  // どのカードも、見えている面積の8割より多くが、ほかのカードに隠れていない（点をならべて、いちばん上がだれかを見る）
+  const seen = () => page.evaluate(() => { scrollTo(0, 0); return Object.fromEntries([...document.querySelectorAll('.cork-board .pol')].map((el) => {
+    el.scrollIntoView({ block: 'center', inline: 'center' });
+    const r = el.getBoundingClientRect(); let mine = 0, n = 0;
+    for (let i = 1; i < 10; i++) for (let j = 1; j < 10; j++) { const top = document.elementFromPoint(r.left + (r.width * i) / 10, r.top + (r.height * j) / 10); if (!top?.closest('.cork-board')) continue; n++; if (el.contains(top)) mine++; }
+    return [el.querySelector('b').textContent, n ? Math.round((mine / n) * 100) : 0];
+  })); });
+  const spots = () => page.evaluate(() => { const g = document.querySelector('.cork-grid').getBoundingClientRect(); return Object.fromEntries([...document.querySelectorAll('.cork-board .pol')].map((el) => { const r = el.getBoundingClientRect(); return [el.querySelector('b').textContent, [r.left - g.left, r.top - g.top].map(Math.round)]; })); });
+  const drag = async (t, dx, dy) => {
+    await pol(t).scrollIntoViewIfNeeded(); await pol(t).click(); await page.waitForTimeout(250);
+    const b = await pol(t).boundingBox(), [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
+    await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx, y + dy, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(150);
+    await page.locator('.cork-bar .done').click(); await page.waitForTimeout(150);
+  };
+  const add = async (title) => { await page.locator('.btn', { hasText: '+ ADD' }).first().click(); await page.waitForTimeout(400); await fillForm(page, { title, chip: '食べ物' }); await submit(page); await page.waitForTimeout(1000); };
+  const still = (a, b) => Object.keys(a).filter((k) => !b[k] || Math.hypot(a[k][0] - b[k][0], a[k][1] - b[k][1]) > 3);
+  await page.goto(BASE); await page.waitForTimeout(900); await open();
+  // 何も動かしていないボードは、今までどおり：新しいものが左上
+  await add('zqx一つめ');
+  const first = await spots();
+  check(first['zqx一つめ'][0] < 20 && first['zqx一つめ'][1] < 20, `動かしていないボードで、新しいカードが左上でない（${first['zqx一つめ']}）`);
+  // 1枚動かしてから足す：左上は空いていない → 隠れないところへ。ほかは動かない。開きなおしても同じ
+  await drag('zqx一つめ', 25, 30);
+  const before = await spots();
+  await add('zqx二つめ'); await add('zqx三つめ');
+  const after = await spots(), s1 = await seen();
+  check(!still(before, after).length, `足したら、前からあるカードが動いた（${still(before, after)}）`);
+  check(s1['zqx二つめ'] >= 85 && s1['zqx三つめ'] >= 85, `足したカードが隠れている（${JSON.stringify(s1)}）`); await snap('added');
+  await page.reload(); await page.waitForTimeout(900); await open();
+  check(!still(after, await spots()).length, '開きなおすと、場所が変わる');
+  // 前の版で覚えた並び（動かしたカードだけ覚えている）に、隠れているカードがあっても、出てくる
+  await page.evaluate(() => { const l = JSON.parse(localStorage.getItem('paratrail-cork')), k = Object.keys(l.like); const big = k[0];
+    localStorage.setItem('paratrail-cork', JSON.stringify({ like: { [big]: { x: 0, y: 0, k: 2, z: 5 } } })); });
+  await page.reload(); await page.waitForTimeout(900); await open();
+  const s2 = await seen(); check(Object.values(s2).every((v) => v >= 80), `前の版の並びで、隠れているカードがある（${JSON.stringify(s2)}）`); await snap('old-layout');
+  // 段の数を決めたボード（右へ伸びる）
+  await page.evaluate(() => { localStorage.setItem('paratrail-board', JSON.stringify({ sizes: { like: { w: 1, rows: 2 } } })); localStorage.removeItem('paratrail-cork'); });
+  await page.reload(); await page.waitForTimeout(900); await open();
+  await drag('zqx三つめ', 20, 10); await add('zqx四つめ');
+  const s3 = await seen(); check(s3['zqx四つめ'] >= 85, `段を決めたボードで、足したカードが隠れている（${JSON.stringify(s3)}）`); await snap('rows');
+  await ctx.close();
+}
+
+const browser = await chromium.launch({ executablePath: CHROME, headless: true, args: process.env.MAPKIT_TOKEN ? ['--enable-unsafe-swiftshader'] : [] });
 let closed = true;
 try {
-  const only = process.env.ONLY || 'ja,en,live,native,boot';
+  const only = process.env.ONLY || 'ja,en,live,native,boot';   // map：地図だけ。本物の Apple の地図でも流せる（realMapFlow）
   // FLOWS=pairFlow,welcomeFlow：名前の流れだけ（ONLY のなかで）。わざと壊したコードで1つだけ流すときに
   const FLOWS = process.env.FLOWS?.split(',');
   const pick = (group, name, fn) => only.includes(group) && (!FLOWS || FLOWS.includes(name)) && fn;
@@ -2423,8 +3493,14 @@ try {
     pick('live', 'appleFlow', () => appleFlow(browser)), pick('live', 'welcomeFlow', () => welcomeFlow(browser)), pick('live', 'welcomeEnFlow', () => welcomeEnFlow(browser)),
     pick('live', 'pairFlow', () => pairFlow(browser)), pick('live', 'pairEnFlow', () => pairEnFlow(browser)), pick('live', 'dateLaterFlow', () => dateLaterFlow(browser)), pick('boot', 'bootFlow', () => bootFlow(browser)),
     pick('native', 'nativeFlow', () => nativeFlow(browser)), pick('native', 'nativeWelcomeFlow', () => nativeWelcomeFlow(browser)),
-    pick('native', 'hapticsFlow', () => hapticsFlow(browser)), pick('native', 'quotaFlow', () => quotaFlow(browser)),
-    pick('ja', 'tourFlow', () => tourFlow(browser, 'ja')), pick('en', 'tourFlow', () => tourFlow(browser, 'en')), pick('live', 'tourLiveFlow', () => tourLiveFlow(browser))].filter(Boolean)) {
+    pick('ja', 'corkFlow', () => corkFlow(browser)), pick('native', 'hapticsFlow', () => hapticsFlow(browser)), pick('native', 'quotaFlow', () => quotaFlow(browser)), pick('native', 'inboxFlow', () => inboxFlow(browser)), pick('native', 'widgetFlow', () => widgetFlow(browser)), pick('native', 'notifyFlow', () => notifyFlow(browser)), pick('native', 'tabsFlow', () => tabsFlow(browser)),
+    pick('ja', 'creditFlow', () => creditFlow(browser, 'ja')), pick('en', 'creditFlow', () => creditFlow(browser, 'en')),
+    pick('ja', 'tourFlow', () => tourFlow(browser, 'ja')), pick('en', 'tourFlow', () => tourFlow(browser, 'en')), pick('live', 'tourLiveFlow', () => tourLiveFlow(browser)),
+    pick('live', 'errorTextFlow', () => errorTextFlow(browser)), pick('live', 'cardsFlow', () => cardsFlow(browser)), pick('live', 'heroFlow', () => heroFlow(browser, 'ja')), pick('live', 'heroFlow', () => heroFlow(browser, 'en')),
+    pick('map', 'realMapFlow', () => realMapFlow(browser)), pick('ja', 'licenseFlow', () => licenseFlow(browser, 'ja')), pick('en', 'licenseFlow', () => licenseFlow(browser, 'en')),
+    pick('en', 'deviceFlow', () => deviceFlow(browser)),
+    pick('live', 'songFlow', () => songFlow(browser)),
+    pick('live', 'mapFlow', () => mapFlow(browser, 'ja')), pick('live', 'mapFlow', () => mapFlow(browser, 'en'))].filter(Boolean)) {
     try { await f(); } catch (e) { errors.push(`FLOW FAILED: ${e.message.split('\n')[0]}`); if (process.env.STACK) console.log(e.stack); }
   }
 } finally {

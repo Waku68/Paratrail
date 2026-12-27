@@ -1,0 +1,134 @@
+[
+ {
+  "name": "@capacitor/app",
+  "version": "9.0.2",
+  "license": "MIT",
+  "file": "@capacitor__app.txt"
+ },
+ {
+  "name": "@capacitor/core",
+  "version": "9.0.0",
+  "license": "MIT",
+  "file": "@capacitor__core.txt"
+ },
+ {
+  "name": "@capacitor/filesystem",
+  "version": "9.0.0",
+  "license": "MIT",
+  "file": "@capacitor__filesystem.txt"
+ },
+ {
+  "name": "@capacitor/haptics",
+  "version": "9.0.0",
+  "license": "MIT",
+  "file": "@capacitor__haptics.txt"
+ },
+ {
+  "name": "@capacitor/ios",
+  "version": "9.0.0",
+  "license": "MIT",
+  "file": "@capacitor__ios.txt"
+ },
+ {
+  "name": "@capacitor/preferences",
+  "version": "9.0.2",
+  "license": "MIT",
+  "file": "@capacitor__preferences.txt"
+ },
+ {
+  "name": "@capacitor/push-notifications",
+  "version": "9.0.2",
+  "license": "MIT",
+  "file": "@capacitor__push-notifications.txt"
+ },
+ {
+  "name": "@capacitor/share",
+  "version": "9.0.2",
+  "license": "MIT",
+  "file": "@capacitor__share.txt"
+ },
+ {
+  "name": "@supabase/auth-js",
+  "version": "2.119.0",
+  "license": "MIT",
+  "file": "@supabase__auth-js.txt"
+ },
+ {
+  "name": "@supabase/functions-js",
+  "version": "2.119.0",
+  "license": "MIT",
+  "file": "@supabase__functions-js.txt"
+ },
+ {
+  "name": "@supabase/phoenix",
+  "version": "0.4.5",
+  "license": "MIT",
+  "file": "@supabase__phoenix.txt"
+ },
+ {
+  "name": "@supabase/postgrest-js",
+  "version": "2.119.0",
+  "license": "MIT",
+  "file": "@supabase__postgrest-js.txt"
+ },
+ {
+  "name": "@supabase/realtime-js",
+  "version": "2.119.0",
+  "license": "MIT",
+  "file": "@supabase__realtime-js.txt"
+ },
+ {
+  "name": "@supabase/storage-js",
+  "version": "2.119.0",
+  "license": "MIT",
+  "file": "@supabase__storage-js.txt"
+ },
+ {
+  "name": "@supabase/supabase-js",
+  "version": "2.119.0",
+  "license": "MIT",
+  "file": "@supabase__supabase-js.txt"
+ },
+ {
+  "name": "anton",
+  "version": "5.3.0",
+  "license": "OFL-1.1",
+  "file": "@fontsource__anton.txt"
+ },
+ {
+  "name": "iceberg-js",
+  "version": "0.8.1",
+  "license": "MIT",
+  "file": "iceberg-js.txt"
+ },
+ {
+  "name": "ion-ios-filesystem",
+  "version": "2.0.1",
+  "license": "MIT",
+  "file": "ion-ios-filesystem.txt"
+ },
+ {
+  "name": "jszip",
+  "version": "3.10.1",
+  "license": "MIT",
+  "file": "jszip.txt"
+ },
+ {
+  "name": "m-plus-1p",
+  "version": "5.3.0",
+  "license": "OFL-1.1",
+  "file": "@fontsource__m-plus-1p.txt"
+ },
+ {
+  "name": "pako",
+  "version": "1.0.11",
+  "license": "(MIT AND Zlib)",
+  "file": "pako.txt"
+ },
+ {
+  "name": "tslib",
+  "version": "2.8.1",
+  "license": "0BSD",
+  "file": "tslib.txt"
+ }
+]

@@ -11,9 +11,6 @@ ios/App/output/
 DerivedData/
 xcuserdata/
 
-# Phase 0 のビルドのときだけ作るトークン（リポジトリには入れない）
-www/js/phase0-config.js
-
 # 鍵・証明書（ぜったいにリポジトリに入れない）
 *.p8
 *.p12
@@ -23,3 +20,10 @@ www/js/phase0-config.js
 *.pem
 *.mobileprovision
 .sb.env
+supabase/functions/.env
+ios/WidgetShots/WidgetShots.xcodeproj/
+ios/WidgetShots/*.jpg
+ios/WidgetShots/*.png
+# icon-shots が作るもの
+ios/IconShots/IconShots.xcodeproj
+ios/IconShots/Probe.xcassets

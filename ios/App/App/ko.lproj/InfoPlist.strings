@@ -7,3 +7,6 @@
 
 /* 写真に保存（足すだけ）：日数の画像などを共有シートの「画像を保存」で写真アプリに保存するとき、はじめに1回だけ出る */
 "NSPhotoLibraryAddUsageDescription" = "Paratrail에서 만든 이미지를 사진 앱에 저장하는 데 사용해요.";
+
+/* Apple Music：曲の「FULL SONG」を押したとき、はじめに1回だけ出る。許可しなくても試聴は流れる */
+"NSAppleMusicUsageDescription" = "기록한 곡을 Apple Music에서 처음부터 끝까지 재생하는 데 사용해요.";

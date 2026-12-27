@@ -52,7 +52,7 @@ export function welcomePage() {
       h('a', { class: 'link', href: '#/more/settings/log' }, T('shell.loginOpenLog'))),
     // プライバシーポリシー・利用規約・問題を報告（links.js。どのふたりにもいない人は設定を開けないので、ここにも置く）
     legalLinks(),
-    h('details', { class: 'sfold small welcome-delete' },
+    h('details', { class: 'sfold welcome-delete' },
       h('summary', {}, h('span', {}, T('pair.deleteTitle')), h('span', { class: 'chev', 'aria-hidden': 'true' }, '↓')),
       h('div', { class: 'fold-body' }, deleteParts())));
 

@@ -5,11 +5,13 @@ import { setPages, start } from './shell.js';
 import { home } from './pages/home.js';
 import { mapPage } from './pages/map.js';
 import { moodPage } from './pages/mood.js';
-import { morePage, sectionPage } from './pages/more.js';
+import { morePage, boardPage, sectionPage } from './pages/more.js';
 import { valuesPage } from './pages/values.js';
 import { annivPage } from './pages/anniv.js';
 import { settingsPage } from './pages/settings.js';
 import { logPage } from './pages/log.js';
+import { inboxPage, inboxBar } from './pages/inbox.js';
+import { licensesPage } from './pages/licenses.js';
 import { welcomePage, holding } from './pages/welcome.js';
 import { tellStartDate } from './pages/pair.js';
 import { maybeStartTour } from './tour.js';
@@ -31,11 +33,14 @@ document.addEventListener('gesturechange', (ev) => { if (ev.scale < 1 && atFull(
 theme.apply();
 setPages({
   home, map: mapPage, mood: moodPage, more: morePage,
+  board: boardPage,   // タブにした LIKES・VALUES（#/board/◯◯）
   // MORE の下のページ（#/more/◯◯）
   sub: { like: () => sectionPage('like'), gift: () => sectionPage('gift'), dislike: () => sectionPage('dislike'), secret: () => sectionPage('secret'),
-    values: valuesPage, anniv: annivPage, settings: settingsPage },
+    values: valuesPage, anniv: annivPage, settings: settingsPage, inbox: inboxPage },
+  // タブの上の帯「受け取ったもの ◯件」（なければ null）
+  inboxBar,
   // その下（#/more/◯◯/◯◯）
-  deep: { 'settings/log': logPage },
+  deep: { 'settings/log': logPage, 'settings/licenses': licensesPage },
   // どのふたりの場所にもいないときの最初の画面（名前 → 作る／招待コードで入る）
   welcome: { page: welcomePage, holding },
   // 相手が付き合いはじめた日をなおしたときのお知らせ（読みなおすたびに見る）

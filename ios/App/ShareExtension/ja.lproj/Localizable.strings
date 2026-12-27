@@ -1,0 +1,13 @@
+/* 共有シートで Paratrail をえらんだときの小さな画面（ShareViewController）。英語・韓国語は en.lproj・ko.lproj */
+
+/* 受け取っているあいだ（写真が多いと少しかかる） */
+"share.sending" = "受け取っています…";
+/* 受け取れた。すぐ下に share.openToFinish が出て、2秒で閉じる */
+"share.sent" = "Paratrail に送りました";
+"share.openToFinish" = "アプリを開くと、続きを書けます";
+/* 受け取れる中身がなかった */
+"share.nothing" = "受け取れるものがありませんでした";
+/* 保存できなかった（端末の空きがないなど） */
+"share.failed" = "受け取れませんでした。もう一度ためしてください";
+/* だめだったときに下に出る。画面のどこをタップしても閉じる */
+"share.tapToClose" = "タップで閉じる";
