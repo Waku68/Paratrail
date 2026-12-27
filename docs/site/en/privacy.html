@@ -15,7 +15,7 @@
 <nav class="pages" aria-label="Pages"><a href="privacy.html" aria-current="page">Privacy Policy</a><a href="terms.html">Terms of Use</a><a href="support.html">Support</a></nav>
 <main>
 <h1>Privacy Policy</h1>
-<p class="meta">Effective: December 10, 2026</p>
+<p class="meta">Effective: December 27, 2026</p>
 
 <p class="lead">Paratrail (“the app”) is an iPhone app for two people to keep entries, comments, moods and photos together. This page explains what information the app holds, what it is used for, where it is stored, and how to delete it.</p>
 <p>Operator: {{OPERATOR_NAME}} (“we”). See <a href="#contact">13. Contact</a> for how to reach us. If this English version and the Japanese version differ, the Japanese version prevails.</p>
@@ -41,8 +41,8 @@
 <h3>What you enter</h3>
 <ul>
   <li>Your display name</li>
-  <li>The day you started dating (your anniversary; optional)</li>
-  <li>Entries: title, text, date, type, the name and coordinates of a place you pick on the map, and a song you choose (title, artist and song ID)</li>
+  <li>The day you started dating (your anniversary; optional). If you change it, the previous date is also kept so you can change it back</li>
+  <li>Entries: title, text, date, type, place (Apple Maps’ ID for a place you find by search, or the coordinates of a pin you place yourself by tapping the map), and a song you choose (title, artist, song ID, country and link)</li>
   <li>Photos: photos you choose (resized to a JPEG of up to 1600 pixels on the long side before upload), and place photos you pick from Wikipedia and similar sources</li>
   <li>Comments on entries</li>
   <li>Moods: your mood level for the day, a note, and whether your partner can see it</li>
@@ -53,24 +53,37 @@
 <ul>
   <li>When entries were created or edited, which pair you belong to, and when a pair was ended</li>
   <li>The number and time of wrong invite-code attempts (to prevent guessing)</li>
+  <li>How many times you searched for places and songs (to apply a daily limit; we don’t keep what you searched for)</li>
   <li>Server access logs (IP address, time, device type and similar), kept for a limited period by our processor Supabase for security and operations</li>
+</ul>
+
+<h3>Only if you turn on anniversary reminders</h3>
+<ul>
+  <li>A notification address (a token Apple issues to the app on your device), your time zone, the app’s language, and the date of the last reminder sent</li>
+</ul>
+
+<h3>Only if you buy the photo limit removal</h3>
+<ul>
+  <li>Apple’s purchase ID, what you bought, when you bought it, and whether it was refunded. Payment details such as card numbers are handled only by Apple; we never receive them.</li>
 </ul>
 
 <h3>Kept only on your device (never sent to us)</h3>
 <ul>
   <li>Settings such as language, color theme and haptics, anything written in demo mode, cached photos, and the app’s log</li>
+  <li>Things you send to the app from another app’s share button (until you add them to an entry), and the day count and reduced-size photos shown in widgets</li>
 </ul>
 
 <h3>What we don’t receive</h3>
 <ul>
   <li>Your device location (GPS). Only places you pick on the map or by search are recorded.</li>
   <li>Location data embedded in photos (the app redraws photos when resizing them, so uploaded photos don’t contain it)</li>
+  <li>Your Apple Music library or listening history (even if you allow access to play full songs, the app only checks, on your device, whether you have a subscription and your country)</li>
   <li>Your contacts, advertising identifier, or activity in other apps</li>
 </ul>
 
 <h2 id="purpose">2. How we use it</h2>
 <ol>
-  <li>To provide the app (saving what you write and showing it to your partner; pairing, ending a pair, and deleting accounts)</li>
+  <li>To provide the app (saving what you write and showing it to your partner; pairing, ending a pair, and deleting accounts; sending anniversary reminders to those who turn them on; removing the photo limit for those who buy it)</li>
   <li>To confirm that the person signing in is you and to prevent misuse</li>
   <li>To answer your inquiries</li>
   <li>To investigate and fix problems and improve the app</li>
@@ -99,8 +112,8 @@
 <div class="table"><table>
   <thead><tr><th>Processor</th><th>What it does</th><th>Location</th></tr></thead>
   <tbody>
-    <tr><td>Supabase, Inc. (USA)</td><td>Database, photo storage and sign-in. Stores the information in section 1, including server backups</td><td>Data is stored on servers in the Japan (Tokyo) region</td></tr>
-    <tr><td>Apple Inc. (USA)</td><td>Sign in with Apple, and app distribution (App Store, TestFlight)</td><td>Apple’s servers</td></tr>
+    <tr><td>Supabase, Inc. (USA)</td><td>Database, photo storage, sign-in, and server programs (relaying place and song searches, sending reminders, and so on). Stores the information in section 1, including server backups</td><td>Data is stored on servers in the Japan (Tokyo) region</td></tr>
+    <tr><td>Apple Inc. (USA)</td><td>Sign in with Apple, app distribution (App Store, TestFlight), payment for the one-time purchase, delivering reminders (the notification address and the reminder text, which includes the anniversary’s name and day count), and place and song search (section 6)</td><td>Apple’s servers</td></tr>
   </tbody>
 </table></div>
 <p><strong>International transfers</strong>: Supabase and Apple are US companies. Both maintain safeguards for personal information (security certifications and data processing terms). Your data in the database is stored in Japan.</p>
@@ -111,23 +124,23 @@
 <div class="table"><table>
   <thead><tr><th>Service</th><th>What is sent</th><th>When, and why</th></tr></thead>
   <tbody>
-    <tr><td>OpenStreetMap Foundation (map images; Nominatim place search)</td><td>The map area you are viewing, your search words, coordinates of a place you pick</td><td>When you view the map, search for a place, or look up a place’s name</td></tr>
-    <tr><td>Geospatial Information Authority of Japan (address search)</td><td>Your search words</td><td>When you search for a place</td></tr>
-    <tr><td>Wikimedia Foundation (Wikipedia, Wikimedia Commons)</td><td>Place names, coordinates of a place you pick</td><td>When the app suggests photos for a place</td></tr>
-    <tr><td>Apple Inc. (iTunes Search, Apple Music, Apple Maps)</td><td>Your song search words, the ID of a song you choose</td><td>When you search for or preview a song</td></tr>
-    <tr><td>Deezer S.A. (backup song search)</td><td>Your song search words</td><td>When a song isn’t found on Apple</td></tr>
-    <tr><td>Spotify, YouTube Music</td><td>Song title and artist</td><td>Only when you tap those links (their app or site opens)</td></tr>
+    <tr><td>Apple Inc. (Apple Maps)</td><td>The map area you are viewing, the app’s language</td><td>When you view the map or pick a place on it</td></tr>
+    <tr><td>Apple Inc. (Apple Music)</td><td>The ID of the song or artwork being loaded</td><td>When you view or play a song</td></tr>
+    <tr><td>Wikimedia Foundation (Wikipedia, Wikimedia Commons)</td><td>The title you write for an entry, the coordinates of a pin you place yourself by tapping the map, the app’s language</td><td>To suggest photos when you write an entry that can have one (never for “ONLY YOU” photo entries)</td></tr>
+    <tr><td>Spotify, YouTube Music, Apple Music (links)</td><td>Song title and artist</td><td>Only when you tap those links (their app or site opens)</td></tr>
   </tbody>
 </table></div>
-<p>Your entry text, comments, moods and photos are never sent to these services. We plan to replace the map and song services with Apple’s (Apple Maps and Apple Music) and will update this table when we do.</p>
+<p><strong>Sent to Apple through our server</strong>: when you search for a place, your search words, the center of the map you are viewing and the language; when a saved place is shown on the map, its place ID; when you search for or view a song, your search words, the song ID and your country. We don’t tell Apple who made the request.</p>
+<p>The body text of your entries, comments, moods and photos are never sent to these services.</p>
 
 <h2 id="retention">7. How long we keep it, and how to delete it</h2>
 <ul>
   <li><strong>Entries, photos, comments and moods</strong>: kept until you delete them, end the pair, or delete your account. You can delete anything you wrote in the app at any time.</li>
   <li><strong>When a pair is ended</strong>: neither of you can see shared entries any more, starting immediately. For 30 days, the pair comes back if both of you tap RESTORE PAIR, and each of you can save (export) what you wrote. After 30 days, all of the pair’s entries, photos, comments and moods are deleted. A future partner will never see your previous entries.</li>
-  <li><strong>When you delete your account</strong> (Settings → Delete account; if you aren’t in a pair, at the bottom of the first screen): your photos, entries, comments, moods, profile and account are deleted right away, along with your partner’s comments on your entries. If you have a partner, the pair is ended and your partner can save what they wrote for 30 days, after which the pair’s data is deleted entirely.</li>
+  <li><strong>When you delete your account</strong> (Settings → Delete account; if you aren’t in a pair, at the bottom of the first screen): your photos, entries, comments, moods, profile, notification address, purchase record and account are deleted right away, along with your partner’s comments on your entries. If you have a partner, the pair is ended and your partner can save what they wrote for 30 days, after which the pair’s data is deleted entirely.</li>
+  <li><strong>Notification address</strong>: deleted when you turn reminders off, log out, or delete your account.</li>
   <li><strong>Server backups</strong>: deleted data may remain in our processor’s backups for up to about 7 days before it is removed.</li>
-  <li>You can also stop using Sign in with Apple for Paratrail in the iPhone Settings app → your name → Sign-In &amp; Security → Sign in with Apple. This alone doesn’t delete your data, so delete your account in the app first.</li>
+  <li>If you confirm with Apple when deleting your account, the app’s link to Sign in with Apple is also revoked. If that couldn’t be done, or if you want to stop only that link, remove Paratrail in the iPhone Settings app → your name → Sign-In &amp; Security → Sign in with Apple. This alone doesn’t delete your data, so delete your account in the app first.</li>
 </ul>
 
 <h2 id="rights">8. Your rights</h2>
