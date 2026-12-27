@@ -2,7 +2,7 @@
 
 /* ウィジェットをえらぶ画面の名前と説明（日数） */
 "widget.days.name" = "Days";
-"widget.days.about" = "Your days together and the next anniversary, on your HOME photo.";
+"widget.days.about" = "Your days together and the next anniversary, on your HOME photo or a boarding pass.";
 
 /* ウィジェットをえらぶ画面の名前と説明（写真） */
 "widget.photo.name" = "Memories";

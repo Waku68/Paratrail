@@ -2,7 +2,7 @@
 
 /* ウィジェットをえらぶ画面の名前と説明（日数） */
 "widget.days.name" = "함께한 날";
-"widget.days.about" = "함께한 날수와 다음 기념일을 HOME 사진 위에 보여줘요.";
+"widget.days.about" = "함께한 날수와 다음 기념일을 HOME 사진이나 탑승권 스타일로 보여줘요.";
 
 /* ウィジェットをえらぶ画面の名前と説明（写真） */
 "widget.photo.name" = "추억 사진";
