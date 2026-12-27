@@ -310,9 +310,9 @@ npx supabase@3.5.0 functions deploy music --use-api
 
 **12-1.** Apple の **Certificates, Identifiers & Profiles → Keys → ＋**：
    - 名前：`Paratrail Push`
-   - **Apple Push Notifications service (APNs)** だけにチェック → **Configure** で、Environment は **Sandbox & Production**、Key Restriction は **Team Scoped (All Topics)**
+   - **Apple Push Notifications service (APNs)** だけにチェック → **Configure** で、Environment は **Production**、Key Restriction は **Team Scoped (All Topics)**（`notify` は本番の Apple にだけ送ります。**Sandbox だけの鍵では、TestFlight にも App Store にも届きません**）
    - **Download** で `.p8` を `$HOME\Documents\paratrail-keys` に保存します（1回だけ）。**Key ID** を控えます。
-   - 前に作ったほかの鍵とは**別の鍵**にします。APNs の鍵は作れる数に上限があります。`＋` で APNs をえらべないときは、消さずに Claude に伝えてください。
+   - 前に作ったほかの鍵とは**別の鍵**にします。APNs の鍵（Team Scoped）は、Sandbox・Production のそれぞれで2つまでです。`＋` で APNs をえらべないときは、消さずに Claude に伝えてください。
 
 **12-2.** Supabase の **Edge Functions → Secrets** で、次の2つを足します（`APPLE_TEAM_ID` は 9-3 で入れたものを使います）：
 
@@ -351,11 +351,29 @@ select private.notify_now();
 select status_code, content from net._http_response order by id desc limit 1;
 ```
 
-- `200` と `{"devices":0,"sent":0,"gone":0,"again":0}` のようなら、できています（まだだれもオンにしていないので 0 です）。
+- `200` と `{"devices":0,"sent":0,"gone":0,"again":0}` のようなら、関数は動いています（まだだれもオンにしていないので 0 です）。**鍵が Apple に通るかは、まだ分かりません**（送るものがないと、Apple に話しかけないため）。12-6 で確かめます。
 - `503` で `apns_not_configured` なら、12-2 の名前か、`APPLE_TEAM_ID` がちがいます。
 - `502` で `apns_refused` なら、鍵の中身が合っていません。`reason` の字を Claude に伝えてください（鍵の中身は送らないでください）。
 
-本当に届くかは、通知の入った TestFlight で見ます（`docs/phase4.md` の 5）。
+**12-6.** 本当に届くかを、朝を待たずに確かめます。TestFlight のアプリで「記念日の通知」をオンにして、今日の日付の記念日を足してから、**SQL Editor** で次を実行します。端末の時間帯を、今が朝 9 時の地域に一時的に変えて送ります（登録のある端末が全部変わるので、使っているのが自分たちだけのあいだに限ります）：
+
+```sql
+update public.device_tokens set sent_on = null, tz = (
+  select name from pg_timezone_names
+  where extract(hour from now() at time zone name) = 9
+    and (now() at time zone name)::date = (now() at time zone 'Asia/Tokyo')::date
+    and name like '%/%' and name not like 'posix/%'
+  limit 1);
+select private.notify_now();
+```
+
+数秒で届きます。届いたら、アプリを一度終了して開きなおします（時間帯が元に戻ります）。届かないときは、次の結果を Claude に伝えてください（記録は6時間ほどで消えます）：
+
+```sql
+select created at time zone 'Asia/Tokyo' as jst, status_code, content from net._http_response order by id desc limit 5;
+```
+
+`502` で `reason` が `BadEnvironmentKey…` なら、鍵の Environment に Production が入っていません。12-1 から作りなおして、12-2 の2つを両方入れかえます（関数の出しなおしは要りません）。
 
 ## 公開リポジトリなので気をつけること
 
