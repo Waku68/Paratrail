@@ -53,6 +53,9 @@ body {
 .apple-btn:disabled { opacity: .45; cursor: default; }
 .login-foot { margin-top: 28px; border-top: var(--line); padding-top: 4px; }
 .login-foot.row { justify-content: space-between; padding-top: 10px; }
+/* プライバシーポリシー・利用規約・問題を報告（links.js）。設定・最初の画面・ログインの画面のいちばん下 */
+.legal-links { display: flex; flex-wrap: wrap; column-gap: 18px; }
+.legal-links .link { letter-spacing: 0; }
 /* 最初の画面（pages/welcome.js） */
 .welcome-form, .welcome-choices { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
 .welcome-form > .btn, .welcome-choices > .btn { width: 100%; min-height: 56px; }
@@ -1038,6 +1041,8 @@ dialog.lowsheet::backdrop { background: rgb(var(--navy-rgb) / .4); }
 /* 設定のいちばん下（LOG の画面へ）と、LOG の画面 */
 .sfoot { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 26px; }
 .sfoot .link { flex-basis: 100%; justify-content: center; text-align: center; }
+.sfoot .legal-links { flex-basis: 100%; justify-content: center; }
+.sfoot .legal-links .link { flex-basis: auto; }   /* ポリシー・規約・問題を報告は1行に */
 .log-ver { margin: 4px 0 0; }
 .log-status { min-height: 1.7em; margin: 6px 0 0; }
 .logbox { margin-top: 4px; max-height: 60vh; overflow: auto; border: var(--line); border-radius: 3px; }
