@@ -2837,6 +2837,76 @@ async function tourLiveFlow(browser) {
   await ctx.close();
 }
 
+// 運営者からのお知らせ（www/js/announce.js）：一度だけ出る・閉じた印は端末に残る・古い順に1つずつ・設定からもう一度読める。
+// 書きかけ・ほかの窓・ツアーのあいだは出ない。書きかけのお知らせ・期間の外・お試しモードでは出ない
+async function announceFlow(browser) {
+  const check = (ok, msg) => { if (!ok) errors.push(`[announce] ${msg}`); };
+  const row = (n, o = {}) => ({ id: `aaaaaaaa-0000-4000-8000-00000000000${n}`, published: true, starts_at: `2026-11-2${n}T00:00:00.000Z`, ends_at: null,
+    title_ja: `zqx題${n}`, body_ja: `zqx文${n}\nhttps://example.com/zqx${n}`, title_en: `zqxTitle${n}`, body_en: `zqxBody${n}`, title_ko: '', body_ko: '', ...o });
+  const ROWS = [row(2), row(1), row(3, { published: false }), row(4, { starts_at: '2026-12-20T00:00:00.000Z' }), row(5, { ends_at: '2026-11-26T00:00:00.000Z' })];
+  const put = (page, rows) => page.addInitScript((rows) => { window.__seed.announcements = rows; }, rows);
+  const pop = (page) => page.locator('dialog.ask[open]');
+  const title = async (page) => (await pop(page).count() ? pop(page).locator('.ask-title').textContent() : null);
+  const ok = async (page) => { await pop(page).locator('.btn').click(); await page.waitForTimeout(500); };
+  {
+    const { ctx, page } = await newPage(browser, 'live', 'ja');
+    await put(page, ROWS);
+    const snap = snapper(page, 'announce');
+    await page.goto(BASE); await page.waitForTimeout(1200);
+    check(!(await pop(page).count()), 'ログインの前に出た');
+    await signIn(page); await page.waitForSelector('.tabbar', { timeout: 8000 }); await page.waitForTimeout(2600);
+    check(await title(page) === 'zqx題1', `はじめに、いちばん古いお知らせが出ない（${await title(page)}）`);
+    check((await pop(page).locator('.ask-kicker').textContent()).includes('運営者') && await pop(page).locator('.ask-text a').getAttribute('href') === 'https://example.com/zqx1', '運営者からの印・リンクがない');
+    await snap('first', 100);
+    await page.mouse.click(195, 20); await page.waitForTimeout(400); check(await title(page) === 'zqx題1', '窓の外側をタップしたら、お知らせが閉じた');
+    await ok(page); check(await title(page) === 'zqx題2', `つづけて、次のお知らせが出ない（${await title(page)}）`);
+    await ok(page); await page.waitForTimeout(2300);
+    check(!(await pop(page).count()), `書きかけ・期間の外のお知らせが出た（${await title(page)}）`);
+    // 設定からもう一度読める（出ているものだけ・新しい順）
+    await go(page, '#/more/settings'); await page.waitForTimeout(500); await openSet(page, 'announce');
+    check((await page.locator('.announce-item h3').allTextContents()).join() === 'zqx題2,zqx題1', '設定のお知らせの一覧がちがう');
+    await snap('settings', 100); await closeSet(page);
+    // 開きなおしても、もう出ない
+    await page.reload(); await page.waitForTimeout(1200); await signIn(page); await page.waitForSelector('.tabbar', { timeout: 8000 }); await page.waitForTimeout(2600);
+    check(!(await pop(page).count()), `一度見たお知らせが、また出た（${await title(page)}）`);
+    await ctx.close();
+  }
+  {   // 英語・長い文：窓が画面に入りきる。開いたあとに出したお知らせも、表に戻ったときに読む。シートが開いているあいだは待つ
+    const { ctx, page } = await newPage(browser, 'live', 'en');
+    await page.goto(BASE); await page.waitForTimeout(1200); await signIn(page); await page.waitForSelector('.tabbar', { timeout: 8000 });
+    await go(page, '#/more/settings'); await page.waitForTimeout(500); await openSet(page, 'lang');
+    const front = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await page.evaluate((r) => window.__fake.tables.announcements.push(r), row(1, { body_en: 'zqx long line of text for the notice. '.repeat(90) }));
+    await front(); await page.waitForTimeout(400);
+    check(await page.evaluate(async () => (await import('/js/announce.js')).announcementList()) === null, '10 分たたないのに、また読んだ');
+    await page.clock.setFixedTime(new Date('2026-11-28T10:11:00+09:00')); await front(); await page.waitForTimeout(400);
+    check(await page.evaluate(async () => (await import('/js/announce.js')).announcementList()?.length) === 1, '表に戻っても、お知らせを読みなおさない');
+    check(await page.locator('.lowsheet[open]').count() && !(await pop(page).count()), 'シートの上にお知らせが出た');
+    await closeSet(page); await page.waitForTimeout(2600);
+    check(await title(page) === 'zqxTitle1', `シートを閉じても出ない（${await title(page)}）`);
+    const fit = await page.evaluate(() => { const c = document.querySelector('.ask-card').getBoundingClientRect(), b = document.querySelector('.ask-card .btn').getBoundingClientRect(), t = document.querySelector('.ask-text'); return { in: c.top >= 0 && c.bottom <= innerHeight && b.bottom <= c.bottom, scroll: t.scrollHeight > t.clientHeight }; });
+    check(fit.in && fit.scroll, `長い文で、窓が画面に入りきらない（${JSON.stringify(fit)}）`);
+    await snapper(page, 'announce-en')('long', 100);
+    await ctx.close();
+  }
+  {   // ツアーが先。読めないときは、だまって次の機会に
+    const { ctx, page } = await newPage(browser, 'live', 'ja', { tour: true });
+    await put(page, [row(1)]);
+    await page.goto(BASE); await page.waitForTimeout(1200); await signIn(page); await page.waitForSelector('.tour', { timeout: 8000 }); await page.waitForTimeout(2600);
+    check(!(await pop(page).count()), 'ツアーの上にお知らせが出た');
+    await page.locator('.tour .link').click(); await page.waitForTimeout(2600);
+    check(await title(page) === 'zqx題1', 'ツアーのあとに、お知らせが出ない');
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await newPage(browser, 'demo', 'ja');
+    await put(page, [row(1)]);
+    await page.goto(BASE); await page.waitForTimeout(3500); check(!(await pop(page).count()), 'お試しモードで出た');
+    await go(page, '#/more/settings'); await page.waitForTimeout(400); check(!(await page.locator('[data-row=announce]').count()), 'お知らせがないのに、設定に行が出た');
+    await ctx.close();
+  }
+}
+
 // 画面に出すエラーの文（js/errors.js）と、上の行のロゴの位置。ログインあり
 //  ・サーバーやブラウザの英語の原文は画面に出さない（ログには残す）。自分で書いた文（said）はそのまま出す
 //  ・ロゴは、左の「戻る」があってもなくても画面のまんなか
@@ -3570,7 +3640,7 @@ try {
     pick('ja', 'corkFlow', () => corkFlow(browser)), pick('native', 'hapticsFlow', () => hapticsFlow(browser)), pick('native', 'quotaFlow', () => quotaFlow(browser)), pick('native', 'inboxFlow', () => inboxFlow(browser)), pick('native', 'widgetFlow', () => widgetFlow(browser)), pick('native', 'notifyFlow', () => notifyFlow(browser)), pick('native', 'tabsFlow', () => tabsFlow(browser)),
     pick('ja', 'creditFlow', () => creditFlow(browser, 'ja')), pick('en', 'creditFlow', () => creditFlow(browser, 'en')),
     pick('ja', 'tourFlow', () => tourFlow(browser, 'ja')), pick('en', 'tourFlow', () => tourFlow(browser, 'en')), pick('live', 'tourLiveFlow', () => tourLiveFlow(browser)),
-    pick('live', 'errorTextFlow', () => errorTextFlow(browser)), pick('live', 'cardsFlow', () => cardsFlow(browser)), pick('live', 'heroFlow', () => heroFlow(browser, 'ja')), pick('live', 'heroFlow', () => heroFlow(browser, 'en')),
+    pick('live', 'errorTextFlow', () => errorTextFlow(browser)), pick('live', 'announceFlow', () => announceFlow(browser)), pick('live', 'cardsFlow', () => cardsFlow(browser)), pick('live', 'heroFlow', () => heroFlow(browser, 'ja')), pick('live', 'heroFlow', () => heroFlow(browser, 'en')),
     pick('map', 'realMapFlow', () => realMapFlow(browser)), pick('ja', 'licenseFlow', () => licenseFlow(browser, 'ja')), pick('en', 'licenseFlow', () => licenseFlow(browser, 'en')),
     pick('en', 'deviceFlow', () => deviceFlow(browser)),
     pick('live', 'songFlow', () => songFlow(browser)),

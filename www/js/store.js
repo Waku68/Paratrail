@@ -4,7 +4,7 @@ import { T } from './i18n.js';
 import { said } from './errors.js';
 import { fileMirror, blobBox, authStorage, onAppState, photoCache, appleSignIn } from './native.js';
 import { notifyStop } from './push.js';
-import { callRpc, callFunction, readCouple, photoPath, bucketOf, inMyFolder, coupleChannel } from './server.js';
+import { callRpc, callFunction, readCouple, readAnnouncements, photoPath, bucketOf, inMyFolder, coupleChannel } from './server.js';
 
 // この端末に覚えておくデータの名前。SITE_ID があるときだけうしろに付けて、同じドメインの別のサイトと混ざらないようにする
 export const localKey = (name) => (CONFIG.SITE_ID ? `${name}@${CONFIG.SITE_ID}` : name);
@@ -438,6 +438,8 @@ async function supaStore() {
     },
     // 今いるふたり（{ id, start_date, … }・null・読めないうえに覚えてもいなければ undefined）
     async couple() { await refreshCouple(); return couple; },
+    // 運営者からのお知らせ（今出ているもの。新しい順。announce.js）
+    announcements: () => readAnnouncements(sb),
     // データベースの関数（名前と引数は server.js の一覧のものだけ）
     rpc: (name, args) => callRpc(sb, name, args),
     // Edge Functions（名前と本文の欄は server.js の一覧のものだけ）

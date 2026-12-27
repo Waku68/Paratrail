@@ -600,6 +600,8 @@
   "legal.privacy": "Privacy Policy",
   "legal.terms": "Terms of Use",
   "legal.report": "Report a problem",
+  "announce.one": "From Paratrail",
+  "announce.list": "Announcements",
   "shell.loginOpenLog": "LOG →",
   "shell.backToLogin": "← LOG IN",
   "shell.signInWithApple": "Sign in with Apple",

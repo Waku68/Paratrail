@@ -22,6 +22,9 @@ function h(tag, attrs, ...kids) {
 
 const svgIcon = (el, svg) => { el.innerHTML = svg; return el; };
 
+// メモの中のリンク（受け取ったページなど）を押せるようにする。字はそのまま。リンクの後ろの句読点は入れない
+const linkText = (text) => text.split(/(https?:\/\/[A-Za-z0-9\-._~:/?#[\]@!$&'()*+,;=%]*[A-Za-z0-9\-_~/#=&%+])/).map((s, i) => (i % 2 ? h('a', { href: s, target: '_blank', rel: 'noopener' }, s) : s));
+
 const reduceMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export { h, svgIcon, reduceMotion };
+export { h, svgIcon, linkText, reduceMotion };
