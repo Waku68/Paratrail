@@ -2,23 +2,23 @@ import CoreText
 import SwiftUI
 import WidgetKit
 
-/// 見本の中身で、ウィジェットを1つずつ画像にして Documents に置き、終わる。
+/// 見本の中身で、ウィジェットを1つずつ画像にして Documents に置く。終わったら result.txt を書く。
 /// 数字と日付は見本（本物の値は使わない）。写真は、画面の絵（wide.jpg）と、ここで描くたて長の目盛り（tall.jpg）
 @main
 struct ShotsApp: App {
-    init() { MainActor.assumeIsolated { Shots.run() } }
-    var body: some Scene { WindowGroup { EmptyView() } }
+    // 画面が立ち上がってから描く（起動の途中で描くと、止まったままになることがある）
+    var body: some Scene { WindowGroup { Color.white.task { Shots.run() } } }
 }
 
 @MainActor enum Shots {
     static func run() {
         if let font = Bundle.main.url(forResource: "Anton-Regular", withExtension: "ttf") { CTFontManagerRegisterFontsForURL(font as CFURL, .process, nil) }
         let files = FileManager.default, out = files.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        guard let photos = WidgetStore.photos() else { print("SHOTS FAILED: no folder"); exit(1) }
+        guard let photos = WidgetStore.photos() else { finish("SHOTS FAILED: no folder", out); return }
         try? files.createDirectory(at: photos, withIntermediateDirectories: true)
         try? files.createDirectory(at: out, withIntermediateDirectories: true)
         // wide.jpg は、流す前に CI が www/assets の絵から作って入れる
-        guard let wide = Bundle.main.url(forResource: "wide", withExtension: "jpg"), let data = try? Data(contentsOf: wide) else { print("SHOTS FAILED: no wide.jpg"); exit(1) }
+        guard let wide = Bundle.main.url(forResource: "wide", withExtension: "jpg"), let data = try? Data(contentsOf: wide) else { finish("SHOTS FAILED: no wide.jpg", out); return }
         try? data.write(to: photos.appendingPathComponent("wide.jpg"))
         try? tall().jpegData(compressionQuality: 0.9)?.write(to: photos.appendingPathComponent("tall.jpg"))
 
@@ -53,16 +53,18 @@ struct ShotsApp: App {
             }
         }
         save("empty", big, DaysFace(entry: DaysEntry(date: now, summary: nil), family: .systemSmall, full: true), out)
-        print("SHOTS DONE"); fflush(stdout)
-        exit(0)
+        finish(missed.isEmpty ? "SHOTS DONE" : "SHOTS FAILED: \(missed.joined(separator: " "))", out)
     }
+
+    static var missed: [String] = []
+    static func finish(_ text: String, _ out: URL) { try? text.write(to: out.appendingPathComponent("result.txt"), atomically: true, encoding: .utf8) }
 
     /// 地（ground）に見なれない緑を敷く：写真や紙が枠いっぱいに届いていなければ、緑が見える
     static func save<V: View>(_ name: String, _ size: CGSize, _ view: V, _ out: URL, ground: Color = .green) {
         let r = ImageRenderer(content: view.frame(width: size.width, height: size.height).background(ground).clipped())
         r.scale = 2
         r.proposedSize = ProposedViewSize(size)
-        guard let data = r.uiImage?.jpegData(compressionQuality: 0.85) else { print("SHOTS: 描けない \(name)"); return }
+        guard let data = r.uiImage?.jpegData(compressionQuality: 0.85) else { missed.append(name); return }
         try? data.write(to: out.appendingPathComponent("\(name).jpg"))
     }
 
