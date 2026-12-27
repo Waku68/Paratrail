@@ -1,0 +1,7 @@
+/* 공유 시트에서 Paratrail을 골랐을 때 나오는 작은 화면 (ShareViewController). 키는 ja.lproj와 같음 */
+"share.sending" = "받는 중…";
+"share.sent" = "Paratrail로 보냈어요";
+"share.openToFinish" = "앱을 열면 이어서 쓸 수 있어요";
+"share.nothing" = "받을 수 있는 내용이 없었어요";
+"share.failed" = "받지 못했어요. 다시 시도해 주세요";
+"share.tapToClose" = "탭하여 닫기";

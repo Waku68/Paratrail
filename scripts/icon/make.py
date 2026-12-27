@@ -32,6 +32,8 @@ THUMBS = os.path.join(ROOT, 'www', 'assets', 'app-icon')
 
 NAVY, WHITE, SKY = '#16204F', '#FFFFFF', '#BFDDF5'
 FRAME = 56     # 白い枠の太さ（tools/icon の medium が 34）
+CORNER = 273   # iOS がアイコンの角を丸める r（1024 の 26.7%）。Apple は数を出していないので、iOS 27.2 のホーム画面で測った（Check の icon-shots。iOS 18 までは 230 くらい）。
+               # 枠の内側の角は CORNER - FRAME にして、枠の太さを角でもそろえる。設定の見本の角丸（style.css の .app-icon・.icon-picks .pick）も同じ 26.7%
 EDGE = 22      # 飛行機の白い縁
 # www/js/theme.js の PRESETS と同じ順・同じ id。上の色は、もとのピンク #F2C4CE の色相を各テーマの hue に回したもの（theme.colors の pink）
 THEMES = [('original', '#F2C4CE'), ('peach', '#F2D2C4'), ('lemon', '#F2E9C4'),
@@ -50,7 +52,7 @@ def svg(top):
             f'<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="1024"><stop offset="0" stop-color="{top}"/>'
             f'<stop offset="1" stop-color="{SKY}"/></linearGradient></defs>'
             f'<rect width="1024" height="1024" fill="{WHITE}"/>'
-            f'<rect x="{FRAME}" y="{FRAME}" width="{1024-2*FRAME}" height="{1024-2*FRAME}" rx="{230-FRAME}" fill="url(#g)"/>'
+            f'<rect x="{FRAME}" y="{FRAME}" width="{1024-2*FRAME}" height="{1024-2*FRAME}" rx="{CORNER-FRAME}" fill="url(#g)"/>'
             f'<path d="{path_d(edge)}" fill="{WHITE}" fill-rule="evenodd"/>'
             f'<path d="{path_d(e)}" fill="{NAVY}" fill-rule="evenodd"/></svg>')
 

@@ -2,9 +2,9 @@
 
 TestFlight の外部テスト（Beta App Review）と、あとの App Store の審査で、App Store Connect の欄に貼る文の下書きです。日本語は意味の確認用で、**審査の人が読むのは英語**です（日本語の欄があるところは日本語も貼れます）。
 
-- **審査用のコードは、ここに書かないでください（公開リポジトリです）。** `[REVIEW CODE]` のところに、`docs/supabase-setup.md` の 10-5 で作ったコード（`XXXX-XXXX-XXXX`）を、App Store Connect の画面で入れます。
+- **審査用のコードは、ここに書かないでください（公開リポジトリです）。** `[REVIEW CODE]` のところに、`docs/supabase-setup.md` の 13-5 で作ったコード（`XXXX-XXXX-XXXX`）を、App Store Connect の画面で入れます。
 - 連絡先（名前・電話・メール）も、ここには書かず画面で入れます。
-- 画面の名前（ボタンの文言）は 2026-12-10 の英語の画面のものです。変えたら、ここも直します。
+- 画面の名前（ボタンの文言）は 2026-12-27 の英語の画面のものです。変えたら、ここも直します。
 - 欄の長さはどれも 4000 文字まで。
 
 ---
@@ -44,7 +44,8 @@ English:
 > - Adding places with photos and a map pin, wishes, likes, and gifts, and commenting on your partner's entries.
 > - Recording your mood and choosing whether to share it.
 > - Seeing your partner's changes appear on your iPhone.
-> - Settings: changing the day you started dating, saving a backup, unpairing and restoring the pair within 30 days.
+> - Settings: changing the day you started dating, turning on anniversary reminders, saving a backup, unpairing and restoring the pair within 30 days.
+> - Adding a song to a "like" and playing it, adding a widget to your Home Screen, and sending a link or photo to Paratrail from another app's share button.
 >
 > Known limits in this build: (ここに今のビルドで未完成のことを書く)
 >
@@ -59,7 +60,8 @@ English:
 > - 写真と地図のピンつきの「過ごした場所」、行きたいところ、好きなもの、贈りものを書く。相手の記録にひとことをつける。
 > - 気分を記録して、共有するかをえらぶ。
 > - 相手の変更が自分の iPhone に出ること。
-> - 設定：付き合いはじめた日をなおす、バックアップを保存する、ペアを解除して 30 日のあいだに元に戻す。
+> - 設定：付き合いはじめた日をなおす、記念日の通知をオンにする、バックアップを保存する、ペアを解除して 30 日のあいだに元に戻す。
+> - 「好きなもの」に曲をつけて流す、ホーム画面にウィジェットを置く、ほかのアプリの共有ボタンからリンクや写真を Paratrail に送る。
 >
 > このビルドでまだできないこと：（書く）
 >
@@ -92,7 +94,16 @@ English:
 >
 > You are now paired with the sample partner. You can browse and edit the sample entries (Days, Places, Mood, More), add your own entries and photos, and comment. The sample partner is a demo account that does not respond.
 >
-> Account deletion (Guideline 5.1.1(v)): More → Settings → DELETE ACCOUNT. You will be asked to sign in with Apple once more to confirm; the account is deleted even if you cancel that step.
+> In-app purchase: More → Settings → Photos → "Remove the limit" (com.waku68.paratrail.photos, non-consumable). The couple can keep 100 photos for free; the purchase raises this to 5,000 for both partners. "Restore purchase" is on the same screen.
+>
+> Permissions, each requested only when the feature is used:
+> - Notifications: More → Settings → Anniversary reminders. Sends one reminder at about 8 a.m. local time on the couple's anniversaries. Nothing promotional.
+> - Apple Music: More → Likes → a song → FULL SONG. Subscribers hear the full song; everyone else hears Apple's preview.
+> The app never requests the device's location.
+>
+> User-generated content (Guideline 1.2): content is visible only to the two partners. Unpairing (More → Settings → Unpair) blocks the other person immediately, and "Report a problem" at the bottom of Settings opens our contact page.
+>
+> Account deletion (Guideline 5.1.1(v)): More → Settings → Delete account (bottom of the screen) → DELETE ACCOUNT. You will be asked to sign in with Apple once more to confirm; the account is deleted even if you cancel that step.
 >
 > Notes:
 > - If your Apple ID was already paired with the sample partner in a previous review, the app opens directly in the paired state. To start over with fresh samples, delete the account (above), sign in again, and enter the code.
@@ -113,7 +124,16 @@ English:
 >
 > これでサンプルの相手とペアになります。サンプルの記録を見たりなおしたり（Days・Places・Mood・More）、自分の記録や写真を足したり、ひとことをつけたりできます。サンプルの相手はデモ用のアカウントで、返事はしません。
 >
-> アカウントの削除（5.1.1(v)）：More → Settings → DELETE ACCOUNT。確かめのためにもう一度 Apple でサインインしますが、そこでやめても削除は最後まで行います。
+> アプリ内課金：More → Settings → Photos → 「Remove the limit」（`com.waku68.paratrail.photos`、非消耗型）。ふたりで 100 枚まで無料、買うとふたりとも 5,000 枚まで。同じ画面に「Restore purchase」。
+>
+> 許可は、その機能を使うときだけ聞きます：
+> - 通知：More → Settings → Anniversary reminders。記念日の朝 8 時ごろ（端末の時間）に1通だけ。宣伝は送りません。
+> - Apple Music：More → Likes → 曲 → FULL SONG。契約している人は全曲、ほかの人は Apple の試聴。
+> 端末の位置情報は求めません。
+>
+> 利用者が書くもの（1.2）：見えるのはふたりだけ。解除（More → Settings → Unpair）で相手をすぐに止められ、設定のいちばん下の「Report a problem」から連絡先のページが開きます。
+>
+> アカウントの削除（5.1.1(v)）：More → Settings → Delete account（いちばん下）→ DELETE ACCOUNT。確かめのためにもう一度 Apple でサインインしますが、そこでやめても削除は最後まで行います。
 >
 > 補足：
 > - 前の審査でサンプルの相手とペアになった Apple ID なら、はじめからペアの画面が出ます。新しいサンプルでやりなおすときは、アカウントを削除して（上）サインインしなおし、コードを入れます。
@@ -125,14 +145,17 @@ English:
 ## 5. App Store の審査（App Review Information）
 
 - **Sign-in information**：3 と同じ（チェックを外す。求められたら同じ書き方）。
-- **Notes**：4 と同じものを貼る。審査に出すたびに、新しいコード（`docs/supabase-setup.md` の 10-5）を作って入れかえる。
-- 審査が通ったら、コードを止めて（10-6）、審査で作られたふたりを片づける（10-7）。
+- **Notes**：4 と同じものを貼る。審査に出すたびに、新しいコード（`docs/supabase-setup.md` の 13-5）を作って入れかえる。
+- 審査が通ったら、コードを止めて（13-6）、審査で作られたふたりを片づける（13-7）。
 
 ---
 
 ## 6. 出す前に確かめること
 
-- 名前「Alex」は `docs/supabase-setup.md` の 10-2 で決めた名前と同じにする（変えたら 4 の文も）。
-- サンプルの記録・写真を 10-3・10-4 で入れてあること。
-- 10-5 のコードが止まっていない・期限が切れていないこと（`select note, enabled, expires_at from public.review_codes;`）。
-- 設定の場所（More → Settings）と、ボタンの文言が今の画面と同じこと。
+- 名前「Alex」は `docs/supabase-setup.md` の 13-2 で決めた名前と同じにする（変えたら 4 の文も）。
+- サンプルの記録・写真を 13-3・13-4 で入れてあること。
+- 13-5 のコードが止まっていない・期限が切れていないこと（`select note, enabled, expires_at from public.review_codes;`）。
+- 設定の場所（More → Settings）と、ボタンの文言が今の画面と同じこと。Likes は下のタブに入れていなければ More の中（はじめのタブは Places と Mood）。
+- 写真の買い切り（`docs/purchase.md`）を、同じ版と一緒に審査に出すこと。
+- サポート・プライバシーポリシー・利用規約のページ（`docs/legal.md`）が出ていること（「Report a problem」の先）。
+- 曲を1つサンプルに入れておくと、審査の人が Apple Music を確かめやすい（`docs/supabase-setup.md` の 13-4）。

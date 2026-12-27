@@ -1,11 +1,12 @@
 // VALUES：同じお題に、ふたりそれぞれの答えを並べる。
 import { h } from '../dom.js';
 import { T } from '../i18n.js';
+import { said } from '../errors.js';
 import { store, data, me, nameOf, partner, byCreated } from '../state.js';
 import { openForm, F } from '../forms.js';
 import { removeEntry } from '../entries.js';
 import { ask, btnLabel } from '../ask.js';
-import { act, pageNav, pageHead } from '../shell.js';
+import { act, backFrom, pageNav, pageHead } from '../shell.js';
 
 // お題の例（EXAMPLES からえらべる）。えらんだときの言語のまま保存する
 const EXAMPLES = [
@@ -62,7 +63,7 @@ const topicRows = (topic) => data.entries.filter((e) => e.section === 'value' &&
   .sort((a, b) => (a.author === me()) - (b.author === me()));
 const needOnline = () => {
   // つながっていないと、片方だけ変わって残ることがあるので止める
-  if (store.mode !== 'demo' && !navigator.onLine) throw new Error(T('values.cantChangeThisWhileOffline'));
+  if (store.mode !== 'demo' && !navigator.onLine) throw said(T('values.cantChangeThisWhileOffline'));
 };
 function renameTopic(topic) {
   const used = new Set(data.entries.filter((e) => e.section === 'value').map((e) => e.title));
@@ -72,7 +73,7 @@ function renameTopic(topic) {
       const title = v.title.trim();
       if (title === topic) return;
       // ほかのお題と同じ名前にすると2つが混ざるので、止める
-      if (used.has(title)) throw new Error(T('values.thatTopicAlreadyExistsPlease'));
+      if (used.has(title)) throw said(T('values.thatTopicAlreadyExistsPlease'));
       needOnline();
       for (const e of topicRows(topic)) await store.saveEntry({ id: e.id, title });
     } });
@@ -95,7 +96,7 @@ function valuesPage() {
       ? h('div', { class: 'row' }, h('button', { class: 'link', onclick: () => writeValue(topic, e) }, T('values.edit')),
         h('button', { class: 'link', onclick: () => removeEntry(e) }, T('values.delete')))
       : h('button', { class: 'btn small', onclick: () => writeValue(topic) }, T('values.write'))));
-  return h('div', {}, pageNav(true),
+  return h('div', {}, pageNav(backFrom('values')),
     pageHead(T('name.values'), h('button', { class: 'btn', onclick: () => writeValue() }, T('values.addTopic'))),
     topics.length ? h('div', { class: 'cards' }, topics.map((t) => {
       const mine = all.find((e) => e.title === t && e.author === me());

@@ -24,6 +24,7 @@ const db = window.__fake = {
   tables: { couples: [], couple_members: [], invites: [], ...seed },
   channels: [],
   uploads: [],   // 送れた写真の名前（アプリの代役のテストで見る）
+  devices: {},     // 通知の宛先（notify.sql の device_tokens）
   purchases: [],   // 買ったこと { otid, user_id, revoked, signed }（photo_quota.sql の purchases）
   // 今いるふたり（本物の my_couple() と同じ：抜けていない・解除中でない）
   coupleOf(user) {
@@ -105,6 +106,18 @@ function insertable(table, row) {
   return ['entries', 'comments', 'moods'].includes(table) && !!row.couple_id && row.couple_id === mine() && owner === me();
 }
 
+// 相手の記録で変えられるところだけ通す（本物の entries_guard と同じ。変えたらここもそろえる）。変えられなければ null
+function guarded(old, patch) {
+  if (old.author === me()) return patch;
+  const now = { ...old, ...patch };
+  const only = (keys) => Object.fromEntries(keys.filter((k) => k in patch).map((k) => [k, patch[k]]));
+  if (old.section === 'wish' && now.section === 'place') {
+    const place = old.lat == null && !old.place_id ? ['lat', 'lng', 'place_id'] : [];
+    return only(['section', 'date', 'body', 'photo', 'more_photos', 'photo_credit', ...place]);
+  }
+  return old.section === 'value' && now.section === 'value' ? only(['title']) : null;
+}
+
 function query(table) {
   const q = { op: 'select', filters: [], row: null, patch: null, returning: false };
   const run = async () => {
@@ -137,7 +150,9 @@ function query(table) {
     }
     // プロフィールを書きかえられるのは自分の分だけ（本物の profiles update own）
     const hits = rows.filter((r) => match(r) && (table !== 'profiles' || r.id === me()));
-    if (q.op === 'update') hits.forEach((r) => { Object.assign(r, q.patch); db.emit(table, r, 'update'); });
+    const patches = hits.map((r) => (q.op === 'update' && table === 'entries' ? guarded(r, q.patch) : q.patch));
+    if (q.op === 'update' && patches.includes(null)) return { data: null, error: { message: '相手の記録は、行きたいところを「行った！」にするか、お題の名前しかなおせません', code: '42501' }, status: 403 };
+    if (q.op === 'update') hits.forEach((r, i) => { Object.assign(r, patches[i]); db.emit(table, r, 'update'); });
     if (q.op === 'delete') { db.tables[table] = rows.filter((r) => !hits.includes(r)); hits.forEach((r) => db.emit(table, r, 'delete')); }
     return { data: hits.map((r) => ({ id: r.id })), error: null, status: 200 };
   };
@@ -194,7 +209,7 @@ const fnError = (status, error) => ({ data: null, error: { message: 'Edge Functi
 const hasRecords = (c) => ['entries', 'comments', 'moods'].some((t) => (db.tables[t] || []).some((r) => r.couple_id === c))
   || db.uploads.some((n) => n.replace(/^secret\//, '').startsWith(`${c}/`));
 
-// 審査用のコード（20261210130000_review.sql）。テストが db.review に入れたときだけ動く：
+// 審査用のコード（20261227120000_review.sql）。テストが db.review に入れたときだけ動く：
 //  { code（12文字）, partner（相手の ID）, enabled, startDaysAgo, entries: [{ by_partner, days_ago, data }], comments: [{ entry（entries の何番目）, by_partner, body }],
 //    moods: [{ by_partner, days_ago, level, note, shared }] }。止めた・相手がいない・ちがう長さは、ふつうのまちがい
 const reviewOn = (code, who) => { const r = db.review; return !!r && r.enabled !== false && !!r.partner && r.partner !== who && code.length === 12 && code === cleanCode(r.code); };
@@ -334,6 +349,14 @@ const RPC_BODIES = {
       photos: db.uploads.map((n) => (n.startsWith('secret/') ? { bucket: 'secret', path: n.slice(7) } : { bucket: 'photos', path: n }))
         .filter((p) => p.path.startsWith(`${couple}/${who}/`)) });
   }),
+  // 記念日の通知の宛先（notify.sql。db.devices：宛先 → { user_id, lang, tz }）
+  save_device: signed(({ device, platform, lang, tz }, who) => {
+    if (!/^[0-9a-f]{64,200}$/.test(device) || platform !== 'ios') return raise('check');
+    try { new Intl.DateTimeFormat('en', { timeZone: tz }); } catch { return raise('bad_timezone'); }
+    db.devices[device] = { user_id: who, lang, tz };
+    return ok(null);
+  }),
+  drop_device: signed(({ device }, who) => { if (db.devices[device]?.user_id === who) delete db.devices[device]; return ok(null); }),
   // 写真の枚数と上限（photo_quota.sql の photo_quota）
   photo_quota: signed((_, who) => {
     const c = mine();
@@ -364,6 +387,34 @@ const FUNCTION_BODIES = {
     (db.deleted ||= []).push({ who, code: typeof args?.authorizationCode === 'string' && !!args.authorizationCode });
     db.purchases = db.purchases.filter((p) => p.user_id !== who);   // 本物は on delete cascade（同じ Apple ID で作りなおしたら復元できる）
     return ok({ deleted: true, apple: 'skipped', photos: gone.length });
+  },
+  // 地図（supabase/functions/maps・maps-token と同じところで断る。1日の上限は数えず、window.__mapsFull で届いたことにする）。
+  // 場所はページの中の window.__places（[{ id, name, sub, lat, lng }]）から返す。頼まれた中身は window.__mapsAsked に残す
+  'maps-token': () => (me() ? ok({ token: window.__mapToken || 'zqxmaptoken' }) : fnError(401, 'not_signed_in')),
+  maps: ({ q, ids, lang, near } = {}) => {
+    if (!me()) return fnError(401, 'not_signed_in');
+    (window.__mapsAsked ||= []).push({ q, ids, lang, near });
+    if (window.__mapsFull) return fnError(429, 'too_many');
+    const all = window.__places || [];
+    if (ids !== undefined) {
+      if (!Array.isArray(ids) || !ids.length || ids.length > 50) return fnError(400, 'bad_request');
+      return ok({ places: ids.flatMap((id) => all.filter((p) => p.id === id).map((p) => ({ ...p, asked: id }))) });
+    }
+    if (typeof q !== 'string' || !q.trim() || q.length > 200) return fnError(400, 'bad_request');
+    return ok({ places: all.filter((p) => p.name.includes(q.trim())) });
+  },
+  // 曲（supabase/functions/music と同じところで断る。1日の上限は数えず、window.__musicFull で届いたことにする）。
+  // 曲はページの中の window.__songs から返す。ほかの国にしかない曲は only に国を書く。頼まれた中身は window.__musicAsked に残す
+  music: ({ q, ids, sf } = {}) => {
+    if (!me()) return fnError(401, 'not_signed_in');
+    (window.__musicAsked ||= []).push({ q, ids, sf });
+    const all = (window.__songs || []).filter((s) => !s.only || s.only === sf).map(({ only, ...s }) => s);
+    if (ids !== undefined) {
+      if (!Array.isArray(ids) || !ids.length || ids.length > 50 || !ids.every((x) => /^\d{1,20}$/.test(x))) return fnError(400, 'bad_request');
+      return window.__musicFull ? fnError(429, 'too_many') : ok({ songs: all.filter((s) => ids.includes(s.id)) });
+    }
+    if (typeof q !== 'string' || !q.trim() || q.length > 200) return fnError(400, 'bad_request');
+    return window.__musicFull ? fnError(429, 'too_many') : ok({ songs: all.filter((s) => q.toLowerCase().includes(s.name.toLowerCase().split(' ')[0])) });
   },
   // 買ったことを記録する（supabase/functions/verify-purchase と apply_transaction と同じところで断る）。
   // 本物は Apple の署名を確かめる。代役の StoreKit の取引は、署名のところが「zqxapple」

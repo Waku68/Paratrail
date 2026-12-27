@@ -3,6 +3,7 @@
 // iPhone では共有の画面の「画像を保存」で写真アプリに入る。共有が使えないブラウザではダウンロードになる。
 import { h, reduceMotion } from './dom.js';
 import { T } from './i18n.js';
+import { why } from './errors.js';
 import { today, daysBetween, nextMonthly, nextYearly, spanLabel, plural, dots } from './dates.js';
 import { store, data, byCreated, startDate } from './state.js';
 import { TH } from './theme.js';
@@ -207,7 +208,7 @@ async function saveDays() {
   const share = async () => {
     if (!png || save.disabled) return;
     err.textContent = ''; save.disabled = true;
-    try { await shareFile(png, name, { webShare: true }); } catch (e) { console.warn('days image share:', e?.message || e); err.textContent = e.message || String(e); } finally { save.disabled = false; }
+    try { await shareFile(png, name, { webShare: true }); } catch (e) { console.warn('days image share:', e?.message || e); err.textContent = why(e); } finally { save.disabled = false; }
   };
   const save = h('button', { class: 'btn', type: 'button', disabled: true, onclick: share }, T('keepsake.save'));
   const dlg = h('dialog', { class: 'modal keep', 'aria-label': T('keepsake.saveAsImage') },
@@ -229,7 +230,7 @@ async function saveDays() {
   } catch (e) {
     console.warn('days image:', e?.message || e);
     box.classList.remove('busy'); img.remove();
-    err.textContent = T('keepsake.imageFailed', { error: e.message || e });
+    err.textContent = T('keepsake.imageFailed');
   }
 }
 

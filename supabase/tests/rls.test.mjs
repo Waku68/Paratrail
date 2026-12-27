@@ -129,20 +129,29 @@ test('気分：自分の分と、相手が共有した分だけ（§2.3 の 4）
 });
 
 test('行きたいところ → 行った！：相手は種類・日付・本文・写真だけ変えられる（§2.3 の 5）', async () => {
-  const [w] = ok(await as(A1, '/rest/v1/entries', { method: 'POST', body: { section: 'wish', title: '行きたい', body: 'メモ', lat: 35, lng: 139, couple_id: coupleA } }), 'A1 が行きたいところを足す');
+  const [w] = ok(await as(A1, '/rest/v1/entries', { method: 'POST', body: { section: 'wish', title: '行きたい', body: 'メモ', lat: 35, lng: 139, photo_credit: { by: '前の人', license: 'CC BY 4.0' }, couple_id: coupleA } }), 'A1 が行きたいところを足す');
   nothing(await as(B1, `/rest/v1/entries?id=eq.${w.id}`, { method: 'PATCH', body: { section: 'place' } }), 'となりの組が「行った！」にする');
   const [went] = ok(await as(A2, `/rest/v1/entries?id=eq.${w.id}`, {
-    method: 'PATCH', body: { section: 'place', date: '2026-11-01', body: '行った', photo: `${coupleA}/${A2.id}/p.jpg`, title: '名前も変える', lat: 0 },
+    method: 'PATCH', body: { section: 'place', date: '2026-11-01', body: '行った', photo: `${coupleA}/${A2.id}/p.jpg`, title: '名前も変える', lat: 0, photo_credit: null },
   }), 'A2 が「行った！」にする');
   assert.equal(went.section, 'place');
   assert.equal(went.date, '2026-11-01');
   assert.equal(went.body, '行った');
   assert.equal(went.photo, `${coupleA}/${A2.id}/p.jpg`);
+  assert.equal(went.photo_credit, null, '写真を差しかえたら、前の写真の作者は残らない');
   assert.equal(went.title, '行きたい', '名前は元のまま');
   assert.equal(went.lat, 35, '位置は元のまま');
   assert.equal(went.author, A1.id, '書いた人は元のまま');
 
   const [w2] = ok(await as(A1, '/rest/v1/entries', { method: 'POST', body: { section: 'wish', title: 'もうひとつ', couple_id: coupleA } }), 'もうひとつ');
+  // 場所がまだ決まっていなければ、「行った！」のときに相手が入れられる（決まっていれば上のとおり変えられない）
+  const [w3] = ok(await as(A1, '/rest/v1/entries', { method: 'POST', body: { section: 'wish', title: '場所なし', couple_id: coupleA } }), '場所なし');
+  const [went3] = ok(await as(A2, `/rest/v1/entries?id=eq.${w3.id}`, { method: 'PATCH', body: { section: 'place', place_id: 'I1234ABC' } }), '場所といっしょに「行った！」');
+  assert.equal(went3.place_id, 'I1234ABC');
+  const [w4] = ok(await as(A1, '/rest/v1/entries', { method: 'POST', body: { section: 'wish', title: '場所あり', place_id: 'IOLD', couple_id: coupleA } }), 'Place ID あり');
+  const [went4] = ok(await as(A2, `/rest/v1/entries?id=eq.${w4.id}`, { method: 'PATCH', body: { section: 'place', place_id: 'INEW', lat: 1, lng: 2 } }), 'Place ID があるものを「行った！」');
+  assert.deepEqual([went4.place_id, went4.lat, went4.lng], ['IOLD', null, null], '決まっている場所は元のまま');
+
   denied(await as(A2, `/rest/v1/entries?id=eq.${w2.id}`, { method: 'PATCH', body: { section: 'value' } }), '相手の行きたいところをお題に変える（今の作りの小さな穴）', GUARD);
   denied(await as(A2, `/rest/v1/entries?id=eq.${w2.id}`, { method: 'PATCH', body: { section: 'secret' } }), '相手の行きたいところを secret に変える', GUARD);
   denied(await as(A2, `/rest/v1/entries?id=eq.${w2.id}`, { method: 'PATCH', body: { title: '名前だけ' } }), '相手の行きたいところの名前だけ変える', GUARD);

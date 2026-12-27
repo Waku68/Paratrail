@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  ウィジェットの部品（ParatrailWidget）のプライバシー・マニフェスト。アプリ本体の分は App/PrivacyInfo.xcprivacy。
+  この部品の Swift（ParatrailWidget/・WidgetShared/）は「理由が要る API」を使っていない（UserDefaults・ファイルの日時・空き容量・起動からの時間・キーボード）。
+  アプリが App Group に置いたものを読んで出すだけで、ネットには送らないので、集めるデータもない。追跡もしない。
+-->
+<plist version="1.0">
+<dict>
+	<key>NSPrivacyTracking</key>
+	<false/>
+	<key>NSPrivacyTrackingDomains</key>
+	<array/>
+	<key>NSPrivacyAccessedAPITypes</key>
+	<array/>
+	<key>NSPrivacyCollectedDataTypes</key>
+	<array/>
+</dict>
+</plist>

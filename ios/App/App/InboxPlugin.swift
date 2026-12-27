@@ -20,14 +20,13 @@ public class InboxPlugin: CAPPlugin, CAPBridgedPlugin {
                 "createdAt": item.createdAt,
                 "urls": item.urls,
                 "texts": item.texts,
-                "vcards": item.vcards,
                 "types": item.types,
             ]
+            if let v = item.title { out["title"] = v }
             out["places"] = (item.places ?? []).map { p -> [String: Any] in
-                var d: [String: Any] = ["latitude": p.latitude, "longitude": p.longitude]
+                var d: [String: Any] = [:]
                 if let v = p.name { d["name"] = v }
-                if let v = p.address { d["address"] = v }
-                if let v = p.url { d["url"] = v }
+                if let v = p.placeId { d["placeId"] = v }
                 return d
             }
             out["images"] = item.images.map { image -> [String: Any] in

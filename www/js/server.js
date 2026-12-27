@@ -16,13 +16,18 @@ export const RPC = {
   my_closed_couples: {},
   restore_couple: { couple: 'uuid' },
   export_mine: { couple: 'uuid' },
+  save_device: { device: 'text', platform: 'text', lang: 'text', tz: 'text' },   // 記念日の通知の宛先（push.js）。アプリを開くたびに
+  drop_device: { device: 'text' },   // オフにした・サインアウトした
   photo_quota: {},   // 写真の枚数と上限（{ used, limit, free, paid_limit, paid, buyer }。数は SQL の photo_limits() の1か所）
 };
 // ログインした人に与えているが、決まり（RLS）の中で使うだけのもの。アプリからは呼ばない
 export const INTERNAL_RPC = { my_couple: {}, left_recently: { folder: 'text' },
   photo_room: { folder: 'text' }, photo_path_ok: { p: 'text' }, photo_paths_ok: { list: 'jsonb' } };
 // アプリが呼べる Edge Functions と、本文の欄
-export const FUNCTIONS = { 'delete-account': { authorizationCode: 'text' }, 'verify-purchase': { jws: 'text' } };
+export const FUNCTIONS = { 'delete-account': { authorizationCode: 'text' }, 'verify-purchase': { jws: 'text' },
+  'maps-token': {},   // 画面の地図（MapKit JS）のトークン
+  maps: { q: 'text', lang: 'text', near: 'json', ids: 'json' },   // 場所さがし（q・near）か、Place ID から引く（ids）
+  music: { q: 'text', ids: 'json', sf: 'text' } };   // 曲をさがす（q）か、ID から引く（ids）。sf は国
 
 // 写真の上限を外す買い切り（設計書 D1。App Store Connect の非消耗型の製品 ID）。
 // Edge Functions（verify-purchase・appstore-notify）は _shared/apple-jws.js に同じ値を書く（check-www.mjs がくらべる）

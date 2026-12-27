@@ -1,0 +1,7 @@
+/* The small screen shown after picking Paratrail in the share sheet (ShareViewController). Same keys as ja.lproj. */
+"share.sending" = "Saving…";
+"share.sent" = "Sent to Paratrail";
+"share.openToFinish" = "Open the app to finish adding it";
+"share.nothing" = "There was nothing to save";
+"share.failed" = "Couldn’t save it. Please try again";
+"share.tapToClose" = "Tap to close";

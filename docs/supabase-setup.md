@@ -4,7 +4,7 @@
 
 - **始める前に、Claude に「15 を始める」と伝えてください。** この手順書と今のコードがずれていないかを、Claude が見なおしてから進めます。Supabase の Pro にすると、そこから毎月の支払いがはじまります。
 - **鍵・パスワード・トークンの中身は、Claude に見せたり送ったりしないでください。** Claude が受けとってよいのは「できた」「このエラーが出た」だけです。エラーの文に鍵が入っていたら、そこは消してから渡してください。
-- 鍵は、Supabase の画面（Vault・Edge Functions の Secrets）と、GitHub の Secrets にだけ入れます。リポジトリのフォルダ（`C:\Paratrail`）の中のファイルには書きません。
+- 鍵は、Supabase の画面（Vault・Edge Functions の Secrets）と、GitHub の Secrets にだけ入れます。リポジトリのフォルダ（`C:\dev\Paratrail`）の中のファイルには書きません。
 - 下の `<project-ref>` は、プロジェクトの URL（`https://<project-ref>.supabase.co`）の、英小文字と数字の部分です。コマンドに入れるときは、`<` と `>` も消して置きかえてください。
 - 書いてある画面の名前は、2026年12月時点の英語の画面のものです。変わっていたら、近い名前のところを探してください。
 
@@ -14,15 +14,20 @@
 
 1. [supabase.com/dashboard](https://supabase.com/dashboard) で **New organization**：
    - Name：`Paratrail`、Type：Personal、Plan：**Pro**（ここから支払いがはじまります）
-   - **Spend Cap**（使いすぎの上限）は**オンのまま**にします。プランに含まれる量をこえたときに、追加の料金がかかるかわりに、使える量が制限されます。
+   - **Spend Cap**（使いすぎの上限）は**オンのまま**にします（Pro では最初からオン）。プランに含まれる量をこえたときに、追加の料金がかかるかわりに、使える量が次の月まで止まります。ただし、コンピュート（プロジェクトの大きさ）などは上限の外で、えらんだ分だけかかります。
+   - 支払いは月 $25 から（前払い）。Compute credits（$10 ぶん）で、最初のプロジェクトの **Micro** の大きさがまかなわれます。プロジェクトを2つ以上作る・大きさを上げると、その分が足されます（2026-12-12 に料金のページで確かめた）。
 2. その組織で **New project**：
    - Name：`paratrail`
+   - GitHub (optional)：**つながない**（空のまま）。データベースの変更は 5 で CLI から流します。つなぐと push のたびに Supabase も変更を流して、道が2つになります
+   - Compute size：**MICRO のまま**（Pro についてくる毎月のコンピュートの割引の中に収まります）
    - Database Password：**Generate a password** で作って、パスワード管理（iPhone のパスワードなど）に保存します。5 で使います。
    - Region：**Northeast Asia (Tokyo)**（2026-12-06 に決めた。あとから変えられません）
-   - Data API などの細かい設定が出たら、最初のままにします（アプリは Data API を使います）。
+   - Data access：**最初のまま**（Enable Data API：オン、Grant API access to new tables automatically：オン、Enable RLS on new tables automatically：オフ）。画面は「自動で権限をつけない」ほうをすすめていますが、マイグレーションが表ごとに権限を外してからつけなおし、RLS も自分でオンにしているので、どちらでも同じです。CI の手元の Supabase と同じ条件にするため、最初のままにします（2026-12-21 に確かめた）
+     - Data API を使わない方（「Only Connection String」のような）や、API に出す場所を `public` 以外（「dedicated API schema」のような）にする欄が出たら、えらばないでください。表と関数は `public` に作るので、アプリから読めなくなります。
+   - ADVANCED CONFIGURATION：開かない
 3. できたら、プロジェクトの URL（`https://<project-ref>.supabase.co`）を控えます。**Project Settings → General** の **Project ID** が `<project-ref>` です。
 
-## 2. 鍵を確かめる（Project Settings → API Keys）
+## 2. 鍵を確かめる（Settings → API Keys）
 
 新しい形の鍵を使います（昔の形の `anon`・`service_role` の鍵は、2027年のはじめに廃止の予定です）。
 
@@ -41,9 +46,10 @@
 1. **Email**：**Enable Email provider をオフ**にして保存します（メールとパスワードのログインを切る）。
 2. **Apple**：
    - **Enable Sign in with Apple**：オン
-   - **Client IDs**：`com.waku68.paratrail`（アプリのバンドル ID。これだけ）
-   - **Secret Key (for OAuth)**：**空のまま**（iPhone のアプリの中だけでサインインするので、要りません。半年ごとの作り直しも要りません）
-   - **Allow users without an email**（メールのない人を受けいれる）のような欄があれば、**オン**にします。アプリは名前だけをもらって、メールはもらいません。
+   - **Client IDs**：`com.waku68.paratrail`（アプリのバンドル ID。これだけ。前後に空白などを入れない。ちがうと、サインインで `Unacceptable audience in id_token` と出ます）
+   - **Secret Key (for OAuth)**：**空のまま**（iPhone のアプリの中だけでサインインするので、要りません。半年ごとの作り直しも要りません）。何か入っていると「Secret key should be a JWT」と出て保存できないので、Ctrl+A → Delete で完全に空にします
+   - **Allow users without an email**（メールのない人を受けいれる）：**オン**にします（最初はオフです）。アプリは名前だけをもらって、メールはもらいません。
+   - 保存したら、一覧で Apple が **Enabled** になっているかを見ます（なっていないと、サインインで `Provider (issuer "https://appleid.apple.com") is not enabled` と出ます）。
    - 保存します。
 3. 同じ画面の上のほう（または **Authentication → Settings**）で：
    - **Allow new users to sign up**：オンのまま（はじめてサインインした人のアカウントを作るため）
@@ -67,16 +73,18 @@
 
 PowerShell で、1行ずつ実行します。Docker は要りません。
 
+> **`db push` には必ず `--remote` をつけます。** CLI 3.5.0 の `db push` は、つけないと手元（このパソコン）のデータベースに流そうとします（`--help` で確かめた。2026-12-12）。
+
 **5-1.** Supabase の CLI にログインします（ブラウザが開きます。トークンはこのパソコンの中に保存され、リポジトリには入りません）。
 
 ```powershell
 npx supabase@3.5.0 login
 ```
 
-**5-2.** リポジトリのフォルダで、本物のプロジェクトとつなぎます。データベースのパスワード（1-2）を聞かれます。
+**5-2.** リポジトリのフォルダで、本物のプロジェクトとつなぎます。データベースのパスワード（1-2）を聞かれたら入れます（5-1 のログインで足りて、聞かれないこともあります）。
 
 ```powershell
-Set-Location C:\Paratrail
+Set-Location C:\dev\Paratrail
 ```
 
 ```powershell
@@ -86,35 +94,54 @@ npx supabase@3.5.0 link --project-ref <project-ref>
 > つなぐと `supabase\.temp\` にファイルができますが、`.gitignore` ではじいてあるので、リポジトリには入りません。
 > 「設定（config）がちがう」と出ても、**`supabase config push` はしないでください**（`supabase/config.jsonc` は、テスト用の手元の設定です。本物の設定は 3 で画面からしました）。
 
-**5-3.** 何が流れるかを先に見ます（まだ何も変えません）。`supabase/migrations/` の7つのファイル（`20261205120000_couples.sql` から `20261206130000_purge_daily.sql` まで）の名前が出れば正しいです。
+**5-3.** 何が流れるかを先に見ます（まだ何も変えません）。`supabase/migrations/` の10のファイル（`20261205120000_couples.sql` から `20261222130000_places.sql` まで）の名前が出れば正しいです。
 
 ```powershell
-npx supabase@3.5.0 db push --dry-run
+npx supabase@3.5.0 db push --remote --dry-run
 ```
 
-**5-4.** 流します。
+**5-4.** 流します。「本当に流すか」と聞かれたら `y` で答えます。
 
 ```powershell
-npx supabase@3.5.0 db push
+npx supabase@3.5.0 db push --remote
 ```
 
-**5-5.** 画面の **Table Editor** に `couples`・`couple_members`・`invites`・`profiles`・`entries`・`moods`・`comments` などが出ていれば、できています。**Storage** に `photos` と `secret` の2つの置き場ができていることも見ます。相手の更新の知らせ（Realtime）の決まりも、このとき入ります（届くかは 16 で確かめます）。
+**5-5.** 画面の **Table Editor** に `couples`・`couple_members`・`invites`・`profiles`・`entries`・`moods`・`comments`・`purchases` などが出ていれば、できています。写真の上限（1組 100 枚。買い切りで 5,000 枚。`docs/purchase.md`）も、このときから効きます。**Storage** に `photos` と `secret` の2つの置き場ができていることも見ます。相手の更新の知らせ（Realtime）の決まりも、このとき入ります（届くかは 16 で確かめます）。
 
-**5-6.** **Realtime → Settings** に **Allow public access**（だれでも入れるチャンネルを許す）があれば、**オフ**にして保存します。アプリは、ふたりだけが入れる非公開のチャンネルしか使いません。
+**5-6.** **Realtime** の **Settings** で **Allow public access**（だれでも入れるチャンネルを許す）を**オフ**にして保存します。アプリは、ふたりだけが入れる非公開のチャンネルしか使いません（Supabase のドキュメントも、非公開のチャンネルだけにするにはこれを切る、と書いています）。
 
 ## 6. Edge Functions を出す
 
+はじめの4つです（地図の `maps`・`maps-token` は 10、曲の `music` は 11、通知の `notify` は 12）。1行ずつ実行します。`--use-api` は、Docker を使わずに Supabase の側で組み立てるためのものです（このパソコンには Docker がないので、はじめからつけます）。
+
 ```powershell
-npx supabase@3.5.0 functions deploy delete-account
+npx supabase@3.5.0 functions deploy delete-account --use-api
 ```
 
 ```powershell
-npx supabase@3.5.0 functions deploy purge
+npx supabase@3.5.0 functions deploy purge --use-api
 ```
 
-- 「Docker がない」と出たら、それぞれの最後に ` --use-api` をつけて、もう一度実行します。
-- 画面の **Edge Functions** に2つ出ていれば、できています。
-- 画面の **Edge Functions → purge** の設定（Details など）で **Verify JWT（Enforce JWT verification）がオフ**、**delete-account ではオン**になっていることを見ます（`supabase/config.jsonc` のとおりに出ます）。`purge` は JWT ではない Secret key で呼ばれるので、鍵は関数の中でくらべます。
+```powershell
+npx supabase@3.5.0 functions deploy verify-purchase --use-api
+```
+
+```powershell
+npx supabase@3.5.0 functions deploy appstore-notify --use-api
+```
+
+- 画面の **Edge Functions** に4つ（10 のあとは6つ）出ていれば、できています。
+- それぞれの設定（Details など）の **Verify JWT（Enforce JWT verification）** を見ます（`supabase/config.jsonc` のとおりに出ます）：
+
+  | 関数 | Verify JWT | だれが呼ぶか |
+  |---|---|---|
+  | `delete-account` | オン | ログインした本人（アプリ） |
+  | `purge` | **オフ** | データベースの時計（7）。JWT ではない Secret key で呼ぶので、鍵は関数の中でくらべます |
+  | `notify` | **オフ** | データベースの時計（12）。`purge` と同じ |
+  | `verify-purchase` | オン | ログインした本人（アプリで買ったとき） |
+  | `appstore-notify` | **オフ** | Apple（返金の知らせ）。関数の中で Apple の署名を確かめます |
+
+- `verify-purchase` と `appstore-notify` は鍵を使いません。App Store Connect の準備（`docs/purchase.md` の 1・2・4）は、あとでかまいません（それまでは、買うボタンに値段が出ないだけです）。
 - 毎日の時計は、7 で Vault に鍵を入れるまで、`purge` を呼ばずに止まります（何も消しません）。
 
 ## 7. 毎日の片づけ
@@ -123,14 +150,15 @@ npx supabase@3.5.0 functions deploy purge
 
 ユーザーがすることは、URL と鍵を Vault に入れて、1回呼んで確かめることだけです。
 
-**7-1.** **Project Settings → Vault**（または **Integrations → Vault**）→ **Add new secret** で、次の2つを作ります（名前は、この字のとおりに）：
+**7-1.** **Integrations → Vault**（または **Project Settings → Vault**）→ **Add new secret** のようなボタンで、次の2つを作ります（名前は、この字のとおりに）：
 
 | Name | Secret（中身） |
 |---|---|
-| `project_url` | `https://<project-ref>.supabase.co` |
+| `project_url` | `https://<project-ref>.supabase.co`（`<project-ref>` は 1-3 の Project ID に置きかえる。`<` `>` も消す。`Bad hostname` と出たらここ） |
 | `purge_key` | 2 の Secret key（`sb_secret_…`） |
 
 - **SQL Editor に鍵を書かないでください。** SQL Editor は書いたものを保存します。Vault の画面から入れます。
+- 入れまちがえたとき：Vault の画面に編集のボタンが見当たらないことがあります（2026-12-21）。`project_url` は秘密ではないので、SQL Editor で直してかまいません：`select vault.update_secret((select id from vault.secrets where name = 'project_url'), 'https://<project-ref>.supabase.co');`（`<project-ref>` を置きかえる）。`purge_key` はこのやり方で直さず、Secret key を作りなおして入れなおします。
 - 時計が `purge` を呼ぶとき、鍵は Supabase のプロジェクトの中だけを通ります（データベースの送り待ちの表 `net.http_request_queue` に一度書かれてから、https で `purge` に送られます）。
 
 **7-2.** 1回呼んで確かめます。**SQL Editor** で次を実行します（鍵は書いていません。Vault から読みます）：
@@ -151,7 +179,7 @@ select status_code, content from net._http_response order by id desc limit 1;
 - 何も出ないときは、もう少し待ってから2つめをもう一度実行します。
 - 毎日の予定は **Integrations → Cron**（または **Database → Cron Jobs**）に `paratrail-purge`（`0 18 * * *`。時刻は UTC で、日本時間の 3:00）として見えます。
 
-**7-3.** 8 のサインインまで確かめられたら、**Project Settings → API Keys → Legacy API Keys** で、昔の形の鍵を止めて（**Disable**）かまいません。アプリは Publishable key、Edge Functions は Secret key だけを使います。止めたあとで、もう一度 7-2 とアプリのサインインを確かめます。
+**7-3.** 8 のサインインまで確かめられたら、**Settings → API Keys** の **Legacy API Keys** で、昔の形の鍵を止めて（**Disable**）かまいません。アプリは Publishable key、Edge Functions は Secret key だけを使います。止めたあとで、もう一度 7-2 とアプリのサインインを確かめます。
 
 ## 8. サインインを確かめる（TestFlight）
 
@@ -164,7 +192,9 @@ select status_code, content from net._http_response order by id desc limit 1;
 
 ## 9. Apple のトークンの取り消し（公開の前に必ず。Phase 6 より前）
 
-アカウントを削除したときに、Apple の「Apple でサインイン」の結びつきも消す（Apple の決まり）ためのものです。今の `delete-account` は、まだ取り消しをしていません（いつも「iPhone の設定から外してください」と案内が出ます）。
+アカウントを削除したときに、Apple の「Apple でサインイン」の結びつきも消す（Apple の決まり）ためのものです。退会のときにもう一度 Apple でサインインしてもらい、そのとき受けとったコードを `delete-account` が Apple のトークンに引きかえて、すぐ取り消します（トークンはどこにも保存しません）。中身は `supabase/functions/_shared/apple-revoke.js`、テストは `supabase/tests/apple-revoke.test.mjs`。
+
+鍵が入るまでは、取り消しをせずに削除だけします（いつも「iPhone の設定から外してください」と案内が出ます）。
 
 **9-1.**（ユーザー）Apple の **Certificates, Identifiers & Profiles → Keys → ＋**：
    - 名前：`Paratrail Sign in with Apple`
@@ -172,37 +202,196 @@ select status_code, content from net._http_response order by id desc limit 1;
    - **Download** で `.p8` を `$HOME\Documents\paratrail-keys` に保存します（1回だけ）。**Key ID** を控えます。
    - `docs/apple-setup.md` の 2 の鍵（通知・地図・音楽）とは**別の鍵**にします。Supabase に入れる鍵で、通知などができないようにするためです。
 
-**9-2.**（Claude）`delete-account` に取り消しを作ります。
+**9-2.**（Claude）`delete-account` に取り消しを作った（2026-12-21）。
 
-**9-3.**（ユーザー）Supabase の **Edge Functions → Secrets**（Manage secrets）で、取り消しに使う値を入れます。名前は 9-2 で Claude が決めて、ここに書きます（予定：`APPLE_TEAM_ID`・`APPLE_SIWA_KEY_ID`・`APPLE_SIWA_KEY_P8`）。
+（9-3〜9-5 は 2026-12-22 に済み。退会で「ご利用ありがとうございました」と出た）
 
-**9-4.** TestFlight で、アカウントを削除して「ご利用ありがとうございました」と出ること、iPhone の **設定 → Apple アカウント → サインインとセキュリティ → Apple でサインイン** から Paratrail が消えていることを確かめます。
+**9-3.**（ユーザー）Supabase の **Edge Functions → Secrets**（Edge Function Secrets。Key と Value を入れて Save）で、次の3つを入れます（名前はこの字のとおり）：
 
-## 10. 審査用のコード（TestFlight の外部テスト・App Store の審査）
+| Name | 中身 |
+|---|---|
+| `APPLE_TEAM_ID` | Apple の Team ID（10文字。Apple Developer の **Membership details** にあります） |
+| `APPLE_SIWA_KEY_ID` | 9-1 の Key ID（10文字） |
+| `APPLE_SIWA_KEY_P8` | 9-1 の `.p8` をメモ帳で開いた中身を全部（`-----BEGIN PRIVATE KEY-----` から `-----END PRIVATE KEY-----` まで。改行ごと貼ってかまいません） |
 
-Apple の審査の人が「ふたり」の画面を見られるようにするためのものです（設計書 §5.3）。しくみは `20261210130000_review.sql` で入っています。8 のサインインまで確かめてから進めます。
+- `.p8` は、Supabase の画面にだけ貼ります。GitHub・リポジトリのフォルダ・Claude には入れません。
+- 入れたら、すぐ効きます（関数を出しなおす必要はありません）。
+
+**9-4.**（ユーザー）取り消しの入った `delete-account` を出しなおします（PowerShell で、リポジトリのフォルダから。先に `git pull` で今のコードにします）：
+
+```powershell
+npx supabase@3.5.0 functions deploy delete-account --use-api
+```
+
+**9-5.** TestFlight で確かめます。**このアカウントは本当に消えます**（もう一度 Apple でサインインすれば、新しいアカウントとして始められます）。
+1. 設定 → アカウントを削除 → もう一度の Apple でサインイン → 削除
+2. 「ご利用ありがとうございました」と出れば、取り消しができています。「iPhone の設定から外してください」と出たら、取り消しはできていません（削除はできています）。Supabase の **Edge Functions → delete-account → Logs** に `delete-account apple failed …` の行が出ているので、`failed` のあとの理由（`token 400 invalid_client` など。鍵の値は出ません）を Claude に伝えてください。
+3. iPhone の **設定 → Apple アカウント → サインインとセキュリティ → Apple でサインイン** から Paratrail が消えていることを見ます（消えるまで少しかかることがあります）。
+
+## 10. Apple の地図（Phase 3）
+
+場所さがしと地図を Apple に置きかえるためのものです。関数は `maps`（さがす・Place ID から引く）と `maps-token`（画面の地図のトークン）の2つ。新しい地図の画面は、次の TestFlight から入ります。**それまでに、この 10 を全部すませてください**（入れていないと、地図が出ません）。今のビルドの見た目は変わりません。
+
+**10-1.** Apple の **Certificates, Identifiers & Profiles → Keys → ＋**：
+   - 名前：`Paratrail Maps`
+   - **MapKit JS** だけにチェック → **Configure** で Maps ID に `maps.com.waku68.paratrail`
+   - **Download** で `.p8` を `$HOME\Documents\paratrail-keys` に保存します（1回だけ）。**Key ID** を控えます。
+   - `docs/apple-setup.md` の 2 の鍵とは**別の鍵**にします（9-1 と同じ理由）。
+
+**10-2.** Supabase の **Edge Functions → Secrets** で、次の2つを足します（`APPLE_TEAM_ID` は 9-3 で入れたものを使います）：
+
+| Name | 中身 |
+|---|---|
+| `APPLE_MAPS_KEY_ID` | 10-1 の Key ID（10文字） |
+| `APPLE_MAPS_KEY_P8` | 10-1 の `.p8` をメモ帳で開いた中身を全部（改行ごと貼ってかまいません） |
+
+**10-3.** データベースの変更を流します（5-3・5-4 と同じ。先に `--dry-run` で `20261222130000_places.sql` と `20261222140000_went_place.sql` の2つだけが出るのを見ます）。
+
+```powershell
+npx supabase@3.5.0 db push --remote --dry-run
+```
+
+```powershell
+npx supabase@3.5.0 db push --remote
+```
+
+**10-4.** 関数を2つ出します。
+
+```powershell
+npx supabase@3.5.0 functions deploy maps --use-api
+```
+
+```powershell
+npx supabase@3.5.0 functions deploy maps-token --use-api
+```
+
+**Edge Functions** の画面に `maps` と `maps-token` が出て、どちらも **Verify JWT** がオンなら、できています。本当に地図が出るかは、地図の画面が新しくなった TestFlight で見ます。
+
+## 11. Apple Music の曲（Phase 3）
+
+曲をさがして流すためのものです。関数は `music` の1つ。**曲が新しくなった TestFlight を入れる前に、この 11 を全部すませてください**（入れていないと、曲をさがせません）。
+
+**11-1.** Apple の **Certificates, Identifiers & Profiles → Identifiers → `com.waku68.paratrail`** をひらき、**App Services** のタブで **MusicKit** にチェック → **Save**。契約している人に全曲を流すのに要ります。そのあと **Profiles** を見て、`Invalid` になったものがあれば、`docs/apple-setup.md` の 4 のとおりに作りなおします（なければ何もしません）。
+
+**11-2.** **Keys → ＋**：
+   - 名前：`Paratrail Music`
+   - **Media Services (MusicKit, ShazamKit, Apple Music Feed)** だけにチェック → **Configure** で Media ID に `media.com.waku68.paratrail`
+   - **Download** で `.p8` を `$HOME\Documents\paratrail-keys` に保存します（1回だけ）。**Key ID** を控えます。
+   - 地図の鍵（10-1）とは**別の鍵**にします。
+
+**11-3.** Supabase の **Edge Functions → Secrets** で、次の2つを足します（`APPLE_TEAM_ID` は 9-3 で入れたものを使います）：
+
+| Name | 中身 |
+|---|---|
+| `APPLE_MUSIC_KEY_ID` | 11-2 の Key ID（10文字） |
+| `APPLE_MUSIC_KEY_P8` | 11-2 の `.p8` をメモ帳で開いた中身を全部（改行ごと貼ってかまいません） |
+
+**11-4.** `git pull` してから、データベースの変更を流します（先に `--dry-run` で `20261225120000_music.sql` だけが出るのを見ます）。
+
+```powershell
+npx supabase@3.5.0 db push --remote --dry-run
+```
+
+```powershell
+npx supabase@3.5.0 db push --remote
+```
+
+**11-5.** 関数を出します。
+
+```powershell
+npx supabase@3.5.0 functions deploy music --use-api
+```
+
+**Edge Functions** の画面に `music` が出て、**Verify JWT** がオンなら、できています。
+
+## 12. 記念日の通知（Phase 4）
+
+記念日の朝に通知を送るためのものです。関数は `notify` の1つ。データベースの時計が1時間ごとに呼びます（7 で Vault に入れた `project_url` と `purge_key` をそのまま使うので、Vault には何も足しません）。
+
+**12-1.** Apple の **Certificates, Identifiers & Profiles → Keys → ＋**：
+   - 名前：`Paratrail Push`
+   - **Apple Push Notifications service (APNs)** だけにチェック → **Configure** で、Environment は **Sandbox & Production**、Key Restriction は **Team Scoped (All Topics)**
+   - **Download** で `.p8` を `$HOME\Documents\paratrail-keys` に保存します（1回だけ）。**Key ID** を控えます。
+   - 前に作ったほかの鍵とは**別の鍵**にします。APNs の鍵は作れる数に上限があります。`＋` で APNs をえらべないときは、消さずに Claude に伝えてください。
+
+**12-2.** Supabase の **Edge Functions → Secrets** で、次の2つを足します（`APPLE_TEAM_ID` は 9-3 で入れたものを使います）：
+
+| Name | 中身 |
+|---|---|
+| `APPLE_APNS_KEY_ID` | 12-1 の Key ID（10文字） |
+| `APPLE_APNS_KEY_P8` | 12-1 の `.p8` をメモ帳で開いた中身を全部（改行ごと貼ってかまいません） |
+
+**12-3.** `git pull` してから、関数を出します（時計が動きだす前に、関数を先に出します）。
+
+```powershell
+npx supabase@3.5.0 functions deploy notify --use-api
+```
+
+**Edge Functions** の画面に `notify` が出て、**Verify JWT** が**オフ**なら、できています（`purge` と同じく、鍵は関数の中でくらべます）。
+
+**12-4.** データベースの変更を流します（先に `--dry-run` で `20261226120000_notify.sql` だけが出るのを見ます）。
+
+```powershell
+npx supabase@3.5.0 db push --remote --dry-run
+```
+
+```powershell
+npx supabase@3.5.0 db push --remote
+```
+
+**12-5.** 1回呼んで確かめます。**SQL Editor** で次を実行します（鍵は書いていません）：
+
+```sql
+select private.notify_now();
+```
+
+数秒待ってから、次を実行します：
+
+```sql
+select status_code, content from net._http_response order by id desc limit 1;
+```
+
+- `200` と `{"devices":0,"sent":0,"gone":0,"again":0}` のようなら、できています（まだだれもオンにしていないので 0 です）。
+- `503` で `apns_not_configured` なら、12-2 の名前か、`APPLE_TEAM_ID` がちがいます。
+- `502` で `apns_refused` なら、鍵の中身が合っていません。`reason` の字を Claude に伝えてください（鍵の中身は送らないでください）。
+
+本当に届くかは、通知の入った TestFlight で見ます（`docs/phase4.md` の 5）。
+
+## 13. 審査用のコード（TestFlight の外部テスト・App Store の審査）
+
+Apple の審査の人が「ふたり」の画面を見られるようにするためのものです（設計書 §5.3）。しくみは `20261227120000_review.sql` です。
 
 - 審査の人は自分の Apple ID でサインインし、「招待コードを入れる」に**審査用のコード**（12文字。`XXXX-XXXX-XXXX`）を入れます。入れるたびに新しいふたりができて、**審査用の相手**とサンプルの記録が入っています。何人・何回でも使えます。
 - コードの値・サンプルの中身・相手の ID は Supabase の中にだけ置きます。**リポジトリにも Claude にも渡さないでください。** コードは App Store Connect の審査メモにだけ書きます（下書きは `docs/app-store-connect.md`）。
 - 下の SQL は、**SQL Editor** で実行します。どの関数も、アプリからは呼べません。
 
-**10-1. 審査用の相手を作る。** **Authentication → Users → Add user → Create new user**：
+**13-0. データベースの変更を流す。** `git pull` してから、先に `--dry-run` で `20261227120000_review.sql` だけが出るのを見ます（関数の出しなおしは要りません）。
+
+```powershell
+npx supabase@3.5.0 db push --remote --dry-run
+```
+
+```powershell
+npx supabase@3.5.0 db push --remote
+```
+
+**13-1. 審査用の相手を作る。** **Authentication → Users → Add user → Create new user**：
 - Email：受け取れなくてよいアドレス（例：`review-partner@example.invalid`）。Password：長いでたらめな文字（控えなくてよい）。**Auto Confirm User** にチェック。
 - アプリのログインは Apple でサインインだけなので、このアカウントではだれも入れません（3 でメールのログインを切ってあること）。
 - できた人の **User UID** をコピーします。作れなかったときは、出たエラーを Claude に伝えてください（鍵が入っていたら消して）。
 
-**10-2. 相手を決める。** 名前は審査の人の画面に「◯◯さんとペアになりますか？」と出ます（審査の人の端末はたいてい英語なので、英語の名前がおすすめ）。最後の数字は、付き合いはじめた日を何日前にするかです：
+**13-2. 相手を決める。** 名前は審査の人の画面に「◯◯さんとペアになりますか？」と出ます（審査の人の端末はたいてい英語なので、英語の名前がおすすめ）。最後の数字は、付き合いはじめた日を何日前にするかです：
 
 ```sql
-select public.review_setup('<10-1 の User UID>', 'Alex', 400);
+select public.review_setup('<13-1 の User UID>', 'Alex', 400);
 ```
 
-**10-3. サンプルの写真を置く。** **Storage → photos** に `review` というフォルダを作り、JPEG を 3〜6 枚上げます（長い辺 1600px くらい・10MB まで）。ファイルの名前は、英数字と `-`・`_` だけで 64 字まで、拡張子は小文字の `.jpg` にします（例：`aquarium.jpg`）。`review` の中にさらにフォルダは作りません。ほかの名前は、次の 10-4 で記録に書くときに止まります。
+**13-3. サンプルの写真を置く。** **Storage → photos** に `review` というフォルダを作り、JPEG を 3〜6 枚上げます（長い辺 1600px くらい・10MB まで）。ファイルの名前は、英数字と `-`・`_` だけで 64 字まで、拡張子は小文字の `.jpg` にします（例：`aquarium.jpg`）。`review` の中にさらにフォルダは作りません。ほかの名前は、次の 13-4 で記録に書くときに止まります。
 - 権利の心配のないものだけにします：自分で撮った、人の顔・車のナンバー・家の番地が写っていない風景や食べものの写真か、CC0（パブリックドメイン）の写真（どこから取ったかを控えておく）。ふたりの写真は使いません。
 - 自分で撮った写真は、位置情報を消してから上げます（iPhone の共有の「オプション」で「位置情報」を切る、など）。
-- このフォルダの写真は、審査用のふたりの人だけが読めます。審査の人は消せません。片づけ（10-7）でも消えません。
+- このフォルダの写真は、審査用のふたりの人だけが読めます。審査の人は消せません。片づけ（13-7）でも消えません。
 
-**10-4. サンプルの記録を入れる。** `data` は記録の中身です。`section` は `place`（過ごした場所）・`wish`（行きたいところ）・`like`（好きなもの。`category` は `食べ物`・`飲み物`・`仕草`・`場所`・`曲`・`その他`）・`gift`（`category` は `given`・`received`）・`dislike`・`anniversary`・`hero` など。`photo` は 10-3 の `review/<ファイル名>`。`days_ago` を入れると、日付が「その日数前」になります。`by_partner` が `true` なら相手が書いたもの、`false` なら審査の人が書いたものになります（文は例です。書きかえてください）：
+**13-4. サンプルの記録を入れる。** `data` は記録の中身です。`section` は `place`（過ごした場所）・`wish`（行きたいところ）・`like`（好きなもの。`category` は `食べ物`・`飲み物`・`仕草`・`場所`・`曲`・`その他`）・`gift`（`category` は `given`・`received`）・`dislike`・`anniversary`・`hero` など。`photo` は 13-3 の `review/<ファイル名>`。`days_ago` を入れると、日付が「その日数前」になります。`by_partner` が `true` なら相手が書いたもの、`false` なら審査の人が書いたものになります（文は例です。書きかえてください）：
 
 ```sql
 insert into public.review_entries (by_partner, days_ago, data) values
@@ -221,7 +410,7 @@ insert into public.review_moods (by_partner, days_ago, level, note, shared) valu
 
 あとから直すときは、表を直すだけです（次に作るふたりから変わります。今あるふたりは変わりません）。
 
-**10-5. コードを作る。** 審査に出すたびに作るのがおすすめです。かっこの中はメモ（何の審査か）です：
+**13-5. コードを作る。** 審査に出すたびに作るのがおすすめです。かっこの中はメモ（何の審査か）です：
 
 ```sql
 select public.review_code_new('TestFlight 1.0 (1) external');
@@ -232,7 +421,7 @@ select public.review_code_new('TestFlight 1.0 (1) external');
 - 使われた回数は `select note, enabled, uses, last_used_at, expires_at, created_at from public.review_codes;` で見られます（コードの値は出ません）。
 - 自分のアカウントは今のふたりにいるので、自分では試せません（`already_in_couple`）。試すなら、ふたりのいない別の Apple ID で。
 
-**10-6. 止める。** 審査が通ったら止めます（審査に出しているあいだは止めない。外部テストの新しいビルドも審査があるので、そのたびに 10-5 で作る）：
+**13-6. 止める。** 審査が通ったら止めます（審査に出しているあいだは止めない。外部テストの新しいビルドも審査があるので、そのたびに 13-5 で作る）：
 
 ```sql
 select public.review_code_stop();                    -- 全部止める
@@ -241,7 +430,7 @@ select public.review_code_stop('XXXX-XXXX-XXXX');    -- そのコードだけ
 
 止めたコードは、ふつうのまちがったコードと同じに断られます。
 
-**10-7. 片づける。** 審査で作られたふたりを、審査の人が上げた写真ごと消します。**審査中のふたりも消えるので、審査が終わってから**：
+**13-7. 片づける。** 審査で作られたふたりを、審査の人が上げた写真ごと消します。**審査中のふたりも消えるので、審査が終わってから**：
 
 ```sql
 select public.review_close();        -- 片づけたふたりの数が出る（ふたりは「すぐ消してよい」になる）

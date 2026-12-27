@@ -1,6 +1,7 @@
 // コルクボードのポラロイド：タップでえらぶ（S / M / L / DONE の帯が出る）→ えらんだカードはそのまま指で動かせる（重ねてもいい）。
 // 長押しで詳細を開く。大きさは帯の S / M / L で変える（つまんで変えるのはやめた）。
-// 並びと大きさはこの端末だけに残す（相手の画面は変わらない）。動かしていないものは、今までどおりの並び。
+// 並びと大きさはこの端末だけに残す（相手の画面は変わらない）。何も動かしていないボードは、新しい順の並び。
+// 1枚でも動かしたら、ぜんぶその場所で覚える。あとから足したカードは、空いているところに、いちばん前で置く（settle）。
 import { h } from './dom.js';
 import { localKey } from './store.js';
 import { prefs as kv, haptic } from './native.js';
@@ -66,7 +67,8 @@ function movable(name, grid, cards, onChange) {
     if (pruned) { if (Object.keys(lay).length) all[board] = lay; else delete all[board]; save(); }
   }
   load();
-  const keep = () => { all[board] = lay; save(); onChange?.(); };
+  // 動かしたら、ほかのカードも今の場所で覚える（足したときに、ずれて重ならないように）
+  const keep = () => { cards.forEach(pin); all[board] = lay; save(); onChange?.(); };
   // 動かす前の、もとの置き方（並びのない大きさに切りかえたときに戻す）
   for (const c of cards) c.orig = { x: c.el.style.getPropertyValue('--x'), y: c.el.style.getPropertyValue('--y'), s: c.el.style.getPropertyValue('--s') };
 
@@ -132,7 +134,38 @@ function movable(name, grid, cards, onChange) {
     grid.style.minWidth = '';
     grid.style.minHeight = need > natural ? `${Math.ceil(need)}px` : '';
   }
-  const relayout = () => { cards.forEach(place); fit(); aimBar(); };
+  // 見えている箱（傾きは入れない）
+  const boxAt = (c, x, y) => { const w = c.el.offsetWidth, hh = c.el.offsetHeight, s = scale(c); return { l: x + (w - w * s) / 2, t: y + (hh - hh * s) / 2, r: x + (w + w * s) / 2, b: y + (hh + hh * s) / 2 }; };
+  // 並びを覚えているボードに、場所の決まっていないカードがあれば、ほかのカードと重ならないところに置く：
+  // もとの並びの場所が空いていればそこ、なければ上から順にさがす（下・右へはボードが伸びるので、かならず見つかる）
+  function settle() {
+    const fresh = cards.filter((c) => lay[c.seed]?.x == null);
+    if (!fresh.length || !Object.values(lay).some((L) => L.x != null) || grid.clientWidth < 1 || fresh.some((c) => !c.el.offsetHeight)) return;
+    const taken = cards.filter((c) => !fresh.includes(c)).map((c) => boxAt(c, lay[c.seed].x * W(), lay[c.seed].y * W()));
+    // over：ここまでの重なりは気にしない。もとの並びの場所は、角が少し重なってよい（12）。さがすときは、画鋲の分もふくめてすきまを空ける（-10）
+    const free = (b, over = -10) => taken.every((t) => Math.min(b.r, t.r) - Math.max(b.l, t.l) <= (over < 0 ? -2 : over) || Math.min(b.b, t.b) - Math.max(b.t, t.t) <= over);
+    const step = W() / 24;
+    const spot = (c) => {
+      const home = [c.el.offsetLeft + px(c.el, '--x'), c.el.offsetTop + px(c.el, '--y')];
+      if (free(boxAt(c, ...home), 12)) return home;
+      const right = Math.max(BW(), ...taken.map((t) => t.r + c.el.offsetWidth * 2)), below = Math.max(0, ...taken.map((t) => t.b)) + step * 2;
+      const tall = c.el.offsetHeight, [x0, y0] = clamp(c, 0, 0);
+      const xs = [], ys = [];
+      for (let x = x0; x <= (fixed() ? right : clamp(c, Infinity, 0)[0]) + 0.5; x += step) xs.push(x);
+      for (let y = y0; y <= (fixed() ? grid.clientHeight - tall : below) + 0.5; y += step) ys.push(y);
+      // 段を決めたボードは左から（右へ伸びる）、自動のボードは上から（下へ伸びる）
+      if (fixed()) { for (const x of xs) for (const y of ys) if (free(boxAt(c, x, y))) return [x, y]; } else for (const y of ys) for (const x of xs) if (free(boxAt(c, x, y))) return [x, y];
+      return home;
+    };
+    for (const c of fresh) {
+      const [x, y] = spot(c);
+      taken.push(boxAt(c, x, y));
+      lay[c.seed] = { ...lay[c.seed], x: x / W(), y: y / W() };
+    }
+    fresh.reverse().forEach(raise);   // 新しいものほど前
+    save();
+  }
+  const relayout = () => { settle(); cards.forEach(place); fit(); aimBar(); };
   // 大きさを変えたとき：その大きさの並びを読みなおして、並びのないカードはもとの置き方に戻す
   function rekey() {
     unpick();
