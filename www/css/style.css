@@ -10,6 +10,8 @@
   --jp: 'M PLUS 1p', sans-serif;
   --en: 'Anton', 'M PLUS 1p', sans-serif;
 }
+/* 韓国語：M PLUS 1p には韓国語の字がないので、端末のフォントで出す（アプリに入れるフォントはユーザーが見くらべて決める。設計書 §3.7）。語の途中では折らない */
+:root:lang(ko) { --jp: 'Apple SD Gothic Neo', sans-serif; --en: 'Anton', 'Apple SD Gothic Neo', sans-serif; word-break: keep-all; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html { background: var(--pink); }
 body {

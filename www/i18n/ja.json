@@ -168,7 +168,7 @@
   "settings.notifyDenied": "iPhone の設定（通知 → Paratrail）で、「通知を許可」をオンにしてください。",
   "settings.notifyFailed": "通知の設定を変えられませんでした",
   "settings.language": "表示の言語",
-  "settings.jpEnJapaneseTextEnglish": "JP + EN は、日本語でボタンだけ英語。",
+  "settings.jpEnJapaneseTextEnglish": "JP + EN は日本語、KR + EN は韓国語で、どちらもボタンだけ英語です。",
   "values.whatYouThinkAboutThis": "このお題への自分の考え",
   "values.aTopicForBothOf": "ふたりで答えたいお題と、自分の答え",
   "values.topic": "お題",

@@ -362,8 +362,8 @@ function notifyItem() {
 // 言語を変えると画面を描きなおすので、開いているシートも新しい言語の中身に入れかえる
 function langItem() {
   const opt = (v, label) => h('button', { type: 'button', class: `chip${lang === v ? ' on' : ''}`, 'aria-pressed': String(lang === v), onclick: () => { setLang(v); if (store.mode === 'supabase') notifyRefresh(store.user()?.id, store.rpc); draw(); document.querySelector('dialog.lowsheet[open]')?.refresh(); } }, label);
-  return deviceRow('lang', T('settings.language'), sval(lang === 'en' ? T('settings.langEnglish') : T('settings.langJpEn')),
-    h('div', { class: 'chips' }, opt('ja', T('settings.langJpEn')), opt('en', T('settings.langEnglish'))),
+  return deviceRow('lang', T('settings.language'), sval({ ja: T('settings.langJpEn'), ko: T('settings.langKrEn') }[lang] || T('settings.langEnglish')),
+    h('div', { class: 'chips' }, opt('ja', T('settings.langJpEn')), opt('ko', T('settings.langKrEn')), opt('en', T('settings.langEnglish'))),
     h('p', { class: 'muted' }, T('settings.jpEnJapaneseTextEnglish')));
 }
 

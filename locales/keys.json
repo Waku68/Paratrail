@@ -591,7 +591,7 @@
     "desc": "設定：表示の言語の欄の題"
   },
   "settings.jpEnJapaneseTextEnglish": {
-    "desc": "設定：表示の言語の説明（JP + EN のときの見え方）"
+    "desc": "設定：表示の言語の説明（JP + EN・KR + EN のときの見え方。どちらもえらぶボタンの字のまま）"
   },
   "values.whatYouThinkAboutThis": {
     "desc": "VALUES：決まったお題に答えるフォームの説明"
@@ -1732,6 +1732,10 @@
   },
   "settings.langJpEn": {
     "desc": "設定：言語のえらび方「日本語＋英語のボタン」",
+    "english": true
+  },
+  "settings.langKrEn": {
+    "desc": "設定：言語のえらび方「韓国語＋英語のボタン」",
     "english": true
   },
   "settings.langEnglish": {

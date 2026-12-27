@@ -35,5 +35,17 @@ export const TEXT = {
     "unit.days": "{n}日",
     "unit.months": "{n}ヶ月",
     "unit.years": "{n}年"
+  },
+  "ko": {
+    "anniv.todayIsOurAnniversary": "오늘은 {span} 기념일!",
+    "dates.spanYears": "{n}주년",
+    "dates.spanYearsMonths": "{years} {months}",
+    "notify.hundred": "사귄 지 오늘로 {days}!",
+    "notify.hundredSince": "“{title}”부터 오늘로 {days}!",
+    "notify.theDay": "오늘은 “{title}”!",
+    "notify.yearsSince": "“{title}”부터 오늘로 딱 {years}!",
+    "unit.days": "{n}일",
+    "unit.months": "{n}개월",
+    "unit.years": "{n}년"
   }
 };
