@@ -21,7 +21,7 @@
 /* 「ウィジェットを編集」の欄：どの写真を出すか。widget.random はアプリの widget.autoLead・widget.pinLead の「ランダム」とそろえる */
 "widget.photo" = "Photo";
 "widget.random" = "Random";
-"widget.random.about" = "Changes every day at 5 AM";
+"widget.random.about" = "Changes about every 30 minutes";
 
 /* 「ウィジェットを編集」の欄：4枚の写真のそれぞれ */
 "widget.photo.first" = "Photo 1";

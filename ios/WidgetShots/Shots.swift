@@ -72,7 +72,25 @@ struct ShotsApp: App {
             }
         }
         save("empty", big, DaysFace(entry: DaysEntry(date: now, summary: nil), family: .systemSmall, full: true), out)
+        checkTurns()
         finish(missed.isEmpty ? "SHOTS DONE" : "SHOTS FAILED: \(missed.joined(separator: " "))", out)
+    }
+
+    /// ランダムの写真の回り方：同じ組が続かない・1つの組に同じ写真が2枚ない・ひと回りで全部出る。区切りは 30 分ごと
+    static func checkTurns() {
+        for n in [1, 3, 4, 5, 7, 8, 9, 12, 20] {
+            var s = WidgetStore.Summary(start: nil, days: [:], back: nil, random: [], pinned: [], colors: .init(pink: "#F2C4CE", navy: "#16204F"))
+            s.random = (0..<n).map { .init(file: "p\($0).jpg", title: "", date: "") }
+            let now = PhotoTurn.number(Date(), opened: 0)
+            let sets = (0..<200).map { s.randomPhotos(now + $0, count: 4, except: []).map(\.file) }
+            if sets.contains(where: { $0.count != min(4, n) || Set($0).count != $0.count }) { missed.append("turn-count-\(n)") }
+            let same = zip(sets, sets.dropFirst()).filter { Set($0) == Set($1) }.count
+            if n > 4 && same > 0 { missed.append("turn-same-\(n)x\(same)") }
+            if Set(sets.prefix(40).joined()).count != n { missed.append("turn-all-\(n)") }
+            if s.randomPhotos(now, count: 3, except: ["p0.jpg"]).contains(where: { $0.file == "p0.jpg" }) { missed.append("turn-except-\(n)") }
+        }
+        let now = Date(), dates = PhotoTurn.dates(after: now, count: 12)
+        if dates.count < 13 || dates[0] != now || zip(dates, dates.dropFirst()).contains(where: { $1 <= $0 || $1.timeIntervalSince($0) > PhotoTurn.every }) { missed.append("turn-dates") }
     }
 
     static var missed: [String] = []

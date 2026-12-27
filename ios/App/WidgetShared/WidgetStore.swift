@@ -56,6 +56,14 @@ enum WidgetStore {
         return photos()?.appendingPathComponent(file)
     }
 
+    /// アプリを開いた回数。ランダムの写真を、開くたびに次の組にするため
+    private static func openedURL() -> URL? { root()?.appendingPathComponent("opened.txt") }
+    static func opened() -> Int { openedURL().flatMap { try? String(contentsOf: $0, encoding: .utf8) }.flatMap { Int($0) } ?? 0 }
+    static func countOpened() throws {
+        guard let url = openedURL() else { return }
+        try String((opened() + 1) % 1_000_000).write(to: url, atomically: true, encoding: .utf8)
+    }
+
     static func load() -> Summary? {
         guard let url = summaryURL(), let data = try? Data(contentsOf: url) else { return nil }
         return try? JSONDecoder().decode(Summary.self, from: data)

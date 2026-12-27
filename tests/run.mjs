@@ -1906,13 +1906,14 @@ function fakeCapacitor() {
           remove: ({ id }) => { if (I.fail) return fail('remove failed (test)'); I.removed.push(id); I.items = I.items.filter((x) => x.id !== id); save(); return later(); },
         };
       })(),
-      // ウィジェットの置き場（WidgetsPlugin.swift）。window.__native.widgets の files（名前 → base64）・summary（さいごのまとめ）・saves・clears・fail（写真を置けない）
+      // ウィジェットの置き場（WidgetsPlugin.swift）。window.__native.widgets の files（名前 → base64）・summary（さいごのまとめ）・saves・turns（ランダムの写真を次の組にした回数）・clears・fail（写真を置けない）
       Widgets: (() => {
-        const W = N.widgets = { files: {}, summary: null, saves: 0, clears: 0, fail: false };
+        const W = N.widgets = { files: {}, summary: null, saves: 0, turns: 0, clears: 0, fail: false };
         return {
           files: () => later({ files: Object.keys(W.files) }),
           put: ({ file, data }) => { if (W.fail) return fail('put failed (test)'); if (!/^[a-z0-9-]+\.jpg$/.test(file) || !data) return fail('bad photo'); W.files[file] = data; return later(); },
           save: ({ summary, keep }) => { W.summary = JSON.parse(summary); W.saves++; for (const k of Object.keys(W.files)) if (!keep.includes(k)) delete W.files[k]; return later(); },
+          turn: () => { W.turns++; return later(); },
           clear: () => { W.files = {}; W.summary = null; W.clears++; return later(); },
         };
       })(),
@@ -2789,7 +2790,7 @@ async function widgetFlow(browser) {
   page.setDefaultTimeout(5000);
   const logs = []; page.on('console', (m) => logs.push(m.text()));
   const snap = snapper(page, 'widget');
-  const W = () => page.evaluate(() => { const { summary, files, saves, clears } = window.__native.widgets; return { summary, files: Object.keys(files), saves, clears }; });
+  const W = () => page.evaluate(() => { const { summary, files, saves, turns, clears } = window.__native.widgets; return { summary, files: Object.keys(files), saves, turns, clears }; });
   // 続けて描いたときに1回にまとめる分（1.2 秒）と、置き終わるのを待つ
   const settle = async () => { await page.waitForTimeout(1400); await page.evaluate(async () => (await import('/js/widget.js')).widgetIdle()); };
   const redraw = () => page.evaluate(async () => { await (await import('/js/shell.js')).refresh(); });
@@ -2818,6 +2819,10 @@ async function widgetFlow(browser) {
   check(/^image\/jpeg\d+$/.test(size), `JPEG でない（${size}）`);
   // 変わっていなければ、もう一度は置かない
   await redraw(); await settle(); check((await W()).saves === w.saves, '変わっていないのに、また置いた');
+  // ランダムの写真は、アプリを開いたときに1回だけ次の組にする。画面を描いただけでは変えず、表に戻ったらもう一度
+  check(w.turns === 1 && (await W()).turns === 1, `開いたときの、写真の入れかえがちがう（${w.turns}・${(await W()).turns}）`);
+  await page.evaluate(() => window.__native.fire('resume')); await settle();
+  { const x = await W(); check(x.turns === 2 && x.saves === w.saves, `表に戻ったときの、写真の入れかえがちがう（${x.turns}・${x.saves}）`); }
   // 写真ごとのえらび方：固定用 → 出さない
   const idOf = (t) => page.evaluate((x) => window.__fake.tables.entries.find((e) => e.title === x).id, t);
   const open = async (id) => { await page.evaluate(async (x) => { (await import('/js/entries.js')).openDetail(x); }, id); await page.waitForTimeout(400); };
