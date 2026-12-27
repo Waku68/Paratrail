@@ -47,10 +47,11 @@ extension WidgetStore.Summary {
         return WidgetStore.Day(n: b - a)
     }
 
-    /// ランダムの写真。毎朝 5 時に、次の1枚になる
+    /// ランダムの写真を count 枚まで（except は、もう出しているもの）。毎朝 5 時に、次の組になる
     static let changeHour = 5
-    func randomPhoto(_ date: Date) -> WidgetStore.Photo? {
-        guard !random.isEmpty, let n = Clock.number(Clock.key(date.addingTimeInterval(-Double(Self.changeHour) * 3600))) else { return nil }
-        return random[((n % random.count) + random.count) % random.count]
+    func randomPhotos(_ date: Date, count: Int, except: Set<String>) -> [WidgetStore.Photo] {
+        let pool = random.filter { !except.contains($0.file) }
+        guard count > 0, !pool.isEmpty, let n = Clock.number(Clock.key(date.addingTimeInterval(-Double(Self.changeHour) * 3600))) else { return [] }
+        return (0..<min(count, pool.count)).map { pool[(((n * count + $0) % pool.count) + pool.count) % pool.count] }
     }
 }

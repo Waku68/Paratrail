@@ -2807,8 +2807,8 @@ async function widgetFlow(browser) {
   check(!!s, 'まとめを置いていない');
   if (!s) { await ctx.close(); return; }
   const n = Math.round((Date.UTC(2026, 10, 28) - Date.UTC(2024, 5, 28)) / 864e5), day = (d) => JSON.stringify(s.days[d]);
-  check(day('2026-11-28') === JSON.stringify({ n, say: `ふたりで${n}日`, next: '2年5ヶ月', left: '今日' }), `今日の分がちがう（${day('2026-11-28')}）`);
-  check(day('2026-11-29') === JSON.stringify({ n: n + 1, say: `ふたりで${n + 1}日`, next: 'クリスマスまで', left: 'あと25日' }), `あしたの分がちがう（${day('2026-11-29')}）`);
+  check(day('2026-11-28') === JSON.stringify({ n, say: `ふたりで${n}日`, next: '2年5ヶ月', what: '2年5ヶ月', on: '2026.11.28', left: '今日' }), `今日の分がちがう（${day('2026-11-28')}）`);
+  check(day('2026-11-29') === JSON.stringify({ n: n + 1, say: `ふたりで${n + 1}日`, next: 'クリスマスまで', what: 'クリスマス', on: '2026.12.24', left: 'あと25日' }), `あしたの分がちがう（${day('2026-11-29')}）`);
   check(s.days['2027-06-28']?.next === '3周年' && Object.keys(s.days).length === 400 && s.start === '2024-06-28', `先の日の分がちがう（${day('2027-06-28')}）`);
   const titles = (l) => l.map((x) => x.title).sort().join();
   check(titles(s.random) === ',,手編みのマフラー,江ノ島の水族館', `ランダムの写真がちがう（${titles(s.random)}）`);
