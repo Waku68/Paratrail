@@ -24,3 +24,6 @@ supabase/functions/.env
 ios/WidgetShots/WidgetShots.xcodeproj/
 ios/WidgetShots/*.jpg
 ios/WidgetShots/*.png
+# icon-shots が作るもの
+ios/IconShots/IconShots.xcodeproj
+ios/IconShots/Probe.xcassets
