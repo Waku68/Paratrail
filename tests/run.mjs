@@ -1116,7 +1116,7 @@ async function reviewFlow(browser) {
     await input().fill(code); await next();
   };
   const logOut = async () => {
-    await go(page, '#/more/settings'); await page.waitForTimeout(300); await openFolds(page);
+    await go(page, '#/more/settings'); await page.waitForTimeout(300);
     await page.locator('button', { hasText: 'LOG OUT' }).click(); await page.waitForTimeout(700);
   };
 
