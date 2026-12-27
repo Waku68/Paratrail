@@ -1,0 +1,39 @@
+# サポート・プライバシーポリシー・利用規約のページ（docs/site）を GitHub Pages に出す（設計書 D3。docs/legal.md）。
+# 出る場所：https://waku68.github.io/Paratrail/（アプリの www/js/links.js の SITE と同じ）
+# 使う前に（ユーザーがする）：リポジトリの Settings → Pages → Source を「GitHub Actions」にする。
+# 今は手で動かすだけ（Actions → Pages → Run workflow）。連絡先のメールと運営者の名前が入るまでは、仮の印 {{…}} が残っていて止まる。
+# 最初に出せたら、push（main・docs/site/**）でも動くように広げる。
+name: Pages
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: 仮の印が残っていないか
+        run: |
+          if grep -rn '{{[A-Z_]*}}' docs/site; then
+            echo "::error title=Pages::docs/site に仮の印（{{CONTACT_EMAIL}} など）が残っています。docs/legal.md の手順で入れてから出す"
+            exit 1
+          fi
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs/site
+      - id: deploy
+        uses: actions/deploy-pages@v4
