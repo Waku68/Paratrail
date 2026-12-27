@@ -1,0 +1,36 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/vendor/fonts/fonts.css">
+<style>
+*{box-sizing:border-box;margin:0}body{width:540px;height:960px;overflow:hidden;background:#16204F;color:#16204F;font-family:'M PLUS 1p';font-weight:900}
+.l{position:absolute;inset:0;overflow:hidden}.navy{background:#16204F;color:#F2C4CE}
+#app{top:172px;height:788px}#app img{position:absolute;left:0;top:0;width:540px;transform-origin:50% 30%}
+#memo{top:172px;height:788px;background:#000}#memo img{position:absolute;left:20px;top:110px;width:500px}
+.cap{position:absolute;left:0;right:0;top:78px;height:76px;display:flex;align-items:center;justify-content:center;color:#FBF1EC;font-size:38px;line-height:1.2;text-align:center}
+h1{position:absolute;left:0;right:0;top:300px;text-align:center;font-size:58px;line-height:1.42;font-weight:900;white-space:pre-line}
+svg{position:absolute;inset:0}.pl{position:absolute;width:170px}
+.w{position:absolute;left:0;right:0;top:440px;text-align:center;font-family:Anton;font-weight:400;font-size:104px;line-height:1.1;letter-spacing:.02em}
+.t{position:absolute;left:0;right:0;top:580px;text-align:center;font-size:30px;font-weight:700}.s{position:absolute;left:0;right:0;top:634px;text-align:center;font-size:23px;font-weight:700;opacity:.85}
+.c{position:absolute;left:0;right:0;top:694px;text-align:center;font-family:Anton;font-weight:400;font-size:26px;letter-spacing:.14em}
+</style>
+<div class="l" id="app"><img id="im"></div><div class="l" id="memo"><img id="mm"></div><div class="cap"><span id="cap"></span></div>
+<div class="l navy" id="hook"><svg width="540" height="960"><path id="t1" stroke="#F2C4CE" stroke-width="5" opacity=".22"/><path id="t2" stroke="#F2C4CE" stroke-width="5" opacity=".22"/></svg><img class="pl" id="p1" src="/assets/plane.svg"><h1 id="h"></h1></div>
+<div class="l navy" id="end"><svg width="540" height="960"><path id="u1" stroke="#F2C4CE" stroke-width="5" opacity=".22"/><path id="u2" stroke="#F2C4CE" stroke-width="5" opacity=".22"/></svg><img class="pl" id="p2" src="/assets/plane.svg"><div class="w">PARATRAIL</div><div class="t" id="tag"></div><div class="s">iPhoneアプリ・広告なし・月額なし</div><div class="c">COMING SOON</div></div>
+<script>
+const $=(i)=>document.getElementById(i),cl=(x)=>Math.max(0,Math.min(1,x)),io=(t)=>t<.5?4*t**3:1-(-2*t+2)**3/2,out=(t)=>1-(1-t)**3,cache={};
+let V;
+// v：動画の筋（make.mjs の VIDEOS）。使う絵を全部読んでから描く
+window.load=async(v)=>{V=v;$('h').textContent=v.hook;$('tag').textContent=v.tag;
+  const keys=[...new Set(v.shots.map((s)=>s.key))];
+  await Promise.all(keys.map(async(k)=>{const m=new Image();m.src='/cap/'+k+'.jpg';await m.decode();cache[k]=m}));};
+const trail=(a,b,img,y)=>{img.style.left='185px';img.style.top=y+'px';[[a,228],[b,312]].forEach(([i,x])=>$(i).setAttribute('d',`M${x} ${y+66}V970`))};
+window.render=async(f)=>{
+  trail('t1','t2',$('p1'),960-440*out(cl(f/34)));
+  $('hook').style.transform=`translateY(${-960*io(cl((f-V.hookEnd)/12))}px)`;
+  const s=V.shots.findLast((x)=>x.at<=f)||V.shots[0],memo=s.key==='memo',im=memo?$('mm'):$('im');
+  $('memo').style.display=memo?'':'none';im.src=cache[s.key].src;
+  const z=s.pop?1+.04*(1-cl((f-s.at)/7)):memo?1+.06*cl((f-s.at)/70):1;im.style.transform=`scale(${z})`;
+  const c=V.caps.findLast((x)=>x.at<=f);$('cap').textContent=c?.text||'';
+  if(c){const a=c.hard?1:out(cl((f-c.at)/7));$('cap').style.opacity=a;$('cap').style.transform=`translateY(${(1-a)*14}px)`}
+  $('end').style.transform=`translateY(${960*(1-io(cl((f-V.end)/14)))}px)`;const u=out(cl((f-V.end-6)/30));trail('u1','u2',$('p2'),400-60*u);$('p2').style.opacity=u;   // 飛行機は文字に重ねない
+  await im.decode();
+};
+</script>

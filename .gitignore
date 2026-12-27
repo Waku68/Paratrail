@@ -27,3 +27,6 @@ ios/WidgetShots/*.png
 # icon-shots が作るもの
 ios/IconShots/IconShots.xcodeproj
 ios/IconShots/Probe.xcassets
+
+# 広報の動画の書き出し（scripts/promo/make.mjs）
+scripts/promo/out/

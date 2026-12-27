@@ -58,3 +58,7 @@ footer { margin-top: 48px; padding-top: 14px; border-top: 1px solid var(--line);
 .cards a { display: block; padding: 16px; border: 1px solid var(--line); border-radius: 12px; text-decoration: none; color: var(--ink); }
 .cards a strong { display: block; font-size: 17px; }
 .cards a span { color: var(--muted); font-size: 14px; }
+.shots { display: grid; gap: 14px; grid-template-columns: 1fr 1fr; max-width: 520px; margin: 18px auto; }
+.shots figure { margin: 0; }
+.shots img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 18px; }
+.shots figcaption { color: var(--muted); font-size: 14px; text-align: center; margin-top: 6px; }

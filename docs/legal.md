@@ -12,8 +12,10 @@
 | サポート（問題を報告・よくある質問） | `ja/support.html` | `en/support.html` | `ko/support.html` |
 | プライバシーポリシー | `ja/privacy.html` | `en/privacy.html` | `ko/privacy.html` |
 | 利用規約 | `ja/terms.html` | `en/terms.html` | `ko/terms.html` |
+| Pairy の代わりを探している人へ（広報。2026-12-27） | `ja/pairy.html` | なし | なし |
 
 - 出る場所：`https://waku68.github.io/Paratrail/<言語>/<ページ>.html`。アプリの `www/js/links.js` の `SITE` と、`.github/workflows/pages.yml` の説明がこの場所。変えるときは両方。
+- Pairy のページは日本語だけ（Pairy は日本のアプリ）。**公開したら、「公開準備中」の枠を App Store のリンクに変える**。写真の枚数・買い切り・終了の知らせ（30日前）・対応する iOS を変えたら、このページも直す。Pairy の終了日は、公式のお知らせを検索の要約で確かめた（ページそのものは Claude の環境から開けなかった）。
 - 外の CDN もフォントも読まない（`style.css` だけ。端末のフォント）。
 - 英語・韓国語のページには「日本語版と食いちがったら日本語版が優先」と書いた。
 - 韓国語は「합니다」体（法律の文書のふつうの書き方）。`locales/ko.md` はまだないので、アプリの文言の口調（`InfoPlist.strings` は해요체の仮）とは別に決めた。ボタンの名前は、アプリのとおり英語のまま（例：`SAVE BACKUP`）、かっこに韓国語を添えた。
