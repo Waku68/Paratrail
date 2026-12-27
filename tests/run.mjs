@@ -1953,7 +1953,7 @@ function fakeCapacitor() {
         };
         S.approve = () => { const t = tx(); S.listeners.forEach((f) => f(t)); return t; };
         return {
-          products: ({ ids }) => later({ products: ids.filter((id) => id === 'com.waku68.paratrail.photos').map((id) => ({ id, displayPrice: '¥980', displayName: 'Photos' })) }),
+          products: ({ ids }) => later({ products: ids.filter((id) => id === 'com.waku68.paratrail.photos').map((id) => ({ id, displayPrice: '¥1,000', displayName: 'Photos' })) }),
           purchase: ({ id, appAccountToken }) => {
             S.calls.push({ id, appAccountToken });
             if (S.mode === 'cancel') return later({ status: 'cancelled' });
@@ -2410,7 +2410,7 @@ async function nativeFlow(browser) {
 // 振動（native.js の haptic。設計書 §3.8）：アプリの代役で、決めたところで決めた型を呼ぶか・設定の OFF で止まるか。
 // ブラウザ（代役なし）では振動の欄を出さない。テストの日（2026-11-28）は、お試しモードの付き合った日（2024-06-28）の月の記念日
 // 写真の上限と買い切り（設計書 D1）。ao（U1）と haru（U2）のふたり（C1）、アプリの代役で：
-//  設定に 0 / 100 枚 → バックアップから戻すとき、入りきらない写真は先に知らせて写真なしで戻す → 99 枚まで埋めて、100 枚目は置ける → 写真をえらぶ前に「いっぱい」と「上限を外す（¥980）」→ 上限をこえた写真は代役の Supabase が断り、わかる言葉で知らせる
+//  設定に 0 / 100 枚 → バックアップから戻すとき、入りきらない写真は先に知らせて写真なしで戻す → 99 枚まで埋めて、100 枚目は置ける → 写真をえらぶ前に「いっぱい」と「上限を外す（¥1,000）」→ 上限をこえた写真は代役の Supabase が断り、わかる言葉で知らせる
 //  → 買うのをやめた → 買えたのにサーバーに届かない（取引は終えない）→ 前に出たとき送りなおして上限が外れる（取引を終える）→ 相手から見ても 5,000 枚
 //  → 返金で外れる → 復元しても古い取引では戻らない → 承認待ち → 承認されたら（アプリの外の取引）外れる → 相手のアカウントで復元すると「別のアカウントで使われています」
 //  ブラウザ（アプリでない）では買えないと出す
@@ -2523,7 +2523,7 @@ async function quotaFlow(browser) {
   await settings();
   let c = await card();
   check(await page.locator('.quota-count').textContent() === '0 / 100' && c.includes('0 / 100 枚') && c.includes('100 枚まで無料'), `はじめの写真の枚数がちがう（${c.slice(0, 80)}）`);
-  check(await page.locator('.quota-btns .btn').textContent() === '上限を外す（¥980）' && await page.locator('.quota-btns .link').textContent() === '購入を復元', '上限を外す（値段つき）・購入を復元のボタンがない');
+  check(await page.locator('.quota-btns .btn').textContent() === '上限を外す（¥1,000）' && await page.locator('.quota-btns .link').textContent() === '購入を復元', '上限を外す（値段つき）・購入を復元のボタンがない');
   await snap('settings-free', 200);
   // バックアップから戻すとき、写真が上限に入りきらない：先に知らせて、文字は全部戻し、入りきらない写真の記録は写真なしで戻す
   {
@@ -2561,7 +2561,7 @@ async function quotaFlow(browser) {
   await page.locator('.head .btn').click(); await page.waitForTimeout(400);
   await page.locator('dialog.modal[open] .drop').click(); await page.waitForTimeout(600);
   let a = await askText();
-  check(a.includes('写真がいっぱいです') && a.includes('100 枚まで') && a.includes('文字だけの記録') && a.includes('上限を外す（¥980）'), `いっぱいのお知らせがちがう（${a.slice(0, 120)}）`);
+  check(a.includes('写真がいっぱいです') && a.includes('100 枚まで') && a.includes('文字だけの記録') && a.includes('上限を外す（¥1,000）'), `いっぱいのお知らせがちがう（${a.slice(0, 120)}）`);
   await snap('full-ask', 200);
   await asked().locator('.btn.ghost').click(); await page.waitForTimeout(300);
   await page.locator('dialog.modal[open] .x').click().catch(() => {}); await page.waitForTimeout(300);

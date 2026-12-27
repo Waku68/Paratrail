@@ -2734,7 +2734,7 @@
   "quota.unlockWithPrice": {
     "desc": "写真の上限を外す買い切りを買うボタン。お金がかかる操作なので訳す",
     "params": {
-      "price": "App Store の値段（その国の通貨の書き方。例：¥980）"
+      "price": "App Store の値段（その国の通貨の書き方。例：¥1,000）"
     }
   },
   "quota.restore": {
