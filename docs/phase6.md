@@ -14,7 +14,7 @@
 
 | 下書き | 中身 | 直したこと |
 |---|---|---|
-| [#3](https://github.com/Waku68/Paratrail/pull/3) `claude/keen-banach-148a10` | サポート・プライバシーポリシー・利用規約のページ（日本語・英語・韓国語。`docs/site/`）、GitHub Pages に出す `pages.yml`、アプリからのリンク、`docs/legal.md` | 設定のリンクは、いちばん下の `LICENSES →` の上に置いた。ポリシー・規約・サポート・App Privacy の答え・`PrivacyInfo.xcprivacy` を今のアプリに合わせた（通知・買い切り・Apple の地図と曲・共有シート・ウィジェット）。残り：仮の印 `{{CONTACT_EMAIL}}`。英語・韓国語は別のモデルに読みなおさせて直した（2026-12-27） |
+| [#3](https://github.com/Waku68/Paratrail/pull/3) `claude/keen-banach-148a10` | サポート・プライバシーポリシー・利用規約のページ（日本語・英語・韓国語。`docs/site/`）、GitHub Pages に出す `pages.yml`、アプリからのリンク、`docs/legal.md` | 設定のリンクは、いちばん下の `LICENSES →` の上に置いた。ポリシー・規約・サポート・App Privacy の答え・`PrivacyInfo.xcprivacy` を今のアプリに合わせた（通知・買い切り・Apple の地図と曲・共有シート・ウィジェット）。名前と連絡先も入れた。英語・韓国語は別のモデルに読みなおさせて直した（2026-12-27） |
 | [#4](https://github.com/Waku68/Paratrail/pull/4) `claude/loving-rosalind-3889e0` | 審査用のコード（設計書 §5.3）のマイグレーション・テスト・手順、`docs/app-store-connect.md`（審査メモなどの下書き） | マイグレーションの番号を `20261227120000` にした。ペアの関数は 12-05 から変わっていなかった。手順書は `docs/supabase-setup.md` の 13（10 は地図が使っていたので）。審査メモに、課金・通知・Apple Music・解除と報告の場所を足した |
 
 `claude/widget-styles-4785a9`（2026-12-09 の別のウィジェットの案）は、Phase 5b で作ったものとは別。使っていない。
@@ -25,7 +25,7 @@
 
 | # | すること | だれが |
 |---|---|---|
-| 1 | 問い合わせ用のメール（このアプリ専用の Gmail。D3）を作る。ページにのせる運営者の名前は**決まって、入れた** | ユーザー |
+| 1 | 問い合わせ用のメール（このアプリ専用の Gmail。D3）と、ページにのせる運営者の名前を決める（**済み**、2026-12-27。ページに入れた） | ユーザー |
 | 2 | #3 を今の `main` に合わせる（**済み**） → 文を見てもらう（日本語は**済み**、2026-12-27） → GitHub Pages に出す（`docs/legal.md` の「出す手順」） | Claude → ユーザー |
 | 3 | #4 を今の `main` に合わせる（**済み**） → データベースの変更を出す → 審査用の相手とサンプルを入れる（`docs/supabase-setup.md` の 13） | Claude → ユーザー |
 | 4 | プライバシーの表示（App Privacy）と `PrivacyInfo.xcprivacy` を、今のアプリに合わせる（**済み**。答えは `docs/legal.md` の 3） | Claude（入力はユーザー） |

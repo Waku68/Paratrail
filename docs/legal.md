@@ -41,20 +41,12 @@
 | 共有シート・ウィジェットは端末の中だけ | `ios/App/ShareExtension/`・`ios/App/ParatrailWidget/`（ネットを使わない。App Group に置くだけ） |
 | Apple Music は契約と国だけ見る | `ios/App/App/MusicPlugin.swift`（`MusicSubscription`・`currentCountryCode`。ライブラリ・履歴は読まない）。国は曲をさがすときにサーバーへ送る |
 
-### ユーザーが入れるもの（仮の印）
+### 運営者の名前と連絡先（済み、2026-12-27）
 
-運営者の名前は入れた（ユーザーが決めた、2026-12-27。英語・韓国語のページも漢字のまま）。残る仮の印は `{{CONTACT_EMAIL}}` だけ。入るまでは `pages.yml` が止まる（出せない）。
+どちらもユーザーが決めて、`docs/site/` のページに入れた（仮の印はもうない。英語・韓国語のページでも名前は漢字のまま）。ほかの文書やコードには書かない。変えるときは、3つの言語のポリシー・規約・サポートをそろえる。
 
-| 印 | 入れるもの | メモ |
-|---|---|---|
-| `{{CONTACT_EMAIL}}` | アプリ専用の連絡先のメール（D3。ユーザーが作る） | 個人のメールは書かない。アプリにはメールを書いていない（アプリはサポートのページを開く）ので、ページだけ直せばよい |
-| 運営者の名前（**済み**） | ページにだけ書く | 個人情報保護法では、保有個人データについて事業者の氏名または名称を本人が知りうる状態にしておく（住所は 2022 年の改正から求められる。個人なら住所は問い合わせに答える形でもよい、と言われることが多い — 未確認）。変えるときは、3つの言語のポリシーと規約をそろえる |
-
-入れかえ（例。PowerShell）：
-
-```
-Get-ChildItem docs/site -Recurse -Filter *.html | ForEach-Object { (Get-Content $_ -Raw -Encoding utf8).Replace('{{CONTACT_EMAIL}}', 'ここにメール') | Set-Content $_ -NoNewline -Encoding utf8 }
-```
+- 名前：個人情報保護法では、保有個人データについて事業者の氏名または名称を本人が知りうる状態にしておく（住所は 2022 年の改正から求められる。個人なら住所は問い合わせに答える形でもよい、と言われることが多い — 未確認）。
+- 連絡先：アプリ専用のメール（D3）。個人のメールは書かない。アプリはサポートのページを開くだけなので、アドレスを変えるときもページだけ直せばよい。
 
 ### ユーザーが決めること（ページの中身）
 
@@ -67,7 +59,7 @@ Get-ChildItem docs/site -Recurse -Filter *.html | ForEach-Object { (Get-Content 
 ### 出す手順（ユーザーがする。Claude はしない）
 
 1. このブランチを main に入れる。
-2. 仮の印を入れる（上）。
+2. 名前と連絡先を入れる（上。**済み**）。
 3. GitHub のリポジトリの Settings → Pages → Build and deployment の Source を **GitHub Actions** にする（「Deploy from a branch」は `/` か `/docs` しかえらべず、`/docs` にすると設計書まで出てしまうので使わない）。
 4. Actions → **Pages** → Run workflow。
 5. 出たら、`pages.yml` に push（main・`docs/site/**`）でも動くようにする（Claude に頼めばよい）。

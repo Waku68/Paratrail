@@ -1,7 +1,7 @@
 # サポート・プライバシーポリシー・利用規約のページ（docs/site）を GitHub Pages に出す（設計書 D3。docs/legal.md）。
 # 出る場所：https://waku68.github.io/Paratrail/（アプリの www/js/links.js の SITE と同じ）
 # 使う前に（ユーザーがする）：リポジトリの Settings → Pages → Source を「GitHub Actions」にする。
-# 今は手で動かすだけ（Actions → Pages → Run workflow）。連絡先のメールが入るまでは、仮の印 {{…}} が残っていて止まる。
+# 今は手で動かすだけ（Actions → Pages → Run workflow）。仮の印 {{…}} が残っていたら止まる。
 # 最初に出せたら、push（main・docs/site/**）でも動くように広げる。
 name: Pages
 
