@@ -13,7 +13,7 @@ svg{position:absolute;inset:0}.pl{position:absolute;width:170px}
 </style>
 <div class="l" id="app"><img id="im"></div><div class="l" id="memo"><img id="mm"></div><div class="cap"><span id="cap"></span></div>
 <div class="l navy" id="hook"><svg width="540" height="960"><path id="t1" stroke="#F2C4CE" stroke-width="5" opacity=".22"/><path id="t2" stroke="#F2C4CE" stroke-width="5" opacity=".22"/></svg><img class="pl" id="p1" src="/assets/plane.svg"><h1 id="h"></h1></div>
-<div class="l navy" id="end"><svg width="540" height="960"><path id="u1" stroke="#F2C4CE" stroke-width="5" opacity=".22"/><path id="u2" stroke="#F2C4CE" stroke-width="5" opacity=".22"/></svg><img class="pl" id="p2" src="/assets/plane.svg"><div class="w">PARATRAIL</div><div class="t" id="tag"></div><div class="s">iPhoneアプリ・広告なし・月額なし</div><div class="c">COMING SOON</div></div>
+<div class="l navy" id="end"><img class="pl" id="p2" src="/assets/plane.svg"><div class="w">PARATRAIL</div><div class="t" id="tag"></div><div class="s">iPhoneアプリ・広告なし・月額なし</div><div class="c">COMING SOON</div></div>
 <script>
 const $=(i)=>document.getElementById(i),cl=(x)=>Math.max(0,Math.min(1,x)),io=(t)=>t<.5?4*t**3:1-(-2*t+2)**3/2,out=(t)=>1-(1-t)**3,cache={};
 let V;
@@ -30,7 +30,7 @@ window.render=async(f)=>{
   const z=s.pop?1+.04*(1-cl((f-s.at)/7)):memo?1+.06*cl((f-s.at)/70):1;im.style.transform=`scale(${z})`;
   const c=V.caps.findLast((x)=>x.at<=f);$('cap').textContent=c?.text||'';
   if(c){const a=c.hard?1:out(cl((f-c.at)/7));$('cap').style.opacity=a;$('cap').style.transform=`translateY(${(1-a)*14}px)`}
-  $('end').style.transform=`translateY(${960*(1-io(cl((f-V.end)/14)))}px)`;const u=out(cl((f-V.end-6)/30));trail('u1','u2',$('p2'),400-60*u);$('p2').style.opacity=u;   // 飛行機は文字に重ねない
+  $('end').style.transform=`translateY(${960*(1-io(cl((f-V.end)/14)))}px)`;const u=out(cl((f-V.end-6)/30));$('p2').style.cssText=`left:185px;top:${400-60*u}px;opacity:${u}`;   // 飛行機は文字に重ねない
   await im.decode();
 };
 </script>
