@@ -79,8 +79,18 @@ struct PhotoView: View {
     @Environment(\.widgetFamily) private var family
     @Environment(\.widgetRenderingMode) private var mode
     let entry: PhotoEntry
+    var body: some View {
+        PhotoFace(entry: entry, family: family, full: mode == .fullColor)
+            .containerBackground(for: .widget) { Color(hex: "#C69468") }
+    }
+}
 
-    private var full: Bool { mode == .fullColor }
+/// 中身（DaysFace と同じく、大きさと色の出し方を外から渡す）
+struct PhotoFace: View {
+    let entry: PhotoEntry
+    let family: WidgetFamily
+    let full: Bool
+
     private var ink: Color { full ? Color(hex: entry.summary?.colors.navy ?? "#16204F") : .white }
 
     var body: some View {
@@ -92,7 +102,6 @@ struct PhotoView: View {
             }
             .frame(width: geo.size.width, height: geo.size.height)
         }
-        .containerBackground(for: .widget) { Color(hex: "#C69468") }
     }
 
     @ViewBuilder private func board(_ size: CGSize) -> some View {
@@ -102,11 +111,11 @@ struct PhotoView: View {
                 polaroid(photo, width: size.width * 0.78, tilt: -2.5)
             case .systemMedium:
                 HStack(spacing: size.width * 0.06) {
-                    polaroid(photo, width: size.height * 0.74, tilt: -4)
+                    polaroid(photo, width: size.height * 0.7, tilt: -4)
                     if day.n != nil || day.next != nil { note(size) }
                 }
             default:
-                polaroid(photo, width: size.height * 0.74, tilt: -4)
+                polaroid(photo, width: size.height * 0.7, tilt: -4)
             }
         } else {
             EmptyNote(text: entry.summary == nil ? "widget.empty" : "widget.noPhotos", color: ink)
@@ -148,7 +157,7 @@ struct PhotoView: View {
     private func note(_ size: CGSize) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             if let n = day.n {
-                Text(String(n)).font(.anton(44)).lineLimit(1).minimumScaleFactor(0.5).frame(height: 52).accessibilityLabel(day.say ?? String(n))
+                Digits(text: String(n), size: 44).padding(.top, 6).padding(.bottom, 8).accessibilityLabel(day.say ?? String(n))
             }
             if let next = day.next, let left = day.left {
                 Text(next).font(.system(size: 12, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)

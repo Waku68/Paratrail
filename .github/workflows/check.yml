@@ -2,6 +2,7 @@
 #  ・www と scripts の文法、鍵が入っていないか（Linux）
 #  ・画面のテスト：ヘッドレス Chrome で全画面と主な操作を流す（Linux。tests/run.mjs。代役の Supabase とアプリで）
 #  ・データベースのテスト：Supabase をその場で立てて（Docker）、マイグレーションを流し、supabase/tests/ を流す（Linux）
+#  ・ウィジェットの本物のコードを、シミュレーターで画像にする（Mac。手で動かしたときだけ。画像はログに入れる）
 #  ・署名なしで iPhone のシミュレーター用にビルドできるか（Mac。Apple のアカウントは要らない）
 name: Check
 
@@ -10,12 +11,17 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      only:
+        description: widget と書くと、ウィジェットを画像にするところ（widget-shots）だけを流す
+        default: ''
 
 permissions:
   contents: read
 
 jobs:
   www:
+    if: ${{ inputs.only != 'widget' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -28,6 +34,7 @@ jobs:
       - run: node scripts/notify-text.mjs --check
 
   screens:
+    if: ${{ inputs.only != 'widget' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -75,6 +82,7 @@ jobs:
           if-no-files-found: ignore
 
   db:
+    if: ${{ inputs.only != 'widget' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -123,6 +131,7 @@ jobs:
           echo "::error title=データベースのテストが通らない::$msg"
 
   ios-unsigned:
+    if: ${{ inputs.only != 'widget' }}
     runs-on: xcode-27
     timeout-minutes: 40
     defaults:
@@ -342,3 +351,37 @@ jobs:
           failed=$(grep -A 12 -E 'The following build commands failed|\*\* (BUILD|ARCHIVE) FAILED \*\*' "$log" | awk '!seen[$0]++' | head -n 30 || true)
           if [ -n "$failed" ]; then echo "::error title=止まったところ::$(printf '%s' "$failed" | esc)"; fi
           echo "::error title=ログの最後::$(tail -c 3000 "$log" | esc)"
+
+  # ウィジェットの見た目（Mac がなくても見られるように）。ios/WidgetShots/ が ParatrailWidget のコードで1つずつ画像を作る。
+  # 画像はログに base64 で出す（SHOT <名前> … END。中身は見本だけ）。Actions の画面からも7日とれる
+  widget-shots:
+    if: ${{ github.event_name == 'workflow_dispatch' }}
+    runs-on: xcode-27
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+        working-directory: ios/WidgetShots
+    steps:
+      - uses: actions/checkout@v5
+      - run: brew install xcodegen
+      - name: ビルド
+        run: |
+          sips -s format jpeg ../../www/assets/mood-bg.webp --out wide.jpg > /dev/null
+          xcodegen generate
+          xcodebuild -project WidgetShots.xcodeproj -scheme WidgetShots -configuration Debug -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/dd" CODE_SIGNING_ALLOWED=NO build -quiet
+      - name: シミュレーターで画像にする
+        run: |
+          D=$(xcrun simctl list devices available -j | node -e 'const d = JSON.parse(require("fs").readFileSync(0, "utf8")).devices; console.log(Object.keys(d).filter((k) => /iOS/.test(k)).sort().reverse().flatMap((k) => d[k]).find((x) => /^iPhone/.test(x.name)).udid)')
+          xcrun simctl boot "$D"; xcrun simctl bootstatus "$D" -b > /dev/null
+          xcrun simctl install "$D" "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/WidgetShots.app"
+          xcrun simctl launch --console "$D" com.waku68.widgetshots -AppleLanguages '(ja)' 2>&1 | tee "$RUNNER_TEMP/shots.log"
+          grep -q 'SHOTS DONE' "$RUNNER_TEMP/shots.log" || { echo "::error title=ウィジェットを画像にできない::$(tail -n 5 "$RUNNER_TEMP/shots.log" | tr '\n' ' ')"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/shots"; cp "$(xcrun simctl get_app_container "$D" com.waku68.widgetshots data)"/Documents/*.jpg "$RUNNER_TEMP/shots/"
+          for f in "$RUNNER_TEMP"/shots/*.jpg; do echo "SHOT $(basename "$f")"; base64 -i "$f" | fold -w 2000; echo; echo END; done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: widget-shots
+          path: ${{ runner.temp }}/shots
+          retention-days: 7

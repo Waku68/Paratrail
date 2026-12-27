@@ -8,6 +8,11 @@
 "widget.photo.name" = "추억 사진";
 "widget.photo.about" = "둘의 기록 속 사진을 코르크 보드에 꽂아 보여줘요.";
 
+/* 「ウィジェットを編集」の欄：日数の見た目 */
+"widget.look" = "스타일";
+"widget.look.photo" = "HOME 사진";
+"widget.look.pass" = "탑승권";
+
 /* 「ウィジェットを編集」の欄：写真のどのあたりを見せるか */
 "widget.part" = "사진에서 보여줄 부분";
 "widget.part.upper" = "위쪽";

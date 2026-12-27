@@ -21,3 +21,5 @@ xcuserdata/
 *.mobileprovision
 .sb.env
 supabase/functions/.env
+ios/WidgetShots/WidgetShots.xcodeproj/
+ios/WidgetShots/wide.jpg

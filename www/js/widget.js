@@ -53,6 +53,7 @@ function dayRow(t) {
   if (next) {
     const left = daysBetween(t, next.date);
     row.next = left ? T('widget.next', { what: next.what }) : next.what;
+    row.what = next.what; row.on = dots(next.date);
     row.left = left ? T('widget.left', { days: T('unit.days', { n: left }) }) : T('widget.today');
   }
   return row;

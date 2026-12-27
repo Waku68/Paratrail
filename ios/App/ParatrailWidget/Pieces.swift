@@ -16,6 +16,17 @@ extension Font {
     static func anton(_ size: CGFloat) -> Font { .custom("Anton-Regular", fixedSize: size) }
 }
 
+/// 大きな数字（Anton）。字の上下にある空きを除いて、見えている数字の高さ（大きさの 0.86 倍）ちょうどの枠にする。
+/// 空きがあるままだと、下にそろえたときに、数字の位置も写真の枠もずれる
+struct Digits: View {
+    let text: String
+    let size: CGFloat
+    var body: some View {
+        Text(text).font(.anton(size)).lineLimit(1).minimumScaleFactor(0.5)
+            .padding(.top, -0.317 * size).padding(.bottom, -0.329 * size)
+    }
+}
+
 extension Image {
     /// ホーム画面のアイコンを色つき・クリアにしているとき（iOS 18 から）も、写真は写真の色のまま出す
     @ViewBuilder func photoColors() -> some View {

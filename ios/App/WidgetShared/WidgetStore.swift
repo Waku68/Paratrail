@@ -6,12 +6,15 @@ import Foundation
 enum WidgetStore {
     static let appGroup = "group.com.waku68.paratrail"
 
-    /// 1日ぶん。n：ふたりの日数、say：読み上げの文、next・left：つぎの記念日と、あと何日か
+    /// 1日ぶん。n：ふたりの日数、say：読み上げの文、next・left：つぎの記念日（「◯◯まで」）と、あと何日か、
+    /// what・on：つぎの記念日の名前だけと、その日（"2027.01.01"。搭乗券で使う）
     struct Day: Codable {
         var n: Int?
         var say: String?
         var next: String?
         var left: String?
+        var what: String?
+        var on: String?
     }
 
     struct Photo: Codable {
@@ -36,8 +39,12 @@ enum WidgetStore {
 
     /// App Group が使えないとき（署名なしのビルドなど）は nil
     static func root() -> URL? {
-        FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)?
+        #if WIDGET_SHOTS
+        return FileManager.default.temporaryDirectory.appendingPathComponent("widget", isDirectory: true)   // 画像にして見るとき（ios/WidgetShots/）
+        #else
+        return FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)?
             .appendingPathComponent("widget", isDirectory: true)
+        #endif
     }
 
     static func summaryURL() -> URL? { root()?.appendingPathComponent("summary.json") }
