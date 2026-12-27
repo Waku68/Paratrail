@@ -2,8 +2,8 @@
 // 使い方：scripts/promo/README.md。書き出しは scripts/promo/out/（リポジトリには入れない）
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
-import { spawn } from 'node:child_process';
-import { mkdirSync, readFileSync, rmSync, existsSync, copyFileSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { mkdirSync, readFileSync, writeFileSync, rmSync, existsSync, copyFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { dirname, extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,12 +27,14 @@ const VIDEOS = {
   // えらんでもらう型：コメントで答えやすい
   color: { hook: 'ふたりの色、\nどれにする？', hookEnd: 34, tag: 'ふたりの、離陸の日から。', shots: COLORS,
     caps: [...THEMES.map(([text], i) => ({ at: 40 + i * 17, text, hard: true })), { at: 142, text: 'コメントで教えて！' }], end: 214, len: 280 },
+  // 曲に合わせる型：絵は beat.html、曲は music.py（自作）。120 BPM なので、60fps で1拍がちょうど30コマ
+  beat: { page: 'beat.html', fps: 60, len: 1020, music: 'music.py' },
 };
 
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png', '.woff2': 'font/woff2' };
 const server = createServer((q, r) => {
   const p = normalize(decodeURIComponent(new URL(q.url, 'http://x').pathname)).replace(/^([/\\.])+/, '') || 'index.html';
-  const f = p === 'comp.html' ? join(HERE, p) : p.startsWith('cap') ? join(OUT, p) : join(WWW, p);
+  const f = /^(comp|beat)\.html$/.test(p) ? join(HERE, p) : p.startsWith('cap') ? join(OUT, p) : join(WWW, p);
   if (!existsSync(f)) { r.writeHead(404).end(); return; }
   r.writeHead(200, { 'content-type': MIME[extname(f)] || 'application/octet-stream' }).end(readFileSync(f));
 });
@@ -43,9 +45,15 @@ const URL0 = `http://127.0.0.1:${server.address().port}`;
 const sky = (kind) => {
   const c = document.createElement('canvas'); c.width = 900; c.height = 1200; const x = c.getContext('2d');
   const g = x.createLinearGradient(0, 0, 0, 1200);
-  (kind === 'a' ? ['#2b3a78', '#8a6fa8', '#f2a7a0', '#ffd9a8'] : ['#7fb2dd', '#b9d8ee', '#f6e3dc', '#f3c6cf']).forEach((k, i) => g.addColorStop(i / 3, k));
+  ({ a: ['#2b3a78', '#8a6fa8', '#f2a7a0', '#ffd9a8'], b: ['#7fb2dd', '#b9d8ee', '#f6e3dc', '#f3c6cf'], c: ['#0d1537', '#1d2a63', '#4a4f93', '#9b7fb6'], d: ['#5b4a8a', '#e58a8f', '#ffc48a', '#ffe2b0'] })[kind].forEach((k, i) => g.addColorStop(i / 3, k));
   x.fillStyle = g; x.fillRect(0, 0, 900, 1200);
   let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  if (kind === 'd') {   // 海と夕日
+    x.fillStyle = '#fff3d6'; x.beginPath(); x.arc(450, 760, 120, 0, 7); x.fill();
+    const w = x.createLinearGradient(0, 780, 0, 1200); w.addColorStop(0, '#c9768c'); w.addColorStop(1, '#3a3a78'); x.fillStyle = w; x.fillRect(0, 780, 900, 420);
+    for (let i = 0; i < 46; i++) { const y = 790 + i * 9, wd = 60 + r() * 190; x.fillStyle = `rgba(255,236,200,${.5 - i * .009})`; x.fillRect(450 - wd / 2 + (r() - .5) * 90, y, wd, 4); }
+    return c.toDataURL('image/jpeg', .92);
+  }
   x.filter = 'blur(26px)';
   for (let i = 0; i < 26; i++) { x.fillStyle = `rgba(255,${230 - i},${225 - i * 2},.20)`; x.beginPath(); x.ellipse(r() * 900, 620 + r() * 480, 90 + r() * 200, 18 + r() * 38, 0, 0, 7); x.fill(); }
   x.filter = 'blur(3px)'; x.lineCap = 'round';
@@ -59,7 +67,9 @@ const sky = (kind) => {
 const START = Date.parse('2024-06-28T10:00:00+09:00');   // お試しモードの「付き合いはじめた日」（store.js の見本の値）
 async function capture(browser) {
   rmSync(CAP, { recursive: true, force: true }); mkdirSync(CAP, { recursive: true });
-  const p0 = await browser.newPage(); const [A, B] = [await p0.evaluate(sky, 'a'), await p0.evaluate(sky, 'b')]; await p0.close();
+  const p0 = await browser.newPage(); const pics = {};
+  for (const k of ['a', 'b', 'c', 'd']) { pics[k] = await p0.evaluate(sky, k); writeFileSync(join(CAP, `p${k}.jpg`), Buffer.from(pics[k].split(',')[1], 'base64')); }
+  const { a: A, b: B } = pics; await p0.close();
   const E = (i, section, o) => ({ id: 'e' + i, section, author: i % 2 ? 'a' : 'b', created_at: '2026-10-01T03:00:00.000Z', category: null, title: '', body: '', date: null, lat: null, lng: null, photo: null, ...o });
   const demo = JSON.stringify({ me: 'a', profiles: [{ id: 'a', display_name: 'あお' }, { id: 'b', display_name: 'はる' }], moods: [], comments: [], entries: [
     E(1, 'hero', { category: 'a', photo: A }), E(2, 'hero', { category: 'b', photo: B }),
@@ -92,19 +102,23 @@ async function capture(browser) {
 const WORK = Math.max(2, Math.min(4, cpus().length));
 async function render(browser, name) {
   const v = VIDEOS[name], file = join(OUT, `paratrail-${name}.mp4`), frames = new Map(); let next = 0, wrote = 0;
-  const ff = spawn('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'image2pipe', '-c:v', 'mjpeg', '-r', '30', '-i', '-', '-vf', 'scale=in_range=full:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-crf', '17', '-preset', 'fast', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-movflags', '+faststart', file], { stdio: ['pipe', 'inherit', 'inherit'] });
+  const fps = v.fps || 30, wav = v.music && join(OUT, `${name}.wav`);
+  if (wav) { const m = spawnSync('python3', [join(HERE, v.music), wav], { stdio: 'inherit' }); if (m.status) throw new Error('曲を作れませんでした'); }
+  const ff = spawn('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'image2pipe', '-c:v', 'mjpeg', '-r', String(fps), '-i', '-', ...(wav ? ['-i', wav, '-af', 'volume=-2.6dB', '-ar', '48000', '-c:a', 'aac', '-b:a', '256k', '-shortest'] : []), '-vf', 'scale=in_range=full:out_range=tv,format=yuv420p', '-c:v', 'libx264', '-crf', '17', '-preset', 'fast', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-movflags', '+faststart', file], { stdio: ['pipe', 'inherit', 'inherit'] });
   const done = new Promise((ok, ng) => ff.on('close', (c) => (c ? ng(new Error(`ffmpeg ${c}`)) : ok())));
   await Promise.all(range(WORK).map(async () => {
     const p = await (await browser.newContext({ viewport: { width: 540, height: 960 }, deviceScaleFactor: 2 })).newPage();
-    await p.goto(`${URL0}/comp.html`); await p.evaluate(async (x) => { await load(x); await render(0); await document.fonts.ready; }, v);
+    await p.goto(`${URL0}/${v.page || 'comp.html'}`); await p.evaluate(async (x) => { await load(x); await render(0); await document.fonts.ready; }, v);
     for (let f; (f = next++) < v.len;) {
       await p.evaluate((n) => render(n), f); frames.set(f, await p.screenshot({ type: 'jpeg', quality: 94 }));
       while (frames.has(wrote)) { ff.stdin.write(frames.get(wrote)); frames.delete(wrote++); }
     }
   }));
-  ff.stdin.end(); await done; console.log(`${name}: ${(v.len / 30).toFixed(1)}秒 → ${file}`);
+  ff.stdin.end(); await done; console.log(`${name}: ${(v.len / fps).toFixed(1)}秒 → ${file}`);
 }
 
+// --frames=10,200：動画にせず、そのコマだけを out/<名前>-<コマ>.jpg に出す（見た目を直すとき）
+const only = process.argv.find((a) => a.startsWith('--frames='))?.slice(9).split(',').map(Number);
 const names = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 if (names.some((n) => !VIDEOS[n])) { console.error(`ない名前です。えらべるもの：${Object.keys(VIDEOS).join('・')}`); process.exit(1); }
 const browser = await chromium.launch();
@@ -112,6 +126,10 @@ if (process.argv.includes('--capture') || !existsSync(join(CAP, 's59.jpg'))) awa
 if (process.env.MEMO) copyFileSync(process.env.MEMO, join(CAP, 'memo.jpg'));
 for (const n of names) {
   if (n === 'memo' && !existsSync(join(CAP, 'memo.jpg'))) { console.error('memo には MEMO=<メモの画像> が要ります'); process.exitCode = 1; continue; }
-  await render(browser, n);
+  if (only) {
+    const p = await (await browser.newContext({ viewport: { width: 540, height: 960 } })).newPage(); p.on('pageerror', (e) => console.error(e.message));
+    await p.goto(`${URL0}/${VIDEOS[n].page || 'comp.html'}`); await p.evaluate(async (x) => { await load(x); await render(0); await document.fonts.ready; }, VIDEOS[n]);
+    for (const f of only) { await p.evaluate((k) => render(k), f); await p.screenshot({ path: join(OUT, `${n}-${String(f).padStart(4, '0')}.jpg`), type: 'jpeg', quality: 90 }); }
+  } else await render(browser, n);
 }
 await browser.close(); server.close();

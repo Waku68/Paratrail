@@ -1,0 +1,67 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/vendor/fonts/fonts.css">
+<!-- 曲に合わせる動画の絵。すべて「何拍目か」だけで決まる（120 BPM・60fps＝1拍30コマ。拍は music.py とそろえる） -->
+<style>
+*{box-sizing:border-box;margin:0}:root{--pink:#F2C4CE;--navy:#16204F;--paper:#FBF1EF;--accent:#F74D7E}
+body{width:540px;height:960px;overflow:hidden;background:var(--navy);font-family:'M PLUS 1p';font-weight:900}
+.l{position:absolute;inset:0;overflow:hidden}.a{font-family:Anton;font-weight:400}.c{position:absolute;left:0;right:0;text-align:center;white-space:nowrap}
+.row{position:absolute;white-space:nowrap;font-size:120px;line-height:1.12;color:transparent;-webkit-text-stroke:2px currentColor}
+#cam{position:absolute;inset:0;transform-origin:50% 45%}
+.phone{position:absolute;left:100px;top:196px;width:340px;height:700px;border-radius:52px;background:var(--navy);padding:11px;box-shadow:0 40px 80px rgb(22 32 79/.35)}
+.phone div{width:100%;height:100%;border-radius:42px;overflow:hidden;position:relative;background:var(--pink)}.phone img{position:absolute;left:0;top:0;width:100%}
+.pol{position:absolute;width:290px;background:var(--paper);padding:14px 14px 62px;box-shadow:0 22px 44px rgb(0 0 0/.34)}.pol .ph{height:300px;background-size:cover;background-position:50% 60%;position:relative;overflow:hidden}
+.pol b{position:absolute;left:0;right:0;bottom:15px;text-align:center;font-size:22px;color:var(--navy)}
+.lab{position:absolute;font-size:56px;color:var(--paper);white-space:nowrap}.yr{position:absolute;font-size:40px;color:var(--pink)}
+</style>
+<div id="cam"><div class="l" id="bg"></div><div class="l" id="S"></div></div><div class="l" id="flash" style="background:#FBF1EF"></div>
+<script>
+const NAVY='#16204F',PINK='#F2C4CE',PAPER='#FBF1EF',ACC='#F74D7E',TH=['#F2C4CE','#F2D2C4','#F2E8C4','#C4F2DB','#C4DFF2','#D6C4F2'];
+const cl=(x)=>Math.max(0,Math.min(1,x)),out=(t)=>1-(1-cl(t))**4,ex=(t)=>t>=1?1:1-2**(-10*cl(t)),io=(t)=>(t=cl(t))<.5?4*t**3:1-(-2*t+2)**3/2,mix=(a,b,t)=>a+(b-a)*t;
+const spring=(t)=>t<=0?0:1-Math.exp(-7*t)*Math.cos(11*t);   // 行きすぎて戻る（t は拍）
+const S=document.getElementById('S'),pics={};
+window.load=async()=>{for(const k of ['c0','c1','c2','c3','c4','c5','pa','pb','pc','pd',...[...Array(60)].map((_,i)=>'s'+String(i).padStart(2,'0'))]){const m=new Image();m.src='/cap/'+k+'.jpg';await m.decode();pics[k]=m}
+  const p=new Image();p.src='/assets/plane.svg';await p.decode();
+  await Promise.all([document.fonts.load('900 40px "M PLUS 1p"','ふたりで何日目かすぐ言える開くたび今日の数。色はどれにする行った場所贈りもの記念日きたいところ広告月額なし離陸からまであと飛機雲を見丘手編みマフラー海夕焼けに'),document.fonts.load('400 40px Anton','PARATRIL0123456789DAYSCOMINGN.')])};
+const plane=(x,y,w,color,rot=0,op=1)=>`<div style="position:absolute;left:${x-w/2}px;top:${y-w*.2}px;width:${w}px;height:${w*.43}px;background:${color};-webkit-mask:url(/assets/plane.svg) center/contain no-repeat;transform:rotate(${rot}deg);opacity:${op}"></div>`;
+const word=(t,b,size,color,y,extra='')=>{const k=ex(b*1.5),z=mix(1.75,1,k)*(1+.035*cl(b));return `<div class="c" style="top:${y}px;font-size:${size}px;line-height:1.1;color:${color};opacity:${cl(b*9)};transform:scale(${z});${extra}">${t}</div>`};
+const rows=(t,b,color,op=.2,a=false)=>[...Array(8)].map((_,i)=>`<div class="row ${a?'a':''}" style="top:${i*132-60}px;left:${(i%2?-1:1)*b*46-420}px;color:${color};-webkit-text-stroke-color:${color};-webkit-text-fill-color:transparent;opacity:${op}">${(t+' ').repeat(6)}</div>`).join('');
+const phone=(img,y,ry,rx,rz,z,ty=0)=>`<div class="l" style="perspective:1300px"><div class="phone" style="transform:translateY(${y}px) rotateX(${rx}deg) rotateY(${ry}deg) rotateZ(${rz}deg) scale(${z})"><div><img src="${pics[img].src}" style="top:${ty}px"></div></div></div>`;
+const bar=(t,b,color,y=92,size=50)=>`<div class="l" style="top:${y}px;height:${size*1.5}px;bottom:auto"><div class="c" style="font-size:${size}px;line-height:1.5;color:${color};transform:translateY(${mix(size*1.6,0,ex(b*2.2))}px)">${t}</div></div>`;
+
+const W=[['ふたりで',114,NAVY,PINK],['何日目か',114,PINK,NAVY],['すぐ',232,PINK,ACC],['言える？',114,NAVY,PAPER]];
+const NUM=[[4,1],[4.5,7],[5,30],[5.5,100],[6,200],[6.5,365],[7,500],[7.25,600],[7.5,700],[7.75,800]];
+const ITEMS=[['pd','行った場所','海まで夕焼けを見に','2024'],['gift','贈りもの','手編みのマフラー','2024'],['day','記念日','','2025'],['pb','行きたいところ','飛行機を見る丘','NEXT']];
+const gift=`<svg viewBox="0 0 262 300" style="position:absolute;inset:0;width:100%;height:100%"><rect width="262" height="300" fill="#F2C4CE"/><rect x="56" y="136" width="150" height="112" rx="6" fill="#16204F"/><rect x="44" y="106" width="174" height="38" rx="6" fill="#24306b"/><rect x="118" y="106" width="26" height="142" fill="#F74D7E"/><path d="M131 104C92 104 84 58 108 58c18 0 23 30 23 46 0-16 5-46 23-46 24 0 16 46-23 46z" fill="none" stroke="#F74D7E" stroke-width="13" stroke-linejoin="round"/></svg>`;
+const day=`<div style="position:absolute;inset:0;background:#C4DFF2;color:#16204F;text-align:center"><div style="font-size:27px;margin-top:44px">1000日まで あと</div><div class="a" style="font-size:150px;line-height:1.15">88</div><div class="a" style="font-size:30px;letter-spacing:.1em">DAYS</div></div>`;
+
+window.render=async(f)=>{
+  const b=f/30,n=Math.floor(b),q=b-n;let h='',bg=NAVY,z=1,fl=0;
+  if(b<4){const [t,s,back,fg]=W[n];bg=back;h=rows(t,b,fg,.17)+word(t,q,s,fg,480-s*.62);z=1+.03*Math.exp(-6*q)}
+  else if(b<8){bg=PINK;const i=NUM.findLastIndex(([at])=>at<=b),[at,v]=NUM[i],k=ex((b-at)*3.2),x=(b-4)/4,y=mix(1010,250,x*x),s=v<10?430:v<100?350:262;
+    h=`<svg class="l" width="540" height="960"><path d="M205 ${y+40}V1000M335 ${y+40}V1000" stroke="${PAPER}" stroke-width="${mix(14,30,x)}" stroke-linecap="round" opacity=".75"/></svg>`+plane(270,y,310,PAPER)
+      +`<div class="c a" style="top:${470-s*.72}px;font-size:${s}px;line-height:1.4;color:${NAVY};transform:scale(${mix(1.2,1,k)}) rotate(${(i%2?-1:1)*mix(5,0,k)}deg)">${v}</div>`+`<div class="c a" style="top:706px;font-size:84px;letter-spacing:.06em;color:${NAVY}">DAYS</div>`;z=1+.10*x**3}
+  else if(b<16){const d=b-8;fl=d<1?.5*(1-out(d*2.6)):0;
+    const e=spring(d*1.5),step=n-8,sw=(step%2?1:-1)*mix(-1,1,spring(q*1.1)),kick=Math.exp(-6*q);let img='c0',c=0;
+    if(b>=12){c=Math.min(5,b<15.5?n-11:5);img='c'+c;const at=c===5?15.5:n,k=ex((b-at)*1.6);bg=TH[c-1];h+=`<div class="l" style="background:${TH[c]};clip-path:circle(${k*640}px at 270px 540px)"></div>`}else bg=PINK;
+    h+=rows('912 DAYS',b,PAPER,.8,true);
+    h+=phone(img,mix(520,0,e)+Math.sin(b*Math.PI)*4,sw*13+mix(-60,0,ex(d*1.1)),mix(38,5,ex(d*1.1)),sw*-2.5,1+.035*kick);
+    h+=b<10?bar('開くたび、',d,NAVY):b<12?bar('今日の日数。',b-10,NAVY):b<14?bar('ふたりの色、',b-12,NAVY):bar('どれにする？',b-14,NAVY);z=1+.018*kick}
+  else if(b<24){const d=b-16,i=Math.min(3,Math.floor(d/2)),r=d-i*2,pos=(i-1+io(cl(r*1.7)))+0,Y=(j)=>(j-pos)*820;bg=NAVY;fl=d<1?.5*(1-out(d*2.4)):0;
+    const head=mix(-120,1100,cl(d/7.4));   // 2本の飛行機雲（年表の線）
+    h=`<svg class="l" width="540" height="960"><path d="M252 -20V980M288 -20V980" stroke="${PINK}" stroke-width="7" opacity=".34" stroke-dasharray="26 0"/></svg>`;
+    ITEMS.forEach(([img,lab,cap,yr],j)=>{const y=Y(j);if(y<-900||y>960||j>i)return;const t=b-16-j*2,k=spring(t*1.25),L=j%2===0,x=L?44:206,rot=(L?-1:1)*mix(24,4.5,k);
+      h+=`<div class="pol" style="left:${x}px;top:${y+268}px;transform:translateX(${mix(L?-420:420,0,k)}px) rotate(${rot}deg) scale(${1+.03*Math.exp(-5*Math.max(0,t%1))})"><div class="ph" style="${img[0]==='p'?`background-image:url(${pics[img].src})`:''}">${img==='gift'?gift:img==='day'?day:''}</div><b>${cap||'付き合って1000日'}</b></div>`;
+      const u=t-.5,w=ex(u*2);if(u>0)h+=`<div class="yr a" style="${L?'right:44px':'left:44px'};top:${y+150}px;opacity:${w}">${yr}</div><div class="l" style="top:${y+182}px;height:84px;bottom:auto"><div class="lab" style="${L?'right:44px':'left:44px'};line-height:84px;transform:translateY(${mix(90,0,w)}px)">${lab}</div></div>`});
+    z=1+.012*Math.exp(-6*q)}
+  else if(b<28){const two=b>=26,d=b-(two?26:24),t=two?'月額':'広告';bg=two?PINK:PAPER;const off=d>=1,k=ex((d-1)*2.4),c=two?NAVY:NAVY;
+    h=`<div class="c" style="top:${mix(330,236,off?k:0)}px;font-size:220px;line-height:1.15;color:${c};opacity:${cl(d*9)*(off?mix(1,.32,k):1)};transform:scale(${mix(1.5,1,ex(d*1.8))*(off?mix(1,.82,k):1)})">${t}</div>`;
+    if(off)h+=`<div style="position:absolute;left:70px;top:${mix(449,349,k)}px;width:${400*k}px;height:16px;background:${ACC};transform:rotate(-7deg);border-radius:9px"></div><div class="c" style="top:478px;font-size:238px;line-height:1.15;color:${ACC};transform:scale(${mix(1.7,1,k)});opacity:${cl((d-1)*9)}">なし</div>`;z=1+.025*Math.exp(-6*q)}
+  else{const d=b-28;fl=d<1?.35*(1-out(d*2.4)):0;const y=mix(900,300,out(d/1.1)),L='PARATRAIL';
+    h=`<svg class="l" width="540" height="960"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${PINK}" stop-opacity=".62"/><stop offset="1" stop-color="${PINK}" stop-opacity=".1"/></linearGradient></defs><rect x="221" y="${y+44}" width="11" height="1000" rx="5" fill="url(#g)"/><rect x="308" y="${y+44}" width="11" height="1000" rx="5" fill="url(#g)"/></svg>`+plane(270,y,200,PINK);
+    h+=`<div class="c a" style="top:400px;font-size:112px;line-height:1.25;color:${PINK};text-shadow:0 0 0 ${NAVY};display:flex;justify-content:center">${[...L].map((x,i)=>{const k=spring((d-.7-i*.06)*1.1);return `<span style="display:block;transform:translateY(${mix(70,0,k)}px) scale(${mix(.6,1,k)});opacity:${cl((d-.7-i*.06)*6)}">${x}</span>`}).join('')}</div>`;
+    const s=(at,t,top,size,cls='',o=1,ls='0')=>{const k=ex((d-at)*1.7);return `<div class="c ${cls}" style="top:${top}px;font-size:${size}px;letter-spacing:${ls};color:${PAPER};opacity:${o*k};transform:translateY(${mix(26,0,k)}px)">${t}</div>`};
+    h+=s(1.75,'ふたりの、離陸の日から。',566,33)+s(2.25,'iPhoneアプリ・広告なし・月額なし',624,23,'',.85)+s(2.75,'COMING SOON',684,30,'a',1,'.16em');
+    bg=NAVY;z=1+.012*cl(d/6)}
+  document.getElementById('bg').style.background=bg;document.body.style.background=bg;S.innerHTML=h;document.getElementById('cam').style.transform=`scale(${z})`;document.getElementById('flash').style.opacity=fl;
+  await Promise.all([...S.querySelectorAll('img')].map((m)=>m.decode()));
+};
+</script>
