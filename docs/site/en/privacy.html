@@ -113,10 +113,10 @@
   <thead><tr><th>Processor</th><th>What it does</th><th>Location</th></tr></thead>
   <tbody>
     <tr><td>Supabase, Inc. (USA)</td><td>Database, photo storage, sign-in, and server programs (relaying place and song searches, sending reminders, and so on). Stores the information in section 1, including server backups</td><td>Data is stored on servers in the Japan (Tokyo) region</td></tr>
-    <tr><td>Apple Inc. (USA)</td><td>Sign in with Apple, app distribution (App Store, TestFlight), payment for the one-time purchase, delivering reminders (the notification address and the reminder text, which includes the anniversary’s name and day count), and place and song search (section 6)</td><td>Apple’s servers</td></tr>
+    <tr><td>Apple Inc. (USA)</td><td>Sign in with Apple, app distribution (App Store, TestFlight), payment for the one-time purchase (we pass along your user ID in this app so the purchase can be matched to your account), delivering reminders (the notification address and the reminder text, which includes the anniversary’s name and day count), and place and song search (section 6)</td><td>Apple’s servers</td></tr>
   </tbody>
 </table></div>
-<p><strong>International transfers</strong>: Supabase and Apple are US companies. Both maintain safeguards for personal information (security certifications and data processing terms). Your data in the database is stored in Japan.</p>
+<p><strong>International transfers</strong>: Supabase and Apple are US companies. Both maintain safeguards for personal information (security certifications and data processing terms). For information about the US system for protecting personal information, see the <a href="https://www.ppc.go.jp/personalinfo/legal/kaiseihogohou/#gaikoku">survey of foreign systems by Japan’s Personal Information Protection Commission</a> (in Japanese). Your data in the database is stored in Japan.</p>
 <p><strong>While testing via TestFlight</strong>: under Apple’s rules, TestFlight gives us the email address and name you were invited with, any feedback and screenshots you send, and crash reports. We use these only to fix problems in test builds.</p>
 
 <h2 id="external">6. Information sent from your device to outside services</h2>
@@ -152,6 +152,7 @@
   <li>The database only allows reading and writing within your current pair (row-level access rules), and automated tests check that other pairs can’t read your data.</li>
   <li>Photos are kept in private storage, readable only by the pair (or only by you, for “ONLY YOU” photos).</li>
   <li>Server keys are handled only by the operator and are never included in the app or its source code.</li>
+  <li>Awareness of the external environment: data is stored on servers in Japan (Tokyo) run by a US company (Supabase).</li>
 </ul>
 
 <h2 id="children">10. Children</h2>

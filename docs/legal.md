@@ -34,6 +34,7 @@
 | バックアップに7日ほど残る | Supabase の Pro のふつうのバックアップ（毎日・7日）。PITR などを足したら直す |
 | 端末から外に送る先 | `mapkit.js`（Apple の配信から地図の本体と絵）、`songs.js`（Apple のジャケット・試聴。Spotify・YouTube・Apple Music はリンクだけ）、`places.js`（Wikipedia・Commons。題名は `namePhotos`、座標は自分でタップしたピンだけ〔`onSet`〕。SECRET の写真は `manual` でさがさない）。OpenStreetMap・Nominatim・国土地理院・iTunes Search・Deezer は、もう使っていない |
 | サーバーから Apple に送るもの | Edge Functions の `maps`（さがした言葉・`near`・言語・Place ID）、`music`（さがした言葉・曲の ID・国）、`notify`（宛先と文）。`maps`・`music` は、だれかを Apple に渡さない |
+| 買うときに、このアプリでのユーザー ID を Apple に渡す | `www/js/quota.js`（`storeKit.purchase(PRODUCT, ユーザー ID)`）→ `StorePlugin.swift` の `appAccountToken` |
 | さがした回数だけ残す | `maps_usage`（種類と1日の回数。`*_places.sql`・`*_music.sql`） |
 | 通知をオンにしたときだけ宛先を預かる・消えるとき | `device_tokens`（`*_notify.sql`）、`www/js/push.js`。オフ・ログアウト・退会で消す（ネットがなくて消せなかった行は、Apple が「もうない宛先」と返したら消す） |
 | 買ったこと | `purchases`（`*_photo_quota.sql`）。退会で消える。返金は `appstore-notify`。100 枚・5,000 枚は `photo_limits()`（**数を変えたら、規約の 6. とサポートも3つの言語で直す**） |
