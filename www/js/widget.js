@@ -7,7 +7,7 @@
 import { widgets, prefs } from './native.js';
 import { T } from './i18n.js';
 import { today, daysBetween, addDays, addMonths, nextMonthly, nextYearly, spanLabel, dots } from './dates.js';
-import { store, data, byCreated, startDate } from './state.js';
+import { store, data, byCreated, startDate, fromOne, dayCount } from './state.js';
 import { morePhotos, fitImage } from './photos.js';
 import { TH } from './theme.js';
 
@@ -49,7 +49,7 @@ function nextDay(t) {
 }
 function dayRow(t) {
   const sd = startDate(), next = nextDay(t), row = {};
-  if (sd) { row.n = daysBetween(sd, t); row.say = T('widget.say', { n: row.n }); }
+  if (sd) { row.n = dayCount(t); row.say = T('widget.say', { n: row.n }); }
   if (next) {
     const left = daysBetween(t, next.date);
     row.next = left ? T('widget.next', { what: next.what }) : next.what;
@@ -116,7 +116,7 @@ async function sync() {
   const from = today(), days = {};
   for (let i = 0; i < DAYS_AHEAD; i++) { const d = addDays(from, i); days[d] = dayRow(d); }
   const rows = (list) => list.filter((p) => have.has(p.file)).map((p) => p.row);
-  const summary = JSON.stringify({ v: 1, start: startDate(), days, back: back && have.has(back.file) ? back.file : null,
+  const summary = JSON.stringify({ v: 1, start: startDate(), fromOne: fromOne(), days, back: back && have.has(back.file) ? back.file : null,
     random: rows(random), pinned: rows(pinned), colors: { pink: TH.pink, navy: TH.navy } });
   if (summary !== saved) {
     await widgets.save(summary, [...new Set([back, ...pinned, ...random].filter((p) => p && have.has(p.file)).map((p) => p.file))]);

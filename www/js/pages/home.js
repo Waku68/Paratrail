@@ -2,7 +2,7 @@
 import { h, svgIcon, reduceMotion } from '../dom.js';
 import { T } from '../i18n.js';
 import { today, daysBetween, nextMonthly, nextYearly, spanLabel, dots, md } from '../dates.js';
-import { store, data, me, nameOf, byCreated, startDate } from '../state.js';
+import { store, data, me, nameOf, byCreated, startDate, dayCount } from '../state.js';
 import { newMark, entryNew, markSeenNow } from '../seen.js';
 import { ask, btnLabel } from '../ask.js';
 import { showDialog, closeDialog } from '../forms.js';
@@ -43,7 +43,7 @@ function home() {
   const t = today();
   // 付き合った日がまだなければ（ふたりを作ったときに入れなかった）、形は変えずに、日数の場所に案内と SET（SINCE は場所だけ、SAVE は出さない）
   const sd = startDate();
-  const days = sd ? daysBetween(sd, t) : 0;
+  const days = dayCount(t);
   const slot = (k, label) => {
     const e = hero(k);
     const b = h('button', { class: `slot ${k}${e ? ' has' : ''}`, 'aria-label': `${label}`, onclick: () => (e ? viewHero(k) : setHero(k)) },
@@ -327,7 +327,7 @@ function endCard(kind, recent = new Set()) {
   }
   if (kind === 'today') {
     if (!startDate()) return null;
-    const days = daysBetween(startDate(), t);
+    const days = dayCount(t);
     return wrap('end-today', null,
       tag(T('ui.today'), dots(t).slice(5)),
       h('div', { class: 'num' }, String(days), h('small', {}, T('ui.dayUnit', { n: days }))),

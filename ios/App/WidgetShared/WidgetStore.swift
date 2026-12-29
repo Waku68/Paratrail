@@ -30,6 +30,7 @@ enum WidgetStore {
 
     struct Summary: Codable {
         var start: String?          // 付き合った日（"yyyy-MM-dd"）
+        var fromOne: Bool?         // 付き合った日を 1 日めと数えるか（ふたりの設定。前の版が置いたものにはない）
         var days: [String: Day]     // "yyyy-MM-dd" → その日の分（アプリを開いた日から 400 日）
         var back: String?           // 日数のうしろに敷く写真
         var random: [Photo]

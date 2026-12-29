@@ -4,8 +4,8 @@
 import { h, reduceMotion } from './dom.js';
 import { T } from './i18n.js';
 import { why } from './errors.js';
-import { today, daysBetween, nextMonthly, nextYearly, spanLabel, plural, dots } from './dates.js';
-import { store, data, byCreated, startDate } from './state.js';
+import { today, nextMonthly, nextYearly, spanLabel, plural, dots } from './dates.js';
+import { store, data, byCreated, startDate, dayCount } from './state.js';
 import { TH } from './theme.js';
 import { showDialog, closeDialog } from './forms.js';
 import { shareFile } from './native.js';
@@ -20,7 +20,7 @@ const enSpan = (months) => {
 //  text：長い字（いまは使っていない）　card：テープに書く短い字（ホームも画像も）　en：英字（Anton）で書くか　say：読み上げ用
 function todaysTapes(t = today()) {
   const sd = startDate();
-  const days = sd ? daysBetween(sd, t) : 0;
+  const days = dayCount(t);
   const out = [];
   const nm = sd && nextMonthly(sd, t);
   if (nm && nm.months > 0 && nm.date === t) {
@@ -123,7 +123,7 @@ const CARD_TAPES = {
 const D = 2340;
 
 async function render(t) {
-  const days = daysBetween(startDate(), t);
+  const days = dayCount(t);
   const tapes = todaysTapes(t);
   // 字（Anton・M PLUS）が読みこまれるのを少しだけ待つ
   await Promise.race([
@@ -198,7 +198,7 @@ async function render(t) {
 async function saveDays() {
   const t = today();
   if (!startDate()) return;   // 付き合った日がまだないときは、ボタンも出していない
-  const days = daysBetween(startDate(), t);
+  const days = dayCount(t);
   const name = `paratrail-${days}days.png`;
   let png = null, url = '';
   const img = h('img', { class: 'keep-img', alt: T('keepsake.daysImage', { days }) });

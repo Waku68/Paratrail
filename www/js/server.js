@@ -12,6 +12,7 @@ export const RPC = {
   join_couple: { invite_code: 'text' },
   set_start_date: { new_date: 'date' },
   revert_start_date: {},
+  set_count_from_one: { from_one: 'boolean' },   // 付き合いはじめた日を 1 日めと数えるか（ふたり共通）
   unpair: {},
   my_closed_couples: {},
   restore_couple: { couple: 'uuid' },

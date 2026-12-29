@@ -51,7 +51,7 @@ const db = window.__fake = {
     for (const m of this.tables.couple_members) if (m.couple_id === old && !m.left_at) m.left_at = at;
     const oc = this.tables.couples.find((c) => c.id === old);
     if (oc) { oc.closing_at = at; this.emit('couples', oc, 'update'); }
-    this.tables.couples.push({ id, start_date: null, start_date_prev: null, start_date_changed_at: null, start_date_changed_by: null, start_date_change: null, created_at: at, closing_at: null, purge_after: null });
+    this.tables.couples.push({ id, start_date: null, start_date_prev: null, start_date_changed_at: null, start_date_changed_by: null, start_date_change: null, count_from_one: false, created_at: at, closing_at: null, purge_after: null });
     this.tables.couple_members.push({ couple_id: id, user_id: user, joined_at: at, left_at: null });
     return id;
   },
@@ -225,7 +225,7 @@ function joinReview(who) {
     dropCouple(own);
   }
   const id = `c2c2c2c2-0000-4000-8000-${String(db.made = (db.made || 0) + 1).padStart(12, '0')}`, at = new Date().toISOString();
-  db.tables.couples.push({ id, start_date: daysAgo(r.startDaysAgo ?? 400), start_date_prev: null, start_date_changed_at: null, start_date_changed_by: null, start_date_change: null, created_at: at, closing_at: null, purge_after: null });
+  db.tables.couples.push({ id, start_date: daysAgo(r.startDaysAgo ?? 400), start_date_prev: null, start_date_changed_at: null, start_date_changed_by: null, start_date_change: null, count_from_one: false, created_at: at, closing_at: null, purge_after: null });
   db.tables.couple_members.push({ couple_id: id, user_id: who, joined_at: at, left_at: null }, { couple_id: id, user_id: r.partner, joined_at: at, left_at: null, review_partner: true });
   const by = (s) => (s.by_partner === false ? who : r.partner);
   const ids = (r.entries || []).map((s, i) => {
@@ -248,7 +248,7 @@ const RPC_BODIES = {
     if (first_date !== null && !/^\d{4}-\d{2}-\d{2}$/.test(first_date)) return { data: null, error: { code: '22007', message: `invalid input syntax for type date: "${first_date}"` }, status: 400 };
     if (memberOf(who)) return raise('already_in_couple');
     const id = `c1c1c1c1-0000-4000-8000-${String(db.made = (db.made || 0) + 1).padStart(12, '0')}`, at = new Date().toISOString();
-    db.tables.couples.push({ id, start_date: first_date, start_date_prev: null, start_date_changed_at: null, start_date_changed_by: null, start_date_change: null, created_at: at, closing_at: null, purge_after: null });
+    db.tables.couples.push({ id, start_date: first_date, start_date_prev: null, start_date_changed_at: null, start_date_changed_by: null, start_date_change: null, count_from_one: false, created_at: at, closing_at: null, purge_after: null });
     db.tables.couple_members.push({ couple_id: id, user_id: who, joined_at: at, left_at: null });
     db.emit('couple_members', { id: who, couple_id: id });
     return ok(id);
@@ -316,6 +316,14 @@ const RPC_BODIES = {
     if (!k.start_date_prev || !k.start_date_changed_at || Date.parse(k.start_date_changed_at) <= Date.now() - 30 * 864e5) return raise('revert_unavailable');
     Object.assign(k, { start_date: k.start_date_prev, start_date_prev: null, start_date_changed_at: stamp(), start_date_changed_by: who, start_date_change: 'revert' });
     db.emit('couples', k, 'update');
+    return ok({ ...k });
+  }),
+  // 日数の数え方（count_from_one.sql）。同じなら何も書かない
+  set_count_from_one: signed(({ from_one }) => {
+    const c = mine();
+    if (!c) return raise('not_in_couple');
+    const k = db.tables.couples.find((x) => x.id === c);
+    if (k.count_from_one !== from_one) { k.count_from_one = from_one; db.emit('couples', k, 'update'); }
     return ok({ ...k });
   }),
   // 解除・解除したふたり・元に戻す・自分の分を保存（closing.sql）

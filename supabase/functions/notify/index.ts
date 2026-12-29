@@ -7,7 +7,7 @@ import { admin, call, cors, hasSecretKey, reply, secretKeys } from '../_shared/u
 import { messagesFor } from '../_shared/anniv.js';
 import { apnsSender } from '../_shared/apns.js';
 
-type Due = { token: string; platform: string; lang: string; today: string; start: string | null; days: { title: string; date: string }[] };
+type Due = { token: string; platform: string; lang: string; today: string; start: string | null; from_one?: boolean; days: { title: string; date: string }[] };
 const PAGE = 500;       // 1回に読む端末
 const AT_ONCE = 20;     // いっしょに送る数
 
@@ -30,7 +30,7 @@ Deno.serve(async (req) => {
       const due = await call<Due[]>(sb, 'notify_due', { after_token: after, most: PAGE });
       n.devices += due.length;
       const mail = due.filter((d) => d.platform === 'ios')
-        .map((d) => ({ d, lines: messagesFor({ start: d.start, days: d.days, today: d.today, lang: d.lang }) }))
+        .map((d) => ({ d, lines: messagesFor({ start: d.start, fromOne: d.from_one, days: d.days, today: d.today, lang: d.lang }) }))
         .filter((x) => x.lines.length);
       for (let i = 0; i < mail.length; i += AT_ONCE) {
         const part = mail.slice(i, i + AT_ONCE);

@@ -88,8 +88,10 @@ test('朝の端末だけ：中身はその人の今のふたりの分。送っ�
   ok(await save(P.a1, noon, { tz: zoneAt(14) }), '昼の端末'); ok(await save(P.n1, none), 'ふたりのいない人'); ok(await save(P.b1, bd), 'B1');
   const got = await due(d1, d2, noon, none, bd);
   assert.deepEqual(got.map((x) => x.token).sort(), [d1, d2, bd].sort(), '朝の端末・ふたりのいる人だけのはず');
-  assert.deepEqual(got.find((x) => x.token === d1), { token: d1, platform: 'ios', lang: 'ja', today, start: '2024-01-01', days: [{ title: 'zqx記念', date: '2024-05-05' }] });
+  assert.deepEqual(got.find((x) => x.token === d1), { token: d1, platform: 'ios', lang: 'ja', today, start: '2024-01-01', from_one: false, days: [{ title: 'zqx記念', date: '2024-05-05' }] });
   assert.equal(got.find((x) => x.token === d2).lang, 'en');
+  ok(await rpc(P.a2, 'set_count_from_one', { from_one: true }), '数え方を変える');
+  assert.deepEqual(Object.fromEntries((await due(d1, d2, bd)).map((x) => [x.token, x.from_one])), { [d1]: true, [d2]: true, [bd]: false }, '数え方が、そのふたりの分だけ変わるはず');
   assert.deepEqual(got.find((x) => x.token === bd).days.map((x) => x.title), ['zqxよそ'], 'となりの組の記念日がまざった');
   // 分けて読んでも、もれない・重ならない
   const all = []; let after = '';

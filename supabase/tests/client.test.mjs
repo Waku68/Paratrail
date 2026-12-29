@@ -107,11 +107,12 @@ test('写真：アプリの置き場所（photoPath）なら置けて、相手�
 
 test('呼べる関数の一覧（server.js の RPC）が、本物にその名前と引数である', async () => {
   const x = await client(X);
-  const sample = { date: '2024-02-03', text: 'ABCD-EFGH', uuid: crypto.randomUUID() };
+  const sample = { date: '2024-02-03', text: 'ABCD-EFGH', uuid: crypto.randomUUID(), boolean: true };
   assert.equal(await readCouple(x), null, 'どこにも入っていないのに、ふたりがある');
   const seen = [];
   for (const [name, args] of Object.entries(RPC)) {
     const body = Object.fromEntries(Object.entries(args).map(([k, t]) => [k, sample[t]]));
+    assert.ok(Object.values(body).every((v) => v !== undefined), `${name} の引数の型の、ためす値がない`);
     try {
       const out = await callRpc(x, name, body);
       if (name === 'create_couple') assert.equal((await readCouple(x))?.id, out, 'ふたりを作ったのに、今のふたりがちがう');

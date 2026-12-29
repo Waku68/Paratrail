@@ -9,12 +9,12 @@
 import { h } from '../dom.js';
 import { T } from '../i18n.js';
 import { said } from '../errors.js';
-import { store, data, me, partner } from '../state.js';
+import { store, data, me, partner, fromOne } from '../state.js';
 import { ask, notice, btnLabel } from '../ask.js';
 import { refresh, start } from '../shell.js';
 import { showDialog, closeDialog, dayStrip } from '../forms.js';
 import { shareText, shareFile, prefs } from '../native.js';
-import { today, dots, md, ymd, daysBetween } from '../dates.js';
+import { today, dots, md, ymd, dayNumber } from '../dates.js';
 import { morePhotos } from '../photos.js';
 
 /* ---------- 共通 ---------- */
@@ -141,10 +141,10 @@ function joinDialog() {
 /* ---------- 付き合いはじめた日 ---------- */
 // 「前 → 新しい」と、ホームの日数の変わり方
 function changeText(from, to) {
-  const t = today();
+  const t = today(), n = (d) => dayNumber(d, t, fromOne());
   return from
-    ? T('pair.changeFromTo', { from: dots(from), to: dots(to), a: daysBetween(from, t), b: daysBetween(to, t) })
-    : T('pair.changeTo', { to: dots(to), b: daysBetween(to, t) });
+    ? T('pair.changeFromTo', { from: dots(from), to: dots(to), a: n(from), b: n(to) })
+    : T('pair.changeTo', { to: dots(to), b: n(to) });
 }
 const undoUntil = (c) => (c?.start_date_prev && c.start_date_changed_at ? Date.parse(c.start_date_changed_at) + 30 * 864e5 : 0);
 // 付き合いはじめた日をえらぶ（設定のふたりのカードと、まだ入っていないときのホームの SET）。空から入れるときは「入れる」の言い方

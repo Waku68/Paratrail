@@ -689,6 +689,14 @@
   "pair.undoAsk": "Change back to the previous date?",
   "pair.undoConfirm": "CHANGE BACK",
   "pair.undoConfirmSub": "Change back",
+  "pair.count": "How days are counted",
+  "pair.countNextDay": "Next day is day 1",
+  "pair.countFirstDay": "Start date is day 1",
+  "pair.countNow": {
+    "one": "Home shows {n} day today",
+    "other": "Home shows {n} days today"
+  },
+  "pair.countLead": "Choose whether the day you started dating counts as day 1. Your 100-day milestones move by a day too. Monthly and yearly anniversaries, and the days you've added, stay the same. Your partner's screen uses the same count.",
   "pair.unpairTitle": "Unpair",
   "pair.closeTitle": "Close this shared space",
   "pair.unpairText": "After unpairing, neither of you can see your shared entries. For 30 days, you can restore the pair (both of you need to tap RESTORE PAIR) or save what you wrote. After that, everything is deleted. It's a good idea to save a backup first.",

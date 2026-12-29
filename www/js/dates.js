@@ -1,6 +1,6 @@
 // 日付の表示（計算は calendar.js）。日付は 'YYYY-MM-DD' の文字で持つ。
 import { lang, T } from './i18n.js';
-import { pad, ymd, parse, utc, daysBetween, lastDay, addMonths, nextMonthly, nextYearly } from './calendar.js';
+import { pad, ymd, parse, utc, daysBetween, dayNumber, lastDay, addMonths, nextMonthly, nextYearly } from './calendar.js';
 
 // 月と曜日の短い名前（「ふだんは英語」のキー）
 const MONTHS = ['dates.month1', 'dates.month2', 'dates.month3', 'dates.month4', 'dates.month5', 'dates.month6', 'dates.month7', 'dates.month8', 'dates.month9', 'dates.month10', 'dates.month11', 'dates.month12'];
@@ -27,4 +27,4 @@ function addDays(s, n) {
   return ymd(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate());
 }
 
-export { monthShort, weekdayShort, pad, ymd, parse, today, utc, daysBetween, dots, md, plural, lastDay, addMonths, nextMonthly, nextYearly, addDays };
+export { monthShort, weekdayShort, pad, ymd, parse, today, utc, daysBetween, dayNumber, dots, md, plural, lastDay, addMonths, nextMonthly, nextYearly, addDays };
