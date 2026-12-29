@@ -32,6 +32,7 @@ node run.mjs ../www out-new            # 変更後
 - Wikipedia・Commons の写真の作者とライセンス（保存・詳細の表示・「加工あり」・自分の写真にかえたら消える・ライセンスのわからない写真は使わない）は `creditFlow`（`credit-ja-*`・`credit-en-*`）。Wikimedia の代役はこの流れだけにある（ほかの流れでは、写真は見つからない）。
 - 一覧のカードは `cardsFlow`（`live` の組。`cards-*`）：よけいなボタンがない・どこを押してもひらく・曲の再生ではひらかない、ひとことの数、相手の記録は直せない、名前のない SECRET、消すと閉じる。
 - HOME の写真を大きく見る画面は `heroFlow`（`live` の組。`hero-ja-*`・`hero-en-*`）：押しても写真選びにならない・変える・消す、相手の写真は消せず、変えても残る、自分のを消すと相手のがまた出る、小さい画面にも入りきる、空の枠はすぐ写真選び。
+- HOME の写真の入れかえが遅いとき・送れないときは `heroSlowFlow`（`live` の組。書き出しなし）：送りおわる前に切りかわる・続けて入れかえても最後の写真になる・上限で断られたら知らせて前の写真に戻る・編集の画面の `ANOTHER PHOTO`。代役の `window.__fake.beforeUpload` で、送るのを待たせたり断ったりする
 - PLACES と場所えらびは `mapFlow`（`live` の組。`places-*`）：地図は Apple の MapKit JS の代役（`fake-mapkit.js`）、場所さがしは代役の `maps`（`window.__places`）。Place ID だけを保存すること・座標が端末に残らないこと・まとめて引くこと・吹き出しがピンについてくること・見ていたところに戻ること・トークンがとれないときや上限のときの文。`realMapFlow`（`ONLY=map`）は、同じ画面を本物の Apple の地図で動かすためのもので、GitHub Actions の「Music check」から `MAPKIT_TOKEN` をつけて流す（手元ではつけずに代役で流せる）
 - ボードに足したカードは `corkFlow`（`ja` の組。`cork-*`）：動かしたことのあるボードでも、足したカードが前からあるカードに隠れない・前からのカードは動かない・開きなおしても同じ場所
 - 受け取ったもの（共有シート）は `inboxFlow`（`native` の組。`inbox-*`）：代役の `InboxPlugin`（`window.__native.inbox.put(…)` で届く）。帯・一覧・入れる場所ごとに入っている値・保存したら箱から消える・捨てる・読めない写真・貼ったリンク。リンクの読み分けは `scripts/sort-item.test.mjs`。Swift の部品はここでは動かない（ビルドは Check、動きは iPhone で）
