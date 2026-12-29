@@ -1,6 +1,6 @@
 # ストアのスクリーンショットの案
 
-`docs/store-listing.md` のスクリーンショットの 1・2・4・5・6 を作ります。アプリの本物の画面（お試しモード）を、サンプルの記録で撮って、上に文句をのせます。大きさは 1320×2868。
+`docs/store-listing.md` のスクリーンショットを作ります（ふつうに流すと 1・2・4・5・6。3 と 7 は下）。アプリの本物の画面（お試しモード）を、サンプルの記録で撮って、上に文句をのせます。大きさは 1320×2868。
 
 ```sh
 cd scripts/store-shots
@@ -10,7 +10,8 @@ CHROME=/path/to/chrome node shots.mjs /tmp/shots ja      # 日本語だけ
 
 - 先に `tests/` で `npm ci`（Playwright をそこから借ります）。できた画像はリポジトリに入れません。
 - 韓国語は、iPhone では端末のフォントで出ます。ここで見るときは `npm pack @fontsource/noto-sans-kr` を開いた `package/files` を `KR_FONTS` に書きます（代わりの字なので、最後は iPhone の画面にさしかえる）。
-- 地図（3）とウィジェット（7）は iPhone で撮ります。
+- 地図（3）は、鍵が要るので Actions で作ります：「Music check」を `only` に `store` と書いて動かすと、ログに画像が出ます（`SHOT <名前>` から `END` までが base64 の JPEG）。
+- ウィジェット（7）は、Check を `only` に `widget` と書いて動かし、`widget-shots` の `store-◯◯.jpg` を1つのフォルダに置いて、`WIDGETS=<そのフォルダ> ONLY=7-widget` で作ります。
 - 文句を変えたら、`docs/store-listing.md` の表もそろえます。
 
 ## 写真（`photos/`）

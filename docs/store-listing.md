@@ -250,17 +250,17 @@ Apple로 로그인한 뒤, 한 사람이 둘의 공간을 만들고 상대방에
 
 - 大きさは **1320×2868**（6.9インチ）。JPEG か PNG、透明なし。Apple の案内は「6.5か6.9インチの1組でよい」と、別の大きさを必須とする書き方の両方があるので、上げるときに App Store Connect の画面で確かめる。
 - 画面は本物のアプリのもの。写真はサンプル（ふたりの写真・名前は使わない）。
-- 並び（案。3つの言語とも同じ）：
+- 見出し・並び・見た目は、ユーザーがこの形に決めた（2026-12-29。3 と 7 は、できた画像を見てから）。3つの言語とも同じ：
 
 | # | 画面 | 日本語 | English | 한국어 |
 |---|---|---|---|---|
 | 1 | HOME | 付き合って何日？がひと目でわかる | Every day together, counted | 함께한 날을 한눈에 |
 | 2 | 年表 | 行った場所も贈りものも1本の年表に | Your story on one timeline | 둘의 이야기를 하나의 타임라인으로 |
-| 3 | PLACES（iPhone で撮る） | ふたりの地図が、ひろがっていく | Watch your map fill up | 둘의 지도가 점점 채워져요 |
+| 3 | PLACES | ふたりの地図が、ひろがっていく | Watch your map fill up | 둘의 지도가 점점 채워져요 |
 | 4 | LIKES | 好きなもの、もう忘れない | Remember what they love | 좋아하는 것, 이제 잊지 않게 |
 | 5 | DAYS | 記念日の朝にお知らせ | Reminders for the days that matter | 기념일 아침에 알려 드려요 |
 | 6 | MOOD | 今日の気分をグラフで見返す | See how you've been feeling | 그날의 기분을 그래프로 돌아봐요 |
-| 7 | ウィジェット（iPhone で撮る） | ホーム画面に、ふたりの日数 | Your day count on your Home Screen | 홈 화면에 함께한 날수를 |
+| 7 | ウィジェット | ホーム画面に、ふたりの日数 | Your day count on your Home Screen | 홈 화면에 함께한 날수를 |
 
-- **3 と 7 は iPhone で撮る**（地図は Apple のトークンが、ウィジェットは iOS が要るため）。韓国語は、アプリの中では iPhone の端末のフォントで出るので、最後は iPhone の画面にさしかえる。
+- 3 は本物の Apple の地図を Actions の Chrome で、7 は本物のウィジェットのコードを Actions の Mac で画像にする。韓国語は、アプリの中では iPhone の端末のフォントで出るので、最後は iPhone の画面にさしかえる。
 - 案の画像は `scripts/store-shots/` で作る（使い方はそこの README）。
