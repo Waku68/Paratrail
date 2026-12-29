@@ -1,5 +1,6 @@
 // 写真の編集画面。えらんだ写真を、切り取り・回転・色味・飾り（スタンプ、文字、日付、ふち）してから使う。
-// editPhoto(file) → JPEG の Blob（やめたら null）。withState のときは { blob, state } を返し、state を渡すと続きから直せる。
+// editPhoto(file) → JPEG の Blob（やめたら null）。withState のときは { blob, state, file } を返し、state を渡すと続きから直せる。
+// repick（写真えらびをひらいて、えらんだファイルを返す関数）を渡すと、まちがえた写真をここからえらびなおせる。
 import { T } from './i18n.js';
 
 import { h as el } from './dom.js';
@@ -230,8 +231,7 @@ export async function editPhoto(file, opts = {}) {
   await Promise.all([loadTulips(),
     document.fonts?.load('400 40px Anton').catch(() => {}), document.fonts?.load('800 40px "M PLUS 1p"').catch(() => {})]);
 
-  const fileDate = new Date(file.lastModified || Date.now());
-  const dateText = `'${String(fileDate.getFullYear()).slice(2)} ${pad2(fileDate.getMonth() + 1)} ${pad2(fileDate.getDate())}`;
+  const dateText = () => { const d = new Date(file.lastModified || Date.now()); return `'${String(d.getFullYear()).slice(2)} ${pad2(d.getMonth() + 1)} ${pad2(d.getDate())}`; };
   const fresh = () => ({ aspect: opts.aspect || 'orig', rot: 0, tilt: 0, zoom: 1, px: 0, py: 0, filter: 'none', frame: 'none', items: [] });
   const state = opts.state ? JSON.parse(JSON.stringify(opts.state)) : fresh();
   let tab = 'crop', sel = null, dirty = false, layer = null, layerKey = '';
@@ -367,6 +367,16 @@ export async function editPhoto(file, opts = {}) {
     else if (tab === 'filter') panel.replaceChildren(filterPanel());
     else panel.replaceChildren(decoPanel());
   }
+  // えらびなおす：位置・回転は新しい写真に合わせて元に戻し、形・色味・飾りはそのまま。やめたら何も変えない
+  const repick = async () => {
+    const next = await opts.repick(); if (!next) return;
+    let img;
+    try { img = await loadSource(next); } catch { notice(T('photoEditor.couldntOpenThisPhoto')); return; }
+    if (!dlg.open) return;
+    src = img; file = next; layerKey = '';
+    Object.assign(state, { rot: 0, tilt: 0, zoom: 1, px: 0, py: 0 });
+    draw(); buildPanel();
+  };
   function cropPanel() {
     cropRefs.zoom = slider(T('photoEditor.zoom'), 1, 5, 0.01, state.zoom, (v) => { state.zoom = v; clampPan(state, src); change(); }, (v) => `${v.toFixed(1)}×`);
     const tilt = slider(T('photoEditor.tilt'), -20, 20, 0.5, state.tilt, (v) => { state.tilt = v; clampPan(state, src); change(); }, (v) => `${v > 0 ? '+' : ''}${v}°`);
@@ -376,6 +386,7 @@ export async function editPhoto(file, opts = {}) {
         el('button', { type: 'button', class: 'btn ghost small', onclick: () => { state.rot = (state.rot + 3) % 4; clampPan(state, src); change(); } }, T('photoEditor.rotateLeft')),
         el('button', { type: 'button', class: 'btn ghost small', onclick: () => { state.rot = (state.rot + 1) % 4; clampPan(state, src); change(); } }, T('photoEditor.rotateRight')),
         el('button', { type: 'button', class: 'link', onclick: () => { Object.assign(state, { rot: 0, tilt: 0, zoom: 1, px: 0, py: 0 }); change(); buildPanel(); } }, T('photoEditor.resetCrop'))),
+      opts.repick && el('div', { class: 'row' }, el('button', { type: 'button', class: 'btn ghost small', onclick: repick }, T('photoEditor.anotherPhoto'))),
       cropRefs.zoom, tilt,
       el('p', { class: 'muted ed-hint' }, T('photoEditor.dragThePhotoToPosition')));
   }
@@ -399,7 +410,7 @@ export async function editPhoto(file, opts = {}) {
     const it = { id: uid(), kind, x: 0.5, y: 0.5, r: 0, s: kind === 'tulipB' || kind === 'tulipP' ? 0.3 : kind === 'text' ? 0.2 : kind === 'date' ? 0.13 : 0.2,
       color: DEFAULT_COLOR[kind] || NAVY, font: 'bold' };
     if (kind === 'text') it.text = T('photoEditor.us');
-    if (kind === 'date') { const g = geo(state, src, 1); it.text = dateText; it.x = g.x0 + g.pw * 0.72; it.y = (g.y0 + g.ph * 0.91) / g.H; }
+    if (kind === 'date') { const g = geo(state, src, 1); it.text = dateText(); it.x = g.x0 + g.pw * 0.72; it.y = (g.y0 + g.ph * 0.91) / g.H; }
     if (kind === 'text' && state.frame === 'polaroid') { const g = geo(state, src, 1); it.y = (g.y0 + g.ph + (g.H - g.y0 - g.ph) / 2) / g.H; it.color = NAVY; it.font = 'round'; it.s = 0.16; }
     state.items.push(it); sel = it.id; change(); buildPanel();
     if (kind === 'text') setTimeout(() => panel.querySelector('.ed-text')?.select(), 50);
@@ -463,6 +474,7 @@ export async function editPhoto(file, opts = {}) {
       finish(null);
     };
     const save = async () => {
+      if (doneBtn.disabled) return;
       doneBtn.disabled = true;
       sel = null;
       // 出力の大きさ：長い辺を maxSide に。元の写真より大きくはしない
@@ -475,7 +487,7 @@ export async function editPhoto(file, opts = {}) {
       const blob = await new Promise((ok) => out.toBlob(ok, 'image/jpeg', 0.86));
       if (!blob) { doneBtn.disabled = false; notice(T('photoEditor.couldntCreateThePhoto')); return; }
       const st = JSON.parse(JSON.stringify(state));
-      finish(opts.withState ? { blob, state: st } : blob);
+      finish(opts.withState ? { blob, state: st, file } : blob);
     };
     const doneBtn = el('button', { type: 'button', class: 'btn small', onclick: save }, T('photoEditor.done'));
     dlg.append(el('div', { class: 'sheet ed-sheet' },

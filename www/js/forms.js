@@ -198,8 +198,8 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = T('for
       async function choose() {
         if (!(await roomFor(1))) return;   // 写真の上限（設計書 D1）：えらぶ前に知らせる
         const file = await pickFile(); if (!file) return;
-        const out = await editPhoto(file, { maxSide: maxSide(), withState: true });
-        if (out) { seq++; show(out.blob, { file, state: out.state }); v.photo_credit = null; mine = true; auto = false; picked = -1; paintStrip(); say(''); }
+        const out = await editPhoto(file, { maxSide: maxSide(), withState: true, repick: pickFile });
+        if (out) { seq++; show(out.blob, { file: out.file, state: out.state }); v.photo_credit = null; mine = true; auto = false; picked = -1; paintStrip(); say(''); }
       }
       // 今の写真をもう一度ひらいて直す
       const reedit = async () => {
@@ -234,7 +234,7 @@ function formParts({ fields, initial = {}, onSubmit, after, submitLabel = T('for
         // 1枚なら編集画面を通す（表紙と同じ）。何枚かまとめてえらんだら、大きさだけそろえて並べる
         // （スマホのメモリを使いすぎないように、1枚ずつ順に読む）
         if (files.length === 1) {
-          const blob = await editPhoto(files[0], { maxSide: maxSide() });
+          const blob = await editPhoto(files[0], { maxSide: maxSide(), repick: pickFile });
           if (!blob) return;
           extras.push({ blob });
         } else {

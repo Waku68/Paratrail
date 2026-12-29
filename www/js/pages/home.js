@@ -7,7 +7,7 @@ import { newMark, entryNew, markSeenNow } from '../seen.js';
 import { ask, btnLabel } from '../ask.js';
 import { showDialog, closeDialog } from '../forms.js';
 import { photoImg, pickPhoto } from '../photos.js';
-import { act, fadeIn } from '../shell.js';
+import { act, fadeIn, refresh, showLocal, liveRefresh } from '../shell.js';
 import { openDetail, addEntry, widgetLink } from '../entries.js';
 import { todaysTapes, saveDays, cheer } from '../keepsake.js';
 import { startDateDialog } from './pair.js';
@@ -48,7 +48,7 @@ function home() {
     const e = hero(k);
     const b = h('button', { class: `slot ${k}${e ? ' has' : ''}`, 'aria-label': `${label}`, onclick: () => (e ? viewHero(k) : setHero(k)) },
       h('span', {}, `[${label}]`));
-    if (e) store.photoUrl(e.photo).then((u) => { b.style.backgroundImage = `url("${u}")`; });
+    if (e) store.photoUrl(e.photo).then((u) => { b.style.backgroundImage = `url("${u}")`; }).catch(() => {});
     return newMark(b, entryNew(e));
   };
   const heroEl = h('div', { class: 'home' },
@@ -369,7 +369,7 @@ function viewHero(k) {
       photoImg(e.photo, 'viewer-photo'),
       h('p', { class: 'viewer-by' }, T('home.photoBy', { name })),
       h('div', { class: 'row' },
-        h('button', { type: 'button', class: 'btn', onclick: async () => { if (await setHero(k, hero(k))) closeDialog(dlg, true); } }, T('home.changePhoto')),
+        h('button', { type: 'button', class: 'btn', onclick: () => setHero(k, hero(k), () => closeDialog(dlg, true)) }, T('home.changePhoto')),
         mine && h('button', { type: 'button', class: 'btn ghost', onclick: async () => { if (await removeHero(k)) closeDialog(dlg, true); } }, T('entries.delete'))),
       !mine && h('p', { class: 'viewer-note' }, T('home.photoNotYours', { name })),
       widgetLink(e)].filter(Boolean));
@@ -377,23 +377,24 @@ function viewHero(k) {
   dlg.refresh();
   showDialog(dlg);
 }
-// 入れたら true（やめた・入れられなかったら false）
-async function setHero(k, e) {
-  if (!(await roomFor(1))) return false;   // 写真の上限（設計書 D1）
-  const blob = await pickPhoto({ aspect: k === 'a' ? '3:4' : '4:5' }); if (!blob) return false;
-  return act(async () => {
-    const photo = await store.uploadPhoto(blob);
-    const mine = heroes(k).filter((x) => x.author === me());
-    if (e && e.author === me()) await store.saveEntry({ id: e.id, photo });
-    else await store.saveEntry({ section: 'hero', category: k, title: '', photo });
-    // 入れかえる前の写真は、保存先に残さない（消せるのは自分が載せた分だけ）
+// 端末にあずけたら、送りおわるのを待たずに、すぐ新しい写真を出す（電波が弱いと、送るのに何十秒もかかることがある）。
+// placed：新しい写真が出たとき。送れなかったら、知らせて前の写真に戻す
+async function setHero(k, e, placed) {
+  if (!(await roomFor(1))) return;   // 写真の上限（設計書 D1）
+  const blob = await pickPhoto({ aspect: k === 'a' ? '3:4' : '4:5' }); if (!blob) return;
+  const mine = heroes(k).filter((x) => x.author === me()).map((x) => ({ id: x.id, photo: x.photo }));
+  const own = e && e.author === me();
+  const done = await act(async () => {
+    const photo = await store.savePhotoEntry(blob, own ? { id: e.id } : { section: 'hero', category: k, title: '' }, () => { showLocal(); placed?.(); });
+    // 入れかえる前の写真は、保存先に残さない（消せるのは自分が載せた分だけ）。新しい写真がまだ送れていなければ、送れたあとに消す（needs）
     for (const old of mine) {
       try {
-        if (!(e && old.id === e.id)) await store.removeEntry(old.id);
-        if (old.photo && old.photo !== photo) await store.removePhoto(old.photo);
+        if (!(own && old.id === e.id)) await store.removeEntry(old.id, { needs: photo });
+        if (old.photo && old.photo !== photo) await store.removePhoto(old.photo, { needs: photo });
       } catch { /* 片づけに失敗しても、新しい写真はもう入っている */ }
     }
-  });
+  }, store.mode === 'demo' ? refresh : liveRefresh);   // 送っているあいだに、ほかの画面で書きはじめていることがある（書いている途中なら描きなおさない）
+  if (!done) await refresh().catch(() => {});
 }
 async function removeHero(k) {
   const under = heroes(k).filter((x) => x.author !== me()).pop();
