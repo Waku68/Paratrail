@@ -15,13 +15,13 @@ TestFlight の外部テスト（Beta App Review）と、あとの App Store の�
 
 English:
 
-> Paratrail is a private shared journal for two people who are already a couple. Together you keep a record of the places you have been, the places you want to go, each other's likes and dislikes, gifts, anniversaries, and how you are feeling day to day. Everything you write is shared only with your partner. Paratrail is not a dating or matchmaking app: there is no way to find or contact strangers.
+> Paratrail is a private shared journal for two people who are already a couple. Together you keep a record of the places you have been, the places you want to go, each other's likes and dislikes, gifts, and anniversaries. What you share is visible only to your partner. Your mood log and the photos you put in SECRET stay visible only to you. Paratrail is not a dating or matchmaking app: there is no way to find or contact strangers.
 >
 > Both partners need an iPhone. Sign in with Apple, then one of you creates a shared space and sends the other an invite code.
 
 日本語（確認用）：
 
-> Paratrail は、すでに付き合っているふたりのための、ふたりだけの記録帳です。行った場所・行きたい場所・おたがいの好きなもの／苦手なもの・贈りもの・記念日・その日の気分を、ふたりで書きためます。書いたものは相手にだけ共有されます。出会い系ではなく、知らない人を探したり連絡したりする機能はありません。
+> Paratrail は、すでに付き合っているふたりのための、ふたりだけの記録帳です。行った場所・行きたい場所・おたがいの好きなもの／苦手なもの・贈りもの・記念日を、ふたりで書きためます。共有したものは相手にだけ見えます。気分の記録と、SECRET に入れた写真は、自分にしか見えません。出会い系ではなく、知らない人を探したり連絡したりする機能はありません。
 >
 > ふたりとも iPhone が要ります。Apple でサインインして、どちらかがふたりの場所を作り、相手に招待コードを送ります。
 
@@ -42,7 +42,7 @@ English:
 > Please try:
 > - Signing in with Apple and pairing with your partner (one of you taps CREATE A SHARED SPACE and shares the invite code; the other taps ENTER AN INVITE CODE).
 > - Adding places with photos and a map pin, wishes, likes, and gifts, and commenting on your partner's entries.
-> - Recording your mood and choosing whether to share it.
+> - Recording your mood and looking back at the graph (your moods are visible only to you).
 > - Seeing your partner's changes appear on your iPhone.
 > - Settings: changing the day you started dating, turning on anniversary reminders, saving a backup, unpairing and restoring the pair within 30 days.
 > - Adding a song to a "like" and playing it, adding a widget to your Home Screen, and sending a link or photo to Paratrail from another app's share button.
@@ -58,7 +58,7 @@ English:
 > 試してほしいこと：
 > - Apple でサインインして、相手とペアになる（片方が CREATE A SHARED SPACE で招待コードを送り、もう片方が ENTER AN INVITE CODE で入れる）。
 > - 写真と地図のピンつきの「過ごした場所」、行きたいところ、好きなもの、贈りものを書く。相手の記録にひとことをつける。
-> - 気分を記録して、共有するかをえらぶ。
+> - 気分を記録して、グラフで見返す（気分は自分にしか見えない）。
 > - 相手の変更が自分の iPhone に出ること。
 > - 設定：付き合いはじめた日をなおす、記念日の通知をオンにする、バックアップを保存する、ペアを解除して 30 日のあいだに元に戻す。
 > - 「好きなもの」に曲をつけて流す、ホーム画面にウィジェットを置く、ほかのアプリの共有ボタンからリンクや写真を Paratrail に送る。

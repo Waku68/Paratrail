@@ -1,0 +1,26 @@
+# ストアのスクリーンショットの案
+
+`docs/store-listing.md` のスクリーンショットの 1・2・4・5・6 を作ります。アプリの本物の画面（お試しモード）を、サンプルの記録で撮って、上に文句をのせます。大きさは 1320×2868。
+
+```sh
+cd scripts/store-shots
+CHROME=/path/to/chrome node shots.mjs /tmp/shots         # 3つの言語
+CHROME=/path/to/chrome node shots.mjs /tmp/shots ja      # 日本語だけ
+```
+
+- 先に `tests/` で `npm ci`（Playwright をそこから借ります）。できた画像はリポジトリに入れません。
+- 韓国語は、iPhone では端末のフォントで出ます。ここで見るときは `npm pack @fontsource/noto-sans-kr` を開いた `package/files` を `KR_FONTS` に書きます（代わりの字なので、最後は iPhone の画面にさしかえる）。
+- 地図（3）とウィジェット（7）は iPhone で撮ります。
+- 文句を変えたら、`docs/store-listing.md` の表もそろえます。
+
+## 写真（`photos/`）
+
+どれも CC0（パブリックドメイン）。Wikimedia Commons から、縮めて使っています。ふたりの写真は入れません。
+
+| ファイル | 作者 | 配布元 |
+|---|---|---|
+| `jellyfish.jpg` | Ferdinand Stöhr fellowferdi | https://commons.wikimedia.org/wiki/File:Jellyfish_1_(Unsplash).jpg |
+| `spotted-jelly.jpg` | Elisha Terada elishaterada | https://commons.wikimedia.org/wiki/File:Jellyfish_in_the_Aquarium_(Unsplash).jpg |
+| `cafe.jpg` | Punker1999 | https://commons.wikimedia.org/wiki/File:Latte_matcha_and_danish.jpg |
+| `market.jpg` | Daderot | https://commons.wikimedia.org/wiki/File:Strawberries_for_sale_-_Copenhagen_-_DSC08461.JPG |
+| `strawberries.jpg` | Artur Rutkowski alienowicz | https://commons.wikimedia.org/wiki/File:Fresh_strawberries_(Unsplash).jpg |
