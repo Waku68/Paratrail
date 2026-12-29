@@ -38,10 +38,10 @@ function data(l) {
   const w = W[l]; let n = 0; const id = () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`;
   const E = (section, author, o) => ({ id: id(), section, author, created_at: `2026-11-${String(1 + n).padStart(2, '0')}T03:00:00.000Z`, category: null, title: '', body: '', date: null, lat: null, lng: null, photo: null, ...o });
   const en = [
-    E('place', 'b', { title: w.cafe[0], body: w.cafe[1], date: '2026-01-04', lat: 35.319, lng: 139.5505, photo: P.cafe }),
+    E('place', 'b', { title: w.cafe[0], body: w.cafe[1], date: '2026-01-04', lat: 35.9251, lng: 139.4858, photo: P.cafe }),
     E('place', 'a', { title: w.aq[0], body: w.aq[1], date: '2026-11-14', lat: 35.3094, lng: 139.4801, photo: P.aq }),
     E('place', 'b', { title: w.market[0], body: w.market[1], date: '2026-12-12', lat: 35.6654, lng: 139.7707, photo: P.market }),
-    E('wish', 'b', { title: w.w1[0], body: w.w1[1], lat: 35.2324, lng: 139.1069 }), E('wish', 'a', { title: w.w2[0], body: w.w2[1] }),
+    E('wish', 'b', { title: w.w1[0], body: w.w1[1], lat: 36.8054, lng: 139.4249 }), E('wish', 'a', { title: w.w2[0], body: w.w2[1] }),
     ...w.likes.map(([c, t, b], i) => E('like', i % 2 ? 'a' : 'b', { category: c, title: t, body: b, photo: i === 3 ? P.berry : i === 1 ? P.cafe : null })),
     E('gift', 'b', { category: 'given', title: w.gift[0][0], body: w.gift[0][1], date: '2026-08-31' }), E('gift', 'a', { category: 'given', title: w.gift[1][0], date: '2026-06-28' }),
     ...w.dis.map((t, i) => E('dislike', i ? 'a' : 'b', { title: t })),

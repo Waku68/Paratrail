@@ -26,6 +26,8 @@ jobs:
         working-directory: tests
         env:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+      - name: 地図の中の日本語・韓国語の字（ないと、規約のリンクが □ になる）
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk > /dev/null
       - name: 韓国語の字（iPhone の端末のフォントの代わり）
         run: mkdir "$RUNNER_TEMP/kr" && cd "$RUNNER_TEMP/kr" && npm pack --silent @fontsource/noto-sans-kr && tar xzf *.tgz
       - name: 地図の画像を作る
