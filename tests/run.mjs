@@ -3553,6 +3553,56 @@ async function heroFlow(browser, lang) {
   await ctx.close();
 }
 
+// HOME の写真の入れかえ：送りおわるのを待たずに切りかわる。送っている途中で閉じても、開きなおせば続きから送る。
+// 上限で送れなかったら、知らせて前の写真に戻る（前の写真は消えない）。編集の画面から、写真をえらびなおせる
+async function heroSlowFlow(browser) {
+  const { ctx, page } = await newPage(browser, 'live', 'ja');
+  const check = (ok, msg) => { if (!ok) errors.push(`[hero slow] ${msg}`); };
+  const IMG = path.join(root, 'assets/tulip-pink.webp'), IMG2 = path.join(root, 'assets/tulip-blue.webp');
+  await page.goto(BASE); await page.waitForTimeout(900); await signIn(page); await page.waitForSelector('.home .slot.a.has', { timeout: 8000 });
+  const ed = page.locator('dialog.editor[open]'), viewer = page.locator('dialog.viewer[open]');
+  const shown = () => page.locator('.slot.a').evaluate((b) => b.style.backgroundImage);
+  const row = () => page.evaluate((u) => window.__fake.tables.entries.filter((e) => e.section === 'hero' && e.category === 'a' && e.author === u).map((e) => e.photo), U1);
+  const uploads = () => page.evaluate(() => window.__fake.uploads);
+  const pick = async () => { const fc = page.waitForEvent('filechooser'); await changeHero(page); await (await fc).setFiles(IMG); await ed.waitFor(); await page.waitForTimeout(400); };
+  const done = () => ed.locator('button', { hasText: 'DONE' }).click();
+  const before = await shown(), [old] = await row();
+
+  // 送れない（上限）：知らせて、前の写真に戻る
+  await pick();
+  await page.evaluate(() => { window.__fake.beforeUpload = () => new Promise((ok) => { window.__go = ok; }); });
+  await done(); await page.waitForTimeout(700);
+  check(await shown() !== before && await viewer.count() === 0, 'DONE を押しても、送りおわるまで写真が切りかわらない');
+  check((await row())[0] === old, '送りおわる前に、記録が変わっている');
+  await page.evaluate(() => { window.__fake.beforeUpload = null; window.__go('new row violates row-level security policy'); });
+  await page.waitForTimeout(1200);
+  check(await page.locator('dialog.ask[open]').count() === 1, '送れなかったのに、知らせない');
+  await page.locator('dialog.ask[open] .btn').first().click(); await page.waitForTimeout(500);
+  check(await shown() === before && (await row())[0] === old, '送れなかったのに、前の写真に戻らない');
+  check(await page.evaluate(() => JSON.parse(localStorage.getItem('paratrail-outbox') || '[]').length) === 0, '送れなかった分が、送る予定に残っている');
+
+  // 編集の画面から、えらびなおす：直した位置は元に戻り、CANCEL ではなくそのまま DONE できる
+  await pick();
+  const size = () => ed.locator('.ed-canvas').evaluate((c) => c.toDataURL().length), first = await size();
+  const again = page.waitForEvent('filechooser'); await ed.locator('button', { hasText: 'ANOTHER PHOTO' }).click(); await (await again).setFiles(IMG2); await page.waitForTimeout(600);
+  check(await ed.count() === 1 && await size() !== first, 'ANOTHER PHOTO でえらんだ写真に変わらない');
+
+  // 続けて2回入れかえても、最後の写真になる。送っている途中で閉じても、開きなおせば続きから送る
+  await page.evaluate(() => { window.__fake.beforeUpload = () => new Promise((ok) => { window.__go = ok; }); });
+  await done(); await page.waitForTimeout(700); const one = await shown();
+  await pick(); await done(); await page.waitForTimeout(700); const two = await shown();
+  check(one !== before && two !== one, '続けて入れかえると、写真が切りかわらない');
+  const queued = await page.evaluate(() => JSON.parse(localStorage.getItem('paratrail-outbox') || '[]').map((o) => o.kind));
+  check(queued.filter((k) => k === 'upload').length === 2 && queued.filter((k) => k === 'update').length === 2, `写真といっしょに、記録も端末にあずけていない（${queued}）`);
+  await page.evaluate(() => { window.__fake.beforeUpload = null; window.__go(); });
+  await page.waitForTimeout(2000);
+  const now = await row(), up = await uploads();
+  check(now.length === 1 && now[0] !== old && up.includes(now[0]), '最後の写真が記録に入っていない');
+  check(!up.includes(old) && up.filter((n) => n.includes(U1) && !n.startsWith('secret/')).length === 1, `前の写真が片づいていない（${up}）`);
+  check(await shown() === two, '送りおわったら、写真が変わった');
+  await ctx.close();
+}
+
 // 一覧のカード（LIKES・GIFTS・DISLIKES・SECRET）：見るだけの形。押すと詳細がひらき、直す・消す・コメントはその中
 async function cardsFlow(browser) {
   const { ctx, page } = await newPage(browser, 'live', 'ja');
@@ -3766,7 +3816,7 @@ try {
     pick('ja', 'corkFlow', () => corkFlow(browser)), pick('native', 'hapticsFlow', () => hapticsFlow(browser)), pick('native', 'quotaFlow', () => quotaFlow(browser)), pick('native', 'inboxFlow', () => inboxFlow(browser)), pick('native', 'widgetFlow', () => widgetFlow(browser)), pick('native', 'notifyFlow', () => notifyFlow(browser)), pick('native', 'tabsFlow', () => tabsFlow(browser)),
     pick('ja', 'creditFlow', () => creditFlow(browser, 'ja')), pick('en', 'creditFlow', () => creditFlow(browser, 'en')),
     pick('ja', 'tourFlow', () => tourFlow(browser, 'ja')), pick('en', 'tourFlow', () => tourFlow(browser, 'en')), pick('live', 'tourLiveFlow', () => tourLiveFlow(browser)),
-    pick('live', 'errorTextFlow', () => errorTextFlow(browser)), pick('live', 'announceFlow', () => announceFlow(browser)), pick('live', 'reportFlow', () => reportFlow(browser)), pick('live', 'cardsFlow', () => cardsFlow(browser)), pick('live', 'heroFlow', () => heroFlow(browser, 'ja')), pick('live', 'heroFlow', () => heroFlow(browser, 'en')),
+    pick('live', 'errorTextFlow', () => errorTextFlow(browser)), pick('live', 'announceFlow', () => announceFlow(browser)), pick('live', 'reportFlow', () => reportFlow(browser)), pick('live', 'cardsFlow', () => cardsFlow(browser)), pick('live', 'heroFlow', () => heroFlow(browser, 'ja')), pick('live', 'heroFlow', () => heroFlow(browser, 'en')), pick('live', 'heroSlowFlow', () => heroSlowFlow(browser)),
     pick('map', 'realMapFlow', () => realMapFlow(browser)), pick('ja', 'licenseFlow', () => licenseFlow(browser, 'ja')), pick('en', 'licenseFlow', () => licenseFlow(browser, 'en')),
     pick('en', 'deviceFlow', () => deviceFlow(browser)),
     pick('live', 'songFlow', () => songFlow(browser)),

@@ -79,6 +79,13 @@ function demoStore() {
     },
     async removeComment(id) { db.comments = db.comments.filter(c => c.id !== id); save(); },
     async uploadPhoto(blob) { return blobToDataUrl(blob); },
+    async savePhotoEntry(blob, e, placed) {
+      const photo = await blobToDataUrl(blob);
+      await this.saveEntry({ ...e, photo });
+      placed?.();
+      return photo;
+    },
+    localEntries() { return db.entries.filter((e) => e.section !== 'secret' || e.author === db.me); },
     async photoUrl(path) { return path; },
     async removePhoto() {},
   };
@@ -264,24 +271,33 @@ async function supaStore() {
     let out = rows.map((r) => ({ ...r }));
     for (const o of outbox) {
       if (o.uid !== uid() || o.couple !== coupleId()) continue;   // 前のふたりで書いた分は重ねない
-      if (o.table === table) {
-        if (o.kind === 'insert') { if (!out.some((r) => r.id === o.id)) out.push({ ...o.row }); }
-        else if (o.kind === 'update') { const r = out.find((x) => x.id === o.id); if (r) Object.assign(r, o.patch); }
-        else if (o.kind === 'delete') out = out.filter((x) => x.id !== o.id);
-      } else if (table === 'comments' && o.table === 'entries' && o.kind === 'delete') {
-        out = out.filter((c) => c.entry_id !== o.id);
-      }
+      out = lay(table, out, o);
     }
     return out;
   }
+  // 書きこみ1つを、行の一覧に重ねる（渡した一覧をそのまま変える）
+  function lay(table, out, o) {
+    if (o.table === table) {
+      if (o.kind === 'insert') { if (!out.some((r) => r.id === o.id)) out.push({ ...o.row }); }
+      else if (o.kind === 'update') { const r = out.find((x) => x.id === o.id); if (r) Object.assign(r, o.patch); }
+      else if (o.kind === 'delete') return out.filter((x) => x.id !== o.id);
+    } else if (table === 'comments' && o.table === 'entries' && o.kind === 'delete') return out.filter((c) => c.entry_id !== o.id);
+    return out;
+  }
+  // 送れた分は、最後に取れた内容にも重ねておく（すぐあとの取りなおしが届かなかったときに、書く前の内容に戻って見えないように）
+  function keepSent(op) {
+    if (!op.table || snap.uid !== uid()) return;
+    for (const table of ['entries', 'moods', 'comments']) if (snap[table]) snap[table] = lay(table, snap[table], op);
+  }
 
-  // 同じ行への書きこみは、まだ送っていなければひとつにまとめる。書いたときのふたりを付けておく（送るときに今のふたりと比べる）
+  // 同じ行への書きこみは、まだ送っていなければひとつにまとめる。書いたときのふたりを付けておく（送るときに今のふたりと比べる）。
+  // needs（写真の場所）つきの書きこみは、その写真が送れたときだけ送る。写真より先に送らないように、前の書きこみとまとめない
   function enqueue(op) {
     Object.assign(op, { qid: crypto.randomUUID(), uid: uid(), couple: op.couple ?? needCouple(), sending: false });
     const same = (o) => !o.sending && o.uid === op.uid && o.couple === op.couple && o.table === op.table && o.id && o.id === op.id;
     const ins = outbox.find((o) => o.kind === 'insert' && same(o));
-    if (op.kind === 'update' && ins) { Object.assign(ins.row, op.patch); saveOutbox(); return ins.qid; }
-    if (op.kind === 'update') {
+    if (op.kind === 'update' && ins && !op.needs) { Object.assign(ins.row, op.patch); saveOutbox(); return ins.qid; }
+    if (op.kind === 'update' && !op.needs) {
       const up = outbox.find((o) => o.kind === 'update' && same(o));
       if (up) { Object.assign(up.patch, op.patch); saveOutbox(); return up.qid; }
     }
@@ -299,7 +315,8 @@ async function supaStore() {
 
   // 置き場の決まりで断られた写真は、ふたりの写真の上限に届いていたことが多い（設計書 D1。前のふたりの分は、送る前に捨てている）。
   // 送りなおしても通らないので、わかる言葉にして知らせる（記録は写真なしで残る）
-  const overLimit = (e) => (/row-level security/i.test(e?.message || '') ? said(T('store.photoOverLimit'), { status: 403 }) : e);
+  // swap：HOME の写真の入れかえ（savePhotoEntry）。記録は変えずに、前の写真のまま
+  const overLimit = (e, swap = false) => (/row-level security/i.test(e?.message || '') ? said(swap ? T('store.photoNotChanged') : T('store.photoOverLimit'), { status: 403 }) : e);
   // まだ送っていない写真を端末から読めなかったとき、何回まで「あとでもう一度」にするか（送るのは書いたとき・前に出たとき・つながったとき・30 秒ごと）
   const READ_TRIES = 5;
   async function send(op) {
@@ -321,7 +338,7 @@ async function supaStore() {
       if (blob) {
         const [bucket, name] = where(op.path);
         const { error } = await sb.storage.from(bucket).upload(name, blob, { contentType: 'image/jpeg' });
-        if (error && !/exist|duplicate/i.test(error.message)) throw overLimit(error);
+        if (error && !/exist|duplicate/i.test(error.message)) throw overLimit(error, outbox.some((o) => o.needs === op.path));
         photoCache?.put(op.path, blob).catch(() => {});   // 送った写真は、そのまま控えにも（取りなおさなくていいように）
       } else console.warn('send upload: photo not found');   // 端末にない（送れるものがない。前に送って消したあとのこともある）
       forgetPhoto(op.path);
@@ -374,17 +391,19 @@ async function supaStore() {
         continue;
       }
       op.sending = true;
-      try { await send(op); sent++; }
+      try { await send(op); sent++; keepSent(op); }
       catch (e) {
         op.sending = false;
         if (e?.later || (!e?.gaveUp && retryable(e))) break;   // あとで送れば通る（今は止めて、うしろもそのまま待つ）
         console.warn(`send ${op.kind}:`, e?.message || e);
         failed.push({ op, error: e });
+        if (op.kind === 'upload') outbox = outbox.filter((o) => o.needs !== op.path);   // 写真が送れなかったら、その写真が要る書きこみもやめる
       }
       outbox = outbox.filter((o) => o !== op);
       saveOutbox();
       api.onChange?.();
     }
+    if (sent) saveSnap();
     if (background && (sent || failed.length)) { failed.forEach((x) => { x.told = true; }); api.onSync?.({ sent, failed }); }
     return { sent, failed };
   }
@@ -393,12 +412,12 @@ async function supaStore() {
     running ??= drain(background).finally(() => { running = null; api.onChange?.(); });
     return running;
   }
-  async function write(op) {
-    const qid = enqueue(op);
+  async function write(...ops) {
+    const qids = ops.map(enqueue).filter(Boolean);
     api.onChange?.();
-    if (!qid) return;
+    if (!qids.length) return;
     const { failed } = await flush();
-    const f = failed.find((x) => x.op.qid === qid);
+    const f = failed.find((x) => qids.includes(x.op.qid));
     // いっしょに送った、前からの分が送れなかったとき（前のふたりの分を捨てたときなど）も、だまって消さずに知らせる
     const others = failed.filter((x) => x !== f && !x.told);
     if (others.length) { others.forEach((x) => { x.told = true; }); api.onSync?.({ sent: 0, failed: others }); }
@@ -514,7 +533,9 @@ async function supaStore() {
       if (e.id) { const { id, author, created_at, couple_id, updated_at, ...patch } = e; await write({ kind: 'update', table: 'entries', id, patch }); }
       else { const row = { id: uuid(), author: uid(), created_at: nowIso(), ...e, couple_id: needCouple() }; await write({ kind: 'insert', table: 'entries', id: row.id, row }); }
     },
-    async removeEntry(id) { await write({ kind: 'delete', table: 'entries', id }); },
+    async removeEntry(id, { needs } = {}) { await write({ kind: 'delete', table: 'entries', id, needs }); },
+    // 今の一覧に、まだ送っていない分を重ねたもの（サーバーに聞かずに、すぐ画面に出すため）
+    localEntries: (rows) => overlay('entries', rows),
     async moods() { return pull('moods', sb.from('moods').select('*').order('date')); },
     async saveMood(m) {
       if (m.id) { const { id, user_id, created_at, couple_id, ...patch } = m; await write({ kind: 'update', table: 'moods', id, patch }); }
@@ -543,6 +564,29 @@ async function supaStore() {
       await write({ kind: 'upload', path });
       return path;
     },
+    // 写真と、その写真を使う記録を、いっしょに端末にあずけてから送る（HOME の写真の入れかえ）。
+    // 送っている途中でアプリを閉じても、次に開いたときに続きから送る。写真が送れなければ、記録は変えない。
+    // placed：端末にあずけたとき（送る前）に呼ぶ。送れたら（つながらなければ、あずけたままで）写真の場所を返す
+    async savePhotoEntry(blob, e, placed) {
+      const path = photoPath(needCouple(), uid());
+      try { await box.put(path, blob); }
+      catch {
+        const [bucket, name] = where(path);
+        try { ok(await sb.storage.from(bucket).upload(name, blob, { contentType: 'image/jpeg' })); }
+        catch (err) { throw overLimit(err, true); }
+        await api.saveEntry({ ...e, photo: path });
+        placed?.();
+        return path;
+      }
+      pendingPhotos.add(path);
+      localUrls.set(path, Promise.resolve(URL.createObjectURL(blob)));   // すぐ出せるように（端末から読みなおさない）
+      const { id, ...patch } = { ...e, photo: path };
+      const row = id ? null : { id: uuid(), author: uid(), created_at: nowIso(), ...patch, couple_id: needCouple() };
+      const sent = write({ kind: 'upload', path }, id ? { kind: 'update', table: 'entries', id, patch, needs: path } : { kind: 'insert', table: 'entries', id: row.id, row, needs: path });
+      placed?.();   // write は、端末にあずけるところまでは待たずに進む
+      await sent;
+      return path;
+    },
     // まだ送っていない写真は端末から。アプリでは見た写真を控えておく（cachedPhoto）。ブラウザは署名つきの URL（signedUrl）
     photoUrl(path) {
       if (!path) return Promise.resolve('');
@@ -550,7 +594,7 @@ async function supaStore() {
       return photoCache ? cachedPhoto(path) : signedUrl(path);
     },
     // 消すのは自分のフォルダの写真だけ（相手の写真は消せない。「行った！」で相手の写真を差しかえたときは、相手の写真を残す）
-    async removePhoto(path) {
+    async removePhoto(path, { needs } = {}) {
       if (!path || !inMyFolder(path, uid())) return;
       photoCache?.del(path); cached.delete(path);
       const up = outbox.find((o) => o.kind === 'upload' && o.path === path && !o.sending);
@@ -560,7 +604,7 @@ async function supaStore() {
         api.onChange?.();
         return;
       }
-      await write({ kind: 'removePhoto', path });
+      await write({ kind: 'removePhoto', path, needs });
     },
   };
   return api;

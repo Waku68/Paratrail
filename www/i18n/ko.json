@@ -539,6 +539,7 @@
   "quota.notFound": "복원할 구매가 없어요",
   "quota.notFoundText": "한도를 해제했을 때와 같은 Apple ID로 App Store에 로그인했는지 확인해 주세요.",
   "store.photoOverLimit": "사진을 보내지 못했어요. 두 사람의 사진 한도에 닿았을 수 있어요. 기록은 사진 없이 남아요.",
+  "store.photoNotChanged": "사진을 보내지 못했어요. 두 사람의 사진 한도에 닿았을 수 있어요. HOME 사진은 그대로예요.",
   "settings.restorePhotoLimit": "이 백업에는 사진이 {n}장 있는데, 사진 한도까지 {left}장 남았어요. 다 들어가지 않는 사진의 기록은 사진 없이 복원해요.",
   "home.photoBy": "사진을 넣은 사람: {name}",
   "home.photoNotYours": "{name}의 사진은 삭제할 수 없어요. 다른 사진으로 바꿔도 삭제되지 않고 남아요.",

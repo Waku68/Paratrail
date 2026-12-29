@@ -8,21 +8,19 @@ function photoImg(path, cls = 'photo') {
   store.photoUrl(path).then((u) => { img.src = u; }).catch(() => {});
   return img;
 }
-function pickFile() {
+// 写真えらびをひらく。やめたら空。えらんでいるあいだに片づけられて返事が来なくなることのないよう、画面に出していない欄を覚えておく
+let picking = null;
+function openPicker(attrs = {}) {
   return new Promise((res) => {
-    const i = h('input', { type: 'file', accept: 'image/*' });
-    i.onchange = () => res(i.files[0] || null);
-    i.click();
-  });
-}
-// 何枚かまとめてえらぶ。やめたら空
-function pickFiles() {
-  return new Promise((res) => {
-    const i = h('input', { type: 'file', accept: 'image/*', multiple: true });
+    const i = picking = h('input', { type: 'file', accept: 'image/*', ...attrs });
     i.onchange = () => res([...i.files]);
+    i.oncancel = () => res([]);
     i.click();
-  });
+  }).finally(() => { picking &&= null; });
 }
+const pickFile = async () => (await openPicker())[0] || null;
+// 何枚かまとめてえらぶ
+const pickFiles = () => openPicker({ multiple: true });
 
 // 場所の写真は、表紙の1枚（photo）と、ほかの写真（more_photos）に分けて覚えておく。
 // 前からある記録には more_photos がない（表紙だけ）
@@ -40,7 +38,7 @@ const maxSide = () => (store.mode === 'demo' ? 900 : 1600);
 // 写真をえらんで、切り取り・回転・飾りつけをしてから使う。やめたら null。
 async function pickPhoto(opts = {}) {
   const f = await pickFile(); if (!f) return null;
-  return editPhoto(f, { maxSide: maxSide(), ...opts });
+  return editPhoto(f, { maxSide: maxSide(), repick: pickFile, ...opts });
 }
 
 // 拾ってきた写真を、保存する大きさまで縮める

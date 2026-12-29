@@ -19,8 +19,9 @@ import { hideSplash } from './splash.js';
 const app = document.getElementById('app');
 
 // できたら true。失敗したら知らせて（振動も）、false
-async function act(fn) {
-  try { await fn(); await refresh(); return true; } catch (e) {
+// after：できたあとの取りなおし方
+async function act(fn, after = refresh) {
+  try { await fn(); await after(); return true; } catch (e) {
     console.warn('act:', e?.message || e);
     haptic('fail');
     notice(T('shell.somethingWentWrong'), { text: why(e) });
@@ -41,6 +42,10 @@ async function refresh() {
   setData(await fetchAll()); draw();
   document.querySelectorAll('dialog[open]').forEach((d) => d.refresh?.());
   pages.pair?.tell();   // 相手が付き合いはじめた日をなおしていたら知らせる
+}
+// 端末にあずけたばかりの記録を、サーバーを待たずにすぐ画面に出す
+function showLocal() {
+  setData({ ...data, entries: store.localEntries(data.entries) }); draw();
 }
 /* 相手の更新を取りこむ：アプリに戻ったとき・相手が書いたとき・開いている間はときどき取りなおし、
    変わっていたときだけ描き直す（すぐ届く Realtime の保険として、開いている間は5分ごとにも）。書いている途中なら描き直さず、あとでもう一度ためす */
@@ -305,4 +310,4 @@ async function start() {
   }
 }
 
-export { act, refresh, draw, drawTabs, recentScreens, tabIcon, setPages, backFrom, pageNav, pageHead, fadeIn, start };
+export { act, showLocal, liveRefresh, refresh, draw, drawTabs, recentScreens, tabIcon, setPages, backFrom, pageNav, pageHead, fadeIn, start };

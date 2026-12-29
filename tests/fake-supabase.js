@@ -538,6 +538,8 @@ export function createClient(url, key, opts) {
           return { data: paths.map((path) => (readable(path) ? { path, signedUrl: `${PNG}${bucket}/${path}?token=t` } : { path, signedUrl: null, error: 'Object not found' })), error: null };
         },
         async upload(name) {
+          const stop = await db.beforeUpload?.();   // テストで、送るのに時間がかかるようにする。文を返すと、その理由で断る
+          if (stop) return { error: { message: stop } };
           try { fail(); } catch (e) { return { error: { message: e.message } }; }
           if (!own(name) || photosUsed(mine()) >= photoLimit(mine())) return { error: { message: 'new row violates row-level security policy' } };
           db.uploads.push(shown(name)); return { error: null };
