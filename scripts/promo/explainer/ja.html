@@ -80,7 +80,7 @@ window.render=async(f)=>{const t=f/FPS+1e-6,c=P.cuts.find(([a,b])=>t>=a&&t<b)||P
   if(n==='f12')hud=u>.75?tag(u-.75,NAVY,'また1日目'):'';
   if(n==='f20')fx=vig('#01101f',.8);
   if(n==='f14')fx=vig('#0c0410',.6);
-  if(n==='f16'){hud=tag(u,NAVY,'当日の夜');shake(9*Math.abs(Math.sin(t*17.6)));fx=lines(.28,Math.floor(t*12))}
+  if(n==='f16'){hud=tag(u,NAVY,'当日の夜');shake(9*Math.abs(Math.sin(t*17.6)))}
   if(n==='f17'){const v=u-.32;if(v>0){shake(34*hit(v,7));fx=lines(.7*hit(v,6),6)}fx+=vig('#000',.5)}
   if(n==='f18')fx=vig('#000',.6);
   if(n==='p1'){const r=out(u/.3)*1350,k=back((u-.12)/.3),v=t-X.k1,w=back(v/.2);await load('/assets/app-icon/original.png');st=`<div style="position:absolute;left:${540-r}px;top:${900-r}px;width:${2*r}px;height:${2*r}px;border-radius:50%;background:${PINK}"></div><img src="/assets/app-icon/original.png" style="position:absolute;left:350px;top:${v>0?mix(700,430,out(v/.2)):700}px;width:380px;border-radius:88px;box-shadow:0 40px 90px #16204f55;opacity:${cl((u-.12)/.06)};transform:scale(${k}) rotate(${(1-out((u-.12)/.4))*-200}deg)">`+(v>0?`<div class="mid" style="padding:0;top:880px;bottom:auto;height:300px"><b style="transform:scale(${mix(1.7,1,out(v/.13))});opacity:${cl(v/.06)}">PARATRAIL</b></div>`:'');sx=sy=0}

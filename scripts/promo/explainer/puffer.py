@@ -76,12 +76,12 @@ def f03(T):   # 描いたのは12センチのフグ：ものさしにのる
     def u(t):
         F.w.default_value = t; g = back(t / .35); f['root'].location = (mix(3.4, at.x - .02, g), at.y, at.z + .03 * math.sin(t * 6)); swim(f, t, 6); drift(M, t); y = ease((t - T * .52) / .25); f['root'].rotation_euler = (0, 0, mix(-math.pi / 2, -.25, y)); eyes(f, 0, 0, .9 if T * .8 < t < T * .8 + .1 else 0); fbrow(f, .02 * y, .1); f['body'].rotation_euler = (0, .05 * math.sin(t * 5), 0)
         p, l = zoom(t, T, (.4, -2.4, 1.2), (.05, -1.15, .98), 28, 30); look(p, (.02, 1.6, .72), l, mix(.06, -.03, t / T))
-    return u, 2
+    return u, 1
 
 def f04(T):   # オスがたった1匹：広い砂の上に、ぽつん
     sea(); F = Floor(40, 300, (BLUE, 7, 40), 0.); f = fish(); hat = mat('#ffc928', .35); H = empty(f['body']); H.location = (0, -.22, .25); ball((0, 0, 0), (.23, .25, .17), hat, H, 28); lathe([(-.02, (.27, .31), -.0), (.01, (.27, .31), 0)], hat, H, 32, axis='z').location = (0, -.04, -.0); box((0, 0, .15), (.06, .4, .06), hat, H, .02); M = motes(50, ((-4, -4, 0), (4, 6, 5))); light('AREA', (-1, -3, 3), 130, '#ffffff', 1.5, None, (0, 0, .8))
     def u(t): F.w.default_value = t; g = back(t / .3); f['root'].location = (0, 0, mix(4.0, .8, g) + .03 * math.sin(t * 7)); f['root'].rotation_euler = (0, 0, .35 - .2 * t); swim(f, t, 6); eyes(f, 0, 0, .25); fbrow(f, -.015, -.3); drift(M, t); p, l = zoom(t, T, (.5, -2.0, .75), (.2, -2.6, .75), 30, 27); look(p, (0, 0, .92), l, .05)
-    return u, 2
+    return u, 1
 
 def f05(T):   # 約1週間：上から早送りで、模様ができていく
     sea(); F = Floor(26, 400, (BLUE, 6, 74), 0.); f = fish(); f['root'].scale = (1.6,) * 3; A = np.arctan2(F.Y, F.X); R_ = np.hypot(F.X, F.Y); G = dust(24)
@@ -109,7 +109,7 @@ def f07(T):   # 貝がらを口にくわえて、山のてっぺんに飾る
         F.w.default_value = t; k = ease(t / hit); b = ease((t - hit - .06) / .3); f['root'].location = (x0 + mix(1.6, .5, k) + .35 * b, y0 + .25, Z0 + mix(1.1, .36, k) + .15 * b); f['root'].rotation_euler = (mix(0, .15, k) * (1 - b), 0, mix(-1.5, -1.35, k) + .75 * b); swim(f, t, 6); f['root'].rotation_euler.z -= .1; m = f['root'].matrix_basis.copy(); hd = Vector(f['root'].location) + f['root'].rotation_euler.to_matrix() @ Vector((0, -.72, -.05)); H.location = hd if t < hit else (x0 - .06, y0 + .1, Z0 + .1 * math.exp(-(t - hit) * 14) + .05); H.rotation_euler = (1.35, .2, .2) if t >= hit else (1.2, .5 * math.sin(t * 6), .2); eyes(f, 0, 0, .0 if t < hit + .4 else .75); fbrow(f, .02, .15); drift(M, t)
         for i, o in enumerate(SP): q = max(0, t - hit); a = i * .785; o.hide_render = q <= 0 or q > .45; o.location = (x0 + math.cos(a) * q * 1.9, y0 - .15, Z0 + .3 + math.sin(a) * q * 1.9)
         z = ease(t / T); look((x0 + mix(-.8, .1, z), y0 - mix(3.0, 2.3, z), Z0 + mix(1.0, .85, z)), (x0 + .42, y0, Z0 + .4), 29, mix(-.06, .05, z))
-    return u, 2
+    return u, 1
 
 def f08(T):   # メスがのぞきにくる。オスは汗だく
     sea(); F = Floor(24, 420, (BLUE, 7, 34)); f = fish(); g = fish('#b8794f', True); shells(); light('AREA', (-1.5, -4, 3.5), 170, '#ffffff', 2, None, (0, 0, .8)); M = motes(50, ((-4, -4, 0), (4, 8, 5)))
@@ -118,7 +118,7 @@ def f08(T):   # メスがのぞきにくる。オスは汗だく
         F.w.default_value = t; k = back((t - .15) / .4) if t > .15 else 0; g['root'].location = (mix(4, .56, k), mix(1.6, .1, k), 1.05 + .04 * math.sin(t * 6)); g['root'].rotation_euler = (0, 0, .15 - .5 * ease((t - .7) / .3)); f['root'].location = (-.58 + .015 * math.sin(t * 60), 0, .8); f['root'].rotation_euler = (0, 0, .15 + .35 * ease((t - .4) / .2)); swim(f, t, 8, .7); swim(g, t, 5); eyes(f, .02 * ease((t - .4) / .2), 0); fbrow(f, .035, .4); eyes(g, mix(.02, -.02, ease((t - .6) / .2)), -.02, .3); fbrow(g, .02 * math.sin(t * 5), -.1); drift(M, t)
         for i, d in enumerate(f['drop']): d.location.z = .3 - .2 * ((t * 1.6 + i * .5) % 1)
         z = ease(t / T); look((mix(-.5, .15, z), mix(-4.0, -3.4, z), mix(1.3, 1.15, z)), (0, 0, .98), 30, mix(.05, -.04, z))
-    return u, 2
+    return u, 1
 
 def f09(T):   # まんなかに産卵：ふたりと、ハートと、きらきらした卵
     sea(1.05, '#1b86c4'); F = Floor(26, 420, ('#1b86c4', 12, 80)); f = fish(); g = fish('#b8794f', True); shells(); light('AREA', (-2, -4, 5), 260, '#fff2f4', 2, None, (0, 0, .5)); r = np.random.default_rng(4); em = mat('#fff3b8', .15, 0, 1.4); E_ = [(ball((0, 0, 0), .05, em, None, 10), .75 * math.sqrt(r.random()), r.uniform(0, 6.3), r.uniform(0, .5)) for _ in range(90)]; rd = mat('#ff4d74', .4, 0, .8); H = [(heart(r.uniform(.12, .26), rd), *r.uniform((-1.6, -.8, 0, 0), (1.6, 1.0, 1, 6))) for _ in range(16)]
@@ -133,7 +133,7 @@ def f10(T):   # きついところは、この巣：できばえを見つめる�
     sea(.75); F = Floor(30, 420, (BLUE, 7, 34)); shells(); f = fish(); M = motes(60, ((-5, -13, 0), (5, 4, 6))); light('AREA', (1.5, -14, 3.5), 120, '#ffffff', 2, None, (0, -11, 1.2))
     for d in f['drop']: d.hide_render = False
     def u(t): F.w.default_value = t; f['root'].location = (.0, -11.2, 1.25 + .06 * math.sin(t * 4)); f['root'].rotation_euler = (0, 0, math.pi - .0 + mix(0, 1.9, ease((t - T * .45) / .35))); swim(f, t, 3, .6); eyes(f, 0, -.02, .5); fbrow(f, .03, .45); drift(M, t); k = ease(t / T); look((mix(.9, .25, k), mix(-15.2, -14.0, k), mix(2.5, 1.9, k)), (.05, -11, mix(1.0, 1.2, k)), 27, .04)
-    return u, 2
+    return u, 1
 
 def f11(T):   # 二度と使いません：流れにくずれていく巣
     sea(.6); F = Floor(30, 460, (BLUE, 5, 62)); S = shells(); G = dust(130, 7); r = np.random.default_rng(1); Q = [(o.location.copy(), r.uniform(.5, 1.4), r.uniform(0, .3)) for o in S]; nz_ = noise(F.X * .8 + 9, F.Y * .8, 5)
@@ -150,12 +150,12 @@ def f12(T):   # ゼロから：何もない砂の海に、ひとり
         F.w.default_value = t; f['root'].location = (0, 0, .32 + .08 * abs(math.sin(t * 9)) * (t > .7)); f['root'].rotation_euler = (.25 * ease((t - .5) / .2), 0, .5); swim(f, t, 7 if t > .7 else 2, 1 if t > .7 else .3); eyes(f, 0, 0, .55); fbrow(f, .02, .4); drift(M, t)
         for o, a, b, c, p, s in G: z = (t * 1.6 + p) % 1; o.hide_render = t < .75; o.location = (a * .8 * z, b * .8 * z + .1, .05 + c * .6 * z); o.scale = (.08 * s * (1 - z),) * 3
         k = 1 - (1 - min(1, t / T)) ** 2.6; look((mix(.5, 1.5, k), mix(-2.0, -11, k), mix(.6, 3.6, k)), (0, 0, mix(.45, 2.3, k)), 26, mix(.06, -.02, k))
-    return u, 2
+    return u, 1
 
 def f20(T):   # それでもフグは：きりっと顔を上げる
     sea(.55); F = Floor(16, 240, (BLUE, 5, 24), 0.); f = fish(); R_ = light('AREA', (1.6, 1.4, 1.8), 170, '#ffd890', 1, None, (0, 0, .9)); light('AREA', (-1.4, -2.2, 1.4), 46, '#dff4ff', 1, None, (0, 0, .8)); M = motes(50, ((-2, -2, 0), (2, 3, 3)), 2, .02);
     def u(t): k = ease((t - .12) / .3); f['root'].location = (0, 0, .85 + .03 * math.sin(t * 5)); f['root'].rotation_euler = (mix(.55, -.08, k), 0, mix(.5, .28, k)); swim(f, t, 6); eyes(f, 0, 0, mix(.95, .15, k)); fbrow(f, mix(.0, -.025, k), -.4); drift(M, t); p, l = zoom(t, T, (.1, -1.9, .7), (.2, -1.42, .72), 32, 31); look(p, (0, -.2, .88), l, mix(.1, -.05, k))
-    return u, 2
+    return u, 1
 
 def f13(T):   # 1週間前から準備：カレンダーの7日前から印をつける
     sea(); F = Floor(24, 260, (BLUE, 7, 34), 0.); P = empty(); P.location = (0, .4, 0); P.rotation_euler = (-.1, 0, 0); pp, nk, rd, bl = mat('#fbf8f0', .8), mat('#2a2f42', .7), mat('#e2243c', .45, 0, .3), mat('#1c7fd0', .5, 0, .3); box((0, 0, .95), (1.75, .05, 1.8), pp, P, .02); box((0, -.01, 1.74), (1.75, .06, .28), rd, P, .02); at = lambda i: (-.66 + (i % 7) * .22, 1.42 - (i // 7) * .27)
@@ -167,7 +167,7 @@ def f13(T):   # 1週間前から準備：カレンダーの7日前から印を�
         F.w.default_value = t; n = (t - t0) / dt; i = min(6, max(0, int(n))); x, z = at(18 + i); x2, z2 = at(18 + min(6, i + 1)); q = ease((max(0, n) % 1 - .4) / .6) if n < 6 else 0; f['root'].location = (mix(x, x2, q) + .06, -.12, mix(z, z2, q) + .22 + .05 * abs(math.sin(math.pi * max(0, n)))); f['root'].rotation_euler = (.35, 0, mix(-.35, .35, ease((n - 6.5) / 1.5)) if n > 6 else -.35); swim(f, t, 8); eyes(f, 0, 0, .8 if n > 7.4 else .1); fbrow(f, -.005, -.15); drift(M, t)
         for j, o in enumerate(C): g = back((n - j) / .5) if n > j else .001; o.scale = (g,) * 3
         k = ease(t / T); look((mix(.7, .12, k), mix(-3.3, -2.35, k), mix(1.35, 1.1, k)), (.05, .3, mix(1.0, .95, k)), 31, mix(.07, -.03, k))
-    return u, 2
+    return u, 1
 
 def girl(pos, yaw): she = human(SKIN2, '#3a1f1a', '#b84a66', True, False, 'cross', '#2a3560'); she['root'].location = pos; she['root'].rotation_euler = (0, 0, yaw); return she
 def f14(T):   # 夕方の部屋：ソファでくつろぐ彼を、上からのぞきこむ彼女
@@ -222,7 +222,7 @@ def f18(T):   # 思い出します：ひざをつく彼を、フグが見てい�
         g = back((t - .15) / .35) if t > .15 else 0; f['root'].location = (mix(2.6, .52, g), -.1, .98 + .05 * math.sin(t * 5)); f['root'].rotation_euler = (0, 0, mix(-1.2, -.5, ease((t - .4) / .25))); swim(f, t, 4); eyes(f, -.02 * ease((t - .5) / .1), 0, .5); fbrow(f, .0, .0); he['up'].rotation_euler = (-.1, .05 * math.sin(t * 7), 0); he['head'].rotation_euler = (-.3, 0, .0); gaze(he, .0, .02); p0 = f['root'].location
         for o, q in B: a = (t * .9 + q) % 1; o.location = (p0.x - .3 + .05 * math.sin(a * 9), -.45, 1.05 + .3 * a)
         k = ease(t / T); look((mix(.3, .1, k), mix(-3.4, -2.9, k), mix(.9, 1.05, k)), (.1, .3, mix(1.1, 1.18, k)), 27, .04)
-    return u, 2
+    return u, 1
 
 def f19(T):   # 花屋が閉まる前に：朝の花屋で、花束をわたす。フグもうなずく
     Y = shop(True); r = np.random.default_rng(6); buckets(Y, r); she = girl((.5, .35, .84), -.45); he = human(SKIN, '#1d1512', '#33507f', False, False, {1: ((.32, -.22, .36), (.1, -.4, .24)), -1: ((-.34, -.1, .3), (-.06, -.4, .26))}); he['root'].location = (-.5, .25, .84); he['root'].rotation_euler = (0, 0, .55); smile(she, .08, .045); smile(he, .08, .04); B = empty(he['up']); B.location = (.03, -.44, .38); B.rotation_euler = (-.25, 0, 0); lathe([(-.24, .035, 0), (.1, .16, 0)], mat('#fff6ea', .8), B, 28, axis='z'); cs = ['#ff5470', '#ff9a3c', '#ffffff', '#ffd23c', '#8d6bff']
