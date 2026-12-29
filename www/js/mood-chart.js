@@ -123,7 +123,7 @@ function moodChart(list, onEdit) {
     // 点（メモがある日は中に小さな印）
     for (const m of list) {
       const on = m.date === moodPop, cx = x(m.date), cy = yOf(m.level);
-      s += `<g class="pt${on ? ' on' : ''}" data-date="${m.date}" role="button" tabindex="0" aria-label="${T(m.note ? 'moodChart.pointLabelNote' : 'moodChart.pointLabel', { date: dots(m.date), level: levelShort()[m.level - 1] })}">`
+      s += `<g class="pt${on ? ' on' : ''}" data-date="" role="button" tabindex="0" aria-label="">`
         + `<line x1="${cx}" x2="${cx}" y1="${BASE}" y2="${BASE + 9}" stroke="${TH.navy}" stroke-width="2"/>`
         + `<circle cx="${cx}" cy="${cy}" r="20" fill="transparent"/>`
         + `<circle cx="${cx}" cy="${cy}" r="${on ? 9 : 7}" fill="${on ? TH.navy : TH.paper}" stroke="${TH.navy}" stroke-width="2.5"/>`
@@ -132,6 +132,12 @@ function moodChart(list, onEdit) {
     }
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('width', W); svg.setAttribute('height', H);
     svg.innerHTML = s;
+    // 日付は記録の中身なので、HTML にまぜずに、あとから入れる
+    svg.querySelectorAll('.pt').forEach((g, i) => {
+      const m = list[i];
+      g.dataset.date = m.date;
+      g.setAttribute('aria-label', T(m.note ? 'moodChart.pointLabelNote' : 'moodChart.pointLabel', { date: dots(m.date), level: levelShort()[m.level - 1] }));
+    });
     canvas.style.width = `${W}px`;
     if (animate) moodAnimated = true;
     spanLabelEl.textContent = spanText((cw - PADL - PADR) / DAY);
