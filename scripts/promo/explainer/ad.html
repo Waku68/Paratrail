@@ -1,5 +1,5 @@
 <!DOCTYPE html><html><head><meta charset="utf-8"><title>ad</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Montserrat:wght@800&family=Caveat:wght@700&display=block">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Montserrat:wght@800&family=Caveat:wght@700&family=M+PLUS+1p:wght@800;900&display=block">
 <style>
 *{box-sizing:border-box;margin:0}body{width:1080px;height:1920px;overflow:hidden;background:#000;font-family:Montserrat;position:relative}
 #bg,#shot,#fx,#hud,#cap{position:absolute;inset:0}#bg,#shot>img{width:1080px;display:block}#bg{height:1920px;object-fit:cover}#shot{overflow:hidden;background:#F2C4CE}#shot>img{position:absolute;left:0;top:0;transform-origin:50% 40%}
@@ -11,19 +11,40 @@
 .day{position:absolute;left:0;right:0;top:215px;text-align:center;color:#fff}.day b{display:block;font:400 230px/1 Anton}.day span{font-size:34px;letter-spacing:.06em;opacity:.85}
 .belt{position:absolute;left:290px;top:180px;width:500px;height:190px;border-radius:34px;background:#1a1408;border:7px solid #493a17;display:flex;gap:26px;align-items:center;justify-content:center;color:#FFC53D;font:400 50px/1.1 Anton;letter-spacing:.03em;box-shadow:0 0 90px rgba(255,197,61,.55)}
 .f{position:absolute;font:700 82px/1 Caveat;color:#f3f6ff;white-space:nowrap}
+body.ja{font-family:'M PLUS 1p'}.ja #cap b{font-weight:900;font-size:86px;line-height:1.2;white-space:nowrap}
+.tag{position:absolute;left:0;right:0;top:125px;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:20px 34px;color:#fff;font:900 50px/1 'M PLUS 1p';text-shadow:0 3px 14px #000b}.tag b{font:900 66px/1 'M PLUS 1p';padding:22px 42px 26px;border-radius:20px;text-shadow:none}.tag u{text-decoration:none;font-size:92px}.tag .r{width:440px;text-align:center;white-space:nowrap}.tag .r i{font-style:normal;color:#7dffb0;margin-right:12px}.tag em{flex-basis:100%;height:0;margin-top:-20px}
+.cnt span{background:#0b0f22b8;padding:12px 22px 16px;border-radius:16px}
+.cnt{position:absolute;left:0;right:0;top:125px;display:flex;justify-content:center;align-items:center;gap:30px;color:#fff;font:900 48px/1.25 'M PLUS 1p';text-align:right;text-shadow:0 3px 14px #000b}.cnt div{display:flex;gap:10px}.cnt div i{text-align:center;font:400 146px/1.14 Anton;width:112px;background:linear-gradient(#f7f3e8 49.5%,#cfc9ba 50%,#efeadd 51%);color:#14182a;border-radius:14px;text-shadow:none;box-shadow:0 10px 30px #0008}
+.lock{position:absolute;inset:0;background:#F2C4CE;text-align:center;color:#16204F}.lock .h{position:absolute;left:0;right:0;top:250px;font:400 300px/1 Anton}.lock .d{position:absolute;left:0;right:0;top:170px;font:900 52px/1 'M PLUS 1p'}.lock .n{position:absolute;left:60px;width:960px;top:690px;background:#fff;border-radius:54px;padding:42px 44px;display:flex;gap:36px;align-items:center;text-align:left;box-shadow:0 24px 70px #16204f33}.lock .n img{width:150px;border-radius:34px;display:block}.lock .n b{display:block;font:900 46px/1.2 'M PLUS 1p'}.lock .n span{display:block;font:800 48px/1.35 'M PLUS 1p';margin-top:6px;white-space:nowrap}
 .timer{position:absolute;left:0;right:0;top:190px;text-align:center;font:400 190px/1 Anton;color:#ff5147}
 .end{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;color:#16204F;padding-bottom:180px}.end b{font:400 190px/1 Anton;letter-spacing:.01em}.end span{font-size:74px}
 </style></head><body><img id="bg" alt=""><div id="shot"><img alt=""></div><div id="hud"></div><div id="cap"></div><div id="fx"></div><script>
 const $=(i)=>document.getElementById(i),q=new URLSearchParams(location.search),V=q.get('v'),FPS=30;let W=[],cache={};
 const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),ez=(x)=>{x=cl(x);return x*x*(3-2*x)},out=(x)=>1-(1-cl(x))**3,pad=(n,k=4)=>String(n).padStart(k,'0'),mix=(a,b,u)=>a+(b-a)*u,back=(x)=>{x=cl(x);return 1+2.2*(x-1)**3+1.2*(x-1)**2};
 // 3Dの場面：[はじまり, 終わり, 名前, コマ数]
-const CUTS={captain:[[0,1.7,'d1',52],[1.7,4.5,'d2',84],[4.5,9.4,'d3',150],[10.75,12.5,'d4',54],[21.4,25,'d5',72]],howmany:[[0,2,'a1',60],[2,4.4,'a2',72],[4.4,7.2,'a3',84],[7.2,10.3,'a4',93],[10.3,11.6,'a5',39]]}[V];
+const CUTS={captain:[[0,1.7,'d1',52],[1.7,4.5,'d2',84],[4.5,9.4,'d3',150],[10.75,12.5,'d4',54],[21.4,25,'d5',72]],howmany:[[0,2,'a1',60],[2,4.4,'a2',72],[4.4,7.2,'a3',84],[7.2,10.3,'a4',93],[10.3,11.6,'a5',39]],traffic:[[0,3.4,'g1',102],[3.4,9.8,'g2',192],[9.8,11.3,'g3',45],[11.3,12.2,'g4',27],[12.2,21.5,'g5',279],[21.5,23.9,'g6',72],[23.9,30.4,'g7',195]]}[V];
 const shake=(t,a)=>[Math.sin(t*71)*a+Math.sin(t*113)*a*.6,Math.cos(t*83)*a+Math.sin(t*127)*a*.5];
-const COUNT=40;
+const COUNT=40,CAR=[.25,.95,1.7,2.25,2.95],digits=(x)=>`<div>${[...String(x)].map((c)=>`<i>${c}</i>`).join('')}</div>`;
+if(V==='traffic')document.body.className='ja';
+// 日本語の「交通量調査」：上に数字と札、下に字幕（重ねない）
+function traffic(t){let hud='',fx='';const tag=(a,c,s,x='')=>`<div class="tag"><b style="background:${c};transform:scale(${back((t-a)/.2)})">${s}</b>${x}</div>`,row=(a,x)=>`<span class="r" style="opacity:${out((t-a)/.15)};transform:translateX(${(1-out((t-a)/.25))*50}px)"><i>✓</i>${x}</span>`;
+  if(t<3.4)hud=`<div class="cnt"><span>通った車</span>${digits(pad(CAR.filter((x)=>t>=x).length))}</div>`;
+  else if(t<5.6)hud=tag(3.45,'#16204F','交通量調査');
+  else if(t<9.8)hud=tag(5.65,'#12834c','いいところ','<em></em>'+row(6.95,'未経験OK')+row(8.35,'交代で休憩'));
+  else if(t<21.5&&t<17.2){const x=t<11.3?'36℃':t<12.2?'-2℃':'午前3時';hud=t<13.4?tag(9.85,'#c62f2a','悪いところ',`<u>${x}</u>`):`<div class="cnt"><span>通った車</span>${digits(t<15.9?'1284':[0,1,2,3].map((i)=>Math.floor(t*24+i*7)%3?'?':(Math.floor(t*31+i*3)%10)).join(''))}</div>`}
+  if(t>=23.9&&t<30.4)hud=`<div class="cnt"><span>頭を下げた<br>回数</span>${digits(1285+Math.floor(Math.max(0,t-24.25)))}</div>`;
+  return hud}
 async function set(img,src){if(img.dataset.s===src)return;img.dataset.s=src;img.src=src;await img.decode()}
 window.render=async(f)=>{const t=f/FPS,c=CUTS.find(([a,b])=>t>=a-1e-6&&t<b-1e-6),bg=$('bg'),sh=$('shot'),im=sh.firstChild;let hud='',fx='',show=false,dark=true;bg.style.filter='';bg.style.transform='';
   if(c){const i=Math.min(c[3]-1,Math.round((t-c[0])*FPS));await set(bg,`/fr/${c[2]}-${pad(i)}.jpg`)}bg.style.visibility=c?'visible':'hidden';
-  if(V==='captain'){
+  if(V==='traffic'){hud=traffic(t);im.style.transformOrigin='50% 40%';
+    const band='<div style="position:absolute;inset:0;background:linear-gradient(#F2C4CE00 0 1040px,#F2C4CE 1170px)"></div>';
+    if(t>=30.4&&t<34.95){show=true;const u=cl((t-32.5)/2.1);await set(im,`/cap/n${pad(Math.round((COUNT-1)*ez(u)),2)}.jpg`);const p=t>34.6?1+.05*Math.exp(-(t-34.6)*7)*Math.cos((t-34.6)*26):1;im.style.transform=`scale(${(1+.02*(t-30.4)/4.5)*p})`;if(t<32.75)hud=`<div class="end" style="background:#F2C4CE;opacity:${1-out((t-32.6)/.15)}"><b style="opacity:${cl((t-31.65)/.1)};transform:scale(${mix(.86,1,back((t-31.65)/.25))})">PARATRAIL</b></div>`;if(t<30.7)fx=`<div style="position:absolute;inset:0;background:#fff;opacity:${1-out((t-30.4)/.3)}"></div>`}
+    else if(t>=34.95&&t<38){const k=back((t-35.05)/.3);hud=`<div class="lock"><div class="d">記念日の朝</div><div class="h">8:00</div><div class="n" style="opacity:${cl((t-35.05)/.1)};transform:translateY(${(1-k)*-90}px)"><img src="/assets/app-icon/original.png"><div><b>Paratrail</b><span>付き合って、今日で900日！</span></div></div></div>`}
+    else if(t>=38&&t<39.85){show=true;await set(im,'/cap/timeline.jpg');im.style.transform=`translateY(${-(POS.top-300+mix(0,900,ez((t-38.1)/1.8)))}px)`;hud=band}
+    else if(t>=39.85&&t<41.75){show=true;await set(im,'/cap/mood.jpg');im.style.transform=`translateY(${-MY-mix(0,60,ez((t-39.85)/1.9))}px)`;hud=band}
+    if(t>=41.7)fx=end(t-41.7,1);
+  }else if(V==='captain'){
     if(t>=1.9&&t<4.5){const k=cl((t-1.9)/1.15),v=1-k,red=v<.25;hud=`<div class="gauge" style="opacity:${out((t-1.9)/.2)}">FUEL<div><i style="width:${v*100}%;background:${red?'#ff5147':'#fff'}"></i></div></div>`+(v<=0&&Math.floor((t-3.05)/.16)%2===0?'<div class="warn">EMPTY</div>':'')}
     if(t>=5.2&&t<9.4)hud=`<div class="day" style="opacity:${out((t-5.2)/.2)}"><b>DAY ${Math.max(1,Math.round(64*out((t-5.2)/1.0)))}</b><span>LAS VEGAS, 1958–59</span></div>`;
     if(t>=9.4&&t<10.75){const a=out((t-9.58)/.12),b=out((t-9.84)/.12);fx=`<div class="big" style="top:660px;font-size:285px;color:#fff"><span style="opacity:${a};display:block;transform:translateX(${(1-a)*-60}px)">but</span><span style="opacity:${b};display:block;color:#F74D7E;transform:translateX(${(1-b)*60}px)">this one</span></div>`}
@@ -42,11 +63,11 @@ window.render=async(f)=>{const t=f/FPS,c=CUTS.find(([a,b])=>t>=a-1e-6&&t<b-1e-6)
     if(t>=14.15){show=true;fx=end(t-14.15,1)}
   }
   sh.style.visibility=show?'visible':'hidden';$('hud').innerHTML=hud;$('fx').innerHTML=fx;
-  const w=W.find((x)=>t>=x.t0-.03&&t<x.hold&&!['card','big','scream'].includes(x.who)),el=$('cap');el.className=w?w.who:'';
+  const w=W.find((x)=>t>=x.t0-.03&&t<x.hold&&!['card','big','scream'].includes(x.who)&&x.text!=='*Paratrail*'),el=$('cap');el.className=w?w.who:'';
   el.innerHTML=w?`<b style="transform:scale(${mix(.86,1,back((t-w.t0+.03)/.14))})">${w.text.replace(/\*(.+?)\*/g,'<i>$1</i>')}</b>`:'';
   return true};
-const end=(u,o)=>`<div style="position:absolute;inset:0;background:#F2C4CE;opacity:${out(u/.25)*o}"></div><div class="end"><b style="opacity:${out(u/.15)};transform:scale(${mix(.86,1,back(u/.3))})">PARATRAIL</b><span style="opacity:${out((u-.35)/.15)};transform:translateY(${(1-out((u-.35)/.25))*24}px)">it’s free${V==='howmany'?' btw':''}</span></div>`;
-let Y0=0,Y1=0,T=0;
-window.ready=(async()=>{W=await(await fetch('/words.json')).json();W.forEach((w,i)=>{const n=W[i+1];w.hold=Math.min(n&&n.t0-w.t1<.35?n.t0-.03:w.t1+.3,1e9)});const p=await(await fetch('/cap/timeline.json')).json();Y0=p.top;T=p.y;Y1=Math.max(0,p.y-900);
-  await Promise.all(['400 90px Anton','800 80px Montserrat','700 80px Caveat'].map((x)=>document.fonts.load(x)));if(!['Anton','Montserrat','Caveat'].every((n)=>[...document.fonts].some((x)=>x.family.replace(/"/g,'')===n&&x.status==='loaded')))throw new Error('font');return true})();
+const end=(u,o)=>`<div style="position:absolute;inset:0;background:#F2C4CE;opacity:${out(u/.25)*o}"></div><div class="end"><b style="opacity:${out(u/.15)};transform:scale(${mix(.86,1,back(u/.3))})">PARATRAIL</b><span style="opacity:${out((u-.35)/.15)};transform:translateY(${(1-out((u-.35)/.25))*24}px)">${V==='traffic'?'無料です':'it’s free'+(V==='howmany'?' btw':'')}</span></div>`;
+let POS={},MY=0,Y0=0,Y1=0,T=0;
+window.ready=(async()=>{W=await(await fetch('/words.json')).json();W.forEach((w,i)=>{const n=W[i+1];w.hold=Math.min(n&&n.t0-w.t1<.35?n.t0-.03:w.t1+.3,1e9)});const p=await(await fetch('/cap/timeline.json')).json();POS=p;MY=Math.max(0,p.mood-120);Y0=p.top;T=p.y;Y1=Math.max(0,p.y-900);
+  await Promise.all(['400 90px Anton','800 80px Montserrat','700 80px Caveat'].map((x)=>document.fonts.load(x)).concat(V==='traffic'?['800','900'].map((w)=>document.fonts.load(w+" 80px 'M PLUS 1p'",W.map((x)=>x.text).join('')+'通った車交通量調査いいところ悪未経験交代で休憩午前3時頭を下げた回数記念日朝付き合って、今で900日！無料す✓℃')):[]));if(!['Anton','Montserrat','Caveat'].every((n)=>[...document.fonts].some((x)=>x.family.replace(/"/g,'')===n&&x.status==='loaded')))throw new Error('font');return true})();
 </script></body></html>

@@ -1,10 +1,10 @@
-// 解説ふうの縦動画（英語・1080×1920・30fps・音あり）。3D のコマ・アプリの画面・字幕・音を重ねて mp4 にする
-// 使い方：README.md。node make.mjs <captain|howmany> --work=<作業用のフォルダ> [--frames=1,2.5（秒。その場面だけ画像で見る）] [--screens（アプリの画面を撮りなおす）]
+// 解説ふうの縦動画（1080×1920・30fps・音あり）。3D のコマ・アプリの画面・字幕・音を重ねて mp4 にする
+// 使い方：README.md。node make.mjs <captain|howmany|traffic> --work=<作業用のフォルダ> [--frames=1,2.5（秒。その場面だけ画像で見る）] [--screens（アプリの画面を撮りなおす）]
 import { createServer } from 'node:http'; import { createRequire } from 'node:module'; import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'; import { dirname, extname, join } from 'node:path'; import { fileURLToPath } from 'node:url';
 const { chromium } = createRequire(import.meta.url)('playwright'); const HERE = dirname(fileURLToPath(import.meta.url)), WWW = join(HERE, '../../../www');
 const A = process.argv.slice(2), v = A.find((a) => !a.startsWith('--')), opt = (k) => A.find((a) => a.startsWith(`--${k}=`))?.split('=')[1], WORK = opt('work'); if (!v || !WORK) throw new Error('使い方は README.md');
-const LEN = { captain: 25, howmany: 16 }[v], CAP = join(WORK, 'cap'), pad = (n, k) => String(n).padStart(k, '0'); mkdirSync(CAP, { recursive: true });
+const LEN = { captain: 25, howmany: 16, traffic: 44 }[v], JA = v === 'traffic', CAP = join(WORK, JA ? 'cap-ja' : 'cap'), pad = (n, k) => String(n).padStart(k, '0'); mkdirSync(CAP, { recursive: true });
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png', '.woff2': 'font/woff2' };
 const server = createServer((q, r) => { const p = decodeURIComponent(new URL(q.url, 'http://x').pathname); const f = p === '/ad.html' ? join(HERE, 'ad.html') : p === '/words.json' ? join(WORK, 'snd', `${v}.wav.json`) : p.startsWith('/cap/') ? join(CAP, p.slice(5)) : p.startsWith('/fr/') ? join(WORK, 'up', p.slice(4)) : join(WWW, p);
   if (p.includes('..') || !existsSync(f) || p.endsWith('/')) return r.writeHead(404).end(); r.writeHead(200, { 'content-type': MIME[extname(f)] || 'application/octet-stream' }).end(readFileSync(f)); });
@@ -12,6 +12,7 @@ await new Promise((k) => server.listen(0, '127.0.0.1', k)); const U = `http://12
 
 // アプリの画面（お試しモード・見本の中身だけ。写真は make.mjs が描いた空）
 async function screens() {
+  if (JA) return screensJa();
   const pic = (k) => 'data:image/jpeg;base64,' + readFileSync(join(HERE, '../out/cap', `p${k}.jpg`)).toString('base64'); let n = 0; const P = { a: pic('a'), b: pic('b'), d: pic('d') };
   const E = (section, o) => ({ id: 'e' + ++n, section, author: n % 2 ? 'a' : 'b', created_at: `2026-10-0${1 + n % 8}T03:00:00.000Z`, category: null, title: '', body: '', date: null, lat: null, lng: null, photo: null, ...o });
   const demo = JSON.stringify({ me: 'a', profiles: [{ id: 'a', display_name: 'Sky' }, { id: 'b', display_name: 'June' }], moods: [], comments: [], entries: [E('hero', { category: 'a', photo: P.a }), E('hero', { category: 'b', photo: P.b }), E('place', { title: 'Sunset at the beach', date: '2024-08-11', photo: P.d }), E('anniversary', { title: 'First trip', date: '2025-03-02' }), E('anniversary', { title: 'Turbulence (the dishwasher)', date: '2025-06-03' }), E('place', { title: 'Plane spotting hill', date: '2025-10-19', photo: P.b })] });
@@ -24,11 +25,24 @@ async function screens() {
     const y = await p.evaluate(() => { const f = (re) => { const e = [...document.querySelectorAll('#app *')].filter((x) => !x.children.length && re.test(x.textContent)).pop(); const r = e.getBoundingClientRect(); return r.top + scrollY + r.height / 2; }; return { y: f(/^Turbulence/) * 2.5, top: (f(/^TIMELINE$/i) - 180) * 2.5 }; });
     await p.screenshot({ path: join(CAP, 'timeline.jpg'), type: 'jpeg', quality: 92, fullPage: true }); writeFileSync(join(CAP, 'timeline.json'), JSON.stringify(y)); await c.close(); });
   await Promise.all([0, 1, 2].map(async () => { while (jobs.length) await jobs.shift()(); })); }
+// 日本語の画面：日数（1〜900日）・記録のタイムライン・気分のグラフ
+async function screensJa() {
+  const pic = (k) => 'data:image/jpeg;base64,' + readFileSync(join(HERE, '../out/cap', `p${k}.jpg`)).toString('base64'); let n = 0; const P = { a: pic('a'), b: pic('b'), d: pic('d') }, START = Date.parse('2024-06-28T10:00:00+09:00');
+  const E = (section, o) => ({ id: 'e' + ++n, section, author: n % 2 ? 'a' : 'b', created_at: '2026-10-01T03:00:00.000Z', category: null, title: '', body: '', date: null, lat: null, lng: null, photo: null, ...o });
+  const L = [3, 4, 4, 2, 3, 4, 5, 4, 3, 1, 2, 3, 4, 4, 5, 5, 4, 3, 4, 5], moods = L.map((level, i) => ({ id: 'm' + i, user_id: 'a', created_at: '2026-10-01T03:00:00.000Z', date: new Date(START + (900 - 19 + i) * 864e5).toISOString().slice(0, 10), level, note: i === 9 ? 'アイスを食べられた' : '', shared: false }));
+  const demo = JSON.stringify({ me: 'a', profiles: [{ id: 'a', display_name: 'あお' }, { id: 'b', display_name: 'はる' }], moods, comments: [], entries: [E('hero', { category: 'a', photo: P.a }), E('hero', { category: 'b', photo: P.b }), E('place', { title: '海まで夕焼けを見に', date: '2024-08-11', photo: P.d }), E('anniversary', { title: 'はじめて旅行した日', date: '2025-03-02' }), E('place', { title: '飛行機を見た丘', date: '2025-10-19', photo: P.b }), E('place', { title: '朝いちばんの展望台', date: '2026-05-04', photo: P.a })] });
+  const open = async (day, hash = '') => { const c = await browser.newContext({ viewport: { width: 432, height: 768 }, deviceScaleFactor: 2.5, isMobile: true, hasTouch: true, locale: 'ja-JP', timezoneId: 'Asia/Tokyo', reducedMotion: 'reduce' }); const p = await c.newPage(); await p.clock.setFixedTime(new Date(START + day * 864e5));
+    await p.addInitScript((d) => { localStorage.setItem('paratrail-demo', d); localStorage.setItem('paratrail-tour', 'done'); }, demo); await p.goto(U + '/index.html' + hash); await p.waitForFunction(() => !document.getElementById('splash') && document.querySelector('#app *'), null, { timeout: 20000 }); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(600);
+    await p.evaluate(() => { for (const e of document.querySelectorAll('#app *')) if (!e.children.length && e.textContent.startsWith('お試しモード')) e.style.display = 'none'; }); return { c, p }; };
+  const full = async (k, day, hash) => { const { c, p } = await open(day, hash); await p.addStyleTag({ content: 'nav,.tabs{display:none!important}' }); await p.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 300) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 120)); } scrollTo(0, 0); }); await p.waitForTimeout(500);
+    const top = await p.evaluate((re) => { const e = [...document.querySelectorAll('#app *')].filter((x) => !x.children.length && new RegExp(re, 'i').test(x.textContent)).pop(); return e ? e.getBoundingClientRect().top + scrollY : 0; }, k === 'timeline' ? '^TIMELINE$' : '^MOOD$'); await p.screenshot({ path: join(CAP, `${k}.jpg`), type: 'jpeg', quality: 92, fullPage: true }); await c.close(); return top * 2.5; };
+  const jobs = [...Array(40).keys()].map((i) => async () => { const { c, p } = await open(Math.round(1 + 899 * (i / 39) ** 1.15)); await p.screenshot({ path: join(CAP, `n${pad(i, 2)}.jpg`), type: 'jpeg', quality: 93 }); await c.close(); }); const pos = {};
+  jobs.push(async () => { pos.top = await full('timeline', 900, ''); }, async () => { pos.mood = await full('mood', 900, '#/mood'); }); await Promise.all([0, 1, 2].map(async () => { while (jobs.length) await jobs.shift()(); })); writeFileSync(join(CAP, 'timeline.json'), JSON.stringify({ y: pos.top + 1500, ...pos })); }
 if (A.includes('--screens') || !existsSync(join(CAP, 'timeline.json'))) await screens();
 
 // 3D のコマを仕上げる：1つおきのコマの間を補い、1080×1920 に広げて、光のにじみと細かい粒を足す
 function grade() {
-  const up = join(WORK, 'up'), S = { captain: ['d1', 'd2', 'd3', 'd4', 'd5'], howmany: ['a1', 'a2', 'a3', 'a4', 'a5'] }[v]; mkdirSync(up, { recursive: true });
+  const up = join(WORK, 'up'), S = { captain: ['d1', 'd2', 'd3', 'd4', 'd5'], howmany: ['a1', 'a2', 'a3', 'a4', 'a5'], traffic: ['g1', 'g2', 'g3', 'g4', 'g5', 'g6', 'g7'] }[v]; mkdirSync(up, { recursive: true });
   return Promise.all(S.map((k) => { const fr = readdirSync(join(WORK, 'fr')).filter((f) => f.startsWith(k + '-')).sort(); if (!fr.length || existsSync(join(up, fr.at(-1)))) return; const half = !fr.some((f) => f.endsWith('0001.jpg'));
     const vf = `${half ? 'tpad=stop_mode=clone:stop=2,minterpolate=fps=30:mi_mode=mci:mc_mode=aobmc:vsbmc=1:scd=none,' : ''}scale=1080:1920:flags=lanczos,split[a][b];[b]curves=all='0/0 .55/0 1/1',gblur=sigma=26[g];[a][g]blend=all_mode=screen:all_opacity=.5,unsharp=5:5:.5,noise=alls=5:allf=t`;
     return new Promise((ok, ng) => spawn('ffmpeg', ['-loglevel', 'error', '-y', '-framerate', half ? '15' : '30', '-pattern_type', 'glob', '-i', join(WORK, 'fr', `${k}-*.jpg`), '-filter_complex', vf, '-q:v', '3', '-start_number', '0', join(up, `${k}-%04d.jpg`)], { stdio: 'inherit' }).on('close', (c) => (c ? ng(new Error(k)) : ok()))); })); }
