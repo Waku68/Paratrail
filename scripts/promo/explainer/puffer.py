@@ -153,7 +153,7 @@ def f12(T):   # ゼロから：何もない砂の海に、ひとり
     return u, 2
 
 def f20(T):   # それでもフグは：きりっと顔を上げる
-    sea(.55); F = Floor(16, 240, (BLUE, 5, 24), 0.); f = fish(); R_ = light('AREA', (1.6, 1.4, 1.8), 170, '#ffd890', 1, None, (0, 0, .9)); light('AREA', (-1.4, -2.2, 1.4), 46, '#dff4ff', 1, None, (0, 0, .8)); M = motes(50, ((-2, -2, 0), (2, 3, 3)), 2, .02); hb = mat('#e2243c', .6); lathe([(-.03, (.225, .215), 0), (.03, (.243, .232), 0)], hb, f['body'], 36, axis='x').rotation_euler = (0, 0, math.pi / 2); f['body'].children[-1].location = (0, -.27, .0); TL = [tube([(.0, -.02, .24), (x * .14, .16, .3), (x * .2, .34, .24)], .018, hb, f['body']) for x in (1, -1)]
+    sea(.55); F = Floor(16, 240, (BLUE, 5, 24), 0.); f = fish(); R_ = light('AREA', (1.6, 1.4, 1.8), 170, '#ffd890', 1, None, (0, 0, .9)); light('AREA', (-1.4, -2.2, 1.4), 46, '#dff4ff', 1, None, (0, 0, .8)); M = motes(50, ((-2, -2, 0), (2, 3, 3)), 2, .02);
     def u(t): k = ease((t - .12) / .3); f['root'].location = (0, 0, .85 + .03 * math.sin(t * 5)); f['root'].rotation_euler = (mix(.55, -.08, k), 0, mix(.5, .28, k)); swim(f, t, 6); eyes(f, 0, 0, mix(.95, .15, k)); fbrow(f, mix(.0, -.025, k), -.4); drift(M, t); p, l = zoom(t, T, (.1, -1.9, .7), (.2, -1.42, .72), 32, 31); look(p, (0, -.2, .88), l, mix(.1, -.05, k))
     return u, 2
 
@@ -212,7 +212,7 @@ def f16(T):   # 当日：夜の街を全力で走る
 
 def f17(T):   # 花屋が閉まってから：目の前でシャッターが落ちる
     Y = shop(); S = shutter(Y); he = racer(); he['root'].rotation_euler = (0, 0, math.pi); he['root'].location.x = -.72; light('AREA', (0, Y + .0, 1.0), 60, '#ffd890', 1.4, None, (0, -2, .8)); light('SPOT', (-1.6, -3.4, 3.4), 520, '#ffd2a0', .3, None, (0, Y, 1.6), 70); hit = .32
-    def u(t): k = min(1, t / hit); S.location.z = 2.5 * (1 - k * k) + (.05 * abs(math.sin((t - hit) * 40)) * math.exp(-(t - hit) * 9) if t > hit else 0); q = min(1, t / (hit + .1)); runs(he, t, 2.8, mix(.4, -.18, ease((t - .2) / .15))); he['root'].location.y = mix(-2.2, .75, 1 - (1 - q) ** 2); he['head'].rotation_euler = (-.12, 0, .05 * math.sin(t * 50) * (t > hit)); z = ease(t / T); look((mix(-1.3, -.7, z), mix(-4.6, -4.1, z), mix(.55, .8, z)), (0, Y, mix(1.7, 1.75, z)), 22, mix(.08, -.02, z))
+    def u(t): k = min(1, t / hit); S.location.z = 2.5 * (1 - k * k) + (.05 * abs(math.sin((t - hit) * 40)) * math.exp(-(t - hit) * 9) if t > hit else 0); [setattr(o, 'hide_render', o.location.z + S.location.z > 2.55) for o in S.children]; q = min(1, t / (hit + .1)); runs(he, t, 2.8, mix(.4, -.18, ease((t - .2) / .15))); he['root'].location.y = mix(-2.2, .75, 1 - (1 - q) ** 2); he['head'].rotation_euler = (-.12, 0, .05 * math.sin(t * 50) * (t > hit)); z = ease(t / T); look((mix(-1.3, -.7, z), mix(-4.6, -4.1, z), mix(.55, .8, z)), (0, Y, mix(1.7, 1.75, z)), 22, mix(.08, -.02, z))
     return u, 1
 
 def f18(T):   # 思い出します：ひざをつく彼を、フグが見ている
