@@ -24,7 +24,7 @@ const startOf = async (p) => ok(await as(p, '/rest/v1/couples?select=*'), 'ふ�
 const CODE = /^[2-9A-HJ-NP-Z]{8}$/;   // 0 O 1 I をのぞいた 32 種類
 // 関数の名前と、呼ぶときの引数（引数の名前が合わないと「関数がない」になり、権限のテストにならない）
 const ZERO = '00000000-0000-0000-0000-000000000000';
-const PUBLIC_FNS = { create_couple: {}, make_invite: {}, peek_invite: { invite_code: 'X' }, join_couple: { invite_code: 'X' }, set_start_date: { new_date: '2024-01-01' }, revert_start_date: {} };
+const PUBLIC_FNS = { create_couple: {}, make_invite: {}, peek_invite: { invite_code: 'X' }, join_couple: { invite_code: 'X' }, set_start_date: { new_date: '2024-01-01' }, revert_start_date: {}, set_count_from_one: { from_one: true } };
 const INNER_FNS = { new_invite_code: {}, clean_invite_code: { invite_code: 'x' }, me: {}, active_members: { c: ZERO }, too_many_tries: { who: ZERO }, usable_invite: { wanted: 'AAAAAAAA' } };
 
 let codeP, codeP3, codeV;
@@ -195,4 +195,16 @@ test('付き合った日：ふたりともなおせて、前の日付を覚え�
   ok(await admin(`/rest/v1/couples?id=eq.${c}`, { method: 'PATCH', body: { start_date_changed_at: new Date(Date.now() - 31 * 864e5).toISOString() } }), '31日前にする（準備）');
   fails(await rpc(P.p2, 'revert_start_date'), 'revert_unavailable', '30日すぎてから戻す');
   assert.equal((await startOf(P.p1)).start_date, '2024-08-01');
+});
+
+test('日数の数え方：はじめは次の日が 1 日め。ふたりとも変えられて、相手にも見える。日付とその知らせは変わらない', async () => {
+  fails(await rpc(P.l1, 'set_count_from_one', { from_one: true }), 'not_in_couple', 'ふたりがいない人が変える');
+  const was = await startOf(P.p1);
+  assert.equal(was.count_from_one, false, 'はじめの値がちがう');
+  const on = ok(await rpc(P.p1, 'set_count_from_one', { from_one: true }), 'P1 が変える');
+  assert.deepEqual(on, { ...was, count_from_one: true }, 'ほかの欄まで変わった');
+  assert.equal((await startOf(P.p2)).count_from_one, true, '相手に見えない');
+  assert.equal((await startOf(P.v1)).count_from_one, false, 'となりの組まで変わった');
+  assert.equal(ok(await rpc(P.p2, 'set_count_from_one', { from_one: false }), 'P2 が戻す').count_from_one, false);
+  assert.equal(ok(await rpc(P.p2, 'set_count_from_one', { from_one: null }), '空').count_from_one, false, '空で変わった');
 });

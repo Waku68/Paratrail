@@ -44,7 +44,7 @@ extension WidgetStore.Summary {
         let key = Clock.key(date)
         if let d = days[key] { return d }
         guard let start, let a = Clock.number(start), let b = Clock.number(key) else { return WidgetStore.Day() }
-        return WidgetStore.Day(n: b - a)
+        return WidgetStore.Day(n: b - a + (fromOne == true && b >= a ? 1 : 0))
     }
 
     /// ランダムの写真を count 枚まで（except は、もう出しているもの）。turn が1つ進むと、次の組になる（PhotoTurn）。

@@ -5,6 +5,8 @@ const ymd = (y, m, d) => `${y}-${pad(m)}-${pad(d)}`;
 const parse = (s) => { const [y, m, d] = s.split('-').map(Number); return { y, m, d }; };
 const utc = (s) => { const { y, m, d } = parse(s); return Date.UTC(y, m - 1, d); };
 const daysBetween = (a, b) => Math.round((utc(b) - utc(a)) / 864e5);
+// 付き合いはじめた日から t までの日数。fromOne：はじめの日を 1 日めと数える（ふたりの設定 couples.count_from_one）。はじめの日より前は、どちらでも同じ
+const dayNumber = (start, t, fromOne) => { const n = daysBetween(start, t); return fromOne && n >= 0 ? n + 1 : n; };
 const lastDay = (y, m) => new Date(Date.UTC(y, m, 0)).getUTCDate();
 
 // start から数えて k か月後の日付（月末は丸める）
@@ -28,4 +30,4 @@ function nextYearly(start, t) {
   return { date: addMonths(start, years * 12), years };
 }
 
-export { pad, ymd, parse, utc, daysBetween, lastDay, addMonths, nextMonthly, nextYearly };
+export { pad, ymd, parse, utc, daysBetween, dayNumber, lastDay, addMonths, nextMonthly, nextYearly };

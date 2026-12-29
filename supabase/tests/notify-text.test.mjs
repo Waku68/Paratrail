@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { generateKeyPairSync, verify } from 'node:crypto';
 import { daysSince, messagesFor, monthsOn } from '../functions/_shared/anniv.js';
 import { apnsSender } from '../functions/_shared/apns.js';
-import { daysBetween, nextMonthly, nextYearly, ymd } from '../../www/js/calendar.js';
+import { dayNumber, daysBetween, nextMonthly, nextYearly, ymd } from '../../www/js/calendar.js';
 
 const next = (s, n = 1) => { const d = new Date(Date.parse(`${s}T00:00:00Z`) + n * 864e5); return ymd(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()); };
 
@@ -35,6 +35,22 @@ test('付き合いはじめた日：月ごと・◯周年・100日ごと。何�
   for (const [s, t] of [['2024-01-15', '2024-07-16'], ['2024-01-15', '2024-01-15'], ['2024-05-15', '2024-04-15'], [null, '2024-07-15']]) assert.deepEqual(say(s, t), [], `${s} → ${t}`);
   // アプリにない言語は英語
   assert.deepEqual(say('2024-01-15', next('2024-01-15', 100), 'fr'), ['100 days together today!']);
+});
+
+test('はじめの日を 1 日めと数えるふたり：100日ごとだけ1日早い（画面と同じ）。月ごと・足した記念日は変わらない', () => {
+  const start = '2024-01-15', say = (today, fromOne) => messagesFor({ start, fromOne, today, lang: 'ko' });
+  assert.deepEqual(say(next(start, 99), true), ['사귄 지 오늘로 100일!']);
+  assert.deepEqual(say(next(start, 100), true), []);
+  assert.deepEqual(say(next(start, 99), false), []);
+  assert.deepEqual(say('2025-04-15', true), ['오늘은 1년 3개월 기념일!']);
+  for (const t of [next(start, -1), start]) assert.deepEqual(say(t, true), [], t);
+  assert.deepEqual(messagesFor({ start: null, fromOne: true, days: [{ title: 'zqx', date: start }], today: next(start, 100), lang: 'ja' }), ['「zqx」から、今日で100日！']);
+  for (let i = 0, t = start; i < 1200; i++, t = next(t)) {
+    const n = dayNumber(start, t, true);
+    assert.equal(n, i + 1);
+    assert.equal(say(t, true).some((s) => s.includes('사귄 지')), n % 100 === 0, t);
+  }
+  assert.equal(dayNumber(start, next(start, -3), true), -3, 'はじめの日より前まで、ずらした');
 });
 
 test('足した記念日：その日・◯年・100日ごと。同じ日にいくつもあれば、1通にまとめる（4行まで）。題の中の { } や $ はそのまま', () => {

@@ -2,7 +2,7 @@
 import { h } from '../dom.js';
 import { T } from '../i18n.js';
 import { today, daysBetween, nextMonthly, nextYearly, spanLabel, dots, md } from '../dates.js';
-import { store, data, startDate } from '../state.js';
+import { store, data, startDate, dayCount } from '../state.js';
 import { openForm, F } from '../forms.js';
 import { canEdit, removeEntry } from '../entries.js';
 import { pageNav, pageHead } from '../shell.js';
@@ -29,7 +29,7 @@ function annivPage() {
   const t = today();
   const custom = data.entries.filter((e) => e.section === 'anniversary' && e.date).sort((a, b) => (a.date < b.date ? -1 : 1));
   const block = (title, date, e) => {
-    const n = daysBetween(date, t);
+    const n = e ? daysBetween(date, t) : dayCount(t);   // 付き合いはじめた日だけ、ふたりの数え方（はじめの日が 1 日めか）に合わせる
     const ny = nextYearly(date, t);
     const lines = [];
     const hund = (Math.floor(n / 100) + 1) * 100;

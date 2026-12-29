@@ -30,7 +30,7 @@ const A = 'a', B = 'b';
 const U1 = '11111111-1111-4111-8111-111111111111', U2 = '22222222-2222-4222-8222-222222222222';
 // ログインありの代役のふたり（付き合った日は、お試しモードと同じ見本の日付）
 const C1 = 'c0c0c0c0-0000-4000-8000-000000000001';
-const COUPLE = { id: C1, start_date: '2024-06-28', start_date_prev: null, start_date_changed_at: null, start_date_changed_by: null, start_date_change: null, created_at: '2026-01-01T00:00:00.000Z', closing_at: null, purge_after: null };
+const COUPLE = { id: C1, start_date: '2024-06-28', start_date_prev: null, start_date_changed_at: null, start_date_changed_by: null, start_date_change: null, count_from_one: false, created_at: '2026-01-01T00:00:00.000Z', closing_at: null, purge_after: null };
 // 代役の記録・ひとこと・気分には、どれもふたり（C1）を付ける（本物のデータベースと同じ）
 const inCouple = (d) => Object.fromEntries(Object.entries(d).map(([k, rows]) => [k, rows.map((r) => ({ ...r, couple_id: C1 }))]));
 // 本物の表の欄（supabase/migrations の create table と add column から読む）。代役は、ない欄と、空にできない欄を空で送ると止める
@@ -1302,6 +1302,37 @@ async function pairFlow(browser) {
   check(c.start_date === '2024-06-28' && c.start_date_prev === null, `前の日付に戻らない（${JSON.stringify(c)}）`);
   check(!(await page.locator('.pair-prev').count()), '戻したあとも、前の日付に戻すが出ている');
 
+  /* 日数の数え方：はじめの日を 1 日めにすると、ふたりの日数と100日ごとの記念日が1日ずれる。月ごとは変わらない */
+  const countNow = async () => (await page.locator('.lowsheet .count-now').textContent().catch(() => '')) || '';
+  const countRow = async () => (await page.locator('[data-row=count] .sval').textContent().catch(() => '')) || '';
+  check(await countRow() === 'つぎの日が1日め', `日数の数え方の、はじめの値がちがう（${await countRow()}）`);
+  await openSet(page, 'count'); await snap('count-sheet', 100);
+  check((await countNow()).includes(`${homeDays}日`), `数え方のシートに、今の日数が出ていない（${await countNow()}）`);
+  await offline(true); await page.locator('.lowsheet .chip').nth(1).click(); await page.waitForTimeout(500);
+  check(await asked().count() === 1 && (await row(C1)).count_from_one === false, 'つながらないのに、数え方が変わった・知らせが出ない');
+  await okAsk(300); await offline(false);
+  check(await page.locator('.lowsheet .chip:disabled').count() === 0, '変えられなかったあと、数え方のボタンが押せないまま');
+  await page.locator('.lowsheet .chip').nth(1).click(); await page.waitForTimeout(900);
+  check((await row(C1)).count_from_one === true && (await countNow()).includes(`${homeDays + 1}日`), `数え方をえらんでも変わらない（${await countNow()}）`);
+  check(await page.locator('.lowsheet .chip').nth(1).getAttribute('aria-pressed') === 'true', 'えらんだ数え方に印がつかない');
+  await snap('count-first', 100); await closeSet(page);
+  check(await countRow() === 'はじめの日が1日め', `行の値が変わらない（${await countRow()}）`);
+  await go(page, '#/'); await page.waitForTimeout(500);
+  check(await days() === homeDays + 1, `ホームの日数が1日ずれない（${await days()}）`);
+  await go(page, '#/more/anniv'); await page.waitForTimeout(500);
+  const annivCard = async () => (await page.locator('.cards .card').first().textContent().catch(() => '')) || '';
+  check((await annivCard()).includes(`${homeDays + 1}日`) && (await annivCard()).includes('900日まで、あと16日') && (await annivCard()).includes('2年5ヶ月'), `記念日の画面の数え方がちがう（${await annivCard()}）`);
+  // 899 日前にはじまった：はじめの日が 1 日めなら、今日が 900 日
+  const startAs = async (d) => { await fake(([C1, d]) => { window.__fake.tables.couples.find((x) => x.id === C1).start_date = d; }, [C1, d]); await go(page, '#/'); await focus(); };
+  const tapes = async () => (await page.locator('.home').textContent().catch(() => '')) || '';
+  await startAs('2024-06-12'); check((await tapes()).includes('HAPPY 900 DAYS'), `900 日のテープが出ない（${await tapes()}）`);
+  // 相手がもとにもどしたら、こちらもすぐ変わる
+  check(!((await rpcAs(U2, 'set_count_from_one', { from_one: false }))?.error), '代役で相手が数え方を変えられない');
+  await page.waitForTimeout(1500);
+  check(await days() === 899 && !(await tapes()).includes('HAPPY 900 DAYS'), `相手が数え方を変えても、こちらが変わらない（${await days()}）`);
+  await startAs('2024-06-28'); check(await days() === homeDays, 'もとの日数に戻らない');
+  await settings();
+
   /* 相手がなおした：知らせで届いたら、すぐ知らせる。同じものは2回知らせない */
   check(!((await rpcAs(U2, 'set_start_date', { new_date: '2024-06-20' }))?.error), '代役で相手が付き合いはじめた日をなおせない');
   await page.waitForTimeout(1500);
@@ -1721,7 +1752,7 @@ async function koFlow(browser) {
   // ふたり：設定のシート・日付をなおす・解除・削除の確認
   await signIn(page); await page.waitForTimeout(1200);
   await go(page, '#/more/settings'); await page.waitForTimeout(600); await closeSet(page);
-  for (const key of ['name', 'quota', 'tabs', 'theme', 'board', 'lang', 'backup', 'unpair', 'delete']) { await openSet(page, key); await look(`sheet-${key}`); }
+  for (const key of ['name', 'quota', 'count', 'tabs', 'theme', 'board', 'lang', 'backup', 'unpair', 'delete']) { await openSet(page, key); await look(`sheet-${key}`); }
   await closeSet(page);
   await page.locator('.pair-date').click(); await page.waitForTimeout(400);
   await page.locator('dialog.pair-sheet[open] input.month-native').fill('2024-07-01'); await page.waitForTimeout(200);
@@ -1750,7 +1781,7 @@ async function pairEnFlow(browser) {
   await page.goto(BASE); await page.waitForTimeout(600);
   await signIn(page); await page.waitForTimeout(1200);
   await settings(); await snap('settings'); await fits('settings');
-  for (const key of ['name', 'quota', 'tabs', 'theme', 'board', 'lang', 'backup', 'unpair', 'delete']) { await openSet(page, key); await snap(`sheet-${key}`, 50); await fits(`sheet ${key}`); }
+  for (const key of ['name', 'quota', 'count', 'tabs', 'theme', 'board', 'lang', 'backup', 'unpair', 'delete']) { await openSet(page, key); await snap(`sheet-${key}`, 50); await fits(`sheet ${key}`); }
   await closeSet(page);
   await page.locator('.pair-date').click(); await page.waitForTimeout(400);
   await sheet().locator('input.month-native').fill('2024-07-01'); await page.waitForTimeout(200);
@@ -3065,6 +3096,7 @@ async function widgetFlow(browser) {
   check(day('2026-11-28') === JSON.stringify({ n, say: `ふたりで${n}日`, next: '2年5ヶ月', what: '2年5ヶ月', on: '2026.11.28', left: '今日' }), `今日の分がちがう（${day('2026-11-28')}）`);
   check(day('2026-11-29') === JSON.stringify({ n: n + 1, say: `ふたりで${n + 1}日`, next: 'クリスマスまで', what: 'クリスマス', on: '2026.12.24', left: 'あと25日' }), `あしたの分がちがう（${day('2026-11-29')}）`);
   check(s.days['2027-06-28']?.next === '3周年' && Object.keys(s.days).length === 400 && s.start === '2024-06-28', `先の日の分がちがう（${day('2027-06-28')}）`);
+  check(s.fromOne === false, `数え方が入っていない（${s.fromOne}）`);
   const titles = (l) => l.map((x) => x.title).sort().join();
   check(titles(s.random) === ',,手編みのマフラー,江ノ島の水族館', `ランダムの写真がちがう（${titles(s.random)}）`);
   check(!s.pinned.length && /^b-[0-9a-f]{24}\.jpg$/.test(s.back || '') && w.files.length === 5 && w.files.includes(s.back), `置いた写真がちがう（${w.files.length}・${s.back}）`);

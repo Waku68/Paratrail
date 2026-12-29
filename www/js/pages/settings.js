@@ -5,7 +5,7 @@ import { h } from '../dom.js';
 import { lang, setLang, T, Tn } from '../i18n.js';
 import { why } from '../errors.js';
 import { today } from '../dates.js';
-import { store, data, me, nameOf, partner, startDate } from '../state.js';
+import { store, data, me, nameOf, partner, startDate, fromOne, dayCount } from '../state.js';
 import { ask, notice, btnLabel } from '../ask.js';
 import { localKey } from '../store.js';
 import { morePhotos } from '../photos.js';
@@ -213,7 +213,23 @@ function coupleCard(live) {
       h('span', { class: 'set-plane', 'aria-hidden': 'true' }),
       p ? h('span', { class: 'pair-name' }, nameOf(p.id)) : h('span', { class: 'set-nobody', 'aria-hidden': 'true' }, '?')),
     live && h('div', { class: 'set-cells' }, startCell(chev()), quotaCell()),
-    live && startUndo());
+    live && startUndo(),
+    live && startDate() && countItem());
+}
+// 日数の数え方（ふたり共通。設計書 D9）：次の日が 1 日めか、はじめの日が 1 日めか（韓国のふつうの数え方）。
+// 押すとすぐ変わり、相手の画面も変わる（いつでも戻せるので、確かめは出さない）
+function countItem() {
+  const one = fromOne();
+  const chips = [[false, T('pair.countNextDay')], [true, T('pair.countFirstDay')]].map(([v, label]) => h('button', { type: 'button', class: `chip${one === v ? ' on' : ''}`, 'aria-pressed': String(one === v), onclick: async () => {
+    if (one === v) return;
+    chips.forEach((b) => { b.disabled = true; });
+    if (await act(() => store.rpc('set_count_from_one', { from_one: v }))) haptic('select');   // 読みなおすと、シートも新しい中身に入れかわる
+    else chips.forEach((b) => { b.disabled = false; });
+  } }, label));
+  return row('count', T('pair.count'), sval(one ? T('pair.countFirstDay') : T('pair.countNextDay')), null,
+    h('div', { class: 'chips' }, chips),
+    h('p', { class: 'count-now', role: 'status' }, T('pair.countNow', { n: dayCount(today()) })),
+    h('p', { class: 'muted' }, T('pair.countLead')));
 }
 // 写真の枚数と上限（設計書 D1）：「37 / 100」とバー、上限を外す（値段は StoreKit から）・購入を復元。
 // 読みこむまでは「読みこみ中」。買えたら・復元できたら、描きなおす

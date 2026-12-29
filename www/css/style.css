@@ -984,6 +984,8 @@ dialog.ask.closing::backdrop { animation: fade .15s ease reverse forwards; }
 .set-go { margin-top: 4px; padding: 3px 12px; border-radius: 999px; background: var(--pink); color: var(--navy); font-size: 12px; font-weight: 800; }
 .set-couple .pair-prev { display: flex; align-items: center; gap: 12px; margin-top: 12px; padding-top: 12px; border-top: 1px solid rgb(255 255 255 / .25); }
 .set-couple .pair-prev .muted { flex: 1; margin: 0; opacity: 1; line-height: 1.6; }
+.set-couple .srow { margin-top: 12px; padding-top: 4px; border-top: 1px solid rgb(255 255 255 / .25); font-size: 12px; font-weight: 700; }
+.count-now { margin: 14px 0 0; font-weight: 800; }
 .set-couple .btn { flex: none; border-color: var(--pink); background: var(--pink); color: var(--navy); }
 .sg-card { padding: 0 16px; border-radius: 18px; background: var(--paper); box-shadow: 0 6px 20px rgb(var(--navy-rgb) / .10); }
 .sitem { padding: 14px 0; }

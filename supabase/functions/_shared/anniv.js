@@ -1,5 +1,5 @@
 // 今日が記念日かと、通知の文（Phase 4。設計書 §6.1）。数え方は www/js/calendar.js、文は www/i18n と同じ：
-//  ・付き合いはじめた日：月ごと（1ヶ月・1年3ヶ月・2周年）と、100日ごと
+//  ・付き合いはじめた日：月ごと（1ヶ月・1年3ヶ月・2周年）と、100日ごと（ふたりの設定で、はじめの日を 1 日めと数えることもある）
 //  ・足した記念日：その日・毎年・100日ごと
 // 文は notify-text.js（scripts/notify-text.mjs が www/i18n から作る。手で直さない）。
 // 日付の計算は、アプリの画面と同じ答えになることを notify-text.test がくらべる。
@@ -32,13 +32,13 @@ const MOST_LINES = 4;     // 通知に出る行はかぎられる。長い題は
 const MOST_TITLE = 40;
 const short = (s) => { const c = [...String(s ?? '').replace(/\s+/g, ' ').trim()]; return c.length > MOST_TITLE ? `${c.slice(0, MOST_TITLE - 1).join('')}…` : c.join(''); };
 
-// { start, days: [{ title, date }], today, lang } → 文の並び（何もない日は空）
-export function messagesFor({ start, days = [], today, lang }) {
+// { start, fromOne, days: [{ title, date }], today, lang } → 文の並び（何もない日は空）
+export function messagesFor({ start, fromOne = false, days = [], today, lang }) {
   const T = textIn(lang);
   const years = (n) => T('unit.years', { n });
   const out = [];
   if (start) {
-    const months = monthsOn(start, today), n = daysSince(start, today);
+    const months = monthsOn(start, today), n = daysSince(start, today) + (fromOne ? 1 : 0);
     if (months) {
       const y = Math.floor(months / 12), m = months % 12;
       const span = m === 0 ? T('dates.spanYears', { n: y }) : !y ? T('unit.months', { n: m })
