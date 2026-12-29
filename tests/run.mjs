@@ -3646,6 +3646,47 @@ async function cardsFlow(browser) {
   await ctx.close();
 }
 
+// 細工した中身（バックアップのファイル・相手の記録）で、画面の中のプログラムが動かないか。
+// 戻すところ（backup-rows.js）で止まるかと、それをすりぬけて届いても画面（消印・気分のグラフ・曲のリンク）で動かないかを、別々に見る
+async function tamperFlow(browser) {
+  const { ctx, page } = await newPage(browser, 'live', 'ja');
+  const check = (ok, msg) => { if (!ok) errors.push(`[tamper] ${msg}`); };
+  const bad = '"><img src=x onerror="window.__zqx=1">';
+  const ran = () => page.evaluate(() => window.__zqx === 1 || !!document.querySelector('img[onerror]'));
+  const look = async (when) => {
+    for (const hash of ['#/', '#/mood', '#/more/like', '#/more/anniv']) { await go(page, hash); await page.waitForTimeout(700); check(!(await ran()), `${when}：${hash} で、日付に入れた HTML が動く`); }
+  };
+  await page.goto(BASE); await page.waitForTimeout(900); await signIn(page); await page.waitForTimeout(1200);
+  /* 戻す：おかしな日付は空に、おかしな気分は入れない。オフラインでも（送るまえの分が画面に出るあいだも）動かない */
+  const at = '2026-10-01T00:00:00.000Z';
+  const E = (id, o) => ({ id: `eeeeeeee-0000-4000-8000-00000000000${id}`, author: U1, section: 'place', title: 'zqx戻した', body: '', date: null, category: null, lat: null, lng: null, photo: null, created_at: at, ...o });
+  const M = (id, o) => ({ id: `eeeeeeee-0000-4000-8000-00000000010${id}`, user_id: U1, date: '2026-10-05', level: 3, note: '', shared: false, created_at: at, ...o });
+  await page.evaluate(() => { window.__fake.offline = true; });
+  await go(page, '#/more/settings'); await page.waitForTimeout(400); await openSet(page, 'backup');
+  const file = page.waitForEvent('filechooser'); await page.locator('.lowsheet button', { hasText: 'RESTORE' }).click();
+  await (await file).setFiles({ name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ comments: [],
+    entries: [E(1, { date: `2026-10-02${bad}` })], moods: [M(1), M(2, { date: `2026-10-06${bad}` }), M(3, { date: '2026-10-07', level: bad })] })) });
+  await page.waitForTimeout(600); await page.locator('dialog.ask[open] .btn').first().click(); await page.waitForTimeout(900);
+  await look('戻したあと（オフライン）');
+  await page.evaluate(() => { window.__fake.offline = false; window.dispatchEvent(new Event('online')); }); await page.waitForTimeout(1500);
+  const back = await page.evaluate(() => { const t = window.__fake.tables; return [t.entries.filter((e) => e.title === 'zqx戻した').map((e) => e.date), t.moods.filter((m) => m.id.startsWith('eeeeeeee')).map((m) => m.date)]; });
+  check(JSON.stringify(back) === JSON.stringify([[null], ['2026-10-05']]), `戻した中身がちがう（${JSON.stringify(back)}）`);
+  /* すりぬけて届いた分：画面の側でも動かない（日付のうしろに - を入れて、日付としては読めるようにする。グラフの線はくずれない） */
+  const slip = `-${bad}`;
+  await page.evaluate(([rows, mood]) => { rows.forEach((r) => window.__fake.partnerInsert('entries', r)); window.__fake.partnerInsert('moods', mood); }, [[
+    E(4, { title: 'zqx届いた', date: `2026-10-02${slip}`, author: U2 }),
+    ...['javascript:window.__zqx=1', 'https://zqx.example/song/1', 'tel:0', 'https://music.apple.com.zqx.example/x', 'https://music.apple.com/jp/song/1'].map((url, i) => E(5 + i, { section: 'like', category: '曲', author: U2, title: `zqx曲${i}`, song: { provider: 'apple', id: `90${i}`, name: 'n', artist: 'a', url } })),
+  ], M(4, { date: `2026-10-08${slip}` })]);
+  await page.waitForTimeout(1500);
+  await look('届いた分');
+  await go(page, '#/mood'); await page.waitForTimeout(500);
+  check(await page.locator('.mchart .pt[data-date="2026-10-05"][aria-label*="2026.10.05"]').count() === 1, '気分の点の日付・読み上げの名前がない');
+  await go(page, '#/more/like'); await page.waitForTimeout(700);
+  const links = await page.locator('.song-links a', { hasText: 'APPLE MUSIC' }).evaluateAll((l) => l.map((a) => a.getAttribute('href')).filter((u) => !u.includes('/search?')));
+  check(JSON.stringify(links) === JSON.stringify(['https://music.apple.com/jp/song/1']), `曲のリンクに、Apple Music でないものが出ている（${JSON.stringify(links)}）`);
+  await ctx.close();
+}
+
 // 曲（設計書 §8.4、docs/phase3.md の 9）：アプリの中（代役の MusicPlugin）と、ブラウザ（流せない）
 async function songFlow(browser) {
   const { ctx, page } = await newPage(browser, 'live', 'ja');
@@ -3820,6 +3861,7 @@ try {
     pick('map', 'realMapFlow', () => realMapFlow(browser)), pick('ja', 'licenseFlow', () => licenseFlow(browser, 'ja')), pick('en', 'licenseFlow', () => licenseFlow(browser, 'en')),
     pick('en', 'deviceFlow', () => deviceFlow(browser)),
     pick('live', 'songFlow', () => songFlow(browser)),
+    pick('live', 'tamperFlow', () => tamperFlow(browser)),
     pick('live', 'mapFlow', () => mapFlow(browser, 'ja')), pick('live', 'mapFlow', () => mapFlow(browser, 'en'))].filter(Boolean)) {
     try { await f(); } catch (e) { errors.push(`FLOW FAILED: ${e.message.split('\n')[0]}`); if (process.env.STACK) console.log(e.stack); }
   }

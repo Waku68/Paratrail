@@ -250,6 +250,7 @@ function pressIn(nodes) {
 // 消印。傾きは場所の名前で決める（置きなおしても変わらない）
 //  丸い消印：上の弧に場所の名前、まんなかに日付、下の弧に PARATRAIL。右に波線
 //  横長の消印（slim）：左に日付の丸（上に年、帯に月日、下にハート）、右に2本の波線と、そのあいだに場所の名前
+// 名前と日付は記録の中身なので、HTML にまぜずに textContent で入れる
 let stampN = 0;
 function postmark(name, date, slim) {
   const id = `pm${++stampN}`;
@@ -264,10 +265,12 @@ function postmark(name, date, slim) {
 <circle cx="22" cy="22" r="20" stroke-width="2.2"/><circle cx="22" cy="22" r="15.5" stroke-width="1"/>
 <path d="M7.3 17h29.4M7.7 28h28.6" stroke-width="1"/>
 <path d="${wave(48, 7, 16.5, 3.5, 6)}${wave(48, 37, 16.5, 3.5, 6)}" stroke-width="1.8"/>
-<g fill="currentColor" stroke="none"><text class="pm-y" x="22" y="14.6" text-anchor="middle">${date.slice(0, 4)}</text>
-<text class="pm-md" x="22" y="25.7" text-anchor="middle">${dots(date).slice(5)}</text>
+<g fill="currentColor" stroke="none"><text class="pm-y" x="22" y="14.6" text-anchor="middle"></text>
+<text class="pm-md" x="22" y="25.7" text-anchor="middle"></text>
 <path d="M22 36c-2.3-1.5-3.4-2.7-3.4-3.9a1.7 1.7 0 0 1 3.4-.4a1.7 1.7 0 0 1 3.4 .4c0 1.2-1.1 2.4-3.4 3.9z"/>
 <text class="pm-s" x="97.5" y="26" text-anchor="middle"></text></g></g></svg>`;
+    node.querySelector('.pm-y').textContent = date.slice(0, 4);
+    node.querySelector('.pm-md').textContent = dots(date).slice(5);
     node.querySelector('.pm-s').textContent = [...name].length > 16 ? `${[...name].slice(0, 15).join('')}…` : name;
     return node;
   }
@@ -278,8 +281,9 @@ function postmark(name, date, slim) {
 <path d="M17 43h66M17 58h66" stroke-width="1.2"/>
 <path d="M98 30c7-5 14 5 21 0s14 5 21 0M98 44c7-5 14 5 21 0s14 5 21 0M98 58c7-5 14 5 21 0s14 5 21 0M98 72c7-5 14 5 21 0s14 5 21 0" stroke-width="2"/>
 <g fill="currentColor" stroke="none"><text class="pm-n"><textPath href="#${id}t" startOffset="50%" text-anchor="middle"></textPath></text>
-<text class="pm-d" x="50" y="55" text-anchor="middle">${dots(date)}</text>
+<text class="pm-d" x="50" y="55" text-anchor="middle"></text>
 <text class="pm-o"><textPath href="#${id}b" startOffset="50%" text-anchor="middle">PARATRAIL</textPath></text></g></g></svg>`;
+  node.querySelector('.pm-d').textContent = dots(date);
   node.querySelector('.pm-n textPath').textContent = [...name].length > 9 ? `${[...name].slice(0, 8).join('')}…` : name;
   return node;
 }

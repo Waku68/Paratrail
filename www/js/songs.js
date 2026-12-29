@@ -54,10 +54,12 @@ function lookup(id) {
   queue.ids.add(id);
   return queue.done.then(() => known.get(id));
 }
+// 曲のリンクは Apple Music のものだけ（相手やバックアップから来た値なので、ほかのリンクは出さない）
+const appleUrl = (u) => (/^https:\/\/([a-z]+\.)?(music|itunes)\.apple\.com\//i.test(u || '') ? u : null);
 // えらんである曲。前の形（iTunes からえらんだもの）も、番号が Apple Music と同じなので読める（2026-12-04 に確かめた）
 const savedSong = (s) => {
   const id = String(s?.id ?? '');
-  return /^\d{1,20}$/.test(id) && (s.provider === 'apple' || s.from === 'Apple Music') ? { id, name: s.name || '', artist: s.artist || '', url: s.url || null } : null;
+  return /^\d{1,20}$/.test(id) && (s.provider === 'apple' || s.from === 'Apple Music') ? { id, name: s.name || '', artist: s.artist || '', url: appleUrl(s.url) } : null;
 };
 // 保存する曲の中身
 const songRow = (t) => (t ? { provider: 'apple', id: t.id, name: t.name, artist: t.artist, url: t.url, ...(t.sf ? { sf: t.sf } : {}) } : null);
@@ -170,7 +172,7 @@ function songPlayer(e, { choose } = {}) {
     onPlay(box, paint);
     box.replaceChildren(
       h('div', { class: 'song-main' }, playable && artBox(art, btn), songText(t, playable && h('span', { class: 'song-bar' }, bar), (playable || musicPlayer) && note)),
-      h('div', { class: 'song-links' }, full, t.url && link(t.url, 'APPLE MUSIC'), searchLinks(`${t.name} ${t.artist}`)));
+      h('div', { class: 'song-links' }, full, appleUrl(t.url) && link(t.url, 'APPLE MUSIC'), searchLinks(`${t.name} ${t.artist}`)));
     paint();
   };
   render(song, null, !!musicPlayer);

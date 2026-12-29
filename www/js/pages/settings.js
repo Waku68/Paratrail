@@ -9,6 +9,7 @@ import { store, data, me, nameOf, partner, startDate, fromOne, dayCount } from '
 import { ask, notice, btnLabel } from '../ask.js';
 import { localKey } from '../store.js';
 import { morePhotos } from '../photos.js';
+import { cleanBackup } from '../backup-rows.js';
 import * as theme from '../theme.js';
 import { boardLook, setBoardLook } from '../cork.js';
 import { act, refresh, draw, drawTabs, tabIcon, pageNav, pageHead, start } from '../shell.js';
@@ -97,7 +98,8 @@ async function restore() {
       b = JSON.parse(await (zip.file('paratrail.json') || zip.file('our-odyssey.json')).async('string'));
       photoOf = async (id) => { const f = zip.file(`photos/${id}.jpg`) || zip.file(id); return f ? new Blob([await f.async('arraybuffer')], { type: 'image/jpeg' }) : null; };
     }
-    if (!Array.isArray(b?.entries)) throw new Error('entries');
+    b = cleanBackup(b);   // ファイルはだれでも作れるので、形を確かめてから使う
+    if (b.dropped) console.warn(`restore: ${b.dropped} rows dropped`);
     b = await moveRows(b, data.couple?.id);
   } catch {
     notice(T('settings.couldntReadTheBackup'), { text: T('settings.chooseAFileSavedWith') });
