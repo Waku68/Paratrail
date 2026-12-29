@@ -120,7 +120,7 @@ def b05(T):   # 鍵を川に投げる：鍵がカメラへ飛んでくる
 def b06(T):   # 愛を誓えること：夕日のパリで、手をつなぐ
     paris('eve', tower=(2, 88)); rail((-6, -4, -2, 0, 2, 4, 6), n=90, seed=9); A = lambda s: {s: ((s * .38, -.2, .4), (s * .12, -.46, .42)), -s: ((-s * .38, -.2, .4), (-s * .12, -.46, .36))}; he = human(*HE, False, False, A(1)); she = human(*SHE, True, False, A(-1), '#2a3560'); he['root'].location = (-.5, -.9, .84); she['root'].location = (.5, -.9, .84); he['root'].rotation_euler = (0, 0, math.pi / 2 - .35); she['root'].rotation_euler = (0, 0, -math.pi / 2 + .35); [smile(D, .08, .045) for D in (he, she)]; light('AREA', (-1, -4, 2.6), 170, '#ffd9b8', 2, None, (0, -.9, 1.3)); H = hearts(26, ((-1.4, -.9), (1.4, -.2)), 6, (.05, .15))
     def u(t): rise(H, t, .7, 2.6, .7); blink(she, .85); blink(he, .85 if t > T * .3 else 0); k = ease(t / T); look((mix(.7, -.2, k), mix(-4.6, -4.0, k), mix(.9, 1.25, k)), (0, -.5, mix(1.7, 1.6, k)), 27, .04)
-    return u, 2
+    return u, 1
 
 def b07(T):   # きついところ：みるみるふえる
     paris('day', tower=(-9, 88)); XS = (-6, -4, -2, 0, 2, 4, 6, 8, 10); rail(XS, n=0); G = []
