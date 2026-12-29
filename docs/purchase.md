@@ -30,9 +30,10 @@
 5. 作ったアイテムの画面で：
    - **Availability**：すべての国。
    - **Price Schedule**：基準の国は **United States**、値段を **$5.99** にします（日本は ¥1,000。ほかの国の値段は Apple が自動でつけます）。
-   - **App Store Localization**：**Japanese** と **English (U.S.)** を足します。
+   - **App Store Localization**：**Japanese**・**English (U.S.)**・**Korean** を足します（表示名は 30 文字、説明は 45 文字まで）。
      - 日本語：表示名 `写真の上限を外す`、説明 `ふたりで5,000枚まで写真を置けます（買い切り）`
-     - 英語：表示名 `Remove photo limit`、説明 `Keep up to 5,000 photos together (one-time purchase)`
+     - 英語：表示名 `Remove photo limit`、説明 `Up to 5,000 photos for the two of you`
+     - 韓国語：表示名 `사진 한도 해제`、説明 `둘이 합쳐 사진 5,000장까지(한 번만 결제)`
    - **Family Sharing**：**オフのまま**にします（一度オンにすると戻せません。家族共有の購入は、サーバーが受けつけません）。
    - **Review Information**：審査用のスクリーンショット（設定の「写真の枚数」の欄が写ったもの。TestFlight で撮れます）と、メモ `Removes the 100-photo limit for the couple (up to 5,000 photos). Settings → Photos → Remove the limit.` を入れます。
 6. 状態が **Ready to Submit** になれば、TestFlight で買えます。**はじめての課金のアイテムは、アプリの版と一緒に審査に出します**（Phase 6。版の画面の **In-App Purchases and Subscriptions** で、このアイテムをえらんでから審査に出す）。
