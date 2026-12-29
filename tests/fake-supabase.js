@@ -21,7 +21,7 @@ const seed = JSON.parse(JSON.stringify(window.__seed));
 const db = window.__fake = {
   offline: false,
   session: null,
-  tables: { couples: [], couple_members: [], invites: [], ...seed },
+  tables: { couples: [], couple_members: [], invites: [], announcements: [], ...seed },
   channels: [],
   uploads: [],   // 送れた写真の名前（アプリの代役のテストで見る）
   devices: {},     // 通知の宛先（notify.sql の device_tokens）
@@ -86,6 +86,7 @@ function visible(table, r) {
   if (table === 'entries') return r.couple_id === c && (r.section !== 'secret' || r.author === me());
   if (table === 'comments') return r.couple_id === c;
   if (table === 'moods') return r.couple_id === c && (r.user_id === me() || r.shared);
+  if (table === 'announcements') return !!me() && r.published && Date.parse(r.starts_at) <= Date.now() && (!r.ends_at || Date.parse(r.ends_at) > Date.now());
   return true;
 }
 // 本物の表の欄（run.mjs がマイグレーションから読んで渡す）。ない欄・空にできない欄を空で送ると、本物と同じように止まる

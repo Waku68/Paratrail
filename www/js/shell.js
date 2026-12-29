@@ -13,6 +13,7 @@ import { setupStore } from './quota.js';
 import { notifyRefresh, notifySignedOut } from './push.js';
 import { loadInbox } from './inbox.js';
 import { widgetSoon, widgetClear } from './widget.js';
+import { checkAnnouncements, forgetAnnouncements } from './announce.js';
 import { hideSplash } from './splash.js';
 
 const app = document.getElementById('app');
@@ -197,6 +198,7 @@ const LOG_HASH = '#/more/settings/log';
 function loggedOut() {
   shown = null;
   widgetClear();
+  forgetAnnouncements();
   app.replaceChildren(location.hash === LOG_HASH && pages.deep?.['settings/log']
     ? pages.deep['settings/log']({ href: '#/', label: T('shell.backToLogin') })
     : loginPage());
@@ -263,6 +265,16 @@ function setupWidget() {
   widgetReady = true;
   onAppState((front) => { if (front) widgetSoon(true); });
 }
+// 運営者からのお知らせ（announce.js）：開いたとき・表に戻ったときに見る
+let announceReady = false;
+function setupAnnounce() {
+  if (store.mode !== 'supabase') return;
+  const look = () => checkAnnouncements(isEditing);
+  look();
+  if (announceReady) return;
+  announceReady = true;
+  onAppState((front) => { if (front) look(); });
+}
 async function start() {
   try {
     if (!store) setStore(await createStore());
@@ -274,6 +286,7 @@ async function start() {
     setupNotify();
     setupInbox();
     setupWidget();
+    setupAnnounce();
   } catch (e) {
     console.warn('start:', e?.message || e);
     // ここでは設定の LOG に行けないので、確かめ用の画面（ログも見られる）へのリンクを置く

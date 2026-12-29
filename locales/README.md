@@ -58,7 +58,7 @@ Claude がする。
 ### 言語を足すとき
 
 - `www/i18n/<言語>.json`（「ふだんは英語」のキーは入れない）、`locales/<言語>.md`、`--record <言語> --all` で `locales/from-ja/<言語>.json`。
-- `www/js/i18n.js` の言語のえらび方（今は `ja` と `en` だけを見ている）と、設定の表示の言語。
+- `www/js/i18n.js` の言語のえらび方（`LANGS`）と、設定の表示の言語。
 - フォントはユーザーが見ながら決める（設計書 §3.7）。
 - iOS の側の文言（`.xcstrings`・`InfoPlist.strings`）と、通知の文（サーバー）も同じ言語の分を用意する。
 

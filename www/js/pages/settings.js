@@ -18,6 +18,7 @@ import { openSheet, closeSheet } from '../sheet.js';
 import { shareFile, appIcon, haptics, haptic, storeKit } from '../native.js';
 import { inviteItem, startCell, startUndo, unpairParts, closedBlock, deleteParts } from './pair.js';
 import { legalLinks } from '../links.js';
+import { announcementList } from '../announce.js';
 import { readQuota, buy, restorePurchase, fmt } from '../quota.js';
 import { PRODUCT } from '../server.js';
 import { startTour } from '../tour.js';
@@ -159,10 +160,12 @@ function settingsPage() {
   // ふたりのまわり（ログインありで、今のふたりがいるとき）と、解除したふたり（30日のあいだ）
   const live = store.mode === 'supabase' && !!data.couple;
   const closed = store.mode === 'supabase' ? closedBlock() : null;
+  const news = announcementList();   // 運営者からのお知らせ（出ているときだけ）
   const invite = live && inviteItem();   // 相手がまだいないとき。見落とさないように、シートに入れずに出しておく
   return h('div', { class: 'settings' }, pageNav(true), pageHead(T('name.settings')),
     coupleCard(live),
     invite && card(T('pair.partner'), invite),
+    news && card(T('announce.list'), row('announce', T('announce.list'), null, null, news)),
     closed && card(T('pair.closedTitle'), item(T('pair.closedTitle'), closed)),
     card(T('scope.thisDevice'),
       tabsItem(),
@@ -359,8 +362,8 @@ function notifyItem() {
 // 言語を変えると画面を描きなおすので、開いているシートも新しい言語の中身に入れかえる
 function langItem() {
   const opt = (v, label) => h('button', { type: 'button', class: `chip${lang === v ? ' on' : ''}`, 'aria-pressed': String(lang === v), onclick: () => { setLang(v); if (store.mode === 'supabase') notifyRefresh(store.user()?.id, store.rpc); draw(); document.querySelector('dialog.lowsheet[open]')?.refresh(); } }, label);
-  return deviceRow('lang', T('settings.language'), sval(lang === 'en' ? T('settings.langEnglish') : T('settings.langJpEn')),
-    h('div', { class: 'chips' }, opt('ja', T('settings.langJpEn')), opt('en', T('settings.langEnglish'))),
+  return deviceRow('lang', T('settings.language'), sval({ ja: T('settings.langJpEn'), ko: T('settings.langKrEn') }[lang] || T('settings.langEnglish')),
+    h('div', { class: 'chips' }, opt('ja', T('settings.langJpEn')), opt('ko', T('settings.langKrEn')), opt('en', T('settings.langEnglish'))),
     h('p', { class: 'muted' }, T('settings.jpEnJapaneseTextEnglish')));
 }
 

@@ -154,7 +154,7 @@ async function newPage(browser, mode, lang, { apple = true, tour = false, locale
     let s = 42; Math.random = () => { s = (s * 1664525 + 1013904223) % 4294967296; return s / 4294967296; };
     if (!sessionStorage.getItem('seeded')) {
       sessionStorage.setItem('seeded', '1');
-      if (lang === 'en') localStorage.setItem('paratrail-lang', 'en');
+      if (lang !== 'ja') localStorage.setItem('paratrail-lang', lang);
       if (mode === 'demo') localStorage.setItem('paratrail-demo', JSON.stringify(demo));
       if (!tour) localStorage.setItem('paratrail-tour', 'done');
     }
@@ -282,7 +282,7 @@ async function demoFlow(browser, lang) {
   await page.locator('.chips .chip').nth(5).click(); await snap('like-filter');
   await page.locator('.head .btn').click(); await snap('like-form');
   await submit(page); await snap('like-form-error', 200);
-  await fillForm(page, { title: 'ラーメン', body: 'しょうゆ', chip: lang === 'en' ? 'Food' : '食べ物' }); await snap('like-form-filled', 1300);
+  await fillForm(page, { title: 'ラーメン', body: 'しょうゆ', chip: { ja: '食べ物', en: 'Food', ko: '음식' }[lang] }); await snap('like-form-filled', 1300);
   await submit(page); await snap('like-added');
   await page.locator('.chips .chip').first().click(); await page.waitForTimeout(200);
   await (await openCard(page, 'ラーメン')).locator('button', { hasText: 'EDIT' }).click(); await snap('like-edit-form');
@@ -297,7 +297,7 @@ async function demoFlow(browser, lang) {
   await go(page, '#/more/gift'); await page.waitForTimeout(300);
   // GIFTS：「もらったもの」をえらんで足す（相手から、と出る）
   await page.locator('.head .btn').click(); await page.waitForTimeout(300);
-  await fillForm(page, { title: 'ペアのマグカップ', chip: lang === 'en' ? 'Received' : 'もらったもの' }); await snap('gift-received-form');
+  await fillForm(page, { title: 'ペアのマグカップ', chip: { ja: 'もらったもの', en: 'Received', ko: '받은 선물' }[lang] }); await snap('gift-received-form');
   await submit(page); await snap('gift-received-added');
   const card = page.locator('.card', { hasText: '腕時計' });
   await page.evaluate(() => document.querySelector('.view')?.scrollIntoView());
@@ -338,11 +338,11 @@ async function demoFlow(browser, lang) {
   {
     const bad = (msg) => errors.push(`[${lang}] ${msg}`);
     const vals = () => page.locator('.srow .sval').allTextContents(), val = (key) => page.locator(`[data-row=${key}] .sval`).textContent();
-    const want = lang === 'en' ? ['PLACES・MOOD', 'ORIGINAL', 'CORK & PINS', 'ALL ENGLISH'] : ['PLACES・MOOD', 'いつもの', 'コルクと画鋲', 'JP + EN'];
+    const want = { ja: ['PLACES・MOOD', 'いつもの', 'コルクと画鋲', 'JP + EN'], en: ['PLACES・MOOD', 'ORIGINAL', 'CORK & PINS', 'ALL ENGLISH'], ko: ['PLACES・MOOD', '기본', '코르크와 압정', 'KR + EN'] }[lang];
     if (JSON.stringify(await vals()) !== JSON.stringify(want) || await page.locator('.lowsheet').count()) bad(`設定の行の値がちがう・初めからシートが開いている（${JSON.stringify(await vals())}）`);
     if (await page.locator('.set-me').textContent() !== 'あお' || await page.locator('.pair-name').textContent() !== 'はる') bad('設定のカードに、ふたりの名前が出ていない');
     await openSet(page, 'board'); await page.locator('.lowsheet .chip').nth(1).click();
-    if (await val('board') !== (lang === 'en' ? 'WHITEBOARD & MAGNETS' : 'ホワイトボードと磁石')) bad(`ボードを変えても、設定の行の値が変わらない（${await val('board')}）`);
+    if (await val('board') !== { ja: 'ホワイトボードと磁石', en: 'WHITEBOARD & MAGNETS', ko: '화이트보드와 자석' }[lang]) bad(`ボードを変えても、設定の行の値が変わらない（${await val('board')}）`);
     await page.locator('.lowsheet .chip').nth(0).click();
     // 閉じる：外側をタップ・持ち手を下へ引く
     await page.mouse.click(195, 40); await page.waitForTimeout(300);
@@ -913,9 +913,8 @@ async function appleFlow(browser) {
 const SITE = 'https://waku68.github.io/Paratrail/';
 async function legalLinks(page, lang, where, check) {
   const got = await page.locator('.legal-links a').evaluateAll((as) => as.map((a) => [a.getAttribute('href'), a.target, a.textContent]));
-  const want = lang === 'ja'
-    ? [['privacy.html', 'プライバシーポリシー'], ['terms.html', '利用規約'], ['support.html#report', '問題を報告']]
-    : [['privacy.html', 'Privacy Policy'], ['terms.html', 'Terms of Use'], ['support.html#report', 'Report a problem']];
+  const names = { ja: ['プライバシーポリシー', '利用規約', '問題を報告'], en: ['Privacy Policy', 'Terms of Use', 'Report a problem'], ko: ['개인정보 처리방침', '이용약관', '문제 신고'] }[lang];
+  const want = ['privacy.html', 'terms.html', 'support.html#report'].map((p, i) => [p, names[i]]);
   check(got.length === 3 && want.every(([p, t], i) => got[i][0] === `${SITE}${lang}/${p}` && got[i][1] === '_blank' && got[i][2] === t),
     `${where} のポリシー・規約・問題を報告のリンクがちがう（${JSON.stringify(got)}）`);
 }
@@ -1685,6 +1684,57 @@ async function dateLaterFlow(browser) {
   await ctx.close();
 }
 
+// 韓国語（ログインあり・代役の Supabase）：最初の画面・設定の全部のシート・確認の窓を見て回る。
+//  横にはみ出さない・日本語の文が残っていない（使う人の書いた中身は、ここでは日本語にしない）・フォントが韓国語用・ポリシーのリンクが ko・ボタンの下に韓国語
+async function koFlow(browser) {
+  const { ctx, page } = await newPage(browser, 'live', 'ko');
+  const snap = snapper(page, 'live-ko');
+  const check = (ok, msg) => { if (!ok) errors.push(`[live-ko] ${msg}`); };
+  const look = async (step, wait = 100) => {
+    await snap(step, wait);
+    const st = await page.evaluate(() => {
+      const box = document.querySelector('dialog.ask[open]') || document.querySelector('dialog[open]') || document.body;
+      const words = [box.innerText, ...[...box.querySelectorAll('[aria-label],[placeholder]')].flatMap((e) => [e.getAttribute('aria-label'), e.getAttribute('placeholder')])].filter(Boolean).join('\n');
+      const cut = [...box.querySelectorAll('button:not(.save-days), .btn, .chip, .srow, label')].filter((e) => e.offsetWidth && getComputedStyle(e).overflowX === 'visible' && e.scrollWidth > e.clientWidth + 2).map((e) => e.textContent.slice(0, 30));
+      return { over: document.documentElement.scrollWidth > window.innerWidth, kana: words.match(/.{0,12}[ぁ-んァ-ヶ].{0,12}/)?.[0], cut };
+    });
+    check(!st.over, `${step} が横にはみ出す`); check(!st.kana, `${step} に日本語が残っている（${st.kana}）`); check(!st.cut.length, `${step} で字がはみ出す（${st.cut.join(' / ')}）`);
+  };
+  const ask = () => page.locator('dialog.ask[open]');
+  await page.goto(BASE); await page.waitForTimeout(600);
+  await legalLinks(page, 'ko', '韓国語のログインの画面', check); await look('login');
+  check(await page.evaluate(() => { const c = getComputedStyle(document.body); return c.wordBreak === 'keep-all' && !c.fontFamily.includes('M PLUS'); }), '韓国語なのに、フォントか折り方が日本語のまま');
+  // はじめての人：名前 → 作る → 招待コード → 1人の設定
+  await signIn(page, 'ko1'); await page.waitForTimeout(1200);
+  await look('welcome-name');
+  await page.locator('.welcome-form input').fill('zqxA'); await page.locator('.welcome-form button[type=submit]').click(); await page.waitForTimeout(800);
+  await look('welcome-choose');
+  check((await page.locator('.welcome-choices .btn-sub').allTextContents()).join() === '둘의 공간 만들기,초대 코드 입력', '最初の画面のボタンの下に、韓国語が出ない');
+  await page.locator('.welcome-choices .btn').first().click(); await page.waitForTimeout(400); await look('welcome-create');
+  await page.locator('.welcome input.month-native').fill('2024-06-28'); await page.waitForTimeout(200);
+  await page.locator('.welcome-go .btn').first().click(); await page.waitForTimeout(1200); await look('welcome-invite');
+  await page.locator('.welcome-go .btn', { hasText: 'START' }).click(); await page.waitForTimeout(1200); await look('home-new', 600);
+  for (const [name, hash] of [['map', '#/map'], ['mood', '#/mood'], ['more', '#/more'], ['like', '#/more/like'], ['values', '#/more/values'], ['anniv', '#/more/anniv'], ['secret', '#/more/secret'], ['log', '#/more/settings/log']]) { await go(page, hash); await look(`new-${name}`, 500); }
+  await go(page, '#/more/settings'); await page.waitForTimeout(500); await look('settings-solo');
+  await legalLinks(page, 'ko', '韓国語の設定', check);
+  await page.locator('button', { hasText: 'LOG OUT' }).click(); await page.waitForTimeout(700);
+  // ふたり：設定のシート・日付をなおす・解除・削除の確認
+  await signIn(page); await page.waitForTimeout(1200);
+  await go(page, '#/more/settings'); await page.waitForTimeout(600); await closeSet(page);
+  for (const key of ['name', 'quota', 'tabs', 'theme', 'board', 'lang', 'backup', 'unpair', 'delete']) { await openSet(page, key); await look(`sheet-${key}`); }
+  await closeSet(page);
+  await page.locator('.pair-date').click(); await page.waitForTimeout(400);
+  await page.locator('dialog.pair-sheet[open] input.month-native').fill('2024-07-01'); await page.waitForTimeout(200);
+  await page.locator('dialog.pair-sheet[open] button[type=submit]').click(); await page.waitForTimeout(400); await look('date-ask');
+  await ask().locator('.btn').first().click(); await page.waitForTimeout(1200);
+  await openSet(page, 'unpair'); await page.locator('.lowsheet .btn.danger').click(); await page.waitForTimeout(300); await look('unpair-ask');
+  check((await ask().locator('.btn-sub').allTextContents()).join() === '페어 해제하기,취소', '解除の確認のボタンの下に、韓国語が出ない');
+  await ask().locator('.btn').first().click(); await page.waitForTimeout(1800); await look('welcome-closed');
+  check((await page.locator('.welcome-closed').textContent().catch(() => '')).includes('11월 28일에 닫았어요. 12월 28일까지는'), '韓国語の日付の書き方がちがう');
+  await page.locator('.welcome-delete summary').click(); await page.waitForTimeout(200);
+  await page.locator('.welcome-delete .btn.danger').click(); await page.waitForTimeout(300); await look('delete-ask');
+  await ctx.close();
+}
 async function pairEnFlow(browser) {
   const { ctx, page } = await newPage(browser, 'live', 'en');
   const snap = snapper(page, 'live-pair-en');
@@ -1953,7 +2003,7 @@ function fakeCapacitor() {
         };
         S.approve = () => { const t = tx(); S.listeners.forEach((f) => f(t)); return t; };
         return {
-          products: ({ ids }) => later({ products: ids.filter((id) => id === 'com.waku68.paratrail.photos').map((id) => ({ id, displayPrice: '¥980', displayName: 'Photos' })) }),
+          products: ({ ids }) => later({ products: ids.filter((id) => id === 'com.waku68.paratrail.photos').map((id) => ({ id, displayPrice: '¥1,000', displayName: 'Photos' })) }),
           purchase: ({ id, appAccountToken }) => {
             S.calls.push({ id, appAccountToken });
             if (S.mode === 'cancel') return later({ status: 'cancelled' });
@@ -2410,7 +2460,7 @@ async function nativeFlow(browser) {
 // 振動（native.js の haptic。設計書 §3.8）：アプリの代役で、決めたところで決めた型を呼ぶか・設定の OFF で止まるか。
 // ブラウザ（代役なし）では振動の欄を出さない。テストの日（2026-11-28）は、お試しモードの付き合った日（2024-06-28）の月の記念日
 // 写真の上限と買い切り（設計書 D1）。ao（U1）と haru（U2）のふたり（C1）、アプリの代役で：
-//  設定に 0 / 100 枚 → バックアップから戻すとき、入りきらない写真は先に知らせて写真なしで戻す → 99 枚まで埋めて、100 枚目は置ける → 写真をえらぶ前に「いっぱい」と「上限を外す（¥980）」→ 上限をこえた写真は代役の Supabase が断り、わかる言葉で知らせる
+//  設定に 0 / 100 枚 → バックアップから戻すとき、入りきらない写真は先に知らせて写真なしで戻す → 99 枚まで埋めて、100 枚目は置ける → 写真をえらぶ前に「いっぱい」と「上限を外す（¥1,000）」→ 上限をこえた写真は代役の Supabase が断り、わかる言葉で知らせる
 //  → 買うのをやめた → 買えたのにサーバーに届かない（取引は終えない）→ 前に出たとき送りなおして上限が外れる（取引を終える）→ 相手から見ても 5,000 枚
 //  → 返金で外れる → 復元しても古い取引では戻らない → 承認待ち → 承認されたら（アプリの外の取引）外れる → 相手のアカウントで復元すると「別のアカウントで使われています」
 //  ブラウザ（アプリでない）では買えないと出す
@@ -2463,7 +2513,7 @@ async function notifyFlow(browser) {
   await go(page, '#/more/anniv'); await page.waitForTimeout(400);
   check(!(await page.locator('.anniv-notify').count()), 'オンなのに、記念日の画面に案内が出る');
   // 言語を変えると、送る文の言語も変わる
-  await settings(); await openSet(page, 'lang'); await page.locator('.lowsheet .chip').last().click(); await page.waitForTimeout(500);
+  await settings(); await openSet(page, 'lang'); await page.locator('.lowsheet .chip', { hasText: 'ALL ENGLISH' }).click(); await page.waitForTimeout(500);
   s = await S(); check(s.devices[T1]?.lang === 'en', `言語を変えても、あずけた言語が変わらない（${JSON.stringify(s.devices)}）`);
   // 開きなおすと、あずけなおす（代役のサーバーは空に、サインインもなしにもどる）。表に戻っただけで変わりがなければ、送りなおさない
   await page.reload(); await page.waitForTimeout(900); await signIn(page); await page.waitForTimeout(1200);
@@ -2523,7 +2573,7 @@ async function quotaFlow(browser) {
   await settings();
   let c = await card();
   check(await page.locator('.quota-count').textContent() === '0 / 100' && c.includes('0 / 100 枚') && c.includes('100 枚まで無料'), `はじめの写真の枚数がちがう（${c.slice(0, 80)}）`);
-  check(await page.locator('.quota-btns .btn').textContent() === '上限を外す（¥980）' && await page.locator('.quota-btns .link').textContent() === '購入を復元', '上限を外す（値段つき）・購入を復元のボタンがない');
+  check(await page.locator('.quota-btns .btn').textContent() === '上限を外す（¥1,000）' && await page.locator('.quota-btns .link').textContent() === '購入を復元', '上限を外す（値段つき）・購入を復元のボタンがない');
   await snap('settings-free', 200);
   // バックアップから戻すとき、写真が上限に入りきらない：先に知らせて、文字は全部戻し、入りきらない写真の記録は写真なしで戻す
   {
@@ -2561,7 +2611,7 @@ async function quotaFlow(browser) {
   await page.locator('.head .btn').click(); await page.waitForTimeout(400);
   await page.locator('dialog.modal[open] .drop').click(); await page.waitForTimeout(600);
   let a = await askText();
-  check(a.includes('写真がいっぱいです') && a.includes('100 枚まで') && a.includes('文字だけの記録') && a.includes('上限を外す（¥980）'), `いっぱいのお知らせがちがう（${a.slice(0, 120)}）`);
+  check(a.includes('写真がいっぱいです') && a.includes('100 枚まで') && a.includes('文字だけの記録') && a.includes('上限を外す（¥1,000）'), `いっぱいのお知らせがちがう（${a.slice(0, 120)}）`);
   await snap('full-ask', 200);
   await asked().locator('.btn.ghost').click(); await page.waitForTimeout(300);
   await page.locator('dialog.modal[open] .x').click().catch(() => {}); await page.waitForTimeout(300);
@@ -2837,6 +2887,76 @@ async function tourLiveFlow(browser) {
   await ctx.close();
 }
 
+// 運営者からのお知らせ（www/js/announce.js）：一度だけ出る・閉じた印は端末に残る・古い順に1つずつ・設定からもう一度読める。
+// 書きかけ・ほかの窓・ツアーのあいだは出ない。書きかけのお知らせ・期間の外・お試しモードでは出ない
+async function announceFlow(browser) {
+  const check = (ok, msg) => { if (!ok) errors.push(`[announce] ${msg}`); };
+  const row = (n, o = {}) => ({ id: `aaaaaaaa-0000-4000-8000-00000000000${n}`, published: true, starts_at: `2026-11-2${n}T00:00:00.000Z`, ends_at: null,
+    title_ja: `zqx題${n}`, body_ja: `zqx文${n}\nhttps://example.com/zqx${n}`, title_en: `zqxTitle${n}`, body_en: `zqxBody${n}`, title_ko: '', body_ko: '', ...o });
+  const ROWS = [row(2), row(1), row(3, { published: false }), row(4, { starts_at: '2026-12-20T00:00:00.000Z' }), row(5, { ends_at: '2026-11-26T00:00:00.000Z' })];
+  const put = (page, rows) => page.addInitScript((rows) => { window.__seed.announcements = rows; }, rows);
+  const pop = (page) => page.locator('dialog.ask[open]');
+  const title = async (page) => (await pop(page).count() ? pop(page).locator('.ask-title').textContent() : null);
+  const ok = async (page) => { await pop(page).locator('.btn').click(); await page.waitForTimeout(500); };
+  {
+    const { ctx, page } = await newPage(browser, 'live', 'ja');
+    await put(page, ROWS);
+    const snap = snapper(page, 'announce');
+    await page.goto(BASE); await page.waitForTimeout(1200);
+    check(!(await pop(page).count()), 'ログインの前に出た');
+    await signIn(page); await page.waitForSelector('.tabbar', { timeout: 8000 }); await page.waitForTimeout(2600);
+    check(await title(page) === 'zqx題1', `はじめに、いちばん古いお知らせが出ない（${await title(page)}）`);
+    check((await pop(page).locator('.ask-kicker').textContent()).includes('運営者') && await pop(page).locator('.ask-text a').getAttribute('href') === 'https://example.com/zqx1', '運営者からの印・リンクがない');
+    await snap('first', 100);
+    await page.mouse.click(195, 20); await page.waitForTimeout(400); check(await title(page) === 'zqx題1', '窓の外側をタップしたら、お知らせが閉じた');
+    await ok(page); check(await title(page) === 'zqx題2', `つづけて、次のお知らせが出ない（${await title(page)}）`);
+    await ok(page); await page.waitForTimeout(2300);
+    check(!(await pop(page).count()), `書きかけ・期間の外のお知らせが出た（${await title(page)}）`);
+    // 設定からもう一度読める（出ているものだけ・新しい順）
+    await go(page, '#/more/settings'); await page.waitForTimeout(500); await openSet(page, 'announce');
+    check((await page.locator('.announce-item h3').allTextContents()).join() === 'zqx題2,zqx題1', '設定のお知らせの一覧がちがう');
+    await snap('settings', 100); await closeSet(page);
+    // 開きなおしても、もう出ない
+    await page.reload(); await page.waitForTimeout(1200); await signIn(page); await page.waitForSelector('.tabbar', { timeout: 8000 }); await page.waitForTimeout(2600);
+    check(!(await pop(page).count()), `一度見たお知らせが、また出た（${await title(page)}）`);
+    await ctx.close();
+  }
+  {   // 英語・長い文：窓が画面に入りきる。開いたあとに出したお知らせも、表に戻ったときに読む。シートが開いているあいだは待つ
+    const { ctx, page } = await newPage(browser, 'live', 'en');
+    await page.goto(BASE); await page.waitForTimeout(1200); await signIn(page); await page.waitForSelector('.tabbar', { timeout: 8000 });
+    await go(page, '#/more/settings'); await page.waitForTimeout(500); await openSet(page, 'lang');
+    const front = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await page.evaluate((r) => window.__fake.tables.announcements.push(r), row(1, { body_en: 'zqx long line of text for the notice. '.repeat(90) }));
+    await front(); await page.waitForTimeout(400);
+    check(await page.evaluate(async () => (await import('/js/announce.js')).announcementList()) === null, '10 分たたないのに、また読んだ');
+    await page.clock.setFixedTime(new Date('2026-11-28T10:11:00+09:00')); await front(); await page.waitForTimeout(400);
+    check(await page.evaluate(async () => (await import('/js/announce.js')).announcementList()?.length) === 1, '表に戻っても、お知らせを読みなおさない');
+    check(await page.locator('.lowsheet[open]').count() && !(await pop(page).count()), 'シートの上にお知らせが出た');
+    await closeSet(page); await page.waitForTimeout(2600);
+    check(await title(page) === 'zqxTitle1', `シートを閉じても出ない（${await title(page)}）`);
+    const fit = await page.evaluate(() => { const c = document.querySelector('.ask-card').getBoundingClientRect(), b = document.querySelector('.ask-card .btn').getBoundingClientRect(), t = document.querySelector('.ask-text'); return { in: c.top >= 0 && c.bottom <= innerHeight && b.bottom <= c.bottom, scroll: t.scrollHeight > t.clientHeight }; });
+    check(fit.in && fit.scroll, `長い文で、窓が画面に入りきらない（${JSON.stringify(fit)}）`);
+    await snapper(page, 'announce-en')('long', 100);
+    await ctx.close();
+  }
+  {   // ツアーが先。読めないときは、だまって次の機会に
+    const { ctx, page } = await newPage(browser, 'live', 'ja', { tour: true });
+    await put(page, [row(1)]);
+    await page.goto(BASE); await page.waitForTimeout(1200); await signIn(page); await page.waitForSelector('.tour', { timeout: 8000 }); await page.waitForTimeout(2600);
+    check(!(await pop(page).count()), 'ツアーの上にお知らせが出た');
+    await page.locator('.tour .link').click(); await page.waitForTimeout(2600);
+    check(await title(page) === 'zqx題1', 'ツアーのあとに、お知らせが出ない');
+    await ctx.close();
+  }
+  {
+    const { ctx, page } = await newPage(browser, 'demo', 'ja');
+    await put(page, [row(1)]);
+    await page.goto(BASE); await page.waitForTimeout(3500); check(!(await pop(page).count()), 'お試しモードで出た');
+    await go(page, '#/more/settings'); await page.waitForTimeout(400); check(!(await page.locator('[data-row=announce]').count()), 'お知らせがないのに、設定に行が出た');
+    await ctx.close();
+  }
+}
+
 // 画面に出すエラーの文（js/errors.js）と、上の行のロゴの位置。ログインあり
 //  ・サーバーやブラウザの英語の原文は画面に出さない（ログには残す）。自分で書いた文（said）はそのまま出す
 //  ・ロゴは、左の「戻る」があってもなくても画面のまんなか
@@ -2934,7 +3054,7 @@ async function widgetFlow(browser) {
   await closeSet(page); await page.locator('dialog.viewer .x').click(); await page.waitForTimeout(300);
   // 設定の行（置き方）と、英語
   await go(page, '#/more/settings'); await page.waitForTimeout(400); await openSet(page, 'widget'); await snap('settings', 200);
-  await openSet(page, 'lang'); await page.locator('.lowsheet .chip').nth(1).click(); await closeSet(page); await settle();
+  await openSet(page, 'lang'); await page.locator('.lowsheet .chip', { hasText: 'ALL ENGLISH' }).click(); await closeSet(page); await settle();
   s = (await W()).summary; check(s.days['2026-11-29'].left === 'in 25 days' && s.days['2026-11-29'].next === 'クリスマス', `英語にしても、文が変わらない（${JSON.stringify(s.days['2026-11-29'])}）`);
   // 写真を置けなくても、日数は出る。次のときにもう一度ためす
   await page.evaluate(() => { const w = window.__native.widgets; w.fail = true; w.files = {}; }); await page.evaluate(() => { const e = window.__fake.tables.entries.find((x) => x.title === '手編みのマフラー'); e.title = 'zqxマフラー'; });
@@ -3058,7 +3178,7 @@ async function licenseFlow(browser, lang) {
 }
 async function deviceFlow(browser) {
   const check = (ok, msg) => { if (!ok) errors.push(`[device] ${msg}`); };
-  for (const [locale, saved, want] of [['ja-JP', '', 'ja'], ['en-US', '', 'en'], ['fr-FR', '', 'en'], ['en-US', 'ja', 'ja']]) {
+  for (const [locale, saved, want] of [['ja-JP', '', 'ja'], ['en-US', '', 'en'], ['ko-KR', '', 'ko'], ['fr-FR', '', 'en'], ['en-US', 'ja', 'ja']]) {
     const { ctx, page } = await newPage(browser, 'demo', 'ja', { locale, zone: 'America/New_York' });
     if (saved) await page.addInitScript((v) => localStorage.setItem('paratrail-lang', v), saved);
     await page.goto(BASE); await page.waitForTimeout(700);
@@ -3558,11 +3678,11 @@ async function corkFlow(browser) {
 const browser = await chromium.launch({ executablePath: CHROME, headless: true, args: process.env.MAPKIT_TOKEN ? ['--enable-unsafe-swiftshader'] : [] });
 let closed = true;
 try {
-  const only = process.env.ONLY || 'ja,en,live,native,boot';   // map：地図だけ。本物の Apple の地図でも流せる（realMapFlow）
+  const only = process.env.ONLY || 'ja,en,ko,live,native,boot';   // map：地図だけ。本物の Apple の地図でも流せる（realMapFlow）
   // FLOWS=pairFlow,welcomeFlow：名前の流れだけ（ONLY のなかで）。わざと壊したコードで1つだけ流すときに
   const FLOWS = process.env.FLOWS?.split(',');
   const pick = (group, name, fn) => only.includes(group) && (!FLOWS || FLOWS.includes(name)) && fn;
-  for (const f of [pick('ja', 'demoFlow', () => demoFlow(browser, 'ja')), pick('en', 'demoFlow', () => demoFlow(browser, 'en')),
+  for (const f of [pick('ja', 'demoFlow', () => demoFlow(browser, 'ja')), pick('en', 'demoFlow', () => demoFlow(browser, 'en')), pick('ko', 'demoFlow', () => demoFlow(browser, 'ko')), pick('ko', 'koFlow', () => koFlow(browser)),
     pick('live', 'liveFlow', () => liveFlow(browser)), pick('live', 'coupleFlow', () => coupleFlow(browser)), pick('live', 'liveLogFlow', () => liveLogFlow(browser)),
     pick('live', 'appleFlow', () => appleFlow(browser)), pick('live', 'welcomeFlow', () => welcomeFlow(browser)), pick('live', 'welcomeEnFlow', () => welcomeEnFlow(browser)), pick('live', 'reviewFlow', () => reviewFlow(browser)),
     pick('live', 'pairFlow', () => pairFlow(browser)), pick('live', 'pairEnFlow', () => pairEnFlow(browser)), pick('live', 'dateLaterFlow', () => dateLaterFlow(browser)), pick('boot', 'bootFlow', () => bootFlow(browser)),
@@ -3570,7 +3690,7 @@ try {
     pick('ja', 'corkFlow', () => corkFlow(browser)), pick('native', 'hapticsFlow', () => hapticsFlow(browser)), pick('native', 'quotaFlow', () => quotaFlow(browser)), pick('native', 'inboxFlow', () => inboxFlow(browser)), pick('native', 'widgetFlow', () => widgetFlow(browser)), pick('native', 'notifyFlow', () => notifyFlow(browser)), pick('native', 'tabsFlow', () => tabsFlow(browser)),
     pick('ja', 'creditFlow', () => creditFlow(browser, 'ja')), pick('en', 'creditFlow', () => creditFlow(browser, 'en')),
     pick('ja', 'tourFlow', () => tourFlow(browser, 'ja')), pick('en', 'tourFlow', () => tourFlow(browser, 'en')), pick('live', 'tourLiveFlow', () => tourLiveFlow(browser)),
-    pick('live', 'errorTextFlow', () => errorTextFlow(browser)), pick('live', 'cardsFlow', () => cardsFlow(browser)), pick('live', 'heroFlow', () => heroFlow(browser, 'ja')), pick('live', 'heroFlow', () => heroFlow(browser, 'en')),
+    pick('live', 'errorTextFlow', () => errorTextFlow(browser)), pick('live', 'announceFlow', () => announceFlow(browser)), pick('live', 'cardsFlow', () => cardsFlow(browser)), pick('live', 'heroFlow', () => heroFlow(browser, 'ja')), pick('live', 'heroFlow', () => heroFlow(browser, 'en')),
     pick('map', 'realMapFlow', () => realMapFlow(browser)), pick('ja', 'licenseFlow', () => licenseFlow(browser, 'ja')), pick('en', 'licenseFlow', () => licenseFlow(browser, 'en')),
     pick('en', 'deviceFlow', () => deviceFlow(browser)),
     pick('live', 'songFlow', () => songFlow(browser)),

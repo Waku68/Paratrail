@@ -69,6 +69,13 @@ export async function readCouple(sb) {
   return res.data?.[0] ?? null;
 }
 
+// 運営者からのお知らせ（announcements.sql）。決まりで、公開していて今が出す期間のものだけが返ってくる。新しい順
+export async function readAnnouncements(sb) {
+  const res = await sb.from('announcements').select('*');
+  if (res.error) throw Object.assign(new Error(res.error.message), { code: res.error.code, status: res.status });
+  return (res.data || []).sort((a, b) => Date.parse(b.starts_at) - Date.parse(a.starts_at));
+}
+
 // 写真の置き場所：<ふたり>/<ユーザー>/<ランダム>.jpg。自分だけの写真（secret）は、記録に頭の secret/ をつけて覚える。
 // 審査用のふたり（設計書 §5.3）のサンプルの写真だけは photos の review/…（読むだけ。だれのフォルダでもないので、消しにいかない）
 export const SECRET = 'secret/';

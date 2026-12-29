@@ -48,7 +48,7 @@ let H = 1920;
 // 画面の縦横の比率（16:9 より細長くはしない・2.4 倍まで）。中身は iPhone の 1080×2340 で並べて、ちがう比率ならそれに合わせて縮める
 const screenH = () => { const s = window.screen || {}; const r = Math.max(s.width || 0, s.height || 0) / (Math.min(s.width || 0, s.height || 0) || 1); return Math.round(W * Math.min(2.4, Math.max(16 / 9, r || 16 / 9))); };
 const EN = (px) => `400 ${px}px Anton, "M PLUS 1p", sans-serif`;
-const JA = (px) => `800 ${px}px "M PLUS 1p", sans-serif`;
+const JA = (px) => `800 ${px}px ${getComputedStyle(document.documentElement).getPropertyValue('--jp')}`;   // 言語ごとのフォント（style.css）
 const rgba = (hex, a) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)); return `rgba(${r},${g},${b},${a})`; };
 const spacing = (ctx, px) => { if ('letterSpacing' in ctx) ctx.letterSpacing = `${px}px`; };
 const heroPhoto = (k) => data.entries.filter((e) => e.section === 'hero' && e.category === k).sort(byCreated).pop()?.photo;

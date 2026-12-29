@@ -10,6 +10,8 @@
   --jp: 'M PLUS 1p', sans-serif;
   --en: 'Anton', 'M PLUS 1p', sans-serif;
 }
+/* 韓国語：M PLUS 1p には韓国語の字がないので、端末のフォントで出す（ユーザーが見くらべて決めた。設計書 §3.7）。語の途中では折らない */
+:root:lang(ko) { --jp: 'Apple SD Gothic Neo', sans-serif; --en: 'Anton', 'Apple SD Gothic Neo', sans-serif; word-break: keep-all; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html { background: var(--pink); }
 body {
@@ -773,9 +775,12 @@ dialog.ask::backdrop { background: rgb(var(--navy-rgb) / .45); animation: fade .
 dialog.ask.closing { animation: askIn .15s ease-in reverse forwards; }
 dialog.ask.closing::backdrop { animation: fade .15s ease reverse forwards; }
 @keyframes askIn { from { opacity: 0; transform: translateY(8px) scale(.92); } }
-.ask-card { background: var(--paper); color: var(--navy); border: 1.5px solid var(--navy); border-radius: 18px; box-shadow: 6px 6px 0 var(--pink-d); padding: 22px 20px 18px; font-family: var(--jp); }
+.ask-card { background: var(--paper); color: var(--navy); border: 1.5px solid var(--navy); border-radius: 18px; box-shadow: 6px 6px 0 var(--pink-d); padding: 22px 20px 18px; font-family: var(--jp);
+  display: flex; flex-direction: column; box-sizing: border-box; max-height: calc(100vh - 120px); }   /* 長い文（運営者からのお知らせ）は、文だけスクロールする */
+.ask-kicker { align-self: flex-start; margin: 0 0 8px; padding: 2px 9px; border-radius: 99px; background: var(--navy); color: var(--paper); font-size: 11px; font-weight: 800; line-height: 1.6; }
 .ask-title { margin: 0; font-size: 17px; font-weight: 800; line-height: 1.5; }
-.ask-text { margin: 6px 0 0; font-size: 13px; line-height: 1.6; opacity: .8; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ask-text a, .announce-text a { color: inherit; }
+.ask-text { min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: 6px 0 0; font-size: 13px; line-height: 1.6; opacity: .8; white-space: pre-wrap; overflow-wrap: anywhere; }
 .ask-btns { display: flex; flex-direction: column; gap: 8px; margin-top: 18px; }
 .ask-btns .btn { width: 100%; min-height: 48px; border-radius: 10px; letter-spacing: .06em; }
 .ask-btns .btn.danger { background: #8E1230; border-color: #8E1230; color: #fff; }
@@ -1017,6 +1022,12 @@ dialog.lowsheet::backdrop { background: rgb(var(--navy-rgb) / .4); }
 .low-body .muted { margin: 12px 0; line-height: 1.7; }
 .low-body > .muted:first-child { margin-top: 0; }
 .low-body .muted:last-child { margin-bottom: 0; }
+/* 設定の「お知らせ」：出ているお知らせの一覧 */
+.announce-item { padding: 14px 0; border-top: 1px solid rgb(var(--navy-rgb) / .18); }
+.announce-item:first-child { padding-top: 4px; border-top: 0; }
+.announce-item h3 { margin: 2px 0 0; font-size: 16px; font-weight: 800; line-height: 1.5; overflow-wrap: anywhere; }
+.announce-date { margin: 0; font-size: 12px; font-weight: 700; opacity: .7; }
+.announce-text { margin: 6px 0 0; font-size: 14px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
 .sitem .btn:has(.btn-sub), .low-body .btn:has(.btn-sub) { padding-top: 6px; padding-bottom: 6px; }
 .name-form { flex-wrap: nowrap; }
 .picks { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 9px; padding: 5px; }

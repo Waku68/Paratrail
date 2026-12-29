@@ -1,5 +1,5 @@
 // ひとつの記録（場所・好きなもの・贈りもの など）の欄の決まり、カード、詳細、足す・なおす・消す。
-import { h, svgIcon } from './dom.js';
+import { h, svgIcon, linkText } from './dom.js';
 import { T, Tn } from './i18n.js';
 import { dots, today } from './dates.js';
 import { store, data, me, nameOf, byCreated } from './state.js';
@@ -78,8 +78,6 @@ function creditLine(e) {
   return h('p', { class: 'pcredit' }, c.by ? Tn('entries.photoBy', { by: String(c.by), license, from }) : Tn('entries.photoNoAuthor', { license, from }),
     c.edited && T('entries.photoEdited'));
 }
-// メモの中のリンク（受け取ったページなど）を押せるようにする。字はそのまま。リンクの後ろの句読点は入れない
-const linkText = (text) => text.split(/(https?:\/\/[A-Za-z0-9\-._~:/?#[\]@!$&'()*+,;=%]*[A-Za-z0-9\-_~/#=&%+])/).map((s, i) => (i % 2 ? h('a', { href: s, target: '_blank', rel: 'noopener' }, s) : s));
 function talk(e, fresh = new Set()) {
   const list = data.comments.filter((c) => c.entry_id === e.id).sort(byCreated);
   const anyNew = list.some((c) => fresh.has(`c:${c.id}`));
