@@ -15,7 +15,7 @@
 
   集めるデータ（NSPrivacyCollectedDataTypes）は設計書 §9.1 の「プライバシーの表示」に合わせる：
   名前・ユーザー ID・写真・そのほかの内容（記録・ひとこと）・位置（記録した場所の座標。念のため）・気分（D2。念のため健康）・
-  通知の宛先（記念日の通知をオンにした人だけ。デバイス ID）・購入（写真の上限を外す買い切り。購入履歴）。
+  訳がおかしいところの知らせ（送った人だけ。カスタマーサポート）・通知の宛先（記念日の通知をオンにした人だけ。デバイス ID）・購入（写真の上限を外す買い切り。購入履歴）。
   どれもアカウントにつながり（Linked）、追跡には使わず、目的はアプリの機能だけ。
   App Store Connect の「App のプライバシー」は、これとは別に手で入れる（ここと同じにする）。
 -->
@@ -85,6 +85,18 @@
 		<dict>
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypeOtherUserContent</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeCustomerSupport</string>
 			<key>NSPrivacyCollectedDataTypeLinked</key>
 			<true/>
 			<key>NSPrivacyCollectedDataTypeTracking</key>

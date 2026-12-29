@@ -859,5 +859,14 @@
   },
   "widget.next": "{what}",
   "widget.left": "in {days}",
-  "widget.today": "Today"
+  "widget.today": "Today",
+  "report.title": "Report a translation problem",
+  "report.lead": "Tell us which text looks wrong and, if you like, how you'd fix it. Only the app's operator reads this, and can't reply. Please leave out names and anything from your entries.",
+  "report.wrong": "Text that looks wrong",
+  "report.better": "How you'd fix it (optional)",
+  "report.also": "Your display language, the app version, and the names of the screens you just had open are sent too.",
+  "report.thanks": "Sent. Thank you!",
+  "report.tooMany": "Thanks for sending so many! That's the limit for today. Please send more tomorrow.",
+  "report.demo": "You can't send this in demo mode. Please email us from the support page instead.",
+  "report.send": "SEND"
 }

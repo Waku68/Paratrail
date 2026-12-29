@@ -583,5 +583,13 @@
   "widget.say": "함께한 지 {n}일",
   "widget.next": "{what}까지",
   "widget.left": "{days} 남음",
-  "widget.today": "오늘"
+  "widget.today": "오늘",
+  "report.title": "어색한 번역 알리기",
+  "report.lead": "어색한 문장과, 괜찮다면 어떻게 고치면 좋을지 알려 주세요. 운영자만 읽고, 답장은 드리지 못해요. 이름이나 기록 내용은 쓰지 말아 주세요.",
+  "report.wrong": "어색한 문장",
+  "report.better": "이렇게 고치면 좋겠어요(안 써도 돼요)",
+  "report.also": "표시 언어, 앱 버전, 방금 열었던 화면의 이름도 함께 보내요.",
+  "report.thanks": "보냈어요. 고마워요",
+  "report.tooMany": "많이 보내 주셔서 고마워요. 오늘은 더 보낼 수 없으니 내일 다시 보내 주세요.",
+  "report.demo": "체험 모드에서는 여기서 보낼 수 없어요. 지원 페이지에서 이메일로 알려 주세요."
 }

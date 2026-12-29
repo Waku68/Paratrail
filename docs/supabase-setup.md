@@ -383,7 +383,7 @@ Apple の審査の人が「ふたり」の画面を見られるようにする�
 - コードの値・サンプルの中身・相手の ID は Supabase の中にだけ置きます。**リポジトリにも Claude にも渡さないでください。** コードは App Store Connect の審査メモにだけ書きます（下書きは `docs/app-store-connect.md`）。
 - 下の SQL は、**SQL Editor** で実行します。どの関数も、アプリからは呼べません。
 
-**13-0. データベースの変更を流す。** `git pull` してから、先に `--dry-run` で `20261227120000_review.sql` だけが出るのを見ます（関数の出しなおしは要りません）。
+**13-0. データベースの変更を流す。** `git pull` してから、先に `--dry-run` で、まだ流していないファイルだけが出るのを見ます（関数の出しなおしは要りません）。
 
 ```powershell
 npx supabase@3.5.0 db push --remote --dry-run
@@ -483,6 +483,30 @@ npx supabase@3.5.0 db push --remote
 - **公開している版を使っている全員に出ます。** 試すときは、公開の前に、TestFlight の自分の端末で見てください。
 - 出したあとで文を直しても、もう見た人には出ません（設定の「運営者からのお知らせ」では、新しい文が読めます）。もう一度出したいときは、行を新しく足します。
 - やめるときは `published` を `false` にするか、`ends_at` を入れます。
+
+## 15. 「訳がおかしい」の知らせ
+
+設定のいちばん下の「訳がおかしいところを知らせる」から届いたものを読みます（設計書 §3.7）。しくみは `20261229120000_translation_reports.sql` です。
+
+**15-0. データベースの変更を流す（1回だけ）。** `git pull` してから、先に `--dry-run` で、まだ流していないファイルだけが出るのを見ます（関数の出しなおしは要りません）。**このデータベースの変更を流してから**、新しいビルドを TestFlight に上げます（流す前のアプリからは送れず、「もう一度ためしてください」と出ます）。
+
+```powershell
+npx supabase@3.5.0 db push --remote --dry-run
+```
+
+```powershell
+npx supabase@3.5.0 db push --remote
+```
+
+**15-1. 読む。** **SQL Editor** で（だれが送ったかは出しません）：
+
+```sql
+select id, created_at at time zone 'Asia/Tokyo' as jst, lang, version, screens, wrong, better
+from public.translation_reports where not done order by created_at;
+```
+
+- 出た行を Claude に渡せば、訳と方針メモを直します（名前や記録の中身が書かれていたら、消してから渡す）。
+- 直したら、その行の `done` を `true` にします（**Table Editor → translation_reports**）。1年たった知らせは、毎日の時計が消します。
 
 ## 公開リポジトリなので気をつけること
 

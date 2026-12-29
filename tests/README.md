@@ -36,6 +36,7 @@ node run.mjs ../www out-new            # 変更後
 - ボードに足したカードは `corkFlow`（`ja` の組。`cork-*`）：動かしたことのあるボードでも、足したカードが前からあるカードに隠れない・前からのカードは動かない・開きなおしても同じ場所
 - 受け取ったもの（共有シート）は `inboxFlow`（`native` の組。`inbox-*`）：代役の `InboxPlugin`（`window.__native.inbox.put(…)` で届く）。帯・一覧・入れる場所ごとに入っている値・保存したら箱から消える・捨てる・読めない写真・貼ったリンク。リンクの読み分けは `scripts/sort-item.test.mjs`。Swift の部品はここでは動かない（ビルドは Check、動きは iPhone で）
 - 韓国語は `ko` の組：`demoFlow`（全部の画面）と `koFlow`（最初の画面・設定のシート・確認の窓。はみ出し・日本語の残り・ポリシーのリンクを見る。`live-ko-*`）
+- 「訳がおかしい」の知らせは `reportFlow`（`live` の組。`report-*`）
 - 運営者からのお知らせは `announceFlow`（`live` の組。`announce-*`）：一度だけ・古い順に1つずつ・書きかけや期間の外は出ない・シートやツアーのあいだは待つ・長い文でも画面に入る・設定から読みなおせる・お試しモードでは出ない
 - ウィジェットに渡すものは `widgetFlow`（`native` の組。`widget-*`）：代役の `WidgetsPlugin`（`window.__native.widgets` の `summary`・`files`）。1日ごとの数字と文・えらぶ写真（Secret と作者の表示が要る写真が入らない）・固定用と「出さない」・写真を置けないとき・サインアウトと解除で消える。ウィジェットそのものの見た目は iPhone で見る（`docs/phase5b.md`）。
 - 記念日の通知のスイッチは `notifyFlow`（`native` の組。`notify-*`）：許可の窓・あずける中身（言語・時間帯）・オフ・サインアウト。通知そのものは `supabase/tests/notify.test.mjs` と `notify-text.test.mjs`
