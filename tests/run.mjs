@@ -2996,7 +2996,7 @@ async function reportFlow(browser) {
   }
   const { ctx, page } = await newPage(browser, 'demo', 'ja');
   await page.goto(BASE); await page.waitForTimeout(2500); await go(page, '#/more/settings'); await page.waitForTimeout(400); await openSet(page, 'report');
-  check(!(await page.locator('.lowsheet textarea').count()) && (await page.locator('.lowsheet a.btn').getAttribute('href')).endsWith('/ja/support.html#report'), 'お試しモードで、サポートのページへのリンクが出ない');
+  check(!(await page.locator('.lowsheet textarea').count()) && (await page.locator('.lowsheet a.link').getAttribute('href')).endsWith('/ja/support.html#report'), 'お試しモードで、サポートのページへのリンクが出ない');
   await snapper(page, 'report-demo')('sheet', 100);
   await ctx.close();
 }

@@ -14,7 +14,7 @@ import { siteUrl } from './links.js';
 const MAX = 500;   // データベースの決まり（translation_reports.sql）と同じ
 export function reportBody() {
   if (store.mode === 'demo') return [h('p', { class: 'muted' }, T('report.demo')),
-    h('a', { class: 'btn ghost', href: siteUrl('support', '#report'), target: '_blank', rel: 'noopener' }, T('legal.report'))];
+    h('a', { class: 'link', href: siteUrl('support', '#report'), target: '_blank', rel: 'noopener' }, T('legal.report'))];
   const wrong = h('textarea', { maxlength: String(MAX), rows: '3' }), better = h('textarea', { maxlength: String(MAX), rows: '3' });
   const err = h('p', { class: 'err', role: 'alert' });
   const btn = h('button', { class: 'btn', type: 'submit' }, T('report.send'));
