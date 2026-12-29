@@ -5,6 +5,7 @@
 形は Our Odyssey の tools/icon（2026-12）の正面の飛行機「E」をそのまま使う（lib.py・flat.py・vwing.py はそこから写したもの）。
 えらんだ案は「thick, wings over + outline」：ピンク→水色のグラデに紺の飛行機、飛行機に白い縁、太い白い枠、翼は枠の上を通る。
 色のテーマごとに、グラデの上の色だけを変える（下の水色はどれも同じ）。
+いまは、いつものアイコン（ORIGINAL）だけ仮で新しい案（nose_svg）。決まったら、ほかの5色とロード画面もそろえる。
 
 書くもの：
   ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon.png          いつもの（ORIGINAL）
@@ -20,7 +21,7 @@ Windows では CHROME に Chrome の場所を入れる（tests と同じ）。
 """
 import sys, os, json, subprocess, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
-from shapely.geometry import box
+from shapely.geometry import box, Point
 from shapely import affinity
 from lib import path_d
 from vwing import vwing3, fitc
@@ -56,6 +57,24 @@ def svg(top):
             f'<path d="{path_d(edge)}" fill="{WHITE}" fill-rule="evenodd"/>'
             f'<path d="{path_d(e)}" fill="{NAVY}" fill-rule="evenodd"/></svg>')
 
+# いつものアイコン（ORIGINAL）だけ、仮で新しい案にしている（2026-12-29、ユーザーが TestFlight で見て決める）。
+# scripts/icon/ideas の 161番「赤」：赤い地に、白い機首の丸・薄い影・紺の窓。形は ideas の nose.py・ball.py と同じ。戻すときは、main() の nose_svg() を svg(top) に
+def nose_svg(back='#E63946', light=WHITE, shade='#F9D9DB', win='#1D3557', k=1.08, sh=(-92, -106)):
+    disc = lambda x, y, r: Point(x, y).buffer(r, quad_segs=96)
+    rnd = lambda g, r: g.buffer(-r).buffer(2 * r).buffer(-r)
+    put = lambda g: affinity.translate(affinity.scale(g, k, k, origin=(0, 0)), 512, 512)
+    # 窓：弓なりの帯を、3本のすき間で4枚に切る
+    band = rnd((disc(0, 20, 330) - affinity.scale(disc(0, 75, 330), 1.12, .8)) & box(-512, -830, 512, -110), 14)
+    for x, a in ((0, 0), (-176, -8), (176, 8)):
+        band = band - affinity.rotate(box(x - 9, -900, x + 9, 300), a, origin=(x, -230))
+    wins = [rnd(p, 8) for p in band.geoms if p.area > 500]
+    ball = put(disc(0, 0, 400)); lit = ball & put(disc(*sh, 400))
+    p = lambda g, c: f'<path d="{path_d(g)}" fill="{c}" fill-rule="evenodd"/>'
+    return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">'
+            f'<rect width="1024" height="1024" fill="{back}"/>'
+            + p(lit | (lit.buffer(3) & ball.buffer(-2)), light) + p(ball - lit, shade)   # 光の側を影の下へ少しもぐらせて、境のすじを消す
+            + ''.join(p(put(w), win) for w in wins) + '</svg>')
+
 CONTENTS = {'images': [{'filename': 'AppIcon.png', 'idiom': 'universal', 'platform': 'ios', 'size': '1024x1024'}],
             'info': {'author': 'xcode', 'version': 1}}
 
@@ -63,7 +82,7 @@ def main():
     tmp = tempfile.mkdtemp(prefix='paratrail-icon-')
     jobs = []
     for tid, top in THEMES:
-        p = os.path.join(tmp, tid + '.svg'); open(p, 'w', encoding='utf-8').write(svg(top))
+        p = os.path.join(tmp, tid + '.svg'); open(p, 'w', encoding='utf-8').write(nose_svg() if tid == 'original' else svg(top))
         jobs.append([p, os.path.join(tmp, tid + '.png')])
     subprocess.run(['node', os.path.join(HERE, 'render.mjs'), json.dumps(jobs)], check=True)
     os.makedirs(THUMBS, exist_ok=True)
