@@ -1,10 +1,10 @@
 // 解説ふうの縦動画（1080×1920・30fps・音あり）。3D のコマ・アプリの画面・字幕・音を重ねて mp4 にする
-// 使い方：README.md。node make.mjs <captain|howmany|traffic> --work=<作業用のフォルダ> [--frames=1,2.5（秒。その場面だけ画像で見る）] [--screens（アプリの画面を撮りなおす）]
+// 使い方：README.md。node make.mjs <captain|howmany|traffic|wife|puffer> --work=<作業用のフォルダ> [--frames=1,2.5（秒。その場面だけ画像で見る）] [--screens（アプリの画面を撮りなおす）]
 import { createServer } from 'node:http'; import { createRequire } from 'node:module'; import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'; import { dirname, extname, join } from 'node:path'; import { fileURLToPath } from 'node:url';
 const { chromium } = createRequire(import.meta.url)('playwright'); const HERE = dirname(fileURLToPath(import.meta.url)), WWW = join(HERE, '../../../www');
 const A = process.argv.slice(2), v = A.find((a) => !a.startsWith('--')), opt = (k) => A.find((a) => a.startsWith(`--${k}=`))?.split('=')[1], WORK = opt('work'); if (!v || !WORK) throw new Error('使い方は README.md');
-const JA = v === 'traffic', PLAN = JA && JSON.parse(readFileSync(join(WORK, 'vo', 'plan.json'), 'utf8')), LEN = JA ? PLAN.len : { captain: 25, howmany: 16 }[v], PAGE = JA ? 'traffic.html' : 'ad.html', CAP = join(WORK, JA ? 'cap-ja' : 'cap'), pad = (n, k) => String(n).padStart(k, '0'); mkdirSync(CAP, { recursive: true });
+const JA = ['traffic', 'wife', 'puffer'].includes(v), PLAN = JA && JSON.parse(readFileSync(join(WORK, 'vo', 'plan.json'), 'utf8')), LEN = JA ? PLAN.len : { captain: 25, howmany: 16 }[v], PAGE = JA ? 'ja.html' : 'ad.html', CAP = join(WORK, JA ? 'cap-ja' : 'cap'), pad = (n, k) => String(n).padStart(k, '0'); mkdirSync(CAP, { recursive: true });
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png', '.woff2': 'font/woff2' };
 const server = createServer((q, r) => { const p = decodeURIComponent(new URL(q.url, 'http://x').pathname); const f = p === `/${PAGE}` ? join(HERE, PAGE) : p === '/words.json' ? (JA ? join(WORK, 'vo', 'plan.json') : join(WORK, 'snd', `${v}.wav.json`)) : p.startsWith('/cap/') ? join(CAP, p.slice(5)) : p.startsWith('/fr/') ? join(WORK, 'up', p.slice(4)) : join(WWW, p);
   if (p.includes('..') || !existsSync(f) || p.endsWith('/')) return r.writeHead(404).end(); r.writeHead(200, { 'content-type': MIME[extname(f)] || 'application/octet-stream' }).end(readFileSync(f)); });
@@ -42,7 +42,7 @@ if (A.includes('--screens') || !existsSync(join(CAP, 'timeline.json'))) await sc
 
 // 3D のコマを仕上げる：1つおきのコマの間を補い、1080×1920 に広げて、光のにじみと細かい粒を足す
 function grade() {
-  const up = join(WORK, 'up'), S = { captain: ['d1', 'd2', 'd3', 'd4', 'd5'], howmany: ['a1', 'a2', 'a3', 'a4', 'a5'], traffic: JA && PLAN.cuts.map((c) => c[2]).filter((k) => k[0] === 's') }[v]; mkdirSync(up, { recursive: true });
+  const up = join(WORK, 'up'), S = { captain: ['d1', 'd2', 'd3', 'd4', 'd5'], howmany: ['a1', 'a2', 'a3', 'a4', 'a5'] }[v] || PLAN.cuts.map((c) => c[2]).filter((k) => k[0] !== 'p'); mkdirSync(up, { recursive: true });
   return Promise.all(S.map((k) => { const fr = readdirSync(join(WORK, 'fr')).filter((f) => f.startsWith(k + '-')).sort(); if (!fr.length || existsSync(join(up, fr.at(-1)))) return; const half = !fr.some((f) => f.endsWith('0001.jpg'));
     const vf = `${half ? 'tpad=stop_mode=clone:stop=2,minterpolate=fps=30:mi_mode=mci:mc_mode=aobmc:vsbmc=1:scd=none,' : ''}scale=1080:1920:flags=lanczos,split[a][b];[b]curves=all='0/0 .55/0 1/1',gblur=sigma=26[g];[a][g]blend=all_mode=screen:all_opacity=.5,unsharp=5:5:.5,noise=alls=5:allf=t`;
     return new Promise((ok, ng) => spawn('ffmpeg', ['-loglevel', 'error', '-y', '-framerate', half ? '15' : '30', '-pattern_type', 'glob', '-i', join(WORK, 'fr', `${k}-*.jpg`), '-filter_complex', vf, '-q:v', '3', '-start_number', '0', join(up, `${k}-%04d.jpg`)], { stdio: 'inherit' }).on('close', (c) => (c ? ng(new Error(k)) : ok()))); })); }

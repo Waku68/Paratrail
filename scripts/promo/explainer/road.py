@@ -18,10 +18,14 @@ def human(skin, hair, shirt, long=False, sit=False, arms='down', pants='#2a2f42'
     D['head'].parent = U; D['head'].location = (0, 0, 1.03); D.update(root=R, up=U)
     lathe([(-.04, (.2, .16), 0), (.05, (.25, .185), 0), (.35, (.27, .19), 0), (.55, (.29, .185), 0), (.66, (.2, .15), 0), (.72, (.09, .09), 0)], c, U, 36, axis='z'); lathe([(.66, .085, 0), (.95, .085, 0)], s, U, 20, axis='z')
     for x in (1, -1):
-        if sit: limb((x * .12, 0, .04), (x * .16, -.46, .06), .1, p, R, .08); limb((x * .16, -.46, .06), (x * .17, -.42, -.36), .08, p, R, .065); ball((x * .17, -.49, -.42), (.075, .15, .06), sh, R, 20)
+        if isinstance(sit, dict): k, f = sit[x]; limb((x * .11, 0, .02), k, .1, p, R, .08); limb(k, f, .08, p, R, .065); d = (Vector(f) - Vector(k)).normalized(); ball(Vector(f) + d * .05, (.08, .09, .1), sh, R, 20)
+        elif sit == 'rig':   # 走る足：もも（hip）とひざ（knee）で曲げる
+            J = empty(R); J.location = (x * .11, 0, .02); limb((0, 0, 0), (0, 0, -.37), .1, p, J, .08); K = empty(J); K.location = (0, 0, -.37); limb((0, 0, 0), (0, 0, -.37), .08, p, K, .065); ball((0, -.06, -.43), (.075, .15, .06), sh, K, 20); D.setdefault('hip', []).append(J); D.setdefault('knee', []).append(K)
+        elif sit: limb((x * .12, 0, .04), (x * .16, -.46, .06), .1, p, R, .08); limb((x * .16, -.46, .06), (x * .17, -.42, -.36), .08, p, R, .065); ball((x * .17, -.49, -.42), (.075, .15, .06), sh, R, 20)
         else: limb((x * .11, 0, .02), (x * .13, 0, -.72), .1, p, R, .07); ball((x * .13, -.06, -.78), (.075, .15, .06), sh, R, 20)
         S = (x * .27, 0, .56)
-        if arms == 'lap': e, h = (x * .36, -.12, .28), (x * .13, -.36, .24)
+        if isinstance(arms, dict): e, h = arms[x]
+        elif arms == 'lap': e, h = (x * .36, -.12, .28), (x * .13, -.36, .24)
         elif arms == 'cross': e, h = (x * .35, -.1, .27), (-x * .12, -.24, .34 + x * .04)
         else: e, h = (x * .34, .02, .28), (x * .3, -.06, .0)
         limb(S, e, .072, c, U, .062); limb(e, h, .06, c, U, .05); ball(h, (.055, .06, .055), s, U, 16)
@@ -288,8 +292,9 @@ def s20(T):   # 覚えていた朝：花束と、うれしい彼女
         k = ease(t / T); look((mix(-.7, .25, k), mix(-3.3, -2.75, k), mix(1.3, 1.5, k)), (0, 0, 1.4), 33, 0)
     return u, 2
 
-if __name__ == '__main__':
-    out, pl, names = sys.argv[1], json.load(open(sys.argv[2])), sys.argv[3]; only = [int(x) for x in sys.argv[4].split(',')] if len(sys.argv) > 4 else None; X = {}
-    cut = {c[2]: c for c in pl['cuts'] if c[2][0] == 's'}
+def main(G):
+    """せりふの時刻（X）と長さに合わせて、頼まれたカットを描く"""
+    out, pl, names = sys.argv[1], json.load(open(sys.argv[2])), sys.argv[3]; only = [int(x) for x in sys.argv[4].split(',')] if len(sys.argv) > 4 else None; cut = {c[2]: c for c in pl['cuts'] if c[2][0] != 'p'}
     for n in (list(cut) if names == 'all' else names.split(',')):
-        a, b, _ = cut[n]; X = {f'{k}{i}': c - a for k, l in pl['lines'].items() for i, c in enumerate(l['c'])}; T = b - a; reset(); u, step = globals()[n](T); shoot(n, math.ceil(T * FPS) + 4, u, out, only, step)
+        a, b, _ = cut[n]; G['X'] = {f'{k}{i}': c - a for k, l in pl['lines'].items() for i, c in enumerate(l['c'])}; T = b - a; reset(); u, step = G[n](T); F = math.ceil(T * FPS) + 4; shoot(n, F, u, out, [round(q * F / 100) for q in only] if only and G.get('PCT') else only, step)
+if __name__ == '__main__': main(globals())

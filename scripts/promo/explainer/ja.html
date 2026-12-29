@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><title>traffic</title>
+<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><title>ja</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=M+PLUS+1p:wght@800;900&display=block">
 <style>
 *{box-sizing:border-box;margin:0}body{width:1080px;height:1920px;overflow:hidden;background:#000;font-family:'M PLUS 1p';position:relative}
@@ -25,8 +25,8 @@ const cache={};async function load(src){if(!cache[src]){const i=new Image();i.sr
 async function set(img,src){if(img.dataset.s===src)return;img.dataset.s=src;img.src=src;await img.decode()}
 window.render=async(f)=>{const t=f/FPS+1e-6,c=P.cuts.find(([a,b])=>t>=a&&t<b)||P.cuts.at(-1),[a,b,n]=c,u=t-a,T=b-a,bg=$('bg'),sp=$('split');let hud='',fx='',st='',stc='transparent',sx=0,sy=0,z=1+.07*hit(u,14),rgb=0,q;
   const shake=(o)=>{sx+=(Math.sin(t*71)+.6*Math.sin(t*113))*o;sy+=(Math.cos(t*83)+.5*Math.sin(t*127))*o;z+=o/700};
-  if(n[0]==='s'){const i=Math.round(u*FPS);await set(bg,`/fr/${n}-${pad(Math.min(NF[n]-1,i))}.jpg`)}
-  bg.style.visibility=n[0]==='s'||n==='p1'?'visible':'hidden';
+  if(n[0]!=='p'){const i=Math.round(u*FPS);await set(bg,`/fr/${n}-${pad(Math.min(NF[n]-1,i))}.jpg`)}
+  bg.style.visibility=n[0]!=='p'||n==='p1'?'visible':'hidden';
   if(n==='s01'){shake(14*hit(Math.abs(u-.2),7))}
   if(n==='s02'){fx=lines(.55*hit(u,9),2)}
   if(n==='s03')hud=tag(u,NAVY,'交通量調査');
@@ -45,19 +45,57 @@ window.render=async(f)=>{const t=f/FPS+1e-6,c=P.cuts.find(([a,b])=>t>=a&&t<b)||P
   if(n==='s17'){const v=(u%.52);shake(30*hit(v,8));fx=vig('#6a0010',.7)}
   if(n==='s18'){const v=((u/BOW+.5)%1)*BOW;shake(17*hit(v,14));if(v<.12&&u>.1)rgb=9;hud=`<div class="cnt"><span>頭を下げた<br>回数</span>${digits(pad(1+Math.floor(u/BOW+.5)))}</div>`}
   if(n==='s19')hud=`<div class="cnt"><span>頭を下げた<br>回数</span>${digits(pad(Math.min(9999,Math.round(3+9996*(u/(T-.1))**2.2))))}</div>`;
+  // 妻運び
+  const RED='#d3261f',GRN='#12834c',still=(h)=>h.replace(/scale\([^)]*\)/,'scale(1)'),clock=(l,s)=>`<div class="cnt"><span>${l}</span>${digits(s)}</div>`;
+  if(n==='w01'){shake(9*Math.abs(Math.sin(t*16)));fx=lines(.5*hit(u,5),3)}
+  if(n==='w02'){hud=tag(u,NAVY,'優勝賞品');for(let i=0;i<5;i++){const v=u-(.21+.13*i);if(v>0)shake((i===4?16:11)*hit(v,16))}}
+  if(n==='w04')hud=tag(u,GRN,'いいところ');
+  if(n==='w05')hud=still(tag(u,GRN,'いいところ','未婚OK'));
+  if(n==='w06')hud=tag(u,RED,'きついところ',`${Math.round(250*ez((u-.35)/(T-.45)))}m`);
+  if(n==='w07'){hud=still(tag(1,RED,'きついところ','約250m'));shake(10*Math.abs(Math.sin(t*17)))}
+  if(n==='w08'){hud=still(tag(u,RED,'きついところ','水深 約1m'));const v=u-Math.min(.62,T*.33);if(v>0){shake(22*hit(v,6));fx=flash('#dff4ff',.5*hit(v,14))}}
+  if(n==='w09')hud=tag(u,NAVY,'人気のかつぎ方');
+  if(n==='w19'){hud=still(tag(u,RED,'きついところ','さかさま'));fx=flash('#e9fbff',.7*hit(u,10))+vig('#023a66',.75);sx+=8*Math.sin(t*3);sy+=6*Math.cos(t*2.3)}
+  if(n==='w10'){const v=u-.3;if(v>0){shake(26*hit(v,8));fx=lines(.7*hit(v,6),5)}if(v>.12)hud=tag(v-.12,GRN,'減点なし')}
+  if(n==='w11')shake(9*hit(u-.4,9)*(u>.4));
+  if(n==='w12'){shake(7*Math.abs(Math.sin(t*19)));hud=clock('速い人の<br>タイム','0:'+pad(Math.round(47*u/T),2))}
+  if(n==='w20'){const v=u-.32;hud=clock('速い人の<br>タイム',v<0?'0:'+pad(Math.round(mix(47,59,(u/.32))),2):'1:01');if(v>0){shake(12*hit(v,8));fx=flash('#fff',.6*hit(v,10))}}
+  if(n==='w13')fx=vig('#04050f',.75);
+  if(n==='w14'||n==='f15'){shake(20*hit(u,6));rgb=22*hit(u,6);fx=lines(.8*hit(u,4),9)+vig('#4a0008',.8)}
+  if(n==='w15'){fx=flash('#fff',.95*hit(u,7))+vig('#000',.7);for(const a of[.3,.5])if(u>a)shake(13*hit(u-a,14))}
+  if(n==='w16'){shake(34*hit(u-.1,6)*(u>.1));rgb=16*hit(u-.1,7)*(u>.1);fx=lines(.8*hit(u-.1,6)*(u>.1),8)+vig('#3a0010',.65)}
+  if(n==='w17'){shake(6*Math.abs(Math.sin(t*10.7)));hud=clock('背負った<br>日数',pad(Math.round(1+364*(u/T)**1.8),3))}
+  // フグ
+  if(n==='f01')fx=vig('#01304f',.85)+flash('#01304f',.9*hit(u,6));
+  if(n==='f02'){fx=flash('#b8ffe9',.7*hit(u-.12,9)*(u>.12))+vig('#02040f',.7);shake(9*hit(u-.12,8)*(u>.12))}
+  if(n==='f03')hud=tag(u,NAVY,'全長 約12cm');
+  if(n==='f04')hud=tag(u,NAVY,'作業員','1匹');
+  if(n==='f05'){hud=still(tag(u,NAVY,'作業員',`${1+Math.floor(6.99*Math.min(1,u/(T*.92)))}日目`));fx=vig('#01304f',.8)}
+  if(n==='f06')shake(8);
+  if(n==='f07')fx=u>T*.5?flash('#fff6d0',.35*hit(u-T*.5,10)):'';
+  if(n==='f08')hud=tag(u,GRN,'いいところ');
+  if(n==='f09')hud=still(tag(u,GRN,'いいところ','産卵'));
+  if(n==='f10'){hud=tag(u,RED,'きついところ');fx=vig('#01182c',.7)}
+  if(n==='f11'){hud=still(tag(u,RED,'きついところ','使い捨て'));shake(13);fx=vig('#01182c',.85)}
+  if(n==='f12')hud=u>.75?tag(u-.75,NAVY,'また1日目'):'';
+  if(n==='f20')fx=vig('#01101f',.8);
+  if(n==='f14')fx=vig('#0c0410',.6);
+  if(n==='f16'){hud=tag(u,NAVY,'当日の夜');shake(9*Math.abs(Math.sin(t*17.6)));fx=lines(.28,Math.floor(t*12))}
+  if(n==='f17'){const v=u-.32;if(v>0){shake(34*hit(v,7));fx=lines(.7*hit(v,6),6)}fx+=vig('#000',.5)}
+  if(n==='f18')fx=vig('#000',.6);
   if(n==='p1'){const r=out(u/.3)*1350,k=back((u-.12)/.3),v=t-X.k1,w=back(v/.2);await load('/assets/app-icon/original.png');st=`<div style="position:absolute;left:${540-r}px;top:${900-r}px;width:${2*r}px;height:${2*r}px;border-radius:50%;background:${PINK}"></div><img src="/assets/app-icon/original.png" style="position:absolute;left:350px;top:${v>0?mix(700,430,out(v/.2)):700}px;width:380px;border-radius:88px;box-shadow:0 40px 90px #16204f55;opacity:${cl((u-.12)/.06)};transform:scale(${k}) rotate(${(1-out((u-.12)/.4))*-200}deg)">`+(v>0?`<div class="mid" style="padding:0;top:880px;bottom:auto;height:300px"><b style="transform:scale(${mix(1.7,1,out(v/.13))});opacity:${cl(v/.06)}">PARATRAIL</b></div>`:'');sx=sy=0}
   if(n==='p2'){const v=cl((t-X.l0)/(X.l1+.75-X.l0)),i=pad(Math.round(39*ez(v)),2);await load(`/cap/n${i}.jpg`);const k=out(u/.45),m=ez((t-X.l1)/.35),p=v>=1?1+.05*hit(t-X.l1-.75,8):1;stc=PINK;st=`<div style="position:absolute;inset:0;transform:translateY(${m*70}px) scale(${(1+m*.42)*p});transform-origin:540px 230px;perspective:2400px">`+phone(`translateY(${(1-k)*900}px) rotateY(${mix(-70,-16,k)+m*16}deg) rotateX(${mix(24,7,k)-7*m}deg) rotateZ(${mix(-14,-4,k)+4*m}deg)`,`<img src="/cap/n${i}.jpg">`)+'</div>'+fade(PINK)}
   if(n==='p3'){const k=out(u/.3),v=t-X.l2-.22,w=back(v/.2),j=v>0?Math.sin(t*95)*7*hit(v,3.5):0;await load('/assets/app-icon/original.png');stc='#FFE3A3';st=phone(`translateX(${(1-k)*700+j}px) rotateY(${mix(60,15,k)}deg) rotateX(6deg) rotateZ(${mix(12,4,k)+j*.25}deg)`,`<div class="lk"><div class="d">記念日の朝</div><div class="h">8:00</div></div>`,v>0?`<div class="nt" style="opacity:${cl(v/.05)};transform:translateZ(150px) scale(${mix(.3,1,w)})"><img src="/assets/app-icon/original.png"><div><b>Paratrail</b><span>付き合って、今日で900日！</span></div></div>`:'')+fade('#FFE3A3')}
-  if(n==='s20')fx=flash('#fff',.9*hit(u,12));
+  if(n==='s20'||n==='w18'||n==='f19')fx=flash('#fff',.9*hit(u,12));
   if(n==='p4'){await load('/cap/timeline.jpg');const k=out(u/.3);stc=NAVY;st=phone(`translateY(${(1-k)*500}px) rotateY(${mix(-50,-20,k)}deg) rotateX(${mix(20,12,k)}deg) rotateZ(${mix(-10,-5,k)}deg) scale(1.04)`,`<img src="/cap/timeline.jpg" style="transform:translateY(${-(POS.top-300+1150*ez((u-.1)/(T-.1)))*614/1080}px)">`)+fade(NAVY)}
   if(n==='p5'){await load('/cap/mood.jpg');const k=out(u/.3),m=ez((u-.35)/.5);stc='#C9DCF7';st=`<div style="position:absolute;inset:0;transform:scale(${1+.5*m});transform-origin:540px 760px;perspective:2400px">`+phone(`translateX(${(1-k)*-800}px) rotateY(${mix(-60,18,k)*(1-m*.8)}deg) rotateX(${8*(1-m)}deg) rotateZ(${4*(1-m)}deg)`,`<img src="/cap/mood.jpg">`)+'</div>'+fade('#C9DCF7')}
   if(n==='p6'){const v=t-X.n0;stc=PINK;st=`<div class="mid"><b style="transform:scale(${mix(1.5,1,out(u/.16))})">PARATRAIL</b><span style="opacity:${cl((v-.45)/.06)};transform:scale(${mix(1.8,1,out((v-.45)/.14))})">無料です</span></div>`}
   bg.style.transform=`translate(${sx}px,${sy}px) scale(${z+Math.abs(sx)/400})`;bg.style.filter=rgb>1?'url(#red)':'';
   if(rgb>1){await set(sp,bg.dataset.s);sp.style.visibility='visible';sp.style.filter='url(#cyan)';sp.style.transform=`translate(${sx+rgb}px,${sy}px) scale(${z+Math.abs(sx)/400})`}else sp.style.visibility='hidden';
   $('stage').style.background=stc;$('stage').innerHTML=st;$('hud').innerHTML=hud;$('fx').innerHTML=fx;await Promise.all([...document.querySelectorAll('#stage img')].map((i)=>i.decode()));
-  const w=P.words.find((x)=>t>=x.t0-.05&&t<x.hold&&x.who!=='big'&&x.text!=='*Paratrail*'),el=$('cap'),h=w&&w.text==='*何日目？*';el.className=w?w.who+(h?' huge':n==='s04'||n==='s16'?' low':''):'';el.innerHTML=w?`<b style="${w.text.replace(/\*/g,'').length>9?'font-size:80px;':''}transform:scale(${mix(h?1.6:.8,1,h?out((t-w.t0+.05)/.12):back((t-w.t0+.05)/.13))})">${w.text.replace(/\*(.+?)\*/g,'<i>$1</i>')}</b>`:''};
+  const w=P.words.find((x)=>t>=x.t0-.05&&t<x.hold&&x.who!=='big'&&x.text!=='*Paratrail*'),el=$('cap'),h=w&&/^\*何(日目|の日)？\*$/.test(w.text);el.className=w?w.who+(h?' huge':['s04','s16','w16','f13'].includes(n)?' low':''):'';el.innerHTML=w?`<b style="${w.text.replace(/\*/g,'').length>12?`font-size:${Math.floor(980/w.text.replace(/\*/g,'').length)}px;`:w.text.replace(/\*/g,'').length>9?'font-size:80px;':''}transform:scale(${mix(h?1.6:.8,1,h?out((t-w.t0+.05)/.12):back((t-w.t0+.05)/.13))})">${w.text.replace(/\*(.+?)\*/g,'<i>$1</i>')}</b>`:''};
 let NF={};
 window.ready=(async()=>{P=await(await fetch('/words.json')).json();for(const[k,l]of Object.entries(P.lines))l.c.forEach((x,i)=>X[k+i]=x);P.cuts.forEach(([a,b,n])=>{C[n]=a;NF[n]=Math.ceil((b-a)*FPS)+4});P.words.forEach((w,i)=>{const n=P.words[i+1];w.hold=n&&n.t0-w.t1<.6?n.t0-.05:w.t1+.3;if(n){const c=P.cuts.find(([a])=>a>w.t0+.1&&a<=n.t0);if(c)w.hold=Math.min(w.hold,Math.max(c[0],w.t1))}});POS=await(await fetch('/cap/timeline.json')).json();
   document.body.insertAdjacentHTML('beforeend','<svg width="0" height="0" style="position:absolute"><filter id="red" color-interpolation-filters="sRGB"><feColorMatrix values="1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0"/></filter><filter id="cyan" color-interpolation-filters="sRGB"><feColorMatrix values="0 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0"/></filter></svg>');
-  const s=P.words.map((x)=>x.text).join('')+'交通量調査いいところ悪いところ未経験OK交代で休憩午前3時頭を下げた回数記念日の朝付き合って、今日で900日！無料です℃-0123456789Paratrail';await Promise.all([document.fonts.load('400 90px Anton','PARATRAIL0123456789:'),...['800','900'].map((w)=>document.fonts.load(w+" 80px 'M PLUS 1p'",s))]);if(!['Anton','M PLUS 1p'].every((n)=>[...document.fonts].some((x)=>x.family.replace(/"/g,'')===n&&x.status==='loaded')))throw new Error('font');return true})();
+  const s=P.words.map((x)=>x.text).join('')+'交通量調査いいところ悪いところ未経験OK交代で休憩午前3時頭を下げた回数記念日の朝付き合って、今日で900日！無料です℃-0123456789Paratrail優勝賞品未婚きつい約水深人気のかつぎ方さかさま減点なし速い人のタイム背負った日数全長作業員匹目産卵使い捨てまた当日の夜mc';await Promise.all([document.fonts.load('400 90px Anton','PARATRAIL0123456789:'),...['800','900'].map((w)=>document.fonts.load(w+" 80px 'M PLUS 1p'",s))]);if(!['Anton','M PLUS 1p'].every((n)=>[...document.fonts].some((x)=>x.family.replace(/"/g,'')===n&&x.status==='loaded')))throw new Error('font');return true})();
 </script></body></html>
