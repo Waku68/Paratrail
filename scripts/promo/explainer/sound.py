@@ -106,7 +106,7 @@ else:
     cut = int(11.6 * SR); mixb[cut:int(11.78 * SR)] *= 0
     for a, m in ((13.75, 72), (13.95, 76), (14.15, 79), (14.35, 84)): put(a, verb(pluck(m, .9), 1.2, .5, 7000), .16)
     put(14.0, pad(2.0, (60, 64, 67)), .10)
-if kind == 'traffic': mixb *= np.convolve(np.where(duck < 1, .42, 1), np.ones(4800) / 4800, 'same')[:, None]   # 声のあいだは、効果音もまとめて下げる
+if kind == 'traffic': mixb *= np.convolve(np.where(duck < 1, .32, 1), np.ones(4800) / 4800, 'same')[:, None]   # 声のあいだは、効果音もまとめて下げる
 mixb += voice
 fade_n = int(.25 * SR); mixb[-fade_n:] *= np.linspace(1, 0, fade_n)[:, None]
 if kind == 'howmany': words.append({'t0': 10.33, 't1': 11.55, 'text': 'FAAAAAAH', 'who': 'scream'})
