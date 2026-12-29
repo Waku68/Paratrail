@@ -1,9 +1,9 @@
 """解説ふうの縦動画の音（ナレーション以外はすべてその場で作る。素材は読まない）。
-使い方：python sound.py <captain|howmany|traffic|wife|puffer> <声の wav があるフォルダ> <書き出す wav>。字幕の時間も <書き出す wav>.json に出す"""
+使い方：python sound.py <captain|howmany|traffic|wife|puffer|lock> <声の wav があるフォルダ> <書き出す wav>。字幕の時間も <書き出す wav>.json に出す"""
 import sys, wave, json
 import numpy as np
 SR = 48000; rng = np.random.default_rng(3); kind, VO, OUT = sys.argv[1:4]; hz = lambda m: 440 * 2 ** ((m - 69) / 12)
-PLAN = json.load(open(f'{VO}/plan.json')) if kind in ('traffic', 'wife', 'puffer') else None; LEN = PLAN['len'] if PLAN else {'captain': 25.0, 'howmany': 16.0}[kind]; N = int(SR * LEN); mixb = np.zeros((N, 2)); duck = np.ones(N); words = []; voice = np.zeros((N, 2))
+PLAN = json.load(open(f'{VO}/plan.json')) if kind in ('traffic', 'wife', 'puffer', 'lock') else None; LEN = PLAN['len'] if PLAN else {'captain': 25.0, 'howmany': 16.0}[kind]; N = int(SR * LEN); mixb = np.zeros((N, 2)); duck = np.ones(N); words = []; voice = np.zeros((N, 2))
 tt = lambda s: np.arange(int(s * SR)) / SR
 def band(x, lo, hi, p=6): f = np.fft.rfftfreq(len(x), 1 / SR); g = 1 / (1 + (lo / np.maximum(f, 1)) ** p) / (1 + (f / hi) ** p); return np.fft.irfft(np.fft.rfft(x) * g, len(x))
 def fade(x, a=.004, r=.03): x = x.copy(); n, m = min(len(x), int(a * SR)), min(len(x), int(r * SR)); x[:n] *= np.linspace(0, 1, n); x[-m:] *= np.linspace(1, 0, m); return x
@@ -65,7 +65,7 @@ elif PLAN:   # 日本語。時刻は voice.py の plan.json（カット C と、
     stab = lambda g, ms: verb(fade(sum(np.tanh(2 * np.sin(2 * np.pi * hz(m) * tt(1.0) + .3 * np.sin(2 * np.pi * 6 * tt(1.0)))) * np.exp(-tt(1.0) * 3) for m in ms) / len(ms), .002, .2), 1.4, .4, 6000) * g
     if kind == 'traffic': q = tt(P1); bed(0, fade(nz(P1, 60, 480) * (1 + .25 * np.sin(2 * np.pi * .23 * q)), .1, .03), .10)
     for n, a in C.items():   # カットの切りかわり
-        if n not in ('s01', 's05', 's06', 's15', 's19', 'w01', 'w14', 'w15', 'f01', 'f15', 'p1', 'p6'): put(a - .16, whoosh(.3, 400, 6500, .55), .32, rng.uniform(-.4, .4))
+        if n not in ('s01', 's05', 's06', 's15', 's19', 'w01', 'w14', 'w15', 'f01', 'f15', 'b01', 'b16', 'p1', 'p6'): put(a - .16, whoosh(.3, 400, 6500, .55), .32, rng.uniform(-.4, .4))
     def blip(f0, f1, d=.12): q = tt(d); return fade(np.sin(2 * np.pi * np.cumsum(f0 * (f1 / f0) ** (q / d)) / SR), .008, .03)
     def bubbles(a, b, k, g=.1):
         for t in np.sort(rng.uniform(a, b, k)): f = rng.uniform(320, 900); put(t, blip(f, f * rng.uniform(1.6, 2.4), rng.uniform(.04, .09)), g * rng.uniform(.4, 1), rng.uniform(-.7, .7))
@@ -115,6 +115,31 @@ elif PLAN:   # 日本語。時刻は voice.py の plan.json（カット C と、
         a = C['w15']; put(a, verb(hitn(.3, 1800, 12000, 12), .8, .4, 10000), .6); [put(a + d, hitn(.12, 700, 7000, 40), .9) for d in (.3, .34, .5, .55)]; put(a + .62, hitn(.4, 2200, 12000, 10), .8); [put(a + .62 + i * .05, ding(100 - 3 * i, .3), .06, .2 * (-1) ** i) for i in range(5)]
         a = C['w16'] + .1; put(a, boom(1.3, 30), 1.5); put(a, hitn(.6, 50, 900, 8), 1.4); put(a, stab(.35, (47, 48, 54)), .5); [put(a + .1 + i * .06, hitn(.09, 300, 3000, 40), .5, rng.uniform(-.6, .6)) for i in range(7)]
         a, b = C['w17'], E['w17']; bed(a, drone(b - a, (31, 38, 43), 260), .3); [put(t, boom(.45, 36), .7) for t in np.arange(a + .05, b - .1, .294)]; [put(a + (b - a) * (i / 26) ** .6, tick(1400 + 50 * i), .16) for i in range(26)]
+    if kind == 'lock':
+        def clank(t, g=.5, pan=0): put(t, hitn(.12, 1200, 9000, 38), g, pan); put(t, ding(rng.integers(92, 104), .25), g * .16, pan)
+        def jingle(a, b, k, g=.14): [clank(t, g * rng.uniform(.4, 1), rng.uniform(-.8, .8)) for t in np.sort(rng.uniform(a, b, k))]
+        for i in range(int(C['b14'] / .24)):   # 街角のアコーディオンふう：3拍子のはじき音
+            j = i % 12; ch = ((57, 64, 69, 72), (50, 65, 69, 74), (52, 64, 68, 71), (57, 64, 69, 76))[(i // 12) % 4]; put(i * .24, pluck(ch[0] - 0 if j % 6 == 0 else ch[1 + (j % 3)], .4), .24 if j % 6 == 0 else .13)
+        a = C['b01']; [put(a + .05 + i * .05, verb(ding(84 + (0, 4, 7, 12)[i % 4], .4), .6, .35, 10000), .07, rng.uniform(-.6, .6)) for i in range(8)]; put(a + .45, fade(nz(.75, 200, 1600) * (.5 + .5 * np.sin(2 * np.pi * 23 * tt(.75))) * np.linspace(.1, 1, len(tt(.75))), .02, .03), .5); jingle(a + .4, E['b01'], 10)
+        a = C['b02'] + (E['b02'] - C['b02']) * .42; put(a, hitn(.4, 90, 3000, 12), 1.5); put(a, boom(.8, 42), .9); jingle(a, a + .5, 16, .3); put(a + .72, hitn(.9, 200, 8000, 5), .8); put(a + .72, hitn(.5, 60, 500, 9), .7)
+        a = C['b03']; q = tt(1.7); put(a, fade(np.sin(2 * np.pi * 233 * q) * .5 + np.sin(2 * np.pi * 294 * q) * .4, .1, .7), .10, -.3); bed(a, fade(nz(E['b03'] - a, 150, 900), .1, .1), .12)
+        a = C['b04'] + (E['b04'] - C['b04']) * .5; put(a, tick(2100), .8); put(a, hitn(.1, 700, 7000, 45), .9); put(a + .02, verb(ding(91, .9), .9, .4, 10000), .2)
+        a, b = C['b05'], E['b05']; put(a + .2, whoosh(.5, 300, 5000, .5), .6); [put(t, ding(97 + (i % 2) * 3, .12), .07) for i, t in enumerate(np.arange(a + .3, b, .1))]
+        a = C['b06']; bed(a, pad(E['b06'] - a, (65, 69, 72, 76)), .18); [put(a + i * .07, verb(ding(81 + (0, 4, 7, 11, 12, 16)[i % 6], .5), .7, .4, 10000), .08, rng.uniform(-.6, .6)) for i in range(11)]
+        a, b = C['b07'], E['b07']; [clank(a + (b - a) * i / 10.5 + .08, .6, .6 - .12 * i) for i in range(9)]; [put(a + (b - a) * i / 10.5, pluck(60 + 2 * i, .25), .18) for i in range(9)]
+        a, b = C['b08'], E['b08']; put(a, hitn(.4, 60, 900, 10), .6); put(a, fade(nz(b - a, 40, 420), .03, .08), .9); bubbles(a, b, 24, .18); m = a + (b - a) * .42; put(m, verb(ding(86, .5), .5, .3), .3); put(m, blip(700, 260, .16), .16); put(m, thump(), .6)
+        a = C['b09']; D = (E['b09'] - a) * .62 / 5; [(put(a + .24 + D * i, hitn(.35, 60, 2600, 12), 1.2), put(a + .24 + D * i, boom(.5, 40), .6), jingle(a + .24 + D * i, a + .44 + D * i, 6, .22)) for i in range(5)]
+        a = C['b10']; D = (E['b10'] - a) * .72 / 7; [(put(a + .16 + D * i, boom(.5, 34 + i), .9), put(a + .16 + D * i, hitn(.2, 50, 700, 20), .9)) for i in range(7)]; q = tt(.7); f = 420 + 330 * np.sin(np.pi * q / .7) ** .6 + 14 * np.sin(2 * np.pi * 31 * q); put(a + .16 + D * 7 - .1, verb(fade(np.tanh(2.5 * np.sin(2 * np.pi * np.cumsum(f) / SR)) * (.8 + .2 * np.sin(2 * np.pi * 31 * q)), .04, .2), .6, .3), .13)
+        a, b = C['b11'], E['b11']; m = a + (b - a) * .3; put(m, hitn(.25, 200, 5000, 18), 1.0); q = tt(b - m); put(m, fade(np.tanh(3 * np.sin(2 * np.pi * np.cumsum(70 + 40 * q / q[-1]) / SR)), .05, .1), .14); jingle(m, b, 14, .2)
+        a = C['b12']; D = (E['b12'] - a) * .13; [(put(a + .19 + D * i, hitn(.12, 900, 8000, 30), .8, -.6 + .3 * i), put(a + .19 + D * i, verb(ding(86 + (0, 2, 4, 7, 9)[i], .5), .6, .35, 10000), .14, -.6 + .3 * i)) for i in range(5)]
+        a, b = C['b13'], E['b13']; h = (b - a) / 2
+        for i in range(2): s0 = a + i * h; put(s0 + .02, tick(1900), .5); q = tt(h * .62); put(s0 + h * .32, fade(np.sin(2 * np.pi * np.cumsum(1500 - 900 * (q / q[-1]) + 60 * np.sin(2 * np.pi * 19 * q)) / SR), .02, .04), .075)
+        put(b - .04, hitn(.2, 700, 7000, 25), .5); a = C['b14']; b = C['b16']; bed(a, pad(b - a, (57, 60, 64, 69)), .24); bed(a, fade(nz(b - a, 120, 700), .3, .3), .10); [put(a + .3 + i * .55, verb(pluck((69, 72, 76, 74, 72, 71)[i % 6], .7), 1., .45, 7000), .14) for i in range(int((b - a - .6) / .55))]
+        m = C['b16']; mixb[int((m - .03) * SR):int(m * SR)] *= .1; put(m, boom(1.1, 34), .9); put(m, stab(.4, (59, 60, 66)), .4)
+        a, b = C['b17'], E['b17']; [put(a + i * .2, thump(), .7) for i in range(int((b - a) / .2))]; [put(a + i * .1, tick(2400 if i % 2 else 2000), .22) for i in range(int((b - a) / .1))]
+        a, b = C['b20'], E['b20']; m = a + (b - a) * .3; bed(a, drone(b - a, (31, 34, 40), 260), .3); put(m, hitn(.8, 45, 2200, 6), 1.6); put(m, boom(1.4, 30), 1.5); [put(m + .1 + i * .07, hitn(.1, 250, 3200, 38), .5, rng.uniform(-.7, .7)) for i in range(9)]; put(m + .5, whoosh(.9, 60, 900, .6), .5)
+        a = C['b18']; D = (E['b18'] - a) * .15; [(put(a + .24 + D * i, thump(), .6), put(a + .24 + D * i, verb(ding(79 + (0, 4, 7, 12, 16)[i], .6), .7, .35, 9000), .2, -.4 + .2 * i)) for i in range(5)]
+        a, b = C['b21'], E['b21']; m = a + (b - a) * .3; put(m, hitn(.35, 60, 2600, 12), 1.3); jingle(m, m + .3, 8, .25); put(m + .05, whoosh(.4, 400, 7000, .4), .5); [put(t, fade(nz(.05, 700, 3500), .01, .02), .28) for t in np.arange(m + .2, b, .12)]; put(m + .12, verb(ding(88, 1.0), 1., .4, 10000), .24)
     if kind == 'puffer':
         a = C['f14']; q = tt(a); bed(0, fade(nz(a, 40, 330) * (1 + .3 * np.sin(2 * np.pi * .21 * q)), .3, .1), .42); bubbles(.2, a, 60, .10)
         for i in range(int((C['f08'] - .1) / .24)): m = (57, 64, 69, 71, 72, 71, 69, 64)[i % 8]; put(.05 + i * .24, verb(pluck(m, .5), .7, .5, 6000), .10)

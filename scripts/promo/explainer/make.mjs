@@ -1,10 +1,10 @@
 // 解説ふうの縦動画（1080×1920・30fps・音あり）。3D のコマ・アプリの画面・字幕・音を重ねて mp4 にする
-// 使い方：README.md。node make.mjs <captain|howmany|traffic|wife|puffer> --work=<作業用のフォルダ> [--frames=1,2.5（秒。その場面だけ画像で見る）] [--screens（アプリの画面を撮りなおす）]
+// 使い方：README.md。node make.mjs <captain|howmany|traffic|wife|puffer|lock> --work=<作業用のフォルダ> [--frames=1,2.5（秒。その場面だけ画像で見る）] [--screens（アプリの画面を撮りなおす）]
 import { createServer } from 'node:http'; import { createRequire } from 'node:module'; import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'; import { dirname, extname, join } from 'node:path'; import { fileURLToPath } from 'node:url';
 const { chromium } = createRequire(import.meta.url)('playwright'); const HERE = dirname(fileURLToPath(import.meta.url)), WWW = join(HERE, '../../../www');
 const A = process.argv.slice(2), v = A.find((a) => !a.startsWith('--')), opt = (k) => A.find((a) => a.startsWith(`--${k}=`))?.split('=')[1], WORK = opt('work'); if (!v || !WORK) throw new Error('使い方は README.md');
-const JA = ['traffic', 'wife', 'puffer'].includes(v), PLAN = JA && JSON.parse(readFileSync(join(WORK, 'vo', 'plan.json'), 'utf8')), LEN = JA ? PLAN.len : { captain: 25, howmany: 16 }[v], PAGE = JA ? 'ja.html' : 'ad.html', CAP = join(WORK, JA ? 'cap-ja' : 'cap'), pad = (n, k) => String(n).padStart(k, '0'); mkdirSync(CAP, { recursive: true });
+const JA = ['traffic', 'wife', 'puffer', 'lock'].includes(v), PLAN = JA && JSON.parse(readFileSync(join(WORK, 'vo', 'plan.json'), 'utf8')), LEN = JA ? PLAN.len : { captain: 25, howmany: 16 }[v], PAGE = JA ? 'ja.html' : 'ad.html', CAP = join(WORK, JA ? 'cap-ja' : 'cap'), pad = (n, k) => String(n).padStart(k, '0'); mkdirSync(CAP, { recursive: true });
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.png': 'image/png', '.woff2': 'font/woff2' };
 const server = createServer((q, r) => { const p = decodeURIComponent(new URL(q.url, 'http://x').pathname); const f = p === `/${PAGE}` ? join(HERE, PAGE) : p === '/words.json' ? (JA ? join(WORK, 'vo', 'plan.json') : join(WORK, 'snd', `${v}.wav.json`)) : p.startsWith('/cap/') ? join(CAP, p.slice(5)) : p.startsWith('/fr/') ? join(WORK, 'up', p.slice(4)) : join(WWW, p);
   if (p.includes('..') || !existsSync(f) || p.endsWith('/')) return r.writeHead(404).end(); r.writeHead(200, { 'content-type': MIME[extname(f)] || 'application/octet-stream' }).end(readFileSync(f)); });
