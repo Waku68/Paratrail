@@ -1866,7 +1866,7 @@ async function coupleFlow(browser) {
   const backup = path.join(tmp, 'paratrail.json');
   fs.writeFileSync(backup, JSON.stringify({ exported_at: '2026-11-01T00:00:00.000Z', start_date: '2024-06-28', profiles: [],
     entries: [{ id: eid, couple_id: foreign, section: 'like', category: '食べ物', title: '戻した好き', body: '', date: null, lat: null, lng: null, photo: null, author: U1, created_at: '2026-10-01T00:00:00.000Z' }],
-    moods: [{ id: 'eeeeeeee-0000-4000-8000-000000000002', couple_id: foreign, user_id: U1, date: '2026-10-02', level: 3, note: '', shared: false, created_at: '2026-10-02T00:00:00.000Z' }],
+    moods: [{ id: 'eeeeeeee-0000-4000-8000-000000000002', couple_id: foreign, user_id: U1, date: '2026-10-02', level: 3, note: '', shared: true, created_at: '2026-10-02T00:00:00.000Z' }],
     comments: [{ id: 'eeeeeeee-0000-4000-8000-000000000003', couple_id: foreign, entry_id: eid, body: '戻したひとこと', author: U1, created_at: '2026-10-03T00:00:00.000Z' }] }));
   await go(page, '#/more/settings'); await page.waitForTimeout(300); await openSet(page, 'backup');
   const fc = page.waitForEvent('filechooser');
@@ -1878,6 +1878,7 @@ async function coupleFlow(browser) {
   const all = [...back.e, ...back.m, ...back.c];
   check(all.length === 3 && all.every((r) => r.couple_id === C3 && !r.id.startsWith('eeeeeeee')) && back.c[0]?.entry_id === back.e[0]?.id,
     `バックアップから戻した分が今のふたりに入っていない・ひとことが戻した記録についていない（${JSON.stringify(all.map((r) => [r.id.slice(0, 8), r.couple_id === C3]))}）`);
+  check(back.m[0]?.shared === false, '「共有」の印がついた昔の気分を戻したら、相手に見えるままになった');
   fs.rmSync(tmp, { recursive: true, force: true });
   // どのふたりにもいなくなった → 最初の画面（名前から。今の名前が入っている）。書こうとしても止まる。チャンネルからも出る
   await fake(([U1, C3]) => { const m = window.__fake.tables.couple_members.find((x) => x.user_id === U1 && x.couple_id === C3); m.left_at = new Date().toISOString(); }, [U1, C3]);
