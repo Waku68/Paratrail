@@ -24,6 +24,7 @@ const db = window.__fake = {
   tables: { couples: [], couple_members: [], invites: [], announcements: [], ...seed },
   channels: [],
   uploads: [],   // 送れた写真の名前（アプリの代役のテストで見る）
+  reports: [],     // 「訳がおかしい」の知らせ（translation_reports.sql）
   devices: {},     // 通知の宛先（notify.sql の device_tokens）
   purchases: [],   // 買ったこと { otid, user_id, revoked, signed }（photo_quota.sql の purchases）
   // 今いるふたり（本物の my_couple() と同じ：抜けていない・解除中でない）
@@ -357,6 +358,14 @@ const RPC_BODIES = {
     db.devices[device] = { user_id: who, lang, tz };
     return ok(null);
   }),
+  // 24時間に20件まで。空・長すぎる文は止まる（translation_reports.sql）
+  report_translation: signed((a, who) => {
+    const wrong = String(a.wrong ?? '').trim(), better = String(a.better ?? '').trim();
+    if (db.reports.filter((r) => r.user_id === who).length >= 20) return raise('too_many_reports');
+    if (!wrong || [...wrong].length > 500 || [...better].length > 500 || !/^[a-z]{2,3}$/.test(a.lang) || a.version.length > 40 || a.screens.length > 200) return { data: null, error: { code: '23514', message: 'new row for relation "translation_reports" violates check constraint' }, status: 400 };
+    db.reports.push({ ...a, wrong, better, user_id: who });
+    return ok(null);
+  }),
   drop_device: signed(({ device }, who) => { if (db.devices[device]?.user_id === who) delete db.devices[device]; return ok(null); }),
   // 写真の枚数と上限（photo_quota.sql の photo_quota）
   photo_quota: signed((_, who) => {
@@ -386,6 +395,7 @@ const FUNCTION_BODIES = {
     db.tables.moods = (db.tables.moods || []).filter((r) => r.user_id !== who);
     for (const m of [APPLE_USERS, db.appleUsers || {}]) for (const [sub, id] of Object.entries(m)) if (id === who) delete m[sub];
     (db.deleted ||= []).push({ who, code: typeof args?.authorizationCode === 'string' && !!args.authorizationCode });
+    db.reports = db.reports.filter((r) => r.user_id !== who);
     db.purchases = db.purchases.filter((p) => p.user_id !== who);   // 本物は on delete cascade（同じ Apple ID で作りなおしたら復元できる）
     return ok({ deleted: true, apple: 'skipped', photos: gone.length });
   },

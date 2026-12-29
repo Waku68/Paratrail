@@ -2957,6 +2957,50 @@ async function announceFlow(browser) {
   }
 }
 
+// 「訳がおかしいところを知らせる」（www/js/report.js）：言語・版・さっきの画面がつく・空と上限のエラー・お試しモードはサポートのページへ・書いた文はログに残らない
+async function reportFlow(browser) {
+  const check = (ok, msg) => { if (!ok) errors.push(`[report] ${msg}`); };
+  const box = (page, i) => page.locator('.lowsheet textarea').nth(i);
+  const send = async (page) => { await page.locator('.report-form button[type=submit]').click(); await page.waitForTimeout(600); };
+  const LABEL = { ja: '訳がおかしいところを知らせる', en: 'Report a translation problem', ko: '어색한 번역 알리기' };
+  for (const lang of ['ja', 'en', 'ko']) {
+    const { ctx, page } = await newPage(browser, 'live', lang);
+    const snap = snapper(page, `report-${lang}`);
+    await page.goto(BASE); await page.waitForTimeout(1200); await signIn(page); await page.waitForSelector('.tabbar', { timeout: 8000 });
+    for (const hash of ['#/map', '#/more/like', '#/more', '#/more/settings']) { await go(page, hash); await page.waitForTimeout(400); }
+    check((await page.locator('.sfoot [data-row=report]').textContent()) === LABEL[lang], `${lang}：設定のいちばん下にリンクがない`);
+    await openSet(page, 'report'); await snap('sheet', 100);
+    const over = await page.evaluate(() => { const b = document.querySelector('.low-body'); return b.scrollWidth > b.clientWidth + 1 || document.documentElement.scrollWidth > innerWidth; });
+    check(!over, `${lang}：シートが横にはみ出す`);
+    await send(page);
+    check((await page.locator('.report-form .err').textContent()).length > 5 && !(await page.evaluate(() => window.__fake.reports.length)), `${lang}：空のまま送れた`);
+    await box(page, 0).fill('  zqx-wrong-text  '); await box(page, 1).fill('zqx-better'); await send(page);
+    const got = await page.evaluate(() => window.__fake.reports);
+    check(got.length === 1 && got[0].lang === lang && got[0].wrong === 'zqx-wrong-text' && got[0].better === 'zqx-better' && got[0].version === 'web' && got[0].screens === 'home > map > more/like > more', `${lang}：送った中身がちがう（${JSON.stringify(got)}）`);
+    check(!(await page.locator('.lowsheet[open]').count()) && await page.locator('dialog.ask[open]').count() === 1, `${lang}：送ったあとに、シートが閉じてお礼が出ない`);
+    await snap('thanks', 100); await page.locator('dialog.ask[open] .btn').click(); await page.waitForTimeout(400);
+    if (lang === 'ja') {
+      // 送れなかった：書いた文は残り、英語の原文は出ない。つながったら送れる
+      await openSet(page, 'report'); check(await box(page, 0).inputValue() === '', '送ったあとも、前の文が残っている');
+      await box(page, 0).fill('zqx-second');
+      await page.evaluate(() => { window.__fake.offline = true; }); await send(page);
+      check((await page.locator('.report-form .err').textContent()).includes('もう一度') && await box(page, 0).inputValue() === 'zqx-second', '送れなかったときの知らせがない・書いた文が消えた');
+      await page.evaluate(() => { window.__fake.offline = false; const r = window.__fake.reports; while (r.length < 20) r.push({ ...r[0] }); }); await send(page);
+      check((await page.locator('.report-form .err').textContent()).includes('明日'), '1日の上限の知らせが出ない'); await snap('limit', 100);
+      await page.evaluate(() => { window.__fake.reports.length = 1; }); await send(page);
+      check(await page.evaluate(() => window.__fake.reports.length) === 2, 'つながっても送れない');
+      await page.locator('dialog.ask[open] .btn').click(); await page.waitForTimeout(300);
+      check(!(await page.evaluate(async () => (await import('/js/log.js')).logText())).includes('zqx-'), '書いた文がログに残っている');
+    }
+    await ctx.close();
+  }
+  const { ctx, page } = await newPage(browser, 'demo', 'ja');
+  await page.goto(BASE); await page.waitForTimeout(2500); await go(page, '#/more/settings'); await page.waitForTimeout(400); await openSet(page, 'report');
+  check(!(await page.locator('.lowsheet textarea').count()) && (await page.locator('.lowsheet a.btn').getAttribute('href')).endsWith('/ja/support.html#report'), 'お試しモードで、サポートのページへのリンクが出ない');
+  await snapper(page, 'report-demo')('sheet', 100);
+  await ctx.close();
+}
+
 // 画面に出すエラーの文（js/errors.js）と、上の行のロゴの位置。ログインあり
 //  ・サーバーやブラウザの英語の原文は画面に出さない（ログには残す）。自分で書いた文（said）はそのまま出す
 //  ・ロゴは、左の「戻る」があってもなくても画面のまんなか
@@ -3690,7 +3734,7 @@ try {
     pick('ja', 'corkFlow', () => corkFlow(browser)), pick('native', 'hapticsFlow', () => hapticsFlow(browser)), pick('native', 'quotaFlow', () => quotaFlow(browser)), pick('native', 'inboxFlow', () => inboxFlow(browser)), pick('native', 'widgetFlow', () => widgetFlow(browser)), pick('native', 'notifyFlow', () => notifyFlow(browser)), pick('native', 'tabsFlow', () => tabsFlow(browser)),
     pick('ja', 'creditFlow', () => creditFlow(browser, 'ja')), pick('en', 'creditFlow', () => creditFlow(browser, 'en')),
     pick('ja', 'tourFlow', () => tourFlow(browser, 'ja')), pick('en', 'tourFlow', () => tourFlow(browser, 'en')), pick('live', 'tourLiveFlow', () => tourLiveFlow(browser)),
-    pick('live', 'errorTextFlow', () => errorTextFlow(browser)), pick('live', 'announceFlow', () => announceFlow(browser)), pick('live', 'cardsFlow', () => cardsFlow(browser)), pick('live', 'heroFlow', () => heroFlow(browser, 'ja')), pick('live', 'heroFlow', () => heroFlow(browser, 'en')),
+    pick('live', 'errorTextFlow', () => errorTextFlow(browser)), pick('live', 'announceFlow', () => announceFlow(browser)), pick('live', 'reportFlow', () => reportFlow(browser)), pick('live', 'cardsFlow', () => cardsFlow(browser)), pick('live', 'heroFlow', () => heroFlow(browser, 'ja')), pick('live', 'heroFlow', () => heroFlow(browser, 'en')),
     pick('map', 'realMapFlow', () => realMapFlow(browser)), pick('ja', 'licenseFlow', () => licenseFlow(browser, 'ja')), pick('en', 'licenseFlow', () => licenseFlow(browser, 'en')),
     pick('en', 'deviceFlow', () => deviceFlow(browser)),
     pick('live', 'songFlow', () => songFlow(browser)),

@@ -108,6 +108,13 @@ function route() {
   return { tab: 0, depth: 0, page: pages.home };
 }
 let shown = null;
+// さっき開いていた画面の名前（古い順に5つまで。「訳がおかしい」の知らせにつける。report.js）。設定そのものは入れない
+let trail = [];
+const recentScreens = () => trail.join(' > ');
+function leaveTrail() {
+  const name = location.hash.split('/').slice(1, 4).filter((x) => /^[a-z]{1,20}$/.test(x)).join('/') || 'home';
+  if (name !== 'more/settings' && name !== trail.at(-1)) trail = [...trail, name].slice(-5);
+}
 function draw() {
   widgetSoon();   // ウィジェットに渡すものも新しくする（widget.js。変わっていなければ何もしない）
   if (LEGACY[location.hash]) history.replaceState(null, '', LEGACY[location.hash]);
@@ -123,6 +130,7 @@ function draw() {
     return;
   }
   const r = route();
+  leaveTrail();
   let dir = 0;
   if (shown && (shown.tab !== r.tab || shown.depth !== r.depth)) dir = r.tab !== shown.tab ? Math.sign(r.tab - shown.tab) : Math.sign(r.depth - shown.depth);
   shown = r;
@@ -196,7 +204,7 @@ function loginPage() {
 // ログインしていないとき：ふだんはログインの画面。LOG の場所（#/more/settings/log）なら、ログの画面（戻るとログインの画面）
 const LOG_HASH = '#/more/settings/log';
 function loggedOut() {
-  shown = null;
+  shown = null; trail = [];
   widgetClear();
   forgetAnnouncements();
   app.replaceChildren(location.hash === LOG_HASH && pages.deep?.['settings/log']
@@ -297,4 +305,4 @@ async function start() {
   }
 }
 
-export { act, refresh, draw, drawTabs, tabIcon, setPages, backFrom, pageNav, pageHead, fadeIn, start };
+export { act, refresh, draw, drawTabs, recentScreens, tabIcon, setPages, backFrom, pageNav, pageHead, fadeIn, start };

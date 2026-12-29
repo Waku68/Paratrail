@@ -19,6 +19,7 @@ import { shareFile, appIcon, haptics, haptic, storeKit } from '../native.js';
 import { inviteItem, startCell, startUndo, unpairParts, closedBlock, deleteParts } from './pair.js';
 import { legalLinks } from '../links.js';
 import { announcementList } from '../announce.js';
+import { reportBody } from '../report.js';
 import { readQuota, buy, restorePurchase, fmt } from '../quota.js';
 import { PRODUCT } from '../server.js';
 import { startTour } from '../tour.js';
@@ -189,11 +190,12 @@ function settingsPage() {
         h('div', { class: 'row' },
           h('button', { class: 'btn ghost', onclick: () => { store.switchUser(); refresh(); } }, T('settings.switchTo', { name: partner() ? nameOf(partner().id) : T('settings.partnerFallback') })),
           h('button', { class: 'link', onclick: async () => { if (await ask(T('settings.deleteEverythingWrittenInDemo'), { ok: btnLabel(T('settings.deleteAllConfirm'), T('settings.deleteAllConfirmSub')), danger: true })) { localStorage.removeItem(localKey('paratrail-demo')); location.reload(); } } }, T('settings.clearDemo'))))),
-    // いちばん下：解除・削除（赤い字）、プライバシーポリシー・利用規約・問題を報告（links.js。審査 1.2）、ライセンス、困ったときに見る画面（エラーと記録）
+    // いちばん下：解除・削除（赤い字）、プライバシーポリシー・利用規約・問題を報告（links.js。審査 1.2）、訳がおかしいところを知らせる（report.js）、ライセンス、困ったときに見る画面（エラーと記録）
     h('div', { class: 'sfoot' },
       live && dangerLink('unpair', partner() ? T('pair.unpairTitle') : T('pair.closeTitle'), ...unpairParts(backupButton())),
       store.mode === 'supabase' && dangerLink('delete', T('pair.deleteTitle'), ...deleteParts()),
       legalLinks(),
+      h('button', { type: 'button', class: 'link', 'data-row': 'report', onclick: define('report', T('report.title'), null, ...reportBody()) }, T('report.title')),
       h('a', { class: 'link', href: '#/more/settings/licenses' }, T('settings.openLicenses')),
       h('a', { class: 'link', href: '#/more/settings/log' }, T('settings.openLog'))));
 }

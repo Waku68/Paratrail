@@ -1030,6 +1030,9 @@ dialog.lowsheet::backdrop { background: rgb(var(--navy-rgb) / .4); }
 .announce-text { margin: 6px 0 0; font-size: 14px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
 .sitem .btn:has(.btn-sub), .low-body .btn:has(.btn-sub) { padding-top: 6px; padding-bottom: 6px; }
 .name-form { flex-wrap: nowrap; }
+.report-form { display: grid; gap: 14px; }
+.report-form textarea { min-height: 76px; }
+.report-form .muted, .report-form .err { margin: 0; }
 .picks { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 9px; padding: 5px; }
 .pick { appearance: none; -webkit-appearance: none; height: 48px; padding: 0; border: 1.5px solid var(--navy); border-radius: 13px; overflow: hidden; }
 .pick[aria-pressed=true] { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4.5px var(--navy); }

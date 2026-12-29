@@ -40,7 +40,7 @@ Phase 1 と同じ。それに足して：
 - 曲さがし：今のまま、端末から iTunes に聞く（Our Odyssey の `songs` 関数は作らない。iTunes が読めなかったときの代わりは出ない）。Apple Music にするのは Phase 3。
 - 地図・場所さがし・Wikipedia の作者表示：今のまま（Phase 3）。
 - 通知（`device_tokens`・`notify`）：Phase 4。
-- 審査用の特別なコード（§5.3）と「訳がおかしい」の知らせ（`translation_reports`）：Phase 6。
+- 審査用の特別なコード（§5.3）と「訳がおかしい」の知らせ（`translation_reports`）：Phase 6（作った、2026-12-29）。
 - `CHECK PAGE` を公開する版に残すか：Phase 6 で決める。
 
 ## 決めてほしいこと
