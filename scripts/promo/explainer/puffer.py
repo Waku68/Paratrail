@@ -212,7 +212,7 @@ def f16(T):   # 当日：夜の街を全力で走る
 
 def f17(T):   # 花屋が閉まってから：目の前でシャッターが落ちる
     Y = shop(); S = shutter(Y); he = racer(); he['root'].rotation_euler = (0, 0, math.pi); he['root'].location.x = -.72; light('AREA', (0, Y + .0, 1.0), 60, '#ffd890', 1.4, None, (0, -2, .8)); light('SPOT', (-1.6, -3.4, 3.4), 520, '#ffd2a0', .3, None, (0, Y, 1.6), 70); hit = .32
-    def u(t): k = min(1, t / hit); S.location.z = 2.5 * (1 - k * k) + (.05 * abs(math.sin((t - hit) * 40)) * math.exp(-(t - hit) * 9) if t > hit else 0); [setattr(o, 'hide_render', o.location.z + S.location.z > 2.55) for o in S.children]; q = min(1, t / (hit + .1)); runs(he, t, 2.8, mix(.4, -.18, ease((t - .2) / .15))); he['root'].location.y = mix(-2.2, .75, 1 - (1 - q) ** 2); he['head'].rotation_euler = (-.12, 0, .05 * math.sin(t * 50) * (t > hit)); z = ease(t / T); look((mix(-1.3, -.7, z), mix(-4.6, -4.1, z), mix(.55, .8, z)), (0, Y, mix(1.7, 1.75, z)), 22, mix(.08, -.02, z))
+    def u(t): k = min(1, t / hit); S.location.z = 2.5 * (1 - k * k) + (.05 * abs(math.sin((t - hit) * 40)) * math.exp(-(t - hit) * 9) if t > hit else 0); [setattr(o, 'hide_render', max(o.location.z, o.bound_box[0][2]) + S.location.z > 2.5) for o in S.children]; q = min(1, t / (hit + .1)); runs(he, t, 2.8, mix(.4, -.18, ease((t - .2) / .15))); he['root'].location.y = mix(-2.2, .75, 1 - (1 - q) ** 2); he['head'].rotation_euler = (-.12, 0, .05 * math.sin(t * 50) * (t > hit)); z = ease(t / T); look((mix(-1.3, -.7, z), mix(-4.6, -4.1, z), mix(.55, .8, z)), (0, Y, mix(1.7, 1.75, z)), 22, mix(.08, -.02, z))
     return u, 1
 
 def f18(T):   # 思い出します：ひざをつく彼を、フグが見ている
