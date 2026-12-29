@@ -16,3 +16,4 @@ node scripts/promo/make.mjs --capture days color
 - `beat` のほかは音なし。音は、出すときに各アプリの中でえらぶ。ほかの人の曲を動画に入れて書き出さない。
 - 写真は、その場で描いた空だけ。ふたりの写真・名前・日付は入れない。
 - `docs/site/img/` の2枚（Pairy のページ）も、ここで撮った `d39`・`s59` を幅600の WebP にしたもの。
+- 英語の、解説ふうの3Dの動画（`captain`・`howmany`）は `explainer/`（使い方は `explainer/README.md`）。
