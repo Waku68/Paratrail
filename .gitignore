@@ -30,3 +30,6 @@ ios/IconShots/Probe.xcassets
 
 # 広報の動画の書き出し（scripts/promo/make.mjs）
 scripts/promo/out/
+
+# Python が作る控え（広報の動画のスクリプト）
+__pycache__/
