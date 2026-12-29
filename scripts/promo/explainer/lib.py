@@ -6,10 +6,10 @@ from mathutils import Vector
 W, H, FPS = 540, 960, 30
 rng = np.random.default_rng(7)
 
-def reset(samples=8, view='AgX', look='AgX - Punchy'):
+def reset(samples=6, view='AgX', look='AgX - Punchy'):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     s = bpy.context.scene
-    s.render.engine = 'CYCLES'; s.cycles.samples = samples; s.cycles.use_denoising = True
+    s.render.engine = 'CYCLES'; s.cycles.samples = samples; s.cycles.use_denoising = True; s.cycles.denoising_prefilter = 'FAST'; s.cycles.denoising_quality = 'BALANCED'
     s.cycles.max_bounces = 3; s.cycles.diffuse_bounces = 1; s.cycles.glossy_bounces = 1; s.cycles.transparent_max_bounces = 6
     s.cycles.sample_clamp_indirect = 2; s.cycles.caustics_reflective = s.cycles.caustics_refractive = False
     s.render.use_persistent_data = True
