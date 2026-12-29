@@ -87,7 +87,7 @@ def g2(out, only):   # 正面。余裕の顔で、親指で押す
         gaze(D, .016 * math.sin(t * 2.2), -.004); D['head'].rotation_euler = (.05 + .02 * math.sin(t * 3), 0, .16 * math.sin(t * 1.5)); brows(D, .018, .04); talk(D, .02, 1.2); blink(D, 1 if 1.5 < t < 1.6 else 0)
         for i, b in enumerate(D['btn']): b.location.z = -.014 * (math.sin(t * 9 + i * 2) > .6)
         k = ease(t / 6.4); look((mix(.95, .6, k), mix(-2.5, -2.15, k), mix(1.25, 1.35, k)), (0, 0, mix(1.05, 1.12, k)), 36, 0, (2.3, 1.6))
-    shoot('g2', 192, u, out, only, 2)
+    shoot('g2', 200, u, out, only, 2)
 
 def bad(name, mode, n, out, only):
     reset(); street(mode, mode == 'snow'); D = worker(); hot, snow = mode == 'hot', mode == 'snow'; r = np.random.default_rng(3); F = []

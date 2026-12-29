@@ -22,7 +22,7 @@ body.ja{font-family:'M PLUS 1p'}.ja #cap b{font-weight:900;font-size:86px;line-h
 const $=(i)=>document.getElementById(i),q=new URLSearchParams(location.search),V=q.get('v'),FPS=30;let W=[],cache={};
 const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),ez=(x)=>{x=cl(x);return x*x*(3-2*x)},out=(x)=>1-(1-cl(x))**3,pad=(n,k=4)=>String(n).padStart(k,'0'),mix=(a,b,u)=>a+(b-a)*u,back=(x)=>{x=cl(x);return 1+2.2*(x-1)**3+1.2*(x-1)**2};
 // 3Dの場面：[はじまり, 終わり, 名前, コマ数]
-const CUTS={captain:[[0,1.7,'d1',52],[1.7,4.5,'d2',84],[4.5,9.4,'d3',150],[10.75,12.5,'d4',54],[21.4,25,'d5',72]],howmany:[[0,2,'a1',60],[2,4.4,'a2',72],[4.4,7.2,'a3',84],[7.2,10.3,'a4',93],[10.3,11.6,'a5',39]],traffic:[[0,3.4,'g1',102],[3.4,9.8,'g2',192],[9.8,11.3,'g3',45],[11.3,12.2,'g4',27],[12.2,21.5,'g5',279],[21.5,23.9,'g6',72],[23.9,30.4,'g7',195]]}[V];
+const CUTS={captain:[[0,1.7,'d1',52],[1.7,4.5,'d2',84],[4.5,9.4,'d3',150],[10.75,12.5,'d4',54],[21.4,25,'d5',72]],howmany:[[0,2,'a1',60],[2,4.4,'a2',72],[4.4,7.2,'a3',84],[7.2,10.3,'a4',93],[10.3,11.6,'a5',39]],traffic:[[0,3.4,'g1',102],[3.4,10,'g2',198],[10,11.5,'g3',45],[11.5,12.2,'g4',21],[12.2,21.5,'g5',279],[21.5,23.9,'g6',72],[23.9,30.4,'g7',195]]}[V];
 const shake=(t,a)=>[Math.sin(t*71)*a+Math.sin(t*113)*a*.6,Math.cos(t*83)*a+Math.sin(t*127)*a*.5];
 const COUNT=40,CAR=[.25,.95,1.7,2.25,2.95],digits=(x)=>`<div>${[...String(x)].map((c)=>`<i>${c}</i>`).join('')}</div>`;
 if(V==='traffic')document.body.className='ja';
@@ -30,8 +30,8 @@ if(V==='traffic')document.body.className='ja';
 function traffic(t){let hud='',fx='';const tag=(a,c,s,x='')=>`<div class="tag"><b style="background:${c};transform:scale(${back((t-a)/.2)})">${s}</b>${x}</div>`,row=(a,x)=>`<span class="r" style="opacity:${out((t-a)/.15)};transform:translateX(${(1-out((t-a)/.25))*50}px)"><i>✓</i>${x}</span>`;
   if(t<3.4)hud=`<div class="cnt"><span>通った車</span>${digits(pad(CAR.filter((x)=>t>=x).length))}</div>`;
   else if(t<5.6)hud=tag(3.45,'#16204F','交通量調査');
-  else if(t<9.8)hud=tag(5.65,'#12834c','いいところ','<em></em>'+row(6.95,'未経験OK')+row(8.35,'交代で休憩'));
-  else if(t<21.5&&t<17.2){const x=t<11.3?'36℃':t<12.2?'-2℃':'午前3時';hud=t<13.4?tag(9.85,'#c62f2a','悪いところ',`<u>${x}</u>`):`<div class="cnt"><span>通った車</span>${digits(t<15.9?'1284':[0,1,2,3].map((i)=>Math.floor(t*24+i*7)%3?'?':(Math.floor(t*31+i*3)%10)).join(''))}</div>`}
+  else if(t<10)hud=tag(5.65,'#12834c','いいところ','<em></em>'+row(6.95,'未経験OK')+row(8.35,'交代で休憩'));
+  else if(t<21.5&&t<17.2){const x=t<11.5?'36℃':t<12.2?'-2℃':'午前3時';hud=t<13.4?tag(10.02,'#c62f2a','悪いところ',`<u>${x}</u>`):`<div class="cnt"><span>通った車</span>${digits(t<15.9?'1284':[0,1,2,3].map((i)=>Math.floor(t*24+i*7)%3?'?':(Math.floor(t*31+i*3)%10)).join(''))}</div>`}
   if(t>=23.9&&t<30.4)hud=`<div class="cnt"><span>頭を下げた<br>回数</span>${digits(1285+Math.floor(Math.max(0,t-24.25)))}</div>`;
   return hud}
 async function set(img,src){if(img.dataset.s===src)return;img.dataset.s=src;img.src=src;await img.decode()}
@@ -68,6 +68,6 @@ window.render=async(f)=>{const t=f/FPS,c=CUTS.find(([a,b])=>t>=a-1e-6&&t<b-1e-6)
   return true};
 const end=(u,o)=>`<div style="position:absolute;inset:0;background:#F2C4CE;opacity:${out(u/.25)*o}"></div><div class="end"><b style="opacity:${out(u/.15)};transform:scale(${mix(.86,1,back(u/.3))})">PARATRAIL</b><span style="opacity:${out((u-.35)/.15)};transform:translateY(${(1-out((u-.35)/.25))*24}px)">${V==='traffic'?'無料です':'it’s free'+(V==='howmany'?' btw':'')}</span></div>`;
 let POS={},MY=0,Y0=0,Y1=0,T=0;
-window.ready=(async()=>{W=await(await fetch('/words.json')).json();W.forEach((w,i)=>{const n=W[i+1];w.hold=Math.min(n&&n.t0-w.t1<.35?n.t0-.03:w.t1+.3,1e9)});const p=await(await fetch('/cap/timeline.json')).json();POS=p;MY=Math.max(0,p.mood-120);Y0=p.top;T=p.y;Y1=Math.max(0,p.y-900);
+window.ready=(async()=>{W=await(await fetch('/words.json')).json();W.forEach((w,i)=>{const n=W[i+1];w.hold=Math.min(n&&n.t0-w.t1<.35?n.t0-.03:w.t1+.3,V==='traffic'&&w.t0<11.5&&w.t1<12?(w.t0<11.4?11.5:1e9):V==='traffic'&&w.t0<30.4?30.4:1e9)});const p=await(await fetch('/cap/timeline.json')).json();POS=p;MY=Math.max(0,p.mood-120);Y0=p.top;T=p.y;Y1=Math.max(0,p.y-900);
   await Promise.all(['400 90px Anton','800 80px Montserrat','700 80px Caveat'].map((x)=>document.fonts.load(x)).concat(V==='traffic'?['800','900'].map((w)=>document.fonts.load(w+" 80px 'M PLUS 1p'",W.map((x)=>x.text).join('')+'通った車交通量調査いいところ悪未経験交代で休憩午前3時頭を下げた回数記念日朝付き合って、今で900日！無料す✓℃')):[]));if(!['Anton','Montserrat','Caveat'].every((n)=>[...document.fonts].some((x)=>x.family.replace(/"/g,'')===n&&x.status==='loaded')))throw new Error('font');return true})();
 </script></body></html>

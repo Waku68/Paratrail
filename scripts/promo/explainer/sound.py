@@ -3,13 +3,14 @@
 import sys, wave, json
 import numpy as np
 SR = 48000; rng = np.random.default_rng(3); kind, VO, OUT = sys.argv[1:4]; hz = lambda m: 440 * 2 ** ((m - 69) / 12)
-LEN = {'captain': 25.0, 'howmany': 16.0, 'traffic': 44.0}[kind]; N = int(SR * LEN); mixb = np.zeros((N, 2)); duck = np.ones(N); words = []
+LEN = {'captain': 25.0, 'howmany': 16.0, 'traffic': 44.0}[kind]; N = int(SR * LEN); mixb = np.zeros((N, 2)); duck = np.ones(N); words = []; voice = np.zeros((N, 2))
 tt = lambda s: np.arange(int(s * SR)) / SR
 def band(x, lo, hi, p=6): f = np.fft.rfftfreq(len(x), 1 / SR); g = 1 / (1 + (lo / np.maximum(f, 1)) ** p) / (1 + (f / hi) ** p); return np.fft.irfft(np.fft.rfft(x) * g, len(x))
 def fade(x, a=.004, r=.03): x = x.copy(); n, m = int(a * SR), int(r * SR); x[:n] *= np.linspace(0, 1, n); x[-m:] *= np.linspace(1, 0, m); return x
-def put(t, x, g=1., pan=0.):
+def put(t, x, g=1., pan=0., bus=None):
+    bus = mixb if bus is None else bus
     i = int(t * SR); x = x[max(0, -i):]; i = max(0, i); n = min(len(x), N - i)
-    if n > 0: mixb[i:i + n, 0] += x[:n] * g * np.sqrt((1 - pan) / 2) * 1.414; mixb[i:i + n, 1] += x[:n] * g * np.sqrt((1 + pan) / 2) * 1.414
+    if n > 0: bus[i:i + n, 0] += x[:n] * g * np.sqrt((1 - pan) / 2) * 1.414; bus[i:i + n, 1] += x[:n] * g * np.sqrt((1 + pan) / 2) * 1.414
 def verb(x, s=1.2, w=.25, damp=4500): n = int(s * SR); ir = rng.standard_normal(n) * np.exp(-np.arange(n) / SR * 6.9 / s); ir = band(ir, 200, damp); ir /= np.sqrt((ir ** 2).sum()); L = len(x) + n; F = np.fft; y = F.irfft(F.rfft(x, L) * F.rfft(ir, L), L); y[:len(x)] += x / max(w, 1e-6); return y * w
 def load(k):
     with wave.open(f'{VO}/{k}.wav') as w: a = np.frombuffer(w.readframes(w.getnframes()), np.int16) / 32768; r = w.getframerate()
@@ -22,7 +23,7 @@ def parts(x, k):   # 声のある区間を k 個に分ける（長い無音か�
     g = sorted(sorted(gaps)[::-1][:k - 1], key=lambda q: q[1]); ed = [a] + [v for q in g for v in q[1:]] + [b]; return [(ed[2 * j] / SR, ed[2 * j + 1] / SR) for j in range(len(ed) // 2)]
 def vo(k, t, text, who='n', fx=None, g=1.):
     """text は「/」で文の切れめ、「|」で字幕の切れめ、*語* は色つき"""
-    x = load(k); x = x / np.abs(x).max() * .8; x = fx(x) if fx else np.tanh(band(x, 85, 14000) * 1.5) * .72; put(t, x, g); sents = text.split('/'); P = parts(load(k), len(sents))
+    x = load(k); x = x / np.abs(x).max() * .8; x = fx(x) if fx else np.tanh(band(x, 85, 14000) * 1.5) * .72; put(t, x, g, bus=voice); sents = text.split('/'); P = parts(load(k), len(sents))
     i, j = int((t + P[0][0]) * SR), int((t + P[-1][1]) * SR); duck[i:j] = .42
     for s, (a, b) in zip(sents, P):
         ch = [c.strip() for c in s.split('|')]; ln = np.array([len(c.replace('*', '')) + 2 for c in ch], float); ed = np.concatenate([[0], np.cumsum(ln)]) / ln.sum()
@@ -57,28 +58,28 @@ if kind == 'captain':
 elif kind == 'traffic':   # 日本語。せりふの時間は road.py・ad.html の場面とそろえる
     CAR = [(.25, 1), (.95, -1), (1.7, 1), (2.25, -1), (2.95, 1)]; BOW = 1.0
     vo('t1', -.2, '座って数えるだけで|*日給およそ1万円*/交通量調査の|アルバイトです'); vo('t2', 5.2, 'まず、*いいところ*は|未経験でもできて|*交代で休憩*できること')
-    vo('t3a', 9.75, '*悪いところ*は|暑い'); vo('t3b', 11.2, '寒い'); vo('t3c', 11.95, 'そして、*眠い*'); vo('t4', 13.35, '一瞬でも|気を抜くと|何台通ったか|*もうわかりません*')
-    vo('t5', 17.35, 'でも、数え忘れて|*本当に怖い*のは|車ではありません'); vo('t6', 21.6, 'ねえ、今日で|付き合って|*何日目？*', 'she'); vo('t7', 23.8, '彼女との|*記念日を忘れた*日には|怒った彼女に|*頭を下げ続ける*しか|ないですよね')
+    vo('t3a', 9.75, '*悪いところ*は|暑い'); vo('t3b', 11.3, '寒い'); vo('t3c', 11.95, 'そして、*眠い*'); vo('t4', 13.35, '一瞬でも|気を抜くと|何台通ったか|*もうわかりません*')
+    vo('t5', 17.05, 'でも、数え忘れて|*本当に怖い*のは|車ではありません'); vo('t6', 21.6, 'ねえ、今日で|付き合って|*何日目？*', 'she'); vo('t7', 23.8, '彼女との|*記念日を忘れた*日には|怒った彼女に|*頭を下げ続ける*しか|ないですよね')
     vo('t8', 30.45, 'そうならないために|*Paratrail*'); vo('t8b', 32.45, '付き合ってからの|*日数を数えて*|記念日の朝には|*通知*で教えてくれます'); vo('t9', 38.0, 'ほかにも|*行った場所*や|*その日の気分*も残せます'); vo('t10', 41.75, 'ちなみに、無料です', 'big')
     bed(0, drone(30.3, (33, 40, 45), 260), .13); n = tt(30.4); bed(0, fade(band(rng.standard_normal(len(n)), 60, 480) * (1 + .25 * np.sin(2 * np.pi * .23 * n)), .3, .05), .16); put(0, boom(), .4)
     def passby(t, d, g=.5): q = tt(1.3); put(t - .55, fade(band(rng.standard_normal(len(q)), 90, 1500) * np.exp(-((q - .55) / .2) ** 2), .01, .1), g, -.4 * d);
     for t, d in CAR: passby(t, d, .7); put(t, tick(2300), .5); put(t + .05, tick(1700), .25)
     for i in range(14): put(3.7 + i * .42 + .05 * (i % 3), tick(2300 if i % 2 else 2000), .2)
     for t in (6.95, 8.35): put(t, ding(84, .7), .12)
-    put(9.5, whoosh(.4), .4); c = tt(1.55); put(9.75, fade(band(rng.standard_normal(len(c)), 3800, 7200) * (.55 + .45 * np.sign(np.sin(2 * np.pi * 27 * c))) * (.7 + .3 * np.sin(2 * np.pi * 3 * c)), .1, .05), .20)   # せみ
-    w = tt(1.05); put(11.25, fade(band(rng.standard_normal(len(w)), 300, 1500) * (.6 + .4 * np.sin(2 * np.pi * 1.7 * w)), .08, .08), .6)   # 吹雪
+    put(9.7, whoosh(.4), .4); c = tt(1.55); put(9.95, fade(band(rng.standard_normal(len(c)), 3800, 7200) * (.55 + .45 * np.sign(np.sin(2 * np.pi * 27 * c))) * (.7 + .3 * np.sin(2 * np.pi * 3 * c)), .1, .05), .20)   # せみ
+    w = tt(.85); put(11.45, fade(band(rng.standard_normal(len(w)), 300, 1500) * (.6 + .4 * np.sin(2 * np.pi * 1.7 * w)), .08, .08), .6)   # 吹雪
     for i in range(26): q = tt(.09); put(12.4 + i * .34, fade(np.sin(2 * np.pi * 4300 * q) * np.abs(np.sin(2 * np.pi * 33 * q)), .01, .02), .03, .5)   # 虫
     for i in range(4): passby(12.82 + i * 1.25, 1, .55)
     put(17.2, boom(1.8, 34), .7); put(17.25, verb(fade(sum(np.sin(2 * np.pi * hz(m) * tt(1.4)) * np.exp(-tt(1.4) * 1.5) for m in (47, 48, 54)), .2, .3), 1.6, .4), .10)
     for i in range(6): put(18.2 + i * .55, thump(), .35); put(18.35 + i * .55, thump(), .22)
-    put(19.35, boom(1.4, 40), .6); put(21.45, whoosh(.3), .4)
+    put(19.35, boom(1.4, 40), .6); put(21.42, whoosh(.3), .15)
     for i in range(6): put(23.95 + i * BOW + .12, whoosh(.32, 150, 1500), .5); put(23.95 + i * BOW + .42, tick(2300), .4)
     mixb[int(30.22 * SR):int(30.4 * SR)] *= 0
     put(30.4, verb(np.concatenate([ding(76, .4), ding(84, 1.2)]), 1.4, .35, 7000), .26); put(30.15, whoosh(.5, 200, 9000, .5), .7)
     for a, ch in ((30.4, (60, 64, 67, 71)), (33.0, (57, 60, 64, 67)), (35.6, (53, 57, 60, 64)), (38.2, (55, 59, 62, 67)), (40.8, (60, 64, 67, 74))): bed(a, pad(2.9 if a < 40 else 3.2, ch), .12); bed(a, pad(2.7, (ch[0] - 12,)), .16)
     sc = (72, 76, 79, 83, 79, 76, 74, 79)
     for i in range(38): bed(30.7 + i * .325, pluck(sc[i % 8] + (0 if i % 16 < 8 else -5)), .08)
-    for i in range(22): put(32.55 + 2.0 * (i / 22) ** .6, tick(1500 + 60 * i), .10)
+    for i in range(22): put(32.55 + 2.0 * (i / 22) ** .6, tick(1500 + 60 * i), .05)
     put(35.05, verb(np.concatenate([ding(81, .24), ding(86, .9)]), 1.0, .3, 7000), .32); put(37.9, whoosh(.35), .3); put(39.75, whoosh(.35), .3); put(41.7, verb(np.concatenate([ding(76, .4), ding(84, 1.2)]), 1.4, .3, 7000), .18)
 else:
     vo('a1', -.0, 'What happens|*in your brain*|when she asks this?'); vo('a2', 2.0, 'So… how many days|have we *been together?*', 'she'); vo('a3', 4.4, 'First, it checks|*your memory.*'); vo('a4', 6.1, '*Nothing.*'); vo('a5', 7.15, 'Then it *tries math.*'); vo('a6', 8.22, 'You have|*half a second*|to say—'); vo('a7', 11.78, '…912./why?', 'he')
@@ -93,6 +94,8 @@ else:
     cut = int(11.6 * SR); mixb[cut:int(11.78 * SR)] *= 0
     for a, m in ((13.75, 72), (13.95, 76), (14.15, 79), (14.35, 84)): put(a, verb(pluck(m, .9), 1.2, .5, 7000), .16)
     put(14.0, pad(2.0, (60, 64, 67)), .10)
+if kind == 'traffic': mixb *= np.convolve(np.where(duck < 1, .3, 1), np.ones(4800) / 4800, 'same')[:, None]   # 声のあいだは、効果音もまとめて下げる
+mixb += voice
 fade_n = int(.25 * SR); mixb[-fade_n:] *= np.linspace(1, 0, fade_n)[:, None]
 if kind == 'howmany': words.append({'t0': 10.33, 't1': 11.55, 'text': 'FAAAAAAH', 'who': 'scream'})
 mixb /= np.abs(mixb).max() / 1.25; mixb = np.tanh(mixb) * .92
