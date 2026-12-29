@@ -1,7 +1,7 @@
 # 飛行機の動画（D）の3D：旅客機・燃料切れ・セスナと給油の車・雲をぬける
 from lib import *
 
-def airliner(body='#dfe3ee', tail='#16204F', stripe='#F74D7E', lit=6):
+def airliner(body='#dfe3ee', tail='#16204F', stripe='#F74D7E', lit=6, nav=900):
     P = empty(); b = mat(body, .3); t = mat(tail, .35); g = mat('#8b93a8', .3, .6); dark = mat('#05070f', .15); win = mat('#ffd9a0', .4, 0, lit); st = mat(stripe, .35)
     # 胴体（長さ 38、機首が +x）
     prof = [(19, .05, -.35), (18.7, .55, -.3), (18, 1.05, -.2), (16.8, 1.5, -.08), (15, 1.85, 0), (12.5, 2, 0), (-6, 2, 0), (-10, 1.75, .22), (-14, 1.15, .75), (-17.5, .5, 1.3), (-19, .12, 1.6)]
@@ -27,7 +27,7 @@ def airliner(body='#dfe3ee', tail='#16204F', stripe='#F74D7E', lit=6):
                 for j in range(n): ang = math.radians(mix(a0, a1, j / (n - 1))); v.append(skin(mix(x0, x1, i / (n - 1)), ang if y > 0 else math.pi - ang))
             f = [(i * n + j, i * n + j + 1, (i + 1) * n + j + 1, (i + 1) * n + j) for i in range(n - 1) for j in range(n - 1)]; mesh(v, f, dark, P)
     slab(((-12, 0, 1.6), (-17.5, 0, 1.6)), ((-17.2, 0, 8.2), (-19.4, 0, 8.2)), .3, t, P)
-    L = [light('POINT', (-5.6, 17.9, 1.4), 900, '#ff2a2a', .1, P), light('POINT', (-5.6, -17.9, 1.4), 900, '#22ff66', .1, P)]
+    L = [light('POINT', (-5.6, 17.9, 1.4), nav, '#ff2a2a', .1, P), light('POINT', (-5.6, -17.9, 1.4), nav, '#22ff66', .1, P)]
     ball((-5.4, 17.9, 1.1), .16, mat('#ff2a2a', .5, 0, 60), P, 12); ball((-5.4, -17.9, 1.1), .16, mat('#22ff66', .5, 0, 60), P, 12)
     return P, win
 
@@ -100,7 +100,7 @@ def d3(out, only):   # 1958年、ラスベガス：小さなセスナが、走�
     shoot('d3', 150, u, out, only)
 
 def d4(out, only):   # 暗い雲の中から、朝のピンクの空へぬける
-    reset(view='Standard', look='None'); bg = sky('#ffe3d2', '#f0a3bd', 1.0); P, win = airliner('#fff6f4', '#16204F', '#F74D7E', 1.5)
+    reset(view='Standard', look='None'); bg = sky('#ffe3d2', '#f0a3bd', 1.0); P, win = airliner('#fff6f4', '#16204F', '#F74D7E', 1.5, 0)
     sea = clouds('#fdeaf0', ('#ffdcd2', 90, 340), -23); light('SUN', (0, 0, 0), 2.2, '#ffd9b0', .05, None, (-.9, -.35, -.35)); light('AREA', (20, 26, 14), 3500, '#ffe0ea', 18, None, (0, 0, 0))
     def u(t):
         k = ease(t / 1.5); P.location = (mix(-34, 4, k), 0, mix(-24, 1, 1 - (1 - min(1, t / 1.3)) ** 2.2)); P.rotation_euler = (mix(-.25, -.05, k), mix(-.55, -.09, k), 0); sea.location.x = -t * 26
@@ -108,7 +108,7 @@ def d4(out, only):   # 暗い雲の中から、朝のピンクの空へぬける
     shoot('d4', 54, u, out, only)
 
 def d5(out, only):   # 着陸しないで、朝日のほうへ飛んでいく
-    reset(view='Standard', look='None'); sky('#ffe3d2', '#f0a3bd', 1.0); P, win = airliner('#fff6f4', '#16204F', '#F74D7E', 1.5); P.scale = (1, 1, 1)
+    reset(view='Standard', look='None'); sky('#ffe3d2', '#f0a3bd', 1.0); P, win = airliner('#fff6f4', '#16204F', '#F74D7E', 1.5, 0); P.scale = (1, 1, 1)
     sea = clouds('#fdeaf0', ('#ffdcd2', 90, 340), -23); light('SUN', (0, 0, 0), 2.0, '#ffd9b0', .05, None, (-.8, .3, -.45)); light('AREA', (-30, -20, 16), 3500, '#ffe0ea', 18, None, (0, 0, 0)); box((330, 0, 6), (.1, .1, .1), mat('#fff3d6')); s = ball((335, -8, 16), 26, mat('#fff3d6', 1, 0, 1.2), None, 48)
     def u(t): P.location = (mix(-6, 34, t / 2.2), mix(0, -3, t / 2.2), mix(0, 5, ease(t / 2.4))); P.rotation_euler = (.05 * math.sin(t * 1.6), -.07, -.04); sea.location.x = -t * 20; look((-48, 13, 8), (mix(0, 30, t / 2.4), -1, mix(1, 6, t / 2.4)), 32, .02)
     shoot('d5', 72, u, out, only, 2)
