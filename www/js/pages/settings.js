@@ -17,7 +17,7 @@ import { scopeTag } from '../scope.js';
 import { openSheet, closeSheet } from '../sheet.js';
 import { shareFile, appIcon, haptics, haptic, storeKit } from '../native.js';
 import { inviteItem, startCell, startUndo, unpairParts, closedBlock, deleteParts } from './pair.js';
-import { legalLinks } from '../links.js';
+import { legalLinks, salesLink } from '../links.js';
 import { announcementList } from '../announce.js';
 import { reportBody } from '../report.js';
 import { readQuota, buy, restorePurchase, fmt } from '../quota.js';
@@ -256,6 +256,7 @@ function quotaCell() {
           h('button', { class: 'btn', onclick: run(buy) }, product ? T('quota.unlockWithPrice', { price: product.displayPrice }) : T('quota.unlock')),
           h('button', { class: 'link', onclick: run(restorePurchase) }, T('quota.restore')))
         : h('p', { class: 'muted' }, T('quota.appOnly'))),
+      !q.paid && storeKit && salesLink(),
     ].filter(Boolean));
   };
   paint().catch((e) => console.warn('quota item:', e?.message || e));

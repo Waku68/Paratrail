@@ -8,6 +8,7 @@ import { storeKit, prefs, onAppState, haptic } from './native.js';
 import { PRODUCT } from './server.js';
 import { T } from './i18n.js';
 import { ask, notice } from './ask.js';
+import { salesLink } from './links.js';
 
 export const fmt = (n) => new Intl.NumberFormat(document.documentElement.lang || undefined).format(n);
 let last = null;   // 前に読めた枚数と上限（同じ人の分だけ）
@@ -37,7 +38,7 @@ async function tellFull(q) {
   if (!storeKit) return notice(title, { text: `${text} ${T('quota.appOnly')}` });
   const product = await storeKit.product(PRODUCT);
   const ok = product ? T('quota.unlockWithPrice', { price: product.displayPrice }) : T('quota.unlock');
-  if (await ask(title, { text: `${text} ${T('quota.unlockText', { paid: fmt(q.paid_limit) })}`, ok })) await buy();
+  if (await ask(title, { text: [`${text} ${T('quota.unlockText', { paid: fmt(q.paid_limit) })}`, salesLink()], ok })) await buy();
 }
 
 /* ---------- 買う・復元・送りなおし ---------- */

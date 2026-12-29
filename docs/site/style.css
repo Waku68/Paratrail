@@ -46,6 +46,8 @@ li + li { margin-top: 4px; }
 table { border-collapse: collapse; width: 100%; min-width: 520px; font-size: 14px; line-height: 1.6; }
 th, td { border: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
 th { background: var(--soft); }
+.facts { min-width: 0; }
+.facts th { width: 32%; }
 .box { background: var(--soft); border-radius: 12px; padding: 14px 16px; margin: 14px 0; }
 .box p:first-child { margin-top: 0; }
 .box p:last-child { margin-bottom: 0; }

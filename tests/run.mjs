@@ -2605,6 +2605,9 @@ async function quotaFlow(browser) {
   let c = await card();
   check(await page.locator('.quota-count').textContent() === '0 / 100' && c.includes('0 / 100 枚') && c.includes('100 枚まで無料'), `はじめの写真の枚数がちがう（${c.slice(0, 80)}）`);
   check(await page.locator('.quota-btns .btn').textContent() === '上限を外す（¥1,000）' && await page.locator('.quota-btns .link').textContent() === '購入を復元', '上限を外す（値段つき）・購入を復元のボタンがない');
+  const sales = (scope) => page.locator(`${scope} .sales-link`).evaluateAll((as) => as.map((x) => [x.getAttribute('href'), x.target, x.textContent].join()).join('|'));
+  const SALES = `${SITE}ja/tokushoho.html,_blank,特定商取引法に基づく表示`;
+  check(await sales('.lowsheet') === SALES, `写真の枚数のシートに、特定商取引法の表示へのリンクがない（${await sales('.lowsheet')}）`);
   await snap('settings-free', 200);
   // バックアップから戻すとき、写真が上限に入りきらない：先に知らせて、文字は全部戻し、入りきらない写真の記録は写真なしで戻す
   {
@@ -2643,6 +2646,7 @@ async function quotaFlow(browser) {
   await page.locator('dialog.modal[open] .drop').click(); await page.waitForTimeout(600);
   let a = await askText();
   check(a.includes('写真がいっぱいです') && a.includes('100 枚まで') && a.includes('文字だけの記録') && a.includes('上限を外す（¥1,000）'), `いっぱいのお知らせがちがう（${a.slice(0, 120)}）`);
+  check(await sales('dialog.ask[open]') === SALES, `いっぱいのお知らせに、特定商取引法の表示へのリンクがない（${await sales('dialog.ask[open]')}）`);
   await snap('full-ask', 200);
   await asked().locator('.btn.ghost').click(); await page.waitForTimeout(300);
   await page.locator('dialog.modal[open] .x').click().catch(() => {}); await page.waitForTimeout(300);
