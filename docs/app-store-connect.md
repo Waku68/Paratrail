@@ -4,8 +4,27 @@ TestFlight の外部テスト（Beta App Review）と、あとの App Store の�
 
 - **審査用のコードは、ここに書かないでください（公開リポジトリです）。** `[REVIEW CODE]` のところに、`docs/supabase-setup.md` の 13-5 で作ったコード（`XXXX-XXXX-XXXX`）を、App Store Connect の画面で入れます。
 - 連絡先（名前・電話・メール）も、ここには書かず画面で入れます。
-- 画面の名前（ボタンの文言）は 2026-12-27 の英語の画面のものです。変えたら、ここも直します。
+- 画面の名前（ボタンの文言）は英語の画面のものです（2026-12-30 に今の画面とくらべて、合っていた）。変えたら、ここも直します。
 - 欄の長さはどれも 4000 文字まで。
+
+---
+
+## 0. 外部テストの進めかた
+
+**はじめる前に**：総合通信局の答え（`docs/legal.md` の 4）を聞く。外部の人に渡す段階から届出が要ると言われたら、届出が先。
+
+1. **新しいビルドを自分たちの iPhone で確かめる**（内部のグループ）。
+2. App Store Connect → Paratrail → **TestFlight → Test Information**：下の 1 と 3 を入れる（連絡先・フィードバックのメールは画面で入れる）。Privacy Policy URL の欄があれば `https://waku68.github.io/Paratrail/en/privacy.html`。
+3. 審査用のコードを作る（`docs/supabase-setup.md` の 13-5。使うのは審査の人だけ。テスターには渡さない）→ 4 の `[REVIEW CODE]` に入れて貼る。
+4. **External Testing の ＋** でグループを作る（例：`Friends`）→ ビルドを足す → 2 の「What to Test」を貼る → 審査に出す。グループに渡す最初のビルドは Apple の審査がある。
+5. 通ったら、テスターをメールで招くか、公開リンクを作る。**ふたりで1組**なので、相手も一緒に招く。はじめは知り合いの2〜3組がよい。公開リンクにするなら人数の上限をつける。
+6. 届いた感想は TestFlight → **Feedback** で見る。サポートのメールと「訳がおかしい」の知らせ（`docs/supabase-setup.md` の 15）も見る。
+
+招くときの文（日本語の例）：
+
+> ふたりで使う記録帳アプリ「Paratrail」を作っています。よければ、相手の方と一緒に試してもらえませんか。
+> iPhone に Apple の「TestFlight」アプリを入れて、届いた招待から Paratrail を入れてください。ふたりとも iPhone が要ります。お金はかかりません。
+> 気になったところは、どんな小さなことでも教えてください。書いた記録や写真が、ほかの利用者に見えることはありません。
 
 ---
 
@@ -46,8 +65,14 @@ English:
 > - Seeing your partner's changes appear on your iPhone.
 > - Settings: changing the day you started dating, turning on anniversary reminders, saving a backup, unpairing and restoring the pair within 30 days.
 > - Adding a song to a "like" and playing it, adding a widget to your Home Screen, and sending a link or photo to Paratrail from another app's share button.
+> - Making it yours in Settings: language (Japanese, English or Korean), color theme, app icon, the two middle tabs, and how days are counted (this one changes for both of you).
+> - If a translation looks odd, tell us from "Report a translation problem" at the bottom of Settings.
 >
-> Known limits in this build: (ここに今のビルドで未完成のことを書く)
+> Good to know:
+> - In TestFlight, "Remove the limit" (Settings → Photos) shows a price, but you are not charged.
+> - Anniversary reminders arrive in the morning, only on the day of an anniversary, so you may not see one right away.
+> - Full songs need an Apple Music subscription. Everyone else hears a preview.
+> - Please keep your own copies of important photos while we are testing.
 >
 > If something goes wrong, open Settings → LOG and tap COPY, then paste it into your feedback. The log does not include what you wrote.
 
@@ -62,8 +87,14 @@ English:
 > - 相手の変更が自分の iPhone に出ること。
 > - 設定：付き合いはじめた日をなおす、記念日の通知をオンにする、バックアップを保存する、ペアを解除して 30 日のあいだに元に戻す。
 > - 「好きなもの」に曲をつけて流す、ホーム画面にウィジェットを置く、ほかのアプリの共有ボタンからリンクや写真を Paratrail に送る。
+> - 設定で自分たちに合わせる：言語（日本語・英語・韓国語）、色のテーマ、アプリのアイコン、まんなかの2つのタブ、日数の数え方（これはふたりとも変わる）。
+> - 訳がおかしいと思ったら、設定のいちばん下の「訳がおかしいところを知らせる」から教えてください。
 >
-> このビルドでまだできないこと：（書く）
+> 知っておいてほしいこと：
+> - TestFlight では、「上限を外す」（設定 → 写真の枚数）に値段が出ますが、お金はかかりません。
+> - 記念日の通知は、記念日の朝だけに届きます。すぐには届かないことがあります。
+> - 曲を全部流すには Apple Music の契約が要ります。ほかの人は試聴です。
+> - テストのあいだは、大事な写真は自分でも残しておいてください。
 >
 > うまくいかないときは、設定 → LOG の COPY をフィードバックに貼ってください。ログに書いた中身は入りません。
 
