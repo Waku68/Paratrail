@@ -80,7 +80,7 @@
 
 ## 3. App Store Connect の「App のプライバシー」の答え（下書き）
 
-`ios/App/App/PrivacyInfo.xcprivacy`（申告ファイル）の8つと同じにした（2026-12-27。デバイス ID と購入履歴を足した）。App Store Connect では手で入れる。
+`ios/App/App/PrivacyInfo.xcprivacy`（申告ファイル）の9つと同じ（2026-12-30 に数えた）。App Store Connect では手で入れる。
 
 **データを収集しますか**：はい
 
