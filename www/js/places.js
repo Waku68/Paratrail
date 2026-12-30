@@ -2,6 +2,7 @@
 //  ・さがしてえらんだ場所は、Apple の Place ID（place_id）だけを保存する。座標・住所・名前は Apple の規約で保存できないので、
 //    見るときに maps（Edge Function）で引いて、開いているあいだだけ覚える（known。どこにも書かない・ログに出さない）
 //  ・地図をタップして自分で置いたピンは、今までどおり lat・lng を保存する（place_id は空）
+import { SITE } from './links.js';
 import { h } from './dom.js';
 import { lang, T } from './i18n.js';
 import { why } from './errors.js';
@@ -46,8 +47,8 @@ const COMMONS = 'commons.wikimedia.org';
 const wikiHost = (lc = lang) => `${lc}.wikipedia.org`;
 async function wikiApi(host, params) {
   const q = new URLSearchParams({ action: 'query', format: 'json', origin: '*', ...params });
-  // Wikimedia の決まり：どのアプリからかを名乗る（ブラウザでは User-Agent を変えられないので、この名前で）
-  const r = await fetch(`https://${host}/w/api.php?${q}`, { headers: { 'Api-User-Agent': 'Paratrail (iOS app)' } });
+  // Wikimedia の決まり：どのアプリからかと、連絡先のあるページを名乗る（ブラウザでは User-Agent を変えられないので、この名前で）
+  const r = await fetch(`https://${host}/w/api.php?${q}`, { headers: { 'Api-User-Agent': `Paratrail (iOS app; ${SITE})` } });
   if (!r.ok) throw new Error(`${host}: ${r.status}`);
   return (await r.json()).query || {};
 }

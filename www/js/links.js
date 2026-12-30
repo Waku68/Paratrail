@@ -4,7 +4,7 @@
 import { h } from './dom.js';
 import { lang, T } from './i18n.js';
 
-const SITE = 'https://waku68.github.io/Paratrail/';
+export const SITE = 'https://waku68.github.io/Paratrail/';
 const PAGE_LANGS = ['ja', 'en', 'ko'];
 
 export const siteUrl = (page, hash = '') => `${SITE}${PAGE_LANGS.includes(lang) ? lang : 'en'}/${page}.html${hash}`;
