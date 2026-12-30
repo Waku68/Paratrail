@@ -61,6 +61,15 @@ const C = {
 };
 const BG = [['#16204F', '#F2C4CE'], ['#FBF1EF', '#16204F']];
 
+// 実際に使われた字（韓国語が、iPhone と同じ Apple SD Gothic Neo で出ているかを見る）
+async function usedFonts(page, sel) {
+  const c = await page.context().newCDPSession(page); await c.send('DOM.enable'); await c.send('CSS.enable');
+  const { root: doc } = await c.send('DOM.getDocument', { depth: -1 }), got = new Map();
+  const { nodeId } = await c.send('DOM.querySelector', { nodeId: doc.nodeId, selector: sel }), { nodeIds } = await c.send('DOM.querySelectorAll', { nodeId: doc.nodeId, selector: `${sel} *` });
+  for (const id of [nodeId, ...nodeIds].filter(Boolean)) for (const f of (await c.send('CSS.getPlatformFontsForNode', { nodeId: id })).fonts) got.set(`${f.familyName}（${f.postScriptName}${f.isCustomFont ? '、同梱' : ''}）`, 1);
+  await c.detach(); return [...got.keys()].join('・');
+}
+
 const b = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--enable-unsafe-swiftshader'] });
 await Promise.all(only.split(',').map(async (l) => {
   const want = C[l].filter(([n]) => (!pick || pick.includes(n)) && (n !== '3-map' || mapToken) && (n !== '7-widget' || WIDGETS));
@@ -73,6 +82,7 @@ await Promise.all(only.split(',').map(async (l) => {
   await page.goto('http://localhost:8150/'); if (l === 'ko' && KR) await page.addStyleTag({ content: KR }); await page.waitForTimeout(2500);
   const shot = async (n) => { await page.waitForTimeout(900); raw[n] = `data:image/png;base64,${(await page.screenshot()).toString('base64')}`; };
   await shot('home');
+  if (l === 'ko') console.log('画面の字：', await usedFonts(page, 'main'));
   await page.evaluate(() => { const t=[...document.querySelectorAll('main *, body *')].filter((e)=>/^\s*TIMELINE\s*$/i.test(e.textContent)).pop(); window.scrollTo(0, t.getBoundingClientRect().top + scrollY - 40); }); await page.waitForTimeout(1200); await shot('home2');
   for (const [n, h] of [['mood', '#/mood'], ['like', '#/more/like'], ['anniv', '#/more/anniv']]) { await page.evaluate((h) => { location.hash = h; }, h); await shot(n); }
   // 地図は、時計を止めない別のページで（止めた時計では、地図が動かないことがある）
@@ -98,6 +108,7 @@ await Promise.all(only.split(',').map(async (l) => {
     await sheet.setContent(`<html lang="${l}"><style>${FONTS}${l === 'ko' ? KR : ''}body{margin:0;width:440px;height:956px;overflow:hidden;background:${bg};color:${fg};font-family:${l === 'ko' ? "'Apple SD Gothic Neo'" : "'M PLUS 1p'"},sans-serif;text-align:center}h1{margin:58px 16px 0;font-size:${l === 'en' ? 36 : 34}px;line-height:1.28;font-weight:800;white-space:pre-line;letter-spacing:.01em;word-break:keep-all}p{margin:12px 20px 0;font-size:16px;font-weight:600;opacity:.85}img{position:absolute;left:44px;top:232px;width:352px;border-radius:38px;box-shadow:0 0 0 6px ${i % 2 ? '#16204F' : '#FBF1EF'},0 18px 40px #0004}</style><h1>${t}</h1><p>${sub}</p><img src="${src}">`);
     await sheet.evaluate(() => document.fonts.ready); await sheet.waitForTimeout(400);
     await sheet.screenshot({ path: path.join(out, `${n}.png`) });
+    if (l === 'ko' && n === want[0][0]) console.log('文句の字：', await usedFonts(sheet, 'h1'));
     // Actions からは、ログに JPEG で出す（写っているのはサンプルだけ）
     if (process.env.GITHUB_ACTIONS) console.log(`SHOT ${l}-${n}.jpg\n${(await sheet.screenshot({ type: 'jpeg', quality: 92 })).toString('base64').replace(/.{2000}/g, '$&\n')}\nEND`);
   }
