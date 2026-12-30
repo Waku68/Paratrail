@@ -1,6 +1,6 @@
 # 交通量調査の動画（日本語）の3D。せりふの一言ごとに1カット、言葉をそのまま大げさな絵にする（s01〜s20）
 # 使い方：road.py <書き出すフォルダ> <plan.json> <s01,s02… か all> [コマ番号,…（見本）]。長さと時刻は voice.py の plan.json に合わせる
-import json
+import json, face
 from lib import *
 from brain import person, gaze, brows, talk, SKIN, SKIN2
 
@@ -8,6 +8,7 @@ def limb(a, b, r, m, parent, r2=None):
     """a から b へのまっすぐな手足（両はしは丸い）"""
     a, b = Vector(a), Vector(b); o = lathe([(0, r, 0), ((b - a).length, r2 or r, 0)], m, parent, 16, axis='z'); o.location = a; o.rotation_euler = (b - a).to_track_quat('Z', 'Y').to_euler(); ball(a, r, m, parent, 16); ball(b, r2 or r, m, parent, 16)
 
+FACE, HAIR = os.environ.get('FACE', 'dot'), {'#1d1512': '#2a1c17', '#3a1f1a': '#5a3226'}   # 顔の形（face.py の ST）
 def human(skin, hair, shirt, long=False, sit=False, arms='down', pants='#2a2f42'):
     """体つきの人。腰が原点、正面は -y。up をまわすとおじぎになる"""
     D = person(skin, hair, shirt, long); R = empty(); U = empty(R); s, c, p, sh = mat(skin, .55), mat(shirt, .8), mat(pants, .85), mat('#e8e6e0', .5)
@@ -15,7 +16,9 @@ def human(skin, hair, shirt, long=False, sit=False, arms='down', pants='#2a2f42'
         if o.type == 'MESH': bpy.data.objects.remove(o)
     for o in list(D['head'].children):   # ほおの丸は、近くで見るとふくらんで見えるので外す
         if long and abs(abs(o.location.x) - .165) < .001: bpy.data.objects.remove(o)
-    D['head'].parent = U; D['head'].location = (0, 0, 1.03); D.update(root=R, up=U)
+    D['head'].parent = U; D['head'].location = (0, 0, 1.03)
+    if FACE: face.build(D, FACE, skin, HAIR.get(hair, hair), long)
+    D.update(root=R, up=U)
     lathe([(-.04, (.2, .16), 0), (.05, (.25, .185), 0), (.35, (.27, .19), 0), (.55, (.29, .185), 0), (.66, (.2, .15), 0), (.72, (.09, .09), 0)], c, U, 36, axis='z'); lathe([(.66, .085, 0), (.95, .085, 0)], s, U, 20, axis='z')
     for x in (1, -1):
         if isinstance(sit, dict): k, f = sit[x]; limb((x * .11, 0, .02), k, .1, p, R, .08); limb(k, f, .08, p, R, .065); d = (Vector(f) - Vector(k)).normalized(); ball(Vector(f) + d * .05, (.08, .09, .1), sh, R, 20)
@@ -77,6 +80,7 @@ def street(mode='day', snow=False):
 
 def blink(D, k):
     """まぶた：0＝開く、1＝閉じる"""
+    if 'style' in D: D['shut'] = k; return face.blink(D, k, D.get('ang', 0))
     for l in D['lid']: l.hide_render = k < .03; l.rotation_euler = (mix(-1.1, .35, k), 0, 0); l.scale = (.067, .05, .066)
 
 
@@ -88,6 +92,7 @@ def heart(r, m, parent=None):
     v = [(x * k, d, y * k) for d, k in ((-.3 * r, .6), (-.16 * r, .95), (.16 * r, .95), (.3 * r, .6)) for x, y in xy]; n = 40; f = [(k * n + i, k * n + (i + 1) % n, (k + 1) * n + (i + 1) % n, (k + 1) * n + i) for k in range(3) for i in range(n)] + [tuple(range(n))[::-1], tuple(range(3 * n, 4 * n))]; return mesh(v, f, m, parent)
 def alpha(c, a, rough=.05): m = mat(c, rough); m.node_tree.nodes['Principled BSDF'].inputs['Alpha'].default_value = a; return m
 def smile(D, w=.07, d=.035):
+    if 'style' in D: return face.mouth(D, 'smile')
     for k in ('mouth', 'lip'): D[k].hide_render = True
     tube([(x * w, -.262 - .02 * (1 - x * x), -.15 - d * (1 - x * x)) for x in (-1, -.5, 0, .5, 1)], .011, mat('#5a1f24', .6), D['head'])
 def show(D, on, keep=[]):

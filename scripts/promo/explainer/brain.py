@@ -1,5 +1,6 @@
 # 「何日目？」の動画（A）の3D：聞かれる・頭の中の書庫・からの引き出し・叫ぶ
 from lib import *
+import face
 
 SKIN, SKIN2 = '#d99a76', '#e8b394'
 def person(skin, hair, shirt, long=False):
@@ -30,10 +31,14 @@ def person(skin, hair, shirt, long=False):
     return D
 
 def gaze(D, x, z):
+    if 'style' in D: return face.gaze(D, x, z)
     for s, q in zip((1, -1), D['pup']): q.location = (s * .098 + x, -.274 + abs(x) * .25 + abs(z) * .2, .025 + z)
 def brows(D, up, tilt=0):
+    if 'style' in D: D['ang'] = -tilt * 1.2; face.brows(D, up * .55 if up > 0 else up, tilt); return face.blink(D, D.get('shut', 0), D['ang'])
     for s, b in zip((1, -1), D['brow']): b.location = (0, -.004, up); b.rotation_euler = (0, s * tilt, 0)
-def talk(D, o, wide=1): D['mouth'].scale = (.05 * wide, .03, .006 + .05 * o); D['lip'].scale = (.064 * wide, .028, .015 + .054 * o)
+def talk(D, o, wide=1):
+    if 'style' in D: return face.mouth(D, 'open' if o > .07 else 'flat', min(1, o), .55 + .45 * wide)
+    D['mouth'].scale = (.05 * wide, .03, .006 + .05 * o); D['lip'].scale = (.064 * wide, .028, .015 + .054 * o)
 
 def room():
     """夜のふたりの部屋：テーブルと、上からの明かり1つ"""
