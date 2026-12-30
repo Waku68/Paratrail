@@ -223,6 +223,8 @@ def s11(T):   # 頭のふたがあいて、数えた車があふれる
 
 def s12(T):   # 彼女のうしろ姿ごしに、何も知らない人
     street('night'); D = worker(); she = girl((.52, 2.3, .84), .15); hl = light('SPOT', (-6, -4, .9), 0, '#fff0d0', .1, None, (0, 0, 1), 70)
+    for o in bpy.data.objects:   # 四角い明かりが、つやのある後ろ頭に映って穴に見えるのを消す
+        if o.type == 'LIGHT' and o.data.type == 'AREA': o.visible_glossy = False
     def u(t):
         D['head'].rotation_euler = (.12, 0, .1 * math.sin(t * 2)); she['root'].location = (mix(.95, .5, ease(t / .8)), 2.3 - .15 * t, .84 + .012 * abs(math.sin(t * 7))); x = 6 - 12 * (t / T); hl.location = (x, -4, .9); hl.data.energy = 1500 * (1 - abs(x) / 7); hl.rotation_euler = (Vector((.2, 1.5, 1.4)) - hl.location).to_track_quat('-Z', 'Y').to_euler()
         k = ease(t / T); look((mix(-.2, .0, k), mix(4.3, 3.75, k), mix(1.75, 1.9, k)), (.05, 0, 1.15), 34, -.05, (2.2, 2.4))

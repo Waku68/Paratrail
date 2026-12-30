@@ -37,11 +37,11 @@ def crowd(xs, ys, seed=1):
 def limb_(P, a, b, r, m): a, b = Vector(a), Vector(b); o = lathe([(0, r, 0), ((b - a).length, r * .9, 0)], m, P, 10, axis='z'); o.location = a; o.rotation_euler = (b - a).to_track_quat('Z', 'Y').to_euler(); return o
 def cheer(F, t):
     for o, z, p in F: o.location.z = z + .16 * abs(math.sin(t * 7 + p))
-def arena(ys=(-10, 14), dense=.75):
+def arena(ys=(-10, 14), dense=.75, sides=(2.7, -2.7)):
     """夏のフィンランドの会場。砂の道が y にのびる（走る向きは -y）"""
     sky('#d5e9f5', '#4f9be0', 1.0); fog = ('#d5e9f5', 30, 120); box((0, 0, -.06), (200, 200, .1), mat('#6fae4e', .95, fog=fog)); box((0, 0, -.02), (3.6, 120, .06), mat('#e3c48c', .95, fog=fog)); wh = mat('#ffffff', .7)
     for x in (1.85, -1.85): box((x, 0, .0), (.1, 120, .05), wh)
-    for x in (2.7, -2.7): box((x, sum(ys) / 2, .55), (.06, ys[1] - ys[0], .5), mat('#1c4fa8' if x > 0 else '#ffffff', .7))
+    for x in sides: box((x, sum(ys) / 2, .55), (.06, ys[1] - ys[0], .5), mat('#1c4fa8' if x > 0 else '#ffffff', .7))
     F = crowd((3.3, 4.1, -3.3, -4.1), np.arange(ys[0], ys[1], dense)); g, g2, br = mat('#2f6b45', .95, fog=fog), mat('#3f7f50', .95, fog=fog), mat('#5a4030', .9); r = np.random.default_rng(9); M = []
     for m in (g, g2): M.append(lathe([(.6, 1.5, 0), (2.2, .75, 0), (2.21, 1.15, 0), (3.8, .5, 0), (3.81, .8, 0), (5.6, .02, 0)], m, None, 14, axis='z')); M[-1].location = (0, 0, -60)
     for i in range(70): o = M[i % 2].copy(); bpy.context.scene.collection.objects.link(o); s = r.uniform(.8, 1.7); o.scale = (s, s, s * 1.2); o.location = ((1 if i % 4 < 2 else -1) * r.uniform(7, 20), r.uniform(-40, 40), 0)
@@ -56,8 +56,8 @@ def crate(P=None):
         for j in range(3): q = lathe([(.3, .055, 0), (.44, .055, 0), (.52, .025, 0), (.6, .025, 0)], d, B, 10, axis='z'); q.location = (-.28 + i * .187, -.17 + j * .17, 0); ball((-.28 + i * .187, -.17 + j * .17, .61), (.032, .032, .018), mat('#f2f2f2', .3), B, 8)
     return B
 
-def w01(T):   # いきなり：さかさまの妻をかついだ人が、カメラへ走ってくる
-    F = arena((-9, 13)); he = runner(); she = carry(he); r2 = runner(); s2 = carry(r2); brows(he, .02, -.25); talk(he, .55, 1.1); dirt = mat('#e3c48c', .95); G = [(ball((0, 0, 0), .035, dirt, None, 8), np.random.default_rng(i).uniform((-1, .2, 1, 0), (1, 2, 3, 1))) for i in range(26)]
+def w01(T):   # いきなり：さかさまの妻をかついだ人が、カメラへ走ってくる（カメラが手前の柵を通るので、そちらの柵は置かない）
+    F = arena((-9, 13), sides=(2.7,)); he = runner(); she = carry(he); r2 = runner(); s2 = carry(r2); brows(he, .02, -.25); talk(he, .55, 1.1); dirt = mat('#e3c48c', .95); G = [(ball((0, 0, 0), .035, dirt, None, 8), np.random.default_rng(i).uniform((-1, .2, 1, 0), (1, 2, 3, 1))) for i in range(26)]
     def u(t):
         y = 4.2 - 6.2 * t; run(he, t + .1); he['root'].location.y = y; run(r2, t + .3); r2['root'].location = (.95, y + 3.0, r2['root'].location.z); flap(she, t); flap(s2, t); cheer(F, t); gaze(he, 0, -.005)
         for o, (a, b, c, p) in G: q = (t * 2.2 + p) % 1; o.location = (a * .5 * q, y + .2 + b * q, .05 + c * q - 2.6 * q * q)
