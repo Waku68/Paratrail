@@ -8,7 +8,7 @@
 
 | ページ | 日本語 | English | 한국어 |
 |---|---|---|---|
-| 入口（言語をえらぶ） | `docs/site/index.html` | ← | ← |
+| 紹介ページ（`docs/site/index.html` はブラウザの言語のページへ送るだけ） | `docs/site/ja/index.html` | `docs/site/en/index.html` | `docs/site/ko/index.html` |
 | サポート（問題を報告・よくある質問） | `ja/support.html` | `en/support.html` | `ko/support.html` |
 | プライバシーポリシー | `ja/privacy.html` | `en/privacy.html` | `ko/privacy.html` |
 | 利用規約 | `ja/terms.html` | `en/terms.html` | `ko/terms.html` |

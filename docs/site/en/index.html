@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- scripts/site/build.mjs が作ったもの。手で直さない（文は scripts/site/text.mjs） -->
+<title>Paratrail | A private journal for couples</title>
+<meta name="description" content="See how many days you’ve been together, and keep the places, gifts, favorites and anniversaries that make up your story. An iPhone app for just the two of you.">
+<link rel="canonical" href="https://waku68.github.io/Paratrail/en/">
+<link rel="alternate" hreflang="ja" href="https://waku68.github.io/Paratrail/ja/">
+<link rel="alternate" hreflang="en" href="https://waku68.github.io/Paratrail/en/">
+<link rel="alternate" hreflang="ko" href="https://waku68.github.io/Paratrail/ko/">
+<link rel="alternate" hreflang="x-default" href="https://waku68.github.io/Paratrail/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Paratrail">
+<meta property="og:title" content="Paratrail | A private journal for couples">
+<meta property="og:description" content="See how many days you’ve been together, and keep the places, gifts, favorites and anniversaries that make up your story. An iPhone app for just the two of you.">
+<meta property="og:url" content="https://waku68.github.io/Paratrail/en/">
+<meta property="og:locale" content="en_US">
+<meta property="og:image" content="https://waku68.github.io/Paratrail/img/og-en.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#F2C4CE">
+<link rel="icon" href="../img/icon-original.png">
+<link rel="apple-touch-icon" href="../img/icon-original.png">
+<link rel="preload" href="../fonts/anton.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../landing.css">
+</head>
+<body>
+<div class="hero">
+<header>
+  <nav class="jump" aria-label="On this page"><a href="#timeline" lang="en">Timeline</a><a href="#places" lang="en">Places</a><a href="#likes" lang="en">Likes</a><a href="#days" lang="en">Days</a></nav>
+  <a class="logo" href="./" lang="en">Paratrail</a>
+  <nav class="langs" aria-label="Language"><a href="../ja/" lang="ja" hreflang="ja">日本語</a><a href="../en/" lang="en" hreflang="en" aria-current="true">English</a><a href="../ko/" lang="ko" hreflang="ko">한국어</a></nav>
+</header>
+<main>
+<div class="top">
+  <label class="since" for="since"><span>The day you got together</span><input id="since" type="date" value="2024-06-28" min="1940-01-01" required></label>
+  <p class="count" lang="en"><span id="n">913</span> <span class="unit">Days</span></p>
+  <p class="hint">Change the date to see your own count. The date never leaves this page. <label><input id="one" type="checkbox"> Count the first day as day 1</label></p>
+  <h1>Every day together, counted.</h1>
+  <p class="lead">Your days, your places, the things they love. A private iPhone journal for just the two of you.</p>
+  <p class="soon">Coming to the App Store<a href="https://x.com/Paratrail_app">Follow the launch on X</a></p>
+</div>
+<div class="stage">
+  <img class="tulip far l" src="../img/tulip-pink.webp" width="536" height="900" alt=""><img class="tulip far r" src="../img/tulip-blue.webp" width="515" height="900" alt="">
+  <div class="phones"><img src="../img/likes-en.webp" width="720" height="1298" alt=""><img src="../img/mood-en.webp" width="720" height="1162" alt=""></div>
+  <img class="tulip l" src="../img/tulip-blue.webp" width="515" height="900" alt=""><img class="tulip r" src="../img/tulip-pink.webp" width="536" height="900" alt="">
+  <p class="tape"><span id="next"></span><span class="again" aria-hidden="true"></span></p>
+</div>
+</div>
+
+<div class="trail">
+<section id="timeline">
+  <div class="say"><p class="word" lang="en" aria-hidden="true">Timeline</p><h2>Your story on one timeline</h2><p>Places, gifts and anniversaries line up by date, from the first day to today. Photos go up like Polaroids.</p></div>
+  <div class="screen"><img src="../img/timeline-en.webp" width="720" height="1564" alt="The timeline screen, with photos of a café, an aquarium and a market among gifts and anniversaries in date order" loading="lazy"></div>
+</section>
+<section id="places">
+  <div class="say"><p class="word" lang="en" aria-hidden="true">Places</p><h2>Watch your map fill up</h2><p>Pin the places you’ve been and the ones you want to go to someday. Once you’ve been, mark a wish as “Been there”.</p></div>
+  <div class="screen"><img src="../img/places-en.webp" width="720" height="1481" alt="The map screen, with photo pins on places visited and a list of places to go below" loading="lazy"></div>
+</section>
+<section id="likes">
+  <div class="say"><p class="word" lang="en" aria-hidden="true">Likes</p><h2>Remember what they love</h2><p>Food, little habits, songs. Note what you learn about each other, and look back when you’re choosing a gift or a restaurant.</p></div>
+  <div class="screen"><img src="../img/likes-en.webp" width="720" height="1298" alt="The likes screen, with a photo of strawberries and a note about squinting when laughing" loading="lazy"></div>
+</section>
+<section id="days">
+  <div class="say"><p class="word" lang="en" aria-hidden="true">Days</p><h2>Reminders for the days that matter</h2><p>Every month, every year, every 100 days. Turn them on to get a reminder that morning. Your day count and next anniversary fit on your Home Screen and Lock Screen too, as widgets.</p></div>
+  <div class="screen"><img src="../img/days-en.webp" width="720" height="1113" alt="The anniversaries screen: 913 days since getting together, 695 days since the first trip" loading="lazy"></div>
+</section>
+</div>
+
+<section class="mood">
+  <div class="say"><p class="word" lang="en" aria-hidden="true">Mood</p><h2>Only you can see it</h2><p>Log each day on a five-step scale and look back on the graph. Your mood graph and the photos you put in SECRET stay hidden, even from your partner.</p></div>
+  <div class="screen"><img src="../img/mood-en.webp" width="720" height="1162" alt="The mood screen, with two weeks of moods drawn as a line graph" loading="lazy"></div>
+</section>
+
+<section class="color">
+  <div class="say"><h2>Dress it in your color</h2><p>Tap one and this page changes too. In the app, your Home Screen icon comes in the same six colors.</p>
+  <div class="tints" role="group" aria-label="Color theme"><button type="button" data-tint="original" aria-pressed="true"><img src="../img/icon-original.png" width="120" height="120" alt="" loading="lazy">Original</button><button type="button" data-tint="peach" aria-pressed="false"><img src="../img/icon-peach.png" width="120" height="120" alt="" loading="lazy">Peach</button><button type="button" data-tint="lemon" aria-pressed="false"><img src="../img/icon-lemon.png" width="120" height="120" alt="" loading="lazy">Lemon</button><button type="button" data-tint="mint" aria-pressed="false"><img src="../img/icon-mint.png" width="120" height="120" alt="" loading="lazy">Mint</button><button type="button" data-tint="sky" aria-pressed="false"><img src="../img/icon-sky.png" width="120" height="120" alt="" loading="lazy">Sky</button><button type="button" data-tint="lavender" aria-pressed="false"><img src="../img/icon-lavender.png" width="120" height="120" alt="" loading="lazy">Lavender</button></div></div>
+  <div class="screen"><img id="home" src="../img/home-original.webp" width="560" height="1217" alt="The home screen in the chosen color: a big 913 DAYS and two photos" loading="lazy"></div>
+</section>
+
+<section class="only">
+  <h2>Nobody here but the two of you</h2><p class="wide">Only the partner you connect with by invite code can see what you share. There are no public profiles, and nothing that connects you with strangers.</p>
+  <div class="sums"><p><b>100</b><span>photos, free<small>Counted for the two of you together</small></span></p><p><b>5,000</b><span>photos with a one-time purchase<small>If one of you buys it, it covers both</small></span></p></div>
+  <dl><div><dt>No subscription</dt><dd>Nothing that renews every month</dd></div><div><dt>No ads</dt><dd>Nothing between your entries</dd></div><div><dt>Yours to keep</dt><dd>Save every entry and photo to a single file at any time</dd></div></dl>
+</section>
+
+<section class="start">
+  <svg class="path" viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true"><path d="M-20 270C240 290 420 250 560 170S900 20 1000 92"/></svg>
+  <img class="plane" src="../img/plane.svg" width="140" height="60" alt="">
+  <h2>Start together</h2>
+  <ol><li><h3>Sign in with Apple</h3><p>No new password to make up.</p></li><li><h3>Send an invite code</h3><p>One of you creates a shared space and sends the code to the other.</p></li><li><h3>Start writing</h3><p>You can begin on your own until your partner joins.</p></li></ol>
+  <p class="need">Both of you need an iPhone with iOS 17 or later. There is no Android version.</p>
+  <p class="soon">Coming to the App Store<a href="https://x.com/Paratrail_app">Follow the launch on X</a></p>
+</section>
+</main>
+<footer>
+  <nav><a href="support.html">Support</a><a href="privacy.html">Privacy Policy</a><a href="terms.html">Terms of Use</a></nav>
+  <p>Names, entries and photos on the screens are samples.</p><p>© Paratrail</p>
+</footer>
+<script type="application/json" id="text">{"days":"{d} days to day {n}","years":"{d} days to {n} years","months":"{d} days to {y} years {m} months","monthsOnly":"{d} days to {m} months","today":"Happy {x}","xDays":"{n} days","xYears":"{n} years","xMonths":"{y} years {m} months","xMonthsOnly":"{m} months","start":"Today is where it starts"}</script>
+<script src="../landing.js"></script>
+</body>
+</html>

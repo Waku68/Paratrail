@@ -1,6 +1,7 @@
 // ストアのスクリーンショットの案を作る（使い方は README.md）。アプリの本物の画面を、サンプルの記録で撮って、上に文句をのせる。
 // node shots.mjs <出す所> [ja,en,ko]
 // 環境変数：CHROME（Chrome の場所）、ONLY=3-map,7-widget（その番号だけ）、WIDGETS（ウィジェットの画像の置き場所。あれば 7 も作る）、
+//          RAW=1（文句なしの画面を <出す所>/raw に。紹介ページ用）、
 //          MAPKIT_KEY_*（なければ APPLE_KEY_*）・APPLE_TEAM_ID（あれば 3 も作る。本物の Apple の地図。鍵とトークンは出さない）
 import fs from 'node:fs'; import http from 'node:http'; import path from 'node:path'; import { createRequire } from 'node:module'; import { fileURLToPath } from 'node:url';
 
@@ -89,6 +90,16 @@ await Promise.all(only.split(',').map(async (l) => {
     await m.setContent(`<!doctype html><meta name="viewport" content="width=device-width"><style>body{margin:0;width:440px;height:956px;background:linear-gradient(#F6DDE2,#CFE0EE)}img{position:absolute;border-radius:24px;box-shadow:0 6px 18px #16204f26}</style>
       <img src="${w('days')}" style="left:38px;top:64px;width:170px"><img src="${w('four')}" style="left:232px;top:64px;width:170px"><img src="${w('pass')}" style="left:38px;top:258px;width:364px"><img src="${w('large')}" style="left:38px;top:452px;width:364px">`);
     await m.waitForTimeout(300); raw.widget = `data:image/png;base64,${(await m.screenshot()).toString('base64')}`;
+  }
+  // RAW=1：文句をのせる前の画面と、6色の HOME をそのまま出す（紹介ページの画像。scripts/site/）
+  if (process.env.RAW) {
+    for (const [id, hue] of [['peach', 18], ['lemon', 48], ['mint', 150], ['sky', 205], ['lavender', 268]]) {
+      await page.evaluate((hue) => { localStorage.setItem('paratrail-theme', JSON.stringify({ hue, ink: false })); location.hash = ''; location.reload(); }, hue);
+      await page.waitForTimeout(2500); await shot(`home-${id}`);
+    }
+    const dir = path.join(dest, 'raw', l); fs.mkdirSync(dir, { recursive: true });
+    for (const [n, u] of Object.entries(raw)) fs.writeFileSync(path.join(dir, `${n}.png`), Buffer.from(u.split(',')[1], 'base64'));
+    await ctx.close(); return;
   }
   await ctx.close();
   const out = path.join(dest, l); fs.mkdirSync(out, { recursive: true });
