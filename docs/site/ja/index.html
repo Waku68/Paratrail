@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- scripts/site/build.mjs が作ったもの。手で直さない（文は scripts/site/text.mjs） -->
+<title>Paratrail｜ふたりの日数・記念日・思い出の記録</title>
+<meta name="description" content="付き合って何日？がひと目でわかる、ふたりだけの記録帳。行った場所、好きなもの、贈りもの、記念日を、ふたりで書きためる iPhone アプリです。">
+<link rel="canonical" href="https://waku68.github.io/Paratrail/ja/">
+<link rel="alternate" hreflang="ja" href="https://waku68.github.io/Paratrail/ja/">
+<link rel="alternate" hreflang="en" href="https://waku68.github.io/Paratrail/en/">
+<link rel="alternate" hreflang="ko" href="https://waku68.github.io/Paratrail/ko/">
+<link rel="alternate" hreflang="x-default" href="https://waku68.github.io/Paratrail/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Paratrail">
+<meta property="og:title" content="Paratrail｜ふたりの日数・記念日・思い出の記録">
+<meta property="og:description" content="付き合って何日？がひと目でわかる、ふたりだけの記録帳。行った場所、好きなもの、贈りもの、記念日を、ふたりで書きためる iPhone アプリです。">
+<meta property="og:url" content="https://waku68.github.io/Paratrail/ja/">
+<meta property="og:locale" content="ja_JP">
+<meta property="og:image" content="https://waku68.github.io/Paratrail/img/og-ja.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#F2C4CE">
+<link rel="icon" href="../img/icon-original.png">
+<link rel="apple-touch-icon" href="../img/icon-original.png">
+<link rel="preload" href="../fonts/anton.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../landing.css">
+</head>
+<body>
+<div class="hero">
+<header>
+  <nav class="jump" aria-label="ページの中"><a href="#timeline" lang="en">Timeline</a><a href="#places" lang="en">Places</a><a href="#likes" lang="en">Likes</a><a href="#days" lang="en">Days</a></nav>
+  <a class="logo" href="./" lang="en">Paratrail</a>
+  <nav class="langs" aria-label="言語"><a href="../ja/" lang="ja" hreflang="ja" aria-current="true">日本語</a><a href="../en/" lang="en" hreflang="en">English</a><a href="../ko/" lang="ko" hreflang="ko">한국어</a></nav>
+</header>
+<main>
+<div class="top">
+  <label class="since" for="since"><span>付き合いはじめた日</span><input id="since" type="date" value="2024-06-28" min="1940-01-01" required></label>
+  <p class="count" lang="en"><span id="n">913</span> <span class="unit">Days</span></p>
+  <p class="hint">日付を変えると、ふたりの日数になります。入れた日はどこにも送りません。 <label><input id="one" type="checkbox"> はじめの日を「1日め」と数える</label></p>
+  <h1>付き合って何日？が、ひと目でわかる。</h1>
+  <p class="lead">日数も、行った場所も、好きなものも。ふたりだけで書きためる iPhone アプリです。</p>
+  <p class="soon">App Store への公開を準備しています<a href="https://x.com/Paratrail_app">公開のお知らせは X で</a></p>
+</div>
+<div class="stage">
+  <img class="tulip far l" src="../img/tulip-pink.webp" width="536" height="900" alt=""><img class="tulip far r" src="../img/tulip-blue.webp" width="515" height="900" alt="">
+  <div class="phones"><img src="../img/likes-ja.webp" width="720" height="1298" alt=""><img src="../img/mood-ja.webp" width="720" height="1162" alt=""></div>
+  <img class="tulip l" src="../img/tulip-blue.webp" width="515" height="900" alt=""><img class="tulip r" src="../img/tulip-pink.webp" width="536" height="900" alt="">
+  <p class="tape"><span id="next"></span><span class="again" aria-hidden="true"></span></p>
+</div>
+</div>
+
+<div class="trail">
+<section id="timeline">
+  <div class="say"><p class="word" lang="en" aria-hidden="true">Timeline</p><h2>行った場所も贈りものも、1本の年表に</h2><p>はじまりの日から今日まで、日付の順に並びます。写真は、ポラロイドのように貼られていきます。</p></div>
+  <div class="screen"><img src="../img/timeline-ja.webp" width="720" height="1564" alt="年表の画面。喫茶店、水族館、市場の写真と、贈りものや記念日が日付の順に並んでいる" loading="lazy"></div>
+</section>
+<section id="places">
+  <div class="say"><p class="word" lang="en" aria-hidden="true">Places</p><h2>ふたりの地図が、ひろがっていく</h2><p>過ごした場所と、いつか行きたいところを地図に。行けたら「行った」に変えられます。</p></div>
+  <div class="screen"><img src="../img/places-ja.webp" width="720" height="1481" alt="地図の画面。行った場所に写真のピンが立ち、下に行きたいところの一覧がある" loading="lazy"></div>
+</section>
+<section id="likes">
+  <div class="say"><p class="word" lang="en" aria-hidden="true">Likes</p><h2>好きなもの、もう忘れない</h2><p>食べ物も、仕草も、曲も。会話のなかで知ったことを書いておくと、贈りものやお店えらびで迷ったときに見返せます。</p></div>
+  <div class="screen"><img src="../img/likes-ja.webp" width="720" height="1298" alt="好きなものの画面。いちごの写真と、笑うときに目を細める、という仕草の記録" loading="lazy"></div>
+</section>
+<section id="days">
+  <div class="say"><p class="word" lang="en" aria-hidden="true">Days</p><h2>記念日の朝にお知らせ</h2><p>毎月も、毎年も、100日ごとも。オンにした人に、その日の朝に届きます。日数と次の記念日は、ホーム画面とロック画面のウィジェットにも置けます。</p></div>
+  <div class="screen"><img src="../img/days-ja.webp" width="720" height="1113" alt="記念日の画面。付き合いはじめた日から913日、はじめて旅行した日から695日" loading="lazy"></div>
+</section>
+</div>
+
+<section class="mood">
+  <div class="say"><p class="word" lang="en" aria-hidden="true">Mood</p><h2>見えるのは、自分だけ</h2><p>その日の気分を5段階で残して、グラフで見返せます。気分のグラフと「SECRET」に入れた写真は、相手にも見えません。</p></div>
+  <div class="screen"><img src="../img/mood-ja.webp" width="720" height="1162" alt="気分の画面。2週間ぶんの気分が折れ線のグラフになっている" loading="lazy"></div>
+</section>
+
+<section class="color">
+  <div class="say"><h2>ふたりの色に、着がえる</h2><p>押すと、このページの色も変わります。アプリでは、ホーム画面のアイコンも同じ6色からえらべます。</p>
+  <div class="tints" role="group" aria-label="色のテーマ"><button type="button" data-tint="original" aria-pressed="true"><img src="../img/icon-original.png" width="120" height="120" alt="" loading="lazy">いつもの</button><button type="button" data-tint="peach" aria-pressed="false"><img src="../img/icon-peach.png" width="120" height="120" alt="" loading="lazy">ピーチ</button><button type="button" data-tint="lemon" aria-pressed="false"><img src="../img/icon-lemon.png" width="120" height="120" alt="" loading="lazy">レモン</button><button type="button" data-tint="mint" aria-pressed="false"><img src="../img/icon-mint.png" width="120" height="120" alt="" loading="lazy">ミント</button><button type="button" data-tint="sky" aria-pressed="false"><img src="../img/icon-sky.png" width="120" height="120" alt="" loading="lazy">そら</button><button type="button" data-tint="lavender" aria-pressed="false"><img src="../img/icon-lavender.png" width="120" height="120" alt="" loading="lazy">ラベンダー</button></div></div>
+  <div class="screen"><img id="home" src="../img/home-original.webp" width="560" height="1217" alt="えらんだ色のホーム画面。913 DAYS という大きな数字と、写真が2枚" loading="lazy"></div>
+</section>
+
+<section class="only">
+  <h2>ふたりのほかには、だれもいない</h2><p class="wide">見えるのは、招待コードでつながった相手だけ。公開のプロフィールも、知らない人とつながる機能もありません。</p>
+  <div class="sums"><p><b>100</b><span>枚まで無料<small>写真の枚数。ふたり合わせて</small></span></p><p><b>5,000</b><span>枚まで、1回だけの買い切りで<small>どちらかが買えば、ふたりとも使えます</small></span></p></div>
+  <dl><div><dt>月額なし</dt><dd>くり返しの支払いはありません</dd></div><div><dt>広告なし</dt><dd>記録のあいだに広告は出ません</dd></div><div><dt>書き出せる</dt><dd>記録と写真を、いつでも1つのファイルに保存できます</dd></div></dl>
+</section>
+
+<section class="start">
+  <svg class="path" viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true"><path d="M-20 270C240 290 420 250 560 170S900 20 1000 92"/></svg>
+  <img class="plane" src="../img/plane.svg" width="140" height="60" alt="">
+  <h2>ふたりではじめる</h2>
+  <ol><li><h3>Apple でサインイン</h3><p>新しいパスワードを決める必要はありません。</p></li><li><h3>招待コードを送る</h3><p>どちらかがふたりの場所を作って、相手に送ります。</p></li><li><h3>書きはじめる</h3><p>相手が入るまでは、1人で先に書いておけます。</p></li></ol>
+  <p class="need">ふたりとも iPhone（iOS 17 以上）が必要です。Android 版はありません。</p>
+  <p class="soon">App Store への公開を準備しています<a href="https://x.com/Paratrail_app">公開のお知らせは X で</a></p>
+</section>
+</main>
+<footer>
+  <nav><a href="support.html">サポート</a><a href="privacy.html">プライバシーポリシー</a><a href="terms.html">利用規約</a><a href="tokushoho.html">特定商取引法に基づく表示</a></nav>
+  <p>画面の名前・記録・写真はサンプルです。</p><p>© Paratrail</p>
+</footer>
+<script type="application/json" id="text">{"days":"{n}日まで、あと{d}日","years":"{n}年まで、あと{d}日","months":"{y}年{m}か月まで、あと{d}日","monthsOnly":"{m}か月まで、あと{d}日","today":"今日は{x}の記念日","xDays":"{n}日","xYears":"{n}年","xMonths":"{y}年{m}か月","xMonthsOnly":"{m}か月","start":"今日が、はじまりの日"}</script>
+<script src="../landing.js"></script>
+</body>
+</html>
