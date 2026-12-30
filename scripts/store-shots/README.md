@@ -9,7 +9,7 @@ CHROME=/path/to/chrome node shots.mjs /tmp/shots ja      # 日本語だけ
 ```
 
 - 先に `tests/` で `npm ci`（Playwright をそこから借ります）。できた画像はリポジトリに入れません。
-- 韓国語は、iPhone では端末のフォントで出ます。ここで見るときは `npm pack @fontsource/noto-sans-kr` を開いた `package/files` を `KR_FONTS` に書きます（代わりの字なので、最後は iPhone の画面にさしかえる）。
+- 韓国語は、iPhone では端末のフォントで出ます。**ストアに出すものは Mac で作ります**：「Music check」を `only` に `store-ko`、`widget_run` に `widget-shots` を作った Check の番号と書いて動かすと、7枚とも iPhone と同じ字（Apple SD Gothic Neo）でログに出ます。手元で見るだけなら `npm pack @fontsource/noto-sans-kr` を開いた `package/files` を `KR_FONTS` に書きます（代わりの字）。
 - 地図（3）は、鍵が要るので Actions で作ります：「Music check」を `only` に `store` と書いて動かすと、ログに画像が出ます（`SHOT <名前>` から `END` までが base64 の JPEG）。
 - ウィジェット（7）は、Check を `only` に `widget` と書いて動かし、`widget-shots` の `store-◯◯.jpg` を1つのフォルダに置いて、`WIDGETS=<そのフォルダ> ONLY=7-widget` で作ります。
 - 文句を変えたら、`docs/store-listing.md` の表もそろえます。

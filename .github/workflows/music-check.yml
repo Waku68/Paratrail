@@ -5,11 +5,15 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: store と書くと、ストアのスクリーンショットの地図（scripts/store-shots の 3）だけを作る
+        description: store と書くと、ストアのスクリーンショットの地図（scripts/store-shots の 3）だけを作る。store-ko と書くと、韓国語の画像を Mac で（iPhone と同じ字で）全部作る
+        default: ''
+      widget_run:
+        description: store-ko のとき、ウィジェットの画像（widget-shots）を作った Check の番号（URL の runs/ のあと）。空なら 7 は作らない
         default: ''
 
 permissions:
   contents: read
+  actions: read   # store-ko が、Check の widget-shots を受けとる
 
 jobs:
   # 画像はログに base64 で出す（SHOT <名前> … END。サンプルの場所と本物の Apple の地図だけ。鍵・トークンは出さない）
@@ -41,8 +45,38 @@ jobs:
           ONLY: 3-map
         run: KR_FONTS="$RUNNER_TEMP/kr/package/files" node scripts/store-shots/shots.mjs "$RUNNER_TEMP/store"
 
+  # 韓国語は端末のフォント（Apple SD Gothic Neo）で出すので、その字が入っている Mac で撮る
+  store-ko:
+    if: ${{ inputs.only == 'store-ko' }}
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: npm ci
+        working-directory: tests
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+      - name: ウィジェットの画像を受けとる
+        if: ${{ inputs.widget_run != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.widget_run }}
+        run: gh run download "$RUN" -n widget-shots -D "$RUNNER_TEMP/w" && echo "WIDGETS=$RUNNER_TEMP/w" >> "$GITHUB_ENV"
+      - name: 画像を作る
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_KEY_ID: ${{ secrets.APPLE_KEY_ID }}
+          APPLE_KEY_P8: ${{ secrets.APPLE_KEY_P8 }}
+          MAPKIT_KEY_ID: ${{ secrets.MAPKIT_KEY_ID }}
+          MAPKIT_KEY_P8: ${{ secrets.MAPKIT_KEY_P8 }}
+          CHROME: /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+        run: node scripts/store-shots/shots.mjs "$RUNNER_TEMP/store" ko
+
   check:
-    if: ${{ inputs.only != 'store' }}
+    if: ${{ inputs.only != 'store' && inputs.only != 'store-ko' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
