@@ -40,9 +40,9 @@ def hair(c, long, P, n=264, k=46):
             if not long and abs(p - pt) < 1.6: z += .016 * math.sin(min(1, t / 1.0) * math.pi) * (1 - abs(p - pt) / 1.6)
             v.append((math.sin(p) * r * w * f, -math.cos(p) * r * d * f + .018, z))
     K = k + 3; m = mat(c, .42); o = mesh(v, [(j * K + i, ((j + 1) % n) * K + i, ((j + 1) % n) * K + i + 1, j * K + i + 1) for j in range(n) for i in range(K - 1)], m, P)
-    if long: s_ = ball((0, .1, -.16), (.29, .19, .27), m, P, 30)
-    else: ball((0, .06, .02), (.285, .245, .25), m, P, 30)
-    return o
+    if long: q = ball((0, .1, -.16), (.29, .19, .27), m, P, 30)
+    else: q = ball((0, .06, .02), (.285, .245, .25), m, P, 30)
+    return [o, q]
 def dome(m, P, n=28, k=12):
     """目の上半分をおおう丸ぶた（まぶた）。x まわりにまわして開け閉めする"""
     v = [(math.sin(b) * math.cos(a), math.sin(b) * math.sin(a), math.cos(b)) for b in np.linspace(1e-3, math.pi / 2, k) for a in np.linspace(0, 2 * math.pi, n, endpoint=False)]; return mesh(v, [(i * n + j, (i + 1) * n + j, (i + 1) * n + (j + 1) % n, i * n + (j + 1) % n) for i in range(k - 1) for j in range(n)], m, P)
@@ -55,7 +55,7 @@ def build(D, style, skin, hairc, long):
     S = ST[style]; H = D['head']
     for o in list(H.children_recursive): bpy.data.objects.remove(o)
     s = skinmat(skin); k = mat('#17100f', .12); wh = mat('#fbf8f3', .18); gl = mat('#ffffff', .3, 0, 1.6); br = mat(hairc, .7); D.update(style=style, S=S, E=[], brow=[], pup=[], fx={'gx': 0, 'gz': 0, 'lid': 0, 'tilt': 0}, long=long)
-    skull(s, H); hair(hairc, long, H)
+    D['top'] = [skull(s, H), *hair(hairc, long, H)]
     for x in (1, -1):
         e = ball((x * .285, .025, -.03), (.034, .052, .066), s, H, 22); ball((x * .305, .008, -.03), (.016, .03, .042), s, H, 14); blush(x * .165, -.098, .066, '#ff6f6a', H, .55 if long else .3)
     n = S['nose']; ball(tuple(surf(0, -.072, -.008)), (n, n * .95, n * .85), s, H, 20)
@@ -74,6 +74,14 @@ def build(D, style, skin, hairc, long):
     ln = mat('#6e2027' if long else '#5a2420', .6); D['line'] = {q: tube([(a * w, surf(a * w, mz - d * (1 - a * a), .002).y - surf(0, mz).y, -d * (1 - a * a)) for a in (-1, -.6, -.2, .2, .6, 1)], .0085, ln, M) for q, w, d in (('smile', .062, .034), ('flat', .034, .0), ('sad', .042, -.018))}; dm = mat('#a9d8ff', .05); D['drop'] = []
     for x, z in ((.19, .06), (-.205, .02), (.215, -.09)): q = ball(tuple(surf(x, z, .006)), (.014, .012, .024), dm, H, 16); q['z'] = z; q.hide_render = True; D['drop'].append(q)
     gaze(D, 0, 0); blink(D, 0); mouth(D, 'smile'); return D
+def split(D, cut, L):
+    """頭を高さ cut で切って、上の半分を L（ふた）に移す。切り口は暗い板でふさぐ"""
+    import bmesh
+    for o in D['top']:
+        for up in (1, 0):
+            q = o if not up else o.copy()
+            if up: q.data = o.data.copy(); bpy.context.scene.collection.objects.link(q); q.parent = L; q.location = o.location - L.location
+            b = bmesh.new(); b.from_mesh(q.data); z = (cut - o.location.z) / o.scale.z; b.normal_update(); bmesh.ops.bisect_plane(b, geom=b.verts[:] + b.edges[:] + b.faces[:], plane_co=(0, 0, z), plane_no=(0, 0, 1), clear_inner=bool(up), clear_outer=not up); b.to_mesh(q.data); b.free()
 def gaze(D, x, z):
     S = D['S']
     for e in D['E']:

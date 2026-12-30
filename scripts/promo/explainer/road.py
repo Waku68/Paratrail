@@ -193,21 +193,24 @@ def s09(T):   # 眠い：本人の目から見た夜の道（まぶたは画面�
 def s10(T):   # うとうと：横顔と、ふくらむ鼻ちょうちん
     street('night'); D = worker(); bb = ball((0, 0, 0), 1, alpha('#bfe2ff', .3, .02), D['head'], 32); hl = light('SPOT', (-6, -3, .8), 0, '#fff0d0', .1, None, (0, 0, 1), 60); light('AREA', (-1.6, -1.6, 1.6), 24, '#ffd0a0', .8, None, (0, 0, 1.4))
     def u(t):
-        n = .30 + .14 * math.sin(t * 5); D['head'].rotation_euler = (n, 0, 0); blink(D, 1); talk(D, .3, .8); brows(D, .02, .12); g = .05 + .12 * (.5 - .5 * math.cos(t * 6)) + .05 * t; bb.scale = (g, g, g); bb.location = (-.02, -.33 - g * .8, -.09 - g * .3)
+        n = .30 + .14 * math.sin(t * 5); D['head'].rotation_euler = (n, 0, 0); blink(D, 1); talk(D, .3, .8); brows(D, .02, .12); g = .05 + .12 * (.5 - .5 * math.cos(t * 6)) + .05 * t; bb.scale = (g, g, g); bb.location = (-.02, -.31 - g * .8, -.075 - g * .3)
         x = -7 + 14 * ((t / 1.0 + .2) % 1); hl.location = (x, -3.2, .8); hl.data.energy = 900 * (1 - abs(x) / 7); hl.rotation_euler = (Vector((0, 0, 1.2)) - hl.location).to_track_quat('-Z', 'Y').to_euler()
         k = ease(t / T); look((mix(-2.0, -1.55, k), mix(-1.2, -1.3, k), 1.3), (0, -.2, 1.4), 36, .06, (1.7, 2.2))
     return u, 2
 
 def s11(T):   # 頭のふたがあいて、数えた車があふれる
     sky('#3a2a78', '#120c38', 1.0); box((0, 3, 0), (30, .1, 30), mat('#4a37a0', .95)); D = worker(); hd = D['head']; dk = mat('#1a0f22', .9); sk = mat(SKIN, .55); L = empty(hd); L.location = (0, .24, .16); cut = .16; prof = lambda a, b: [(z, max(.002, math.sqrt(max(0, 1 - (z / .34) ** 2)) * .272), 0) for z in np.linspace(a, b, 18)]
-    for o in list(hd.children):
+    if FACE: face.split(D, cut, L)
+    for o in list(hd.children) if not FACE else []:
         if o.type != 'MESH': continue
         if abs(o.scale[0] - .27) < .001: bpy.data.objects.remove(o); continue
         if len(o.data.materials) and o.location.z > .06 and o.scale[0] > .1: o.parent = L; o.location = o.location - L.location
     for o in list(L.children):   # かみの大きい丸は、ふたの高さで切る
         if o.scale[0] > .29:
             bpy.data.objects.remove(o)
-    h = mat('#1d1512', .6); q = lathe([(z, r * 1.1, .02) for z, r, _ in prof(cut, .338)], h, L, 40, axis='z'); q.location = (0, -.24, -.16); q = lathe([(z, r * 1.07, 0) for z, r, _ in prof(-.12, cut)], h, hd, 40, axis='z'); q.location = (0, .035, 0); q.scale = (1, .97, 1); lathe(prof(-.339, cut), sk, hd, 40, axis='z'); q = lathe([(cut + .001, .235, 0), (cut + .004, .235, 0)], dk, hd, 40, axis='z'); q = lathe([(cut + .003, .24, 0), (cut + .012, .24, 0)], sk, hd, 40, axis='z'); q.hide_render = True
+    h = mat('#1d1512', .6)
+    if FACE: q = lathe([(cut - .012, .001, 0), (cut - .012, .262, 0)], dk, hd, 40, axis='z'); q.scale = (1, .93, 1); q = lathe([(0, .001, 0), (0, .262, 0)], sk, L, 40, axis='z'); q.scale = (1, .93, 1); q.location = -L.location + Vector((0, 0, cut + .004))
+    else: q = lathe([(z, r * 1.1, .02) for z, r, _ in prof(cut, .338)], h, L, 40, axis='z'); q.location = (0, -.24, -.16); q = lathe([(z, r * 1.07, 0) for z, r, _ in prof(-.12, cut)], h, hd, 40, axis='z'); q.location = (0, .035, 0); q.scale = (1, .97, 1); lathe(prof(-.339, cut), sk, hd, 40, axis='z'); q = lathe([(cut + .001, .235, 0), (cut + .004, .235, 0)], dk, hd, 40, axis='z'); q = lathe([(cut + .003, .24, 0), (cut + .012, .24, 0)], sk, hd, 40, axis='z'); q.hide_render = True
     r = np.random.default_rng(8); cs = ['#ff4d42', '#3f8cff', '#ffffff', '#ffd23c', '#3fd18a', '#ff8ad0']; C = []; ym = mat('#ffe14d', .5, 0, 2)
     for i in range(40):
         P = car(cs[i % 6], (0, 1, 2)[i % 3]) if i % 5 else txt('?', 4.5, ym, None, .4); P.scale = (.062,) * 3; C.append((P, .1 + .055 * i / 40 * 20 * (T - .3) / 1.1, r.uniform(-1.7, 1.7), r.uniform(-1.3, .25), r.uniform(2.2, 3.9), r.uniform(-6, 6, 3)))
