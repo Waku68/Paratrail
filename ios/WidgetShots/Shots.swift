@@ -72,8 +72,28 @@ struct ShotsApp: App {
             }
         }
         save("empty", big, DaysFace(entry: DaysEntry(date: now, summary: nil), family: .systemSmall, full: true), out)
+        store(photos, out, now)
         checkTurns()
         finish(missed.isEmpty ? "SHOTS DONE" : "SHOTS FAILED: \(missed.joined(separator: " "))", out)
+    }
+
+    /// ストアのスクリーンショット用（scripts/store-shots の 7）。サンプルの写真と、900日め（2026.12.15）の文
+    static func store(_ photos: URL, _ out: URL, _ now: Date) {
+        let names = ["jellyfish", "strawberries", "cafe", "spotted-jelly", "market"]
+        for n in names {
+            guard let url = Bundle.main.url(forResource: n, withExtension: "jpg"), let data = try? Data(contentsOf: url) else { missed.append("store-photo-\(n)"); return }
+            try? data.write(to: photos.appendingPathComponent("\(n).jpg"))
+        }
+        func four(_ s: WidgetStore.Summary, _ files: [String]) -> PhotoEntry { PhotoEntry(date: now, summary: s, photos: files.map { .init(file: "\($0).jpg", title: "", date: "") }) }
+        for (tag, what, next, left) in [("ja", "2年6ヶ月", "2年6ヶ月まで", "あと13日"), ("en", "2 years 6 months", "2 years 6 months", "in 13 days"), ("ko", "2년 6개월", "2년 6개월까지", "13일 남음")] {
+            let day = WidgetStore.Day(n: 900, say: "", next: next, left: left, what: what, on: "2026.12.28")
+            let s = WidgetStore.Summary(start: "2024-06-28", days: [Clock.key(now): day], back: "jellyfish.jpg", random: [], pinned: [], colors: .init(pink: "#F2C4CE", navy: "#16204F"))
+            let e = DaysEntry(date: now, summary: s), small = CGSize(width: 170, height: 170)
+            save("store-\(tag)-days", small, DaysFace(entry: e, family: .systemSmall, full: true), out, scale: 4)
+            save("store-\(tag)-four", small, PhotoFace(entry: four(s, ["cafe", "spotted-jelly", "strawberries", "market"]), family: .systemSmall, full: true), out, scale: 4)
+            save("store-\(tag)-pass", CGSize(width: 364, height: 170), PassFace(entry: e, family: .systemMedium, full: true), out, scale: 4)
+            save("store-\(tag)-large", CGSize(width: 364, height: 382), PhotoFace(entry: four(s, ["strawberries", "jellyfish", "market", "cafe"]), family: .systemLarge, full: true), out, scale: 4)
+        }
     }
 
     /// ランダムの写真の回り方：同じ組が続かない・1つの組に同じ写真が2枚ない・ひと回りで全部出る。区切りは 30 分ごと
@@ -97,9 +117,9 @@ struct ShotsApp: App {
     static func finish(_ text: String, _ out: URL) { try? text.write(to: out.appendingPathComponent("result.txt"), atomically: true, encoding: .utf8) }
 
     /// 地（ground）に見なれない緑を敷く：写真や紙が枠いっぱいに届いていなければ、緑が見える
-    static func save<V: View>(_ name: String, _ size: CGSize, _ view: V, _ out: URL, ground: Color = .green) {
+    static func save<V: View>(_ name: String, _ size: CGSize, _ view: V, _ out: URL, ground: Color = .green, scale: CGFloat = 2) {
         let r = ImageRenderer(content: view.frame(width: size.width, height: size.height).background(ground).clipped())
-        r.scale = 2
+        r.scale = scale
         r.proposedSize = ProposedViewSize(size)
         guard let data = r.uiImage?.jpegData(compressionQuality: 0.85) else { missed.append(name); return }
         try? data.write(to: out.appendingPathComponent("\(name).jpg"))

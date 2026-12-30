@@ -3,12 +3,46 @@ name: Music check
 
 on:
   workflow_dispatch:
+    inputs:
+      only:
+        description: store と書くと、ストアのスクリーンショットの地図（scripts/store-shots の 3）だけを作る
+        default: ''
 
 permissions:
   contents: read
 
 jobs:
+  # 画像はログに base64 で出す（SHOT <名前> … END。サンプルの場所と本物の Apple の地図だけ。鍵・トークンは出さない）
+  store:
+    if: ${{ inputs.only == 'store' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: npm ci
+        working-directory: tests
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+      - name: 地図の中の日本語・韓国語の字（ないと、規約のリンクが □ になる）
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk > /dev/null
+      - name: 韓国語の字（iPhone の端末のフォントの代わり）
+        run: mkdir "$RUNNER_TEMP/kr" && cd "$RUNNER_TEMP/kr" && npm pack --silent @fontsource/noto-sans-kr && tar xzf *.tgz
+      - name: 地図の画像を作る
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_KEY_ID: ${{ secrets.APPLE_KEY_ID }}
+          APPLE_KEY_P8: ${{ secrets.APPLE_KEY_P8 }}
+          MAPKIT_KEY_ID: ${{ secrets.MAPKIT_KEY_ID }}
+          MAPKIT_KEY_P8: ${{ secrets.MAPKIT_KEY_P8 }}
+          CHROME: /usr/bin/google-chrome
+          ONLY: 3-map
+        run: KR_FONTS="$RUNNER_TEMP/kr/package/files" node scripts/store-shots/shots.mjs "$RUNNER_TEMP/store"
+
   check:
+    if: ${{ inputs.only != 'store' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5

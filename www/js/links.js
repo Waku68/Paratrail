@@ -14,3 +14,6 @@ export const legalLinks = () => h('div', { class: 'legal-links' },
   h('a', { class: 'link', href: siteUrl('privacy'), target: '_blank', rel: 'noopener' }, T('legal.privacy')),
   h('a', { class: 'link', href: siteUrl('terms'), target: '_blank', rel: 'noopener' }, T('legal.terms')),
   h('a', { class: 'link', href: siteUrl('support', '#report'), target: '_blank', rel: 'noopener' }, T('legal.report')));
+
+// 特定商取引法に基づく表示（買い切りを売るので、買う前に見られるようにする。docs/legal.md の 5）。ページは日本語だけなので、どの言語でも ja を開く
+export const salesLink = () => h('a', { class: 'link sales-link', href: `${SITE}ja/tokushoho.html`, target: '_blank', rel: 'noopener' }, T('legal.sales'));

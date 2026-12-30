@@ -17,6 +17,9 @@ targets:
         buildPhase: resources
       - path: tulip-blue.png
         buildPhase: resources
+      # ストアのスクリーンショット用のサンプルの写真（どれも CC0。scripts/store-shots/README.md）
+      - path: ../../scripts/store-shots/photos
+        buildPhase: resources
       - path: ../App/WidgetShared
       - path: ../App/ParatrailWidget
         excludes:
